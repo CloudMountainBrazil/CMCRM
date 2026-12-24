@@ -5,6 +5,7 @@ export const AUTOMATION_TRIGGER_TYPES = [
   "registro_criado",
   "mudanca_etapa",
   "mudanca_campo",
+  "chegar_data",
 ] as const;
 export type AutomationTriggerType = (typeof AUTOMATION_TRIGGER_TYPES)[number];
 
@@ -27,6 +28,8 @@ export interface AutomationRuleDto {
   entityType: CustomFieldEntityType;
   triggerType: AutomationTriggerType;
   triggerField: string | null;
+  /** Só em "chegar_data": dias em relação à data (negativo = antes). */
+  triggerDays?: number | null;
   condition: Record<string, unknown> | null;
   actionType: AutomationActionType;
   /**
@@ -57,6 +60,7 @@ export interface CreateAutomationRulePayload {
   entityType: CustomFieldEntityType;
   triggerType: AutomationTriggerType;
   triggerField?: string;
+  triggerDays?: number;
   condition?: Record<string, unknown>;
   actionType: AutomationActionType;
   actionPayload: Record<string, unknown>;
@@ -66,6 +70,7 @@ export interface CreateAutomationRulePayload {
 export interface UpdateAutomationRulePayload {
   name?: string;
   triggerField?: string;
+  triggerDays?: number;
   condition?: Record<string, unknown> | null;
   actionPayload?: Record<string, unknown>;
   enabled?: boolean;
@@ -97,4 +102,31 @@ export function updateAutomationRule(
 
 export function removeAutomationRule(id: string): Promise<{ ok: true }> {
   return apiDelete(`/automation-rules/${id}`);
+}
+
+export interface AutomationSimulationNode {
+  passou: boolean;
+  valor?: unknown;
+  filhos?: AutomationSimulationNode[];
+}
+
+export interface AutomationSimulationDto {
+  passou: boolean;
+  condicao: AutomationSimulationNode | null;
+  pegariaHoje?: number;
+  tarefa?: { titulo: string; descricao: string; responsavel: string | null };
+}
+
+/** Só leitura: avalia a condição contra um registro, sem executar a ação. */
+export function simulateAutomationRule(payload: {
+  entityType: CustomFieldEntityType;
+  triggerType: AutomationTriggerType;
+  entityId?: string;
+  triggerField?: string;
+  triggerDays?: number;
+  condition?: Record<string, unknown>;
+  taskTitle?: string;
+  taskDescription?: string;
+}): Promise<AutomationSimulationDto> {
+  return apiPost("/automation-rules/simulate", payload);
 }

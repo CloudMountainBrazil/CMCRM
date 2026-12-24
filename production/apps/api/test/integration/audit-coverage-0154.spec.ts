@@ -28,6 +28,14 @@ import {
  * `test/migrations/audit-coverage-0154.spec.ts`.
  */
 const db = getMigratorDb();
+/**
+ * CMPEX F7 (0162/0163). `cmpex_outbox` e `cmpex_opportunity_revisions` ficam de fora da auditoria
+ * de propósito: são derivadas de `opportunities`/`proposals` (já auditadas) e o outbox é imutável
+ * por gatilho; auditá-las dobraria cada evento em `audit_log`.
+ */
+const TABELAS_AUDITADAS_CMPEX = ["opportunity_cmpex_projects", "opportunity_addendum_ledger"];
+/** 0174 — catálogo de vertical/subvertical e o controle do envio da lista. */
+const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catalog_state"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -109,13 +117,19 @@ describe("0154: cobertura das 55 tabelas", () => {
     const r = await sql<{ tabela: string }>`
       select c.relname as tabela from pg_trigger t join pg_class c on c.oid = t.tgrelid
        where not t.tgisinternal and t.tgfoid::regproc::text = 'audit_log_capture_ext'`.execute(db);
+    // CMPEX F7 (0162/0163): duas tabelas de dado do cliente nascidas depois da 0154 também usam a
+    // função `audit_log_capture_ext` (vínculo com projetos e livro de aditivos).
     expect(new Set(r.rows.map((x) => x.tabela))).toEqual(
-      new Set(TABELAS_AUDITADAS.map((t) => t.tabela)),
+      new Set([
+        ...TABELAS_AUDITADAS.map((t) => t.tabela),
+        ...TABELAS_AUDITADAS_CMPEX,
+        ...TABELAS_AUDITADAS_VERTICAL,
+      ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
     const sem = await sql<{ tabela: string }>`
       select c.relname as tabela from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'audit_chain_head', 'audit_chain_tombstone')
+       where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'audit_chain_head', 'audit_chain_tombstone', 'cmpex_outbox', 'cmpex_opportunity_revisions')
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid
                       and a.attname = 'organization_id' and not a.attisdropped)
          and not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
@@ -445,7 +459,7 @@ describe("0154 (c): escrita fora de tenant, como no login/backchannel, não falh
 });
 
 describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () => {
-  it("cmcrm_retention (sem INSERT em audit_log) apaga erasure_value_trail_scrub e iam_contingency_event; a trilha sai pelo definer", async () => {
+  it("cmcrm_retention (sem INSERT em audit_log) apaga erasure_value_trail_scrub e não apaga iam_contingency_event; a trilha sai pelo definer", async () => {
     const scrubId = randomUUID();
     const eventoId = randomUUID();
     const companyId = await createSyntheticCompany(org, "Empresa AUD48 purga");
@@ -466,12 +480,17 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
     );
     await comRole(process.env.RETENTION_DATABASE_URL, org.id, async (c) => {
       const a = await c.query("delete from erasure_value_trail_scrub where id = $1", [scrubId]);
-      const b = await c.query(
-        "delete from iam_contingency_event where organization_id = $1 and contingency_event_id = $2",
-        [org.id, eventoId],
-      );
-      expect([a.rowCount, b.rowCount]).toEqual([1, 1]);
+      expect(a.rowCount).toBe(1);
     });
+    // Em conexão própria: a recusa aborta a transação em que acontece.
+    await expect(
+      comRole(process.env.RETENTION_DATABASE_URL, org.id, (c) =>
+        c.query(
+          "delete from iam_contingency_event where organization_id = $1 and contingency_event_id = $2",
+          [org.id, eventoId],
+        ),
+      ),
+    ).rejects.toThrow(/permission denied/);
     expect((await trilha("erasure_value_trail_scrub", scrubId)).map((l) => l.action)).toEqual([
       "insert",
       "delete",
@@ -480,24 +499,17 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
       "iam_contingency_event",
       uuidV5("iam_contingency_event", [org.id, eventoId]),
     );
-    expect(evt.map((l) => l.action)).toEqual(["insert", "delete"]);
+    expect(evt.map((l) => l.action)).toEqual(["insert"]);
     expect(JSON.stringify(await trilha("erasure_value_trail_scrub", scrubId))).not.toContain(
       "NOTA-APAGADA",
     );
   });
 
-  it("a retenção por idade (audit_log_retention_purge) apaga as linhas gravadas pelo definer", async () => {
-    await new Promise((r) => setTimeout(r, 20));
-    const n = await comRole(process.env.RETENTION_DATABASE_URL, org.id, async (c) => {
-      const r = await c.query<{ n: string }>("select audit_log_retention_purge(now()) as n");
-      return Number(r.rows[0]?.n);
-    });
-    expect(n).toBeGreaterThan(0);
-    const resto = await sql<{
-      n: string;
-    }>`select count(*)::text as n from audit_log where organization_id = ${org.id} and created_at < now() - interval '1 second'`.execute(
-      db,
-    );
-    expect(Number(resto.rows[0]?.n)).toBe(0);
+  it("nem a retenção apaga as linhas gravadas pelo definer (ninguém apaga trilha)", async () => {
+    await expect(
+      comRole(process.env.RETENTION_DATABASE_URL, org.id, (c) =>
+        c.query("delete from audit_log where organization_id = $1", [org.id]),
+      ),
+    ).rejects.toThrow(/permission denied|imutavel/);
   });
 });

@@ -1,6 +1,18 @@
-import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy, log, uuid4 } from "@temporalio/workflow";
+import {
+  proxyActivities,
+  sleep,
+  continueAsNew,
+  startChild,
+  executeChild,
+  ParentClosePolicy,
+  log,
+  uuid4,
+} from "@temporalio/workflow";
 import type * as activities from "./activities.js";
-import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
+import {
+  DEFAULT_RENEWAL_BUFFER_MS,
+  msUntilNextRenewal,
+} from "./integrations/watch-renewal-timing.js";
 
 const { runSlaSweep } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
@@ -14,7 +26,8 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
  * de propósito: expurgo é destrutivo e idempotente por natureza (o que já saiu não volta),
  * então retry agressivo não ajuda — se falhar duas vezes, o operador precisa olhar.
  */
-const { runRetentionSweepActivity,
+const {
+  runRetentionSweepActivity,
   capturePipelineHealthActivity,
   captureAccountHealthActivity,
   sweepAnalysisSchedulesActivity,
@@ -75,7 +88,9 @@ const { expurgarPresalesActivity } = proxyActivities<typeof activities>({
  */
 export async function retentionSweepWorkflow(
   input: activities.RunRetentionSweepInput = {},
-): Promise<activities.RetentionSweepResult & { presalesPurge: activities.ExpurgoResultado | null }> {
+): Promise<
+  activities.RetentionSweepResult & { presalesPurge: activities.ExpurgoResultado | null }
+> {
   const resultado = await runRetentionSweepActivity(input);
 
   /*
@@ -96,7 +111,10 @@ export async function retentionSweepWorkflow(
   }
   const presalesPurge = await expurgarPresalesActivity({
     reason: "retention",
-    targets: resultado.presalesPurgeTargets.map((crmId) => ({ kind: "document" as const, crm_id: crmId })),
+    targets: resultado.presalesPurgeTargets.map((crmId) => ({
+      kind: "document" as const,
+      crm_id: crmId,
+    })),
   });
   return { ...resultado, presalesPurge };
 }
@@ -320,21 +338,39 @@ export interface DocumentProcessingWorkflowResult {
  * `infectado` e a pipeline para ali, mesma disciplina de segurança de não processar conteúdo
  * malicioso além do necessário para detectá-lo.
  */
-export async function documentProcessingWorkflow(input: DocumentProcessingWorkflowInput): Promise<DocumentProcessingWorkflowResult> {
+export async function documentProcessingWorkflow(
+  input: DocumentProcessingWorkflowInput,
+): Promise<DocumentProcessingWorkflowResult> {
   try {
-    const scan = await scanDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
+    const scan = await scanDocumentActivity({
+      organizationId: input.organizationId,
+      storageKey: input.storageKey,
+    });
     if (scan.verdict !== "clean") {
       await persistDocumentResultActivity({
         organizationId: input.organizationId,
         documentId: input.documentId,
         status: scan.verdict === "infected" ? "infectado" : "falha",
         scanVerdict: scan.verdict,
-        errorMessage: scan.verdict === "infected" ? `arquivo infectado (${scan.signature ?? "assinatura desconhecida"})` : (scan.raw ?? "falha no scan"),
+        errorMessage:
+          scan.verdict === "infected"
+            ? `arquivo infectado (${scan.signature ?? "assinatura desconhecida"})`
+            : (scan.raw ?? "falha no scan"),
       });
-      return { status: scan.verdict === "infected" ? "infectado" : "falha", scanVerdict: scan.verdict, numPages: 0, numChunks: 0, embeddedChunks: 0, totalEmbeddingCostUsd: 0 };
+      return {
+        status: scan.verdict === "infected" ? "infectado" : "falha",
+        scanVerdict: scan.verdict,
+        numPages: 0,
+        numChunks: 0,
+        embeddedChunks: 0,
+        totalEmbeddingCostUsd: 0,
+      };
     }
 
-    const { numPages, chunks } = await extractAndChunkDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
+    const { numPages, chunks } = await extractAndChunkDocumentActivity({
+      organizationId: input.organizationId,
+      storageKey: input.storageKey,
+    });
     // 23/09 (demo, QUARTA CAMADA): os vetores não voltam mais por aqui — `embedDocumentChunksActivity`
     // grava `document_chunks` ela mesma (payload de vetores acima do teto gRPC do Temporal, 4 MB,
     // deixava o workflow pendurado num edital grande). Devolve só contagem/custo.
@@ -371,13 +407,23 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
         idempotencyKey: uuid4(),
       });
     } catch (err) {
-      log.warn("enriquecimento de oportunidade por edital falhou (documento já processado normalmente)", {
-        documentId: input.documentId,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      log.warn(
+        "enriquecimento de oportunidade por edital falhou (documento já processado normalmente)",
+        {
+          documentId: input.documentId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
     }
 
-    return { status: "processado", scanVerdict: scan.verdict, numPages, numChunks: chunks.length, embeddedChunks, totalEmbeddingCostUsd: totalCostUsd };
+    return {
+      status: "processado",
+      scanVerdict: scan.verdict,
+      numPages,
+      numChunks: chunks.length,
+      embeddedChunks,
+      totalEmbeddingCostUsd: totalCostUsd,
+    };
   } catch (err) {
     // CMCRM-031 (QA E2E 08/11/2026): `err` aqui e um `ActivityFailure` quando a falha vem de
     // scan/extracao/embeddings -- `.message` fixo em ingles ("Activity task failed") vazava
@@ -426,7 +472,8 @@ export async function messageAttachmentScanWorkflow(
       organizationId: input.organizationId,
       opportunityId: input.opportunityId,
       attachmentId: input.attachmentId,
-      status: scan.verdict === "clean" ? "limpo" : scan.verdict === "infected" ? "infectado" : "falha",
+      status:
+        scan.verdict === "clean" ? "limpo" : scan.verdict === "infected" ? "infectado" : "falha",
       scanVerdict: scan.verdict,
       errorMessage:
         scan.verdict === "infected"
@@ -470,15 +517,23 @@ export interface MeetingProcessingWorkflowResult {
  * activity `scanDocumentActivity`, agnóstica a tipo de arquivo) → transcrição (OpenAI
  * whisper-1, ADR 0010 §5) → briefing real (LLM) → persistência real.
  */
-export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflowInput): Promise<MeetingProcessingWorkflowResult> {
+export async function meetingProcessingWorkflow(
+  input: MeetingProcessingWorkflowInput,
+): Promise<MeetingProcessingWorkflowResult> {
   try {
-    const scan = await scanDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
+    const scan = await scanDocumentActivity({
+      organizationId: input.organizationId,
+      storageKey: input.storageKey,
+    });
     if (scan.verdict !== "clean") {
       await persistMeetingResultActivity({
         organizationId: input.organizationId,
         meetingId: input.meetingId,
         status: "falha",
-        errorMessage: scan.verdict === "infected" ? `gravação infectada (${scan.signature ?? "assinatura desconhecida"})` : (scan.raw ?? "falha no scan"),
+        errorMessage:
+          scan.verdict === "infected"
+            ? `gravação infectada (${scan.signature ?? "assinatura desconhecida"})`
+            : (scan.raw ?? "falha no scan"),
       });
       return { status: "falha" };
     }
@@ -509,7 +564,11 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
       briefingSummary: briefing.summary,
       briefingActionItems: briefing.actionItems,
     });
-    return { status: "processada", transcriptProvider: transcription.provider, briefingSummary: briefing.summary };
+    return {
+      status: "processada",
+      transcriptProvider: transcription.provider,
+      briefingSummary: briefing.summary,
+    };
   } catch (err) {
     await persistMeetingResultActivity({
       organizationId: input.organizationId,
@@ -544,7 +603,9 @@ const { renewGraphSubscriptionActivity } = proxyActivities<typeof activities>({
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
 });
 
-const { ingestGoogleNotificationActivity, ingestMicrosoftNotificationActivity } = proxyActivities<typeof activities>({
+const { ingestGoogleNotificationActivity, ingestMicrosoftNotificationActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
@@ -575,19 +636,29 @@ export interface GoogleWatchRenewalWorkflowInput {
   calendarExpiresAtMs: number;
 }
 
-export async function googleWatchRenewalWorkflow(input: GoogleWatchRenewalWorkflowInput): Promise<never> {
+export async function googleWatchRenewalWorkflow(
+  input: GoogleWatchRenewalWorkflowInput,
+): Promise<never> {
   const gmailDelay = msUntilNextRenewal(input.gmailExpiresAtMs);
   const calendarDelay = msUntilNextRenewal(input.calendarExpiresAtMs);
   await sleep(Math.min(gmailDelay, calendarDelay));
 
   const next: GoogleWatchRenewalWorkflowInput = { ...input };
   if (gmailDelay <= calendarDelay) {
-    const result = await renewGmailWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
-    next.gmailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
+    const result = await renewGmailWatchActivity({
+      organizationId: input.organizationId,
+      connectionId: input.connectionId,
+    });
+    next.gmailExpiresAtMs =
+      result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
   }
   if (calendarDelay <= gmailDelay) {
-    const result = await renewCalendarWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
-    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
+    const result = await renewCalendarWatchActivity({
+      organizationId: input.organizationId,
+      connectionId: input.connectionId,
+    });
+    next.calendarExpiresAtMs =
+      result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
   }
   return continueAsNew<typeof googleWatchRenewalWorkflow>(next);
 }
@@ -602,30 +673,54 @@ export interface MicrosoftSubscriptionRenewalWorkflowInput {
   calendarExpiresAtMs: number;
 }
 
-export async function microsoftSubscriptionRenewalWorkflow(input: MicrosoftSubscriptionRenewalWorkflowInput): Promise<never> {
-  const mailDelay = msUntilNextRenewal(input.mailExpiresAtMs, new Date(), SUBSCRIPTION_RENEWAL_BUFFER_MS);
-  const calendarDelay = msUntilNextRenewal(input.calendarExpiresAtMs, new Date(), SUBSCRIPTION_RENEWAL_BUFFER_MS);
+export async function microsoftSubscriptionRenewalWorkflow(
+  input: MicrosoftSubscriptionRenewalWorkflowInput,
+): Promise<never> {
+  const mailDelay = msUntilNextRenewal(
+    input.mailExpiresAtMs,
+    new Date(),
+    SUBSCRIPTION_RENEWAL_BUFFER_MS,
+  );
+  const calendarDelay = msUntilNextRenewal(
+    input.calendarExpiresAtMs,
+    new Date(),
+    SUBSCRIPTION_RENEWAL_BUFFER_MS,
+  );
   await sleep(Math.min(mailDelay, calendarDelay));
 
   const next: MicrosoftSubscriptionRenewalWorkflowInput = { ...input };
   if (mailDelay <= calendarDelay) {
-    const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_mail" });
-    next.mailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
+    const result = await renewGraphSubscriptionActivity({
+      organizationId: input.organizationId,
+      connectionId: input.connectionId,
+      resource: "graph_mail",
+    });
+    next.mailExpiresAtMs =
+      result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
   }
   if (calendarDelay <= mailDelay) {
-    const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_calendar" });
-    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
+    const result = await renewGraphSubscriptionActivity({
+      organizationId: input.organizationId,
+      connectionId: input.connectionId,
+      resource: "graph_calendar",
+    });
+    next.calendarExpiresAtMs =
+      result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
   }
   return continueAsNew<typeof microsoftSubscriptionRenewalWorkflow>(next);
 }
 
 /** Disparado pelo webhook real do Pub/Sub (`client.start`, nunca `client.execute` — o webhook responde rápido). */
-export async function ingestGoogleNotificationWorkflow(input: activities.IngestGoogleNotificationInput): Promise<activities.IngestNotificationResult> {
+export async function ingestGoogleNotificationWorkflow(
+  input: activities.IngestGoogleNotificationInput,
+): Promise<activities.IngestNotificationResult> {
   return ingestGoogleNotificationActivity(input);
 }
 
 /** Disparado pela notificação real do Graph. */
-export async function ingestMicrosoftNotificationWorkflow(input: activities.IngestMicrosoftNotificationInput): Promise<activities.IngestNotificationResult> {
+export async function ingestMicrosoftNotificationWorkflow(
+  input: activities.IngestMicrosoftNotificationInput,
+): Promise<activities.IngestNotificationResult> {
   return ingestMicrosoftNotificationActivity(input);
 }
 
@@ -649,7 +744,9 @@ export async function ingestMicrosoftNotificationWorkflow(input: activities.Inge
 // `maximumAttempts` sobe de 2 para 3 e o intervalo inicial de 5s para 15s: o caso típico é
 // rate limit do provedor, que não passa em 5 segundos. `startToCloseTimeout` sobe para 5
 // minutos porque o loop agora pode gastar até 8 passos de 30s mais os backoffs internos.
-const { runAiAgentActivity, finishAiRunOnWorkflowFailureActivity } = proxyActivities<typeof activities>({
+const { runAiAgentActivity, finishAiRunOnWorkflowFailureActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
@@ -671,7 +768,9 @@ function realActivityErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
+export async function aiAgentRunWorkflow(
+  input: activities.RunAiAgentActivityInput,
+): Promise<activities.RunAiAgentActivityResult> {
   try {
     return await runAiAgentActivity({ ...input, idempotencyKey: input.idempotencyKey ?? uuid4() });
   } catch (err) {
@@ -689,11 +788,18 @@ export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInp
 // na hora e o navegador acompanha por `GET /cnpj-enrichment/extract/:runId`.
 // =============================================================================================
 
-const { extractCnpjFromImageActivity, finishCnpjOcrRunActivity } = proxyActivities<typeof activities>({
+const { extractCnpjFromImageActivity, finishCnpjOcrRunActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "2 minutes",
   // `AiNotAllowedError` (IA desligada / orçamento estourado) é erro de política: não adianta
   // retentar (revisão de segurança da fase, Médio #2).
-  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3, nonRetryableErrorTypes: ["AiNotAllowedError"] },
+  retry: {
+    initialInterval: "5 seconds",
+    backoffCoefficient: 2,
+    maximumAttempts: 3,
+    nonRetryableErrorTypes: ["AiNotAllowedError"],
+  },
 });
 
 export interface CnpjOcrWorkflowInput {
@@ -705,8 +811,17 @@ export interface CnpjOcrWorkflowInput {
 
 export async function cnpjOcrWorkflow(input: CnpjOcrWorkflowInput): Promise<{ status: string }> {
   try {
-    const { cnpj, ...extraction } = await extractCnpjFromImageActivity({ ...input, idempotencyKey: uuid4() });
-    return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, storageKey: input.storageKey, cnpj, extraction });
+    const { cnpj, ...extraction } = await extractCnpjFromImageActivity({
+      ...input,
+      idempotencyKey: uuid4(),
+    });
+    return await finishCnpjOcrRunActivity({
+      organizationId: input.organizationId,
+      runId: input.runId,
+      storageKey: input.storageKey,
+      cnpj,
+      extraction,
+    });
   } catch (err) {
     return await finishCnpjOcrRunActivity({
       organizationId: input.organizationId,
@@ -778,7 +893,9 @@ const { callCmsaasAiProxyTest } = proxyActivities<typeof activities>({
   retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
 });
 
-export async function cmsaasAiProxyTestWorkflow(input: activities.CmsaasAiProxyTestInput): Promise<activities.CmsaasAiProxyTestResult> {
+export async function cmsaasAiProxyTestWorkflow(
+  input: activities.CmsaasAiProxyTestInput,
+): Promise<activities.CmsaasAiProxyTestResult> {
   return callCmsaasAiProxyTest(input);
 }
 
@@ -843,7 +960,9 @@ export async function readAiMeetingIngestWorkflow(
 // um edital que não subiu não pode derrubar o envio inteiro (§4 do escopo da fase).
 // =============================================================================================
 
-const { entregarDemandaPresalesActivity, reconciliarDemandaPresalesActivity } = proxyActivities<typeof activities>({
+const { entregarDemandaPresalesActivity, reconciliarDemandaPresalesActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
 });
@@ -874,7 +993,10 @@ export interface PresalesDemandDeliveryResult {
 export async function presalesDemandDeliveryWorkflow(
   input: PresalesDemandDeliveryInput,
 ): Promise<PresalesDemandDeliveryResult> {
-  const entrega = await entregarDemandaPresalesActivity({ organizationId: input.organizationId, demandId: input.demandId });
+  const entrega = await entregarDemandaPresalesActivity({
+    organizationId: input.organizationId,
+    demandId: input.demandId,
+  });
 
   // Sem demanda do outro lado não há para onde subir documento: o contrato recusa upload de
   // documento não declarado (404), e tentar produziria uma lista de falhas que esconde a causa
@@ -884,7 +1006,10 @@ export async function presalesDemandDeliveryWorkflow(
   const documentos: PresalesDemandDeliveryResult["documentos"] = [];
   for (const demandDocumentId of input.demandDocumentIds) {
     try {
-      const r = await subirDocumentoPresalesActivity({ organizationId: input.organizationId, demandDocumentId });
+      const r = await subirDocumentoPresalesActivity({
+        organizationId: input.organizationId,
+        demandDocumentId,
+      });
       documentos.push({ demandDocumentId, ok: r.ok, desfecho: r.desfecho, detalhe: r.detalhe });
     } catch (err) {
       // O `catch` é o ponto inteiro deste laço: esgotadas as tentativas de UM documento, os
@@ -902,12 +1027,27 @@ export async function presalesDemandDeliveryWorkflow(
   // workflow supõe. Falhar aqui não desfaz nada do que foi entregue.
   let remoteStatus: string | null;
   try {
-    const r = await reconciliarDemandaPresalesActivity({ organizationId: input.organizationId, demandId: input.demandId });
+    const r = await reconciliarDemandaPresalesActivity({
+      organizationId: input.organizationId,
+      demandId: input.demandId,
+    });
     remoteStatus = r.remoteStatus;
   } catch {
     remoteStatus = null;
   }
   return { entrega, documentos, remoteStatus };
+}
+
+const { presalesVerticalCatalogSyncActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
+});
+
+/** 0174 — a lista de verticais mudou: manda a lista inteira ao CMPCP. */
+export async function presalesVerticalCatalogSyncWorkflow(input: {
+  organizationId: string;
+}): Promise<string> {
+  return presalesVerticalCatalogSyncActivity(input);
 }
 
 /** Verificação sob demanda do par, disparada pela tela (o botão "verificar agora"). */
@@ -934,7 +1074,9 @@ export async function presalesPairVerifyWorkflow(): Promise<{
 // superfície em que desistir cedo produz uma inconsistência de CONFORMIDADE, e não de tela.
 // =============================================================================================
 
-const { atualizarDemandaPresalesActivity, cancelarDemandaPresalesActivity } = proxyActivities<typeof activities>({
+const { atualizarDemandaPresalesActivity, cancelarDemandaPresalesActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
 });
@@ -980,11 +1122,18 @@ export async function presalesDemandReconcileWorkflow(input: {
 // via `proxyActivities` (sem try/catch manual aqui — falha de `runAutomationSweepActivity`
 // inteira, ex. Postgres fora do ar, o Temporal tenta de novo sozinho).
 // =============================================================================================
-const { runAutomationSweepActivity } = proxyActivities<typeof activities>({
+const { runAutomationSweepActivity, runAutomationDateSweepActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
 export async function automationSweepWorkflow(): Promise<activities.AutomationSweepResult> {
   return runAutomationSweepActivity();
+}
+
+/** "Quando chegar a data": de hora em hora (`ensure-automation-date-sweep-schedule.ts`). */
+export async function automationDateSweepWorkflow(): Promise<activities.AutomationDateSweepResult> {
+  return runAutomationDateSweepActivity();
 }

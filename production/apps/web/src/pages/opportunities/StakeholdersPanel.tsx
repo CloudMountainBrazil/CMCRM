@@ -1,8 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import {
   confirmStakeholder,
@@ -20,6 +18,7 @@ import {
   stanceBadge,
   type BadgeVariant,
 } from "../people/format.js";
+import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 
 interface SelectOption {
   value: string;
@@ -179,74 +178,6 @@ function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNo
     >
       {children}
     </span>
-  );
-}
-
-/** Campo local — mesma anatomia do `Field` do pacote compartilhado, sem o import. */
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex max-w-80 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-/** Diálogo local — mesma anatomia do `Dialog` do pacote compartilhado, sem o import. O
- * `trigger` é opcional: o diálogo de edição de `StakeholderCard` é controlado só por estado. */
-function Dialog({
-  trigger,
-  title,
-  description,
-  children,
-  open,
-  onOpenChange,
-}: {
-  trigger?: ReactNode;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
   );
 }
 
@@ -412,7 +343,8 @@ function CandidateRow({
           </span>
         ) : null}
       </div>
-      <Dialog
+      <FormDialog
+        tamanho="longo"
         trigger={
           <Button
             type="button"
@@ -430,17 +362,14 @@ function CandidateRow({
       >
         <StakeholderForm form={form} onChange={setForm} />
         {error ? <InlineError message={error} /> : null}
-        <Button
-          type="button"
-          variant="primary"
-          className="mt-1 h-8 type-aux"
-          disabled={submitting}
-          onClick={() => void onConfirm()}
-          data-testid="stakeholder-confirm-submit"
-        >
-          {submitting ? "Confirmando…" : "Confirmar"}
-        </Button>
-      </Dialog>
+        <Acoes
+          rotulo="Confirmar"
+          rotuloEnviando="Confirmando…"
+          enviando={submitting}
+          onConfirmar={() => void onConfirm()}
+          testId="stakeholder-confirm-submit"
+        />
+      </FormDialog>
     </div>
   );
 }
@@ -553,7 +482,8 @@ function StakeholderCard({
       </div>
       {error ? <InlineError message={error} className="type-aux" /> : null}
 
-      <Dialog
+      <FormDialog
+        tamanho="longo"
         title={`Editar ${stakeholder.personName}`}
         description="Estes campos valem só para esta oportunidade."
         open={editOpen}
@@ -567,17 +497,13 @@ function StakeholderCard({
             label: s.personName,
           }))}
         />
-        <Button
-          type="button"
-          variant="primary"
-          className="mt-1 h-8 type-aux"
-          disabled={submitting}
-          onClick={() => void onSave()}
-          data-testid="stakeholder-edit-submit"
-        >
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
-      </Dialog>
+        <Acoes
+          rotulo="Salvar"
+          enviando={submitting}
+          onConfirmar={() => void onSave()}
+          testId="stakeholder-edit-submit"
+        />
+      </FormDialog>
     </div>
   );
 }
@@ -592,13 +518,13 @@ function StakeholderForm({
   reportsToOptions?: SelectOption[];
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <Field label="Papel na decisão" htmlFor="stakeholder-role">
+    <Grade>
+      <Campo label="Papel na decisão" htmlFor="stakeholder-role">
         <select
           id="stakeholder-role"
           value={form.role}
           onChange={(event) => onChange({ ...form, role: event.target.value })}
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="border-border-strong bg-surface text-text"
         >
           <option value="">Selecione…</option>
           {ROLE_OPTIONS.map((option) => (
@@ -607,13 +533,13 @@ function StakeholderForm({
             </option>
           ))}
         </select>
-      </Field>
-      <Field label="Influência nesta oportunidade" htmlFor="stakeholder-influence">
+      </Campo>
+      <Campo label="Influência nesta oportunidade" htmlFor="stakeholder-influence">
         <select
           id="stakeholder-influence"
           value={form.influence}
           onChange={(event) => onChange({ ...form, influence: event.target.value })}
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="border-border-strong bg-surface text-text"
         >
           <option value="">Selecione…</option>
           {INFLUENCE_OPTIONS.map((option) => (
@@ -622,13 +548,13 @@ function StakeholderForm({
             </option>
           ))}
         </select>
-      </Field>
-      <Field label="Interesse neste negócio" htmlFor="stakeholder-interest">
+      </Campo>
+      <Campo label="Interesse neste negócio" htmlFor="stakeholder-interest">
         <select
           id="stakeholder-interest"
           value={form.interest}
           onChange={(event) => onChange({ ...form, interest: event.target.value })}
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="border-border-strong bg-surface text-text"
         >
           <option value="">Selecione…</option>
           {INTEREST_OPTIONS.map((option) => (
@@ -637,13 +563,13 @@ function StakeholderForm({
             </option>
           ))}
         </select>
-      </Field>
-      <Field label="Postura nesta oportunidade" htmlFor="stakeholder-stance">
+      </Campo>
+      <Campo label="Postura nesta oportunidade" htmlFor="stakeholder-stance">
         <select
           id="stakeholder-stance"
           value={form.stance}
           onChange={(event) => onChange({ ...form, stance: event.target.value })}
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="border-border-strong bg-surface text-text"
         >
           <option value="">Selecione…</option>
           {STANCE_OPTIONS.map((option) => (
@@ -652,14 +578,14 @@ function StakeholderForm({
             </option>
           ))}
         </select>
-      </Field>
+      </Campo>
       {reportsToOptions.length > 0 ? (
-        <Field label="Reporta a (opcional)" htmlFor="stakeholder-reports-to">
+        <Campo label="Reporta a (opcional)" htmlFor="stakeholder-reports-to" largura="inteiro">
           <select
             id="stakeholder-reports-to"
             value={form.reportsToPersonId}
             onChange={(event) => onChange({ ...form, reportsToPersonId: event.target.value })}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="border-border-strong bg-surface text-text"
           >
             <option value="">Nenhum</option>
             {reportsToOptions.map((option) => (
@@ -668,8 +594,8 @@ function StakeholderForm({
               </option>
             ))}
           </select>
-        </Field>
+        </Campo>
       ) : null}
-    </div>
+    </Grade>
   );
 }

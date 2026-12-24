@@ -134,7 +134,7 @@ export class UsersTeamsService {
    */
   async insertAdminUser(
     trx: Transaction<Database>,
-    params: { organizationId: string; email: string; name: string; passwordHash: string },
+    params: { organizationId: string; email: string; name: string; passwordHash: string | null },
   ): Promise<void> {
     await trx
       .insertInto("users")
@@ -155,8 +155,9 @@ export class UsersTeamsService {
          * no primeiro login, igual ao convidado, que já recebe uma temporária.
          */
         password_hash: params.passwordHash,
-        password_changed_at: new Date().toISOString(),
-        must_change_password: true,
+        // Sem senha (CMIaM): não há o que trocar.
+        password_changed_at: params.passwordHash ? new Date().toISOString() : null,
+        must_change_password: params.passwordHash !== null,
         // Fase 9 (D32): o admin fundador do tenant é o e-mail mestre por padrão — pode ser
         // transferido depois via setMasterEmail, mas a organização nunca nasce sem um.
         is_master_email: true,
@@ -265,6 +266,32 @@ export class UsersTeamsService {
             where iam_account_link.organization_id = users.organization_id
               and iam_account_link.local_user_id = users.id
           )`.as("linkedToCmiam"),
+          // O `sub` da pessoa no CMIaM: a tela usa para abrir a ficha dela lá.
+          sql<string | null>`(
+            select iam_account_link.external_id from iam_account_link
+            where iam_account_link.organization_id = users.organization_id
+              and iam_account_link.local_user_id = users.id
+              and iam_account_link.status = 'active'
+            limit 1
+          )`.as("cmiamExternalId"),
+          // Do CMIaM e do último login (0170). Uma linha de vínculo por conta: as subconsultas não se misturam.
+          sql<{
+            status: string | null;
+            mfaEnrolled: boolean | null;
+            origin: string | null;
+            authSource: string | null;
+            lastLoginAt: string | null;
+          } | null>`(
+            select json_build_object(
+              'status', l.identity_status, 'mfaEnrolled', l.identity_mfa_enrolled,
+              'origin', l.identity_origin, 'authSource', l.auth_source,
+              'lastLoginAt', l.last_login_at)
+            from iam_account_link l
+            where l.organization_id = users.organization_id
+              and l.local_user_id = users.id
+              and l.status = 'active'
+            limit 1
+          )`.as("cmiamIdentity"),
         ])
         .orderBy("users.name")
         .execute();
@@ -739,6 +766,12 @@ export class UsersTeamsService {
         throw new BadRequestException("usuário removido não pode ser desativado");
       }
       if (current.status === "inativo") throw new BadRequestException("usuário já está desativado");
+      await this.recusarContaGeridaPeloCmiam(
+        trx,
+        current.organization_id,
+        userId,
+        "Esta conta é gerida pelo CMIaM: desative o usuário no CMIaM.",
+      );
 
       if (current.is_master_email) {
         await alertarAdministradores(trx, current.organization_id, {
@@ -820,15 +853,16 @@ export class UsersTeamsService {
    * remoção, que é terminal). Quem foi desativado e voltou entra com a senha de antes.
    */
   /**
-   * CRM-L14 (decisão 20b): no modo `managed`, a conta VINCULADA ao CMIaM só é reativada lá (o CMIaM é
-   * a fonte do estado dela e reverteria a reativação local); a conta LOCAL, que o CMIaM não conhece,
-   * é reativada aqui pelo administrador da organização. Fora do modo `managed` nada muda. Antes
-   * disto o `ManagedModeBlockGuard` barrava a rota inteira e a conta local desativada nunca voltava.
+   * No modo `managed`, a conta VINCULADA ao CMIaM só é desativada, removida ou reativada lá (o CMIaM
+   * é a fonte do estado dela; ordem do dono, 22/12/2026); a conta LOCAL, que o CMIaM não conhece,
+   * continua sendo tratada aqui pelo administrador da organização (CRM-L14, 20b). Fora do modo
+   * `managed` nada muda. As rotas de máquina (R06, R19) não passam por aqui.
    */
-  private async assertReactivatableHere(
+  private async recusarContaGeridaPeloCmiam(
     trx: Transaction<Database>,
     organizationId: string,
     userId: string,
+    message: string,
   ): Promise<void> {
     const integration = await trx
       .selectFrom("iam_integration")
@@ -843,12 +877,7 @@ export class UsersTeamsService {
       .where("local_user_id", "=", userId)
       .executeTakeFirst();
     if (link) {
-      throw new ConflictException({
-        statusCode: 409,
-        code: "MANAGED_BY_CMIAM",
-        message:
-          "Esta conta é gerida pelo CMIaM: reative o usuário no CMIaM. Contas locais, sem vínculo, são reativadas aqui.",
-      });
+      throw new ConflictException({ statusCode: 409, code: "MANAGED_BY_CMIAM", message });
     }
   }
 
@@ -864,7 +893,12 @@ export class UsersTeamsService {
     }
 
     return withTenant(this.db, tenantContext, async (trx) => {
-      await this.assertReactivatableHere(trx, target.organization_id, userId);
+      await this.recusarContaGeridaPeloCmiam(
+        trx,
+        target.organization_id,
+        userId,
+        "Esta conta é gerida pelo CMIaM: reative o usuário no CMIaM. Contas locais, sem vínculo, são reativadas aqui.",
+      );
       const row = await trx
         .updateTable("users")
         .set({
@@ -949,6 +983,12 @@ export class UsersTeamsService {
         .executeTakeFirst();
       if (!current) throw new NotFoundException("usuário não encontrado");
       if (current.status === "removido") return { already: true as const };
+      await this.recusarContaGeridaPeloCmiam(
+        trx,
+        current.organization_id,
+        userId,
+        "Esta conta é gerida pelo CMIaM: remova o usuário no CMIaM.",
+      );
       if (current.is_master_email) throw masterEmailProtected();
       await this.assertNotLastOrgAdmin(trx, current);
       const reassigned = dto.reassignToUserId

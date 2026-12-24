@@ -14,7 +14,6 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
-import { opcoesOfflineDaApi } from "../../common/iacache-fallback.js";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   addBudgetUsage,
@@ -42,6 +41,7 @@ import {
   type CampoDoEdital,
   type ProjectSheet,
 } from "./presales-sheet.js";
+import { listarVerticais, verticalParaEnvio } from "../verticals/vertical-choice.js";
 import { calcularMediaDaEquipe, type EventoParaMedia } from "./presales-response-times.js";
 import {
   chaveDaAtualizacao,
@@ -260,6 +260,34 @@ export class PresalesService {
       opportunityId,
     );
 
+    // 0174: a vertical já escolhida na oportunidade vence o texto da IA e o texto antigo.
+    const escolhida = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("opportunities")
+        .innerJoin("verticals", "verticals.id", "opportunities.vertical_id")
+        .leftJoin("subverticals", "subverticals.id", "opportunities.subvertical_id")
+        .select([
+          "verticals.id as verticalId",
+          "verticals.name as vertical",
+          "subverticals.id as subverticalId",
+          "subverticals.name as subvertical",
+        ])
+        .where("opportunities.id", "=", opportunityId)
+        .executeTakeFirst(),
+    );
+    const catalogo: Partial<ProjectSheet> = escolhida
+      ? {
+          vertical: escolhida.vertical,
+          vertical_id: escolhida.verticalId,
+          ...(escolhida.subverticalId
+            ? {
+                subvertical: escolhida.subvertical!,
+                subvertical_id: escolhida.subverticalId,
+              }
+            : {}),
+        }
+      : {};
+
     // Fase 2, C10 (ADR 0015 §3): se o edital já foi lido pelo pipeline automático, a ficha herda
     // o resultado já extraído em vez de pagar a mesma leitura de novo a cada abertura da tela.
     const { valores, existeSugestaoDoEdital } = await valoresSugeridosDaOportunidade(
@@ -268,7 +296,7 @@ export class PresalesService {
       opportunityId,
     );
     if (existeSugestaoDoEdital) {
-      const sheet: Partial<ProjectSheet> = { title: oportunidade.name, ...valores };
+      const sheet: Partial<ProjectSheet> = { title: oportunidade.name, ...valores, ...catalogo };
       return {
         sheet,
         faltando: faltamNaFicha(sheet),
@@ -287,8 +315,8 @@ export class PresalesService {
       // vazios com aparência de resposta. O vendedor preenche a ficha à mão, que é um caminho
       // legítimo — D09 exige ficha completa, não ficha feita por IA.
       return {
-        sheet: { title: oportunidade.name },
-        faltando: faltamNaFicha({ title: oportunidade.name }),
+        sheet: { title: oportunidade.name, ...catalogo },
+        faltando: faltamNaFicha({ title: oportunidade.name, ...catalogo }),
         documentos,
         caracteresLidos: 0,
         custoUsd: null,
@@ -305,6 +333,12 @@ export class PresalesService {
     }
 
     const conteudo = textos.map((t) => `--- documento: ${t.fileName} ---\n${t.texto}`).join("\n\n");
+    const nomes = await withTenant(this.db, tenantContext, async (trx) =>
+      (await listarVerticais(trx)).filter((v) => v.isActive).map((v) => v.name),
+    );
+    const listaDeVerticais = nomes.length
+      ? `\nPara \`vertical\`, quando um destes nomes servir, use-o exatamente: ${nomes.join("; ")}.`
+      : "";
     const resultado = await gerarTextoViaGateway(
       {
         baseUrl: requireEnv(this.config, "CMSAAS_BASE_URL"),
@@ -313,11 +347,10 @@ export class PresalesService {
         // exceção crua, e nunca uma retentativa silenciosa que o deixe olhando para um spinner.
         natureza: "sincrono",
         // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
-        ...(await opcoesOfflineDaApi(this.db)),
       },
       {
         taskType: "sistema:ficha-presales",
-        prompt: `${PROMPT_DA_FICHA}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`,
+        prompt: `${PROMPT_DA_FICHA}${listaDeVerticais}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`,
         json: true,
       },
       { agentKey: "sistema:ficha-presales", triggerType: "user" },
@@ -337,6 +370,7 @@ export class PresalesService {
     }
     const sheet = normalizarFichaDaIa(bruto);
     if (!sheet.title) sheet.title = oportunidade.name;
+    Object.assign(sheet, catalogo);
 
     // Ledger local de custo/rastreabilidade (mesmo padrão de `LeadsService.getScoreExplanation`)
     // — só quando a IA é realmente chamada; o caminho de cache acima não grava nada, de propósito,
@@ -359,10 +393,8 @@ export class PresalesService {
           status: "concluido",
           output: JSON.stringify({ caracteresLidos, custoUsd: resultado.custoCobradoUsd }),
           cost_usd: String(resultado.custoCobradoUsd),
-          // D17: com o proxy fora, a chamada saiu pelo provedor direto — custo ESTIMADO, ainda não
-          // bilhetado pelo CMSaaS (o outbox leva o uso). A linha nasce `offline`, como no worker.
-          pricing_source: resultado.origem === "offline" ? "offline" : "proxy",
-          origin: resultado.origem === "offline" ? "offline" : "proxy",
+          pricing_source: "proxy",
+          origin: "proxy",
           finished_at: new Date().toISOString(),
         })
         .execute();
@@ -725,7 +757,44 @@ export class PresalesService {
     // lida por qualquer par.
     const pairId = await this.resolverPairId();
 
-    const faltando = faltamNaFicha(corpo.sheet);
+    // 0174: a vertical é obrigatória só aqui; vem do catálogo e grava na oportunidade. Vem antes
+    // de `faltamNaFicha` para a ficha sem o campo herdar a da oportunidade.
+    const vertical = await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null)
+        .executeTakeFirstOrThrow(() => new NotFoundException("oportunidade não encontrada"));
+      const escolhida = await verticalParaEnvio(trx, opportunityId, corpo.sheet);
+      const par = await trx
+        .selectFrom("vertical_catalog_state")
+        .select("peer_supports as peerSupports")
+        .executeTakeFirst();
+      return { ...escolhida, peerSupports: par?.peerSupports === true };
+    });
+    const fichaBase = { ...corpo.sheet };
+    delete fichaBase.vertical_id;
+    delete fichaBase.subvertical;
+    delete fichaBase.subvertical_id;
+    const sheet: ProjectSheet = {
+      ...fichaBase,
+      vertical: vertical.vertical,
+      // CMPCP antigo recebe exatamente o que recebia (contrato §6).
+      ...(vertical.peerSupports
+        ? {
+            vertical_id: vertical.verticalId,
+            ...(vertical.subverticalId
+              ? {
+                  subvertical: vertical.subvertical!,
+                  subvertical_id: vertical.subverticalId,
+                }
+              : {}),
+          }
+        : {}),
+    };
+
+    const faltando = faltamNaFicha(sheet);
     if (faltando.length > 0) {
       // D09, e é aqui que ela se cumpre: a recusa acontece antes de existir demanda, e não como
       // um 422 do outro lado depois de o vendedor achar que enviou.
@@ -832,7 +901,7 @@ export class PresalesService {
           risks: oportunidade.risks ?? [],
           ...(oportunidade.origin ? { origin: oportunidade.origin } : {}),
         },
-        sheet: corpo.sheet,
+        sheet,
         ...(corpo.objective ? { objective: corpo.objective } : {}),
         documents: declaracoes,
         // D32: id e nome de quem enviou, e nada de contato pessoal. O e-mail é opcional no
@@ -863,7 +932,7 @@ export class PresalesService {
           sequence,
           idempotency_key: idempotencyKey,
           envelope: JSON.stringify(envelope),
-          sheet: JSON.stringify(corpo.sheet),
+          sheet: JSON.stringify(sheet),
           objective: corpo.objective ?? null,
           delivery_status: "pendente",
           sent_by_user_id: autor?.id ?? null,

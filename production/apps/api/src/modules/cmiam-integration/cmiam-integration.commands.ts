@@ -8,6 +8,7 @@ import {
   type IntegrationMode,
   type KeyClass,
 } from "./integration-mode.js";
+import { montarRelatorioDaVirada, type RelatorioDaVirada } from "./cmiam-cutover.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
 /**
@@ -191,6 +192,18 @@ export async function getStatus(
 
 // --- modo ------------------------------------------------------------------------------------
 
+/** O que a virada faria agora, sem mudar nada. */
+export async function relatorioDaVirada(
+  db: Kysely<Database>,
+  organizationId: string,
+  operator: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RelatorioDaVirada> {
+  return inTenant(db, organizationId, operator, (trx) =>
+    montarRelatorioDaVirada(trx, organizationId, env),
+  );
+}
+
 export interface SetModeResult {
   from: IntegrationMode;
   to: IntegrationMode;
@@ -210,7 +223,7 @@ export async function setMode(
   organizationId: string,
   target: string,
   operator: string,
-  options: { issuer?: string } = {},
+  options: { issuer?: string; confirmacao?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<SetModeResult> {
   if (!isIntegrationMode(target)) {
     throw new CmiamCommandError("USAGE", `modo inválido: ${target}`);
@@ -225,6 +238,22 @@ export async function setMode(
         "TRANSITION",
         `transição não permitida: ${from} → ${target} (permitidas a partir de ${from}: ${MODE_TRANSITIONS[from].join(", ")})`,
       );
+    }
+
+    // A virada é conferida DENTRO da transação travada: a lista confirmada é a que vale agora.
+    let semAcesso: string[] = [];
+    if (target === "managed") {
+      const r = await montarRelatorioDaVirada(trx, organizationId, options.env);
+      if (r.pendencias.length > 0) {
+        throw new CmiamCommandError("CUTOVER", `a virada não liga: ${r.pendencias.join("; ")}`);
+      }
+      if (options.confirmacao !== r.confirmacao) {
+        throw new CmiamCommandError(
+          "CUTOVER",
+          `falta confirmar quem perde o acesso: --confirmacao="${r.confirmacao}"`,
+        );
+      }
+      semAcesso = r.semAcesso.map((c) => c.id);
     }
 
     let revokedKeys: string[] = [];
@@ -272,7 +301,10 @@ export async function setMode(
       from,
       to: target,
       revoked_keys: revokedKeys,
-      ...(target === "managed" ? { revoked_local_sessions: revokedSessions } : {}),
+      // Só ids: nome e e-mail ficam na tela do operador.
+      ...(target === "managed"
+        ? { revoked_local_sessions: revokedSessions, accounts_without_access: semAcesso }
+        : {}),
     });
     return { from, to: target, revokedKeys };
   });
@@ -509,7 +541,8 @@ export async function bootstrapLink(
 
 /**
  * Abre a janela em que o login LOCAL por senha da conta mestre vale mesmo em `managed` (CMIaM
- * `docs/01` §7.1). Até 30 min, só em `managed`, e é o único jeito de abri-la: o script
+ * `docs/01` §7.1). Até 30 min, só em `managed` ou, em outro modo, se a conta mestre foi desligada
+ * por R06 (a senha dela só entra pela janela), e é o único jeito de abri-la: o script
  * `f4-senha-do-master.ts` sozinho não abre o login. Quem LÊ a janela (o `login()`) é a frente B
  * seguinte; aqui só se grava e se audita. O chamador imprime o ALERTA CRÍTICO.
  */
@@ -527,7 +560,15 @@ export async function openEmergencyWindow(
   }
   return inTenant(db, organizationId, operator, async (trx) => {
     const mode = await currentMode(trx, organizationId);
-    if (mode !== "managed") {
+    const mestreDesligado =
+      mode !== "managed" &&
+      (await trx
+        .selectFrom("iam_account_link")
+        .select("account_link_id")
+        .where("organization_id", "=", organizationId)
+        .where("master_offboarded_at", "is not", null)
+        .executeTakeFirst()) !== undefined;
+    if (mode !== "managed" && !mestreDesligado) {
       throw new CmiamCommandError(
         "MODE",
         `a janela de emergência só existe em 'managed' (modo atual: ${mode})`,

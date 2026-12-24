@@ -35,7 +35,12 @@ import { CmiamLoginService } from "../../src/modules/cmiam-login/cmiam-login.ser
 import { CmiamOidcService } from "../../src/modules/cmiam-login/cmiam-oidc.service.js";
 import { IdentityModule } from "../../src/modules/identity/identity.module.js";
 import { UsersTeamsModule } from "../../src/modules/users-teams/users-teams.module.js";
-import { closeTestDbConnections, getMigratorDb, getAppDb } from "../helpers/test-db.js";
+import {
+  closeTestDbConnections,
+  createSyntheticOrg,
+  getMigratorDb,
+  getAppDb,
+} from "../helpers/test-db.js";
 
 /**
  * F3 do CMIaM, M3-1 — `GET /auth/cmiam/start` e `POST /auth/cmiam/callback` (doc 01 §4, §5, §9).
@@ -592,10 +597,13 @@ describe("M3-1: login único (start + callback)", () => {
       ).toHaveLength(0);
       const vinculo = await migrator
         .selectFrom("iam_account_link")
-        .select("last_known_epoch")
+        .select(["last_known_epoch", "last_login_at", "auth_source"])
         .where("local_user_id", "=", LOCAL_USER)
         .executeTakeFirstOrThrow();
       expect(Number(vinculo.last_known_epoch)).toBe(9);
+      // 0170: o que a tela de Usuários mostra em "Último acesso" e "Origem".
+      expect(vinculo.last_login_at).not.toBeNull();
+      expect(vinculo.auth_source).toBe("cmiam");
 
       // C-1: o login entra em audit_log (doc 01 §10), com a pessoa e sem nada da prova.
       const auditado = await migrator
@@ -617,11 +625,12 @@ describe("M3-1: login único (start + callback)", () => {
         expect(texto).not.toContain(segredo);
       }
 
-      // E o corpo tem o formato do login local de uma conta que NÃO é gerida.
+      // E o corpo tem o formato do login local de uma conta de outra organização, sem integração.
+      const outra = await createSyntheticOrg("Local M31");
       const local = await migrator
         .insertInto("users")
         .values({
-          organization_id: ZERO_ORG,
+          organization_id: outra.id,
           email: "local@m31.test",
           name: "Local",
           role: "member",
@@ -1092,6 +1101,8 @@ describe("M3-1: login único (start + callback)", () => {
         401,
         "invalid_proof",
       );
+      // As duas claims juntas, mesmo com a organização certa: o contrato manda recusar.
+      recusado(await tentar(assinar({ tenant_id: ZERO_ORG })), 401, "invalid_proof");
     });
 
     it("V15: sid já encerrado (iam_ended_sid) é session_revoked", async () => {

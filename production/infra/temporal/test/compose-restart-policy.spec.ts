@@ -70,6 +70,15 @@ describe("política de restart dos serviços de longa duração", () => {
     });
   }
 
+  it("o logrotate do proxy não usa docker kill/stop (anula o unless-stopped na partida)", () => {
+    const commands = readFileSync(path.join(ROOT, "dedicated/logrotate-cmcrm-proxy"), "utf8")
+      .split("\n")
+      .filter((l) => !l.trim().startsWith("#"))
+      .join("\n");
+    expect(commands).not.toMatch(/docker\s+(compose\s+)?(kill|stop)\b/);
+    expect(commands).toContain("docker exec cmcrm-dedicated-proxy nginx -s reopen");
+  });
+
   it("o proxy da instalação por imagem está coberto", () => {
     const s = parseServices(readFileSync(path.join(ROOT, COMPOSES[0]!), "utf8"));
     expect(s.find((x) => x.name === "proxy")?.restart).toBe("unless-stopped");

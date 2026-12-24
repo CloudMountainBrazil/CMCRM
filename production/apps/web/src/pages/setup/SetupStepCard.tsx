@@ -30,7 +30,12 @@ export function SetupStepCard({
       <h2 className="type-card-title text-text">{title}</h2>
       {description ? <p className="font-sans type-aux text-text-muted">{description}</p> : null}
       {children}
-      <div className="flex items-center justify-between">
+      {/* O clique não tira o foco do campo antes de terminar: o CNPJ consulta ao perder o foco, a
+          mensagem empurrava o botão e o primeiro clique se perdia. */}
+      <div
+        className="flex items-center justify-between"
+        onMouseDown={(event) => event.preventDefault()}
+      >
         <Button type="button" variant="secondary" onClick={onBack} disabled={backDisabled}>
           Voltar
         </Button>

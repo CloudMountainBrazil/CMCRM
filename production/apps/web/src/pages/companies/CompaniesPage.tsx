@@ -56,6 +56,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 
 const ALL_FILTER = "todos";
 /** ES1 — opção "Sem responsável" do filtro de dono; vai ao backend como `semDono=true`. */
@@ -634,9 +635,9 @@ function CompanyTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           <caption className="sr-only">Empresas</caption>
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -666,7 +667,7 @@ function CompanyTable({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -681,10 +682,13 @@ function CompanyTable({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {tableRows.length === 0 ? (
-              <tr>
-                <td colSpan={allColumns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className={cartoes.bloco}>
+                <td
+                  colSpan={allColumns.length}
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
@@ -698,7 +702,7 @@ function CompanyTable({
                   key={row.id}
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
-                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  className={`${cartoes.linha} cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2`}
                   onClick={() => onRowClick(row.original)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -712,7 +716,8 @@ function CompanyTable({
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloDoCartao(cell.column, "empresa")}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

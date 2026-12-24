@@ -1,17 +1,18 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { CorreioEmRevisao } from "../../shared/CorreioEmRevisao.js";
 import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import type {
   CustomEmailConnectionDto,
   CustomEmailConnectionSummaryDto,
 } from "../../api/integrations.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
-import { formatEventTimestamp } from "../../shared/datetime.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -41,11 +42,6 @@ function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): {
     default:
       return { label: "Desconectado", variant: "inactive" };
   }
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "—";
-  return formatEventTimestamp(iso);
 }
 
 /**
@@ -133,13 +129,14 @@ export function CustomEmailConnectionCard({
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
+      <CorreioEmRevisao />
+
       {connection.username ? (
         <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans type-aux text-text-muted">
           <span>Usuário: {connection.username}</span>
           <span className="font-mono">
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
           </span>
-          <span>Última sincronização: {formatDateTime(connection.lastSyncedAt)}</span>
         </div>
       ) : null}
 
@@ -244,19 +241,24 @@ function CustomEmailConnectionDialog({
   }
 
   return (
-    <Dialog
+    <FormDialog
+      tamanho="longo"
       title="Conectar e-mail (IMAP/SMTP)"
-      description="A conexão é testada de verdade (handshake real) antes de salvar — se a credencial não autenticar, nada é persistido."
+      description="A conexão é testada antes de salvar. Se o usuário ou a senha não forem aceitos, nada é gravado."
       open={open}
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="type-card-title text-text">IMAP (recebimento)</span>
-          <div className="grid grid-cols-2 gap-3">
-            <Field
+          <span className="type-card-title text-text">IMAP (leitura em revisão)</span>
+          <span className="font-sans type-aux text-text-muted">
+            Usado só para testar a conexão: o CMCRM não lê a sua caixa.
+          </span>
+          <Grade>
+            <Campo
               label="Host"
               htmlFor="ce-imap-host"
+              largura="tres"
               error={Boolean(errors.imapHost)}
               help={errors.imapHost?.message}
             >
@@ -266,10 +268,11 @@ function CustomEmailConnectionDialog({
                 error={Boolean(errors.imapHost)}
                 {...register("imapHost")}
               />
-            </Field>
-            <Field
+            </Campo>
+            <Campo
               label="Porta"
               htmlFor="ce-imap-port"
+              largura="curto"
               error={Boolean(errors.imapPort)}
               help={errors.imapPort?.message}
             >
@@ -279,17 +282,18 @@ function CustomEmailConnectionDialog({
                 error={Boolean(errors.imapPort)}
                 {...register("imapPort")}
               />
-            </Field>
-          </div>
+            </Campo>
+          </Grade>
           <TlsSwitch id="ce-imap-tls" label="Usa TLS/SSL" {...register("imapUseTls")} />
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
           <span className="type-card-title text-text">SMTP (envio)</span>
-          <div className="grid grid-cols-2 gap-3">
-            <Field
+          <Grade>
+            <Campo
               label="Host"
               htmlFor="ce-smtp-host"
+              largura="tres"
               error={Boolean(errors.smtpHost)}
               help={errors.smtpHost?.message}
             >
@@ -299,10 +303,11 @@ function CustomEmailConnectionDialog({
                 error={Boolean(errors.smtpHost)}
                 {...register("smtpHost")}
               />
-            </Field>
-            <Field
+            </Campo>
+            <Campo
               label="Porta"
               htmlFor="ce-smtp-port"
+              largura="curto"
               error={Boolean(errors.smtpPort)}
               help={errors.smtpPort?.message}
             >
@@ -312,50 +317,50 @@ function CustomEmailConnectionDialog({
                 error={Boolean(errors.smtpPort)}
                 {...register("smtpPort")}
               />
-            </Field>
-          </div>
+            </Campo>
+          </Grade>
           <TlsSwitch id="ce-smtp-tls" label="Usa TLS/SSL" {...register("smtpUseTls")} />
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
           <span className="type-card-title text-text">Credenciais</span>
-          <Field
-            label="Usuário"
-            htmlFor="ce-username"
-            error={Boolean(errors.username)}
-            help={errors.username?.message}
-          >
-            <Input
-              id="ce-username"
-              placeholder="usuario@exemplo.com"
+          <Grade>
+            <Campo
+              label="Usuário"
+              htmlFor="ce-username"
               error={Boolean(errors.username)}
-              {...register("username")}
-            />
-          </Field>
-          <Field
-            label="Senha"
-            htmlFor="ce-password"
-            error={Boolean(errors.password)}
-            help={errors.password?.message}
-          >
-            <Input
-              id="ce-password"
-              type="password"
+              help={errors.username?.message}
+            >
+              <Input
+                id="ce-username"
+                placeholder="usuario@exemplo.com"
+                error={Boolean(errors.username)}
+                {...register("username")}
+              />
+            </Campo>
+            <Campo
+              label="Senha"
+              htmlFor="ce-password"
               error={Boolean(errors.password)}
-              {...register("password")}
-            />
-          </Field>
+              help={errors.password?.message}
+            >
+              <Input
+                id="ce-password"
+                type="password"
+                error={Boolean(errors.password)}
+                {...register("password")}
+              />
+            </Campo>
+          </Grade>
         </div>
 
         {submitError ? (
           <InlineError message={submitError} className="break-words type-aux" />
         ) : null}
 
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Testando conexão…" : "Testar e salvar"}
-        </Button>
+        <Acoes rotulo="Testar e salvar" rotuloEnviando="Testando conexão…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }
 

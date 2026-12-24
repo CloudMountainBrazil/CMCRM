@@ -1,13 +1,15 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { sql, type Kysely, type Transaction } from "kysely";
+import { chaveDoNome, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { listarSubverticais, listarVerticais } from "../verticals/vertical-choice.js";
 import { hasCapability } from "../permissions/capability.js";
 import { OpportunitiesService } from "./opportunities.service.js";
 
 /** Mesmos nomes de `ProjectSheet` (`apps/api/.../presales-sheet.ts`), ver migration 0086/0092. */
 const SCALAR_FIELDS = [
   "vertical",
+  "subvertical",
   "description",
   "deadline",
   "procurement_modality",
@@ -20,6 +22,9 @@ function isScalarField(field: string): field is ScalarField {
 
 interface OpportunityScalarFields {
   vertical: string | null;
+  subvertical: string | null;
+  vertical_id: string | null;
+  subvertical_id: string | null;
   description: string | null;
   deadline: Date | null;
   procurement_modality: string | null;
@@ -35,6 +40,8 @@ function lerCampoEscalar(atual: OpportunityScalarFields, field: ScalarField): st
   switch (field) {
     case "vertical":
       return atual.vertical;
+    case "subvertical":
+      return atual.subvertical;
     case "description":
       return atual.description;
     case "deadline":
@@ -54,7 +61,7 @@ function lerCampoEscalar(atual: OpportunityScalarFields, field: ScalarField): st
 async function escreverCampoEscalar(
   trx: Transaction<Database>,
   opportunityId: string,
-  field: ScalarField,
+  field: Exclude<ScalarField, "subvertical">,
   value: string | null,
 ): Promise<void> {
   switch (field) {
@@ -96,11 +103,77 @@ async function escreverCampoEscalar(
   }
 }
 
+const CAMPOS_DA_OPORTUNIDADE = [
+  "opportunities.description",
+  "opportunities.deadline",
+  "opportunities.procurement_modality",
+  "opportunities.procurement_subtype",
+  "opportunities.vertical_id",
+  "opportunities.subvertical_id",
+  "opportunities.risks",
+] as const;
+
+/** Os campos como a tela os vê: a vertical ligada ao catálogo vence o texto antigo. */
+function lerOportunidade(trx: Transaction<Database>, id: string) {
+  return trx
+    .selectFrom("opportunities")
+    .leftJoin("verticals", "verticals.id", "opportunities.vertical_id")
+    .leftJoin("subverticals", "subverticals.id", "opportunities.subvertical_id")
+    .select([
+      ...CAMPOS_DA_OPORTUNIDADE,
+      sql<string | null>`coalesce(verticals.name, opportunities.vertical)`.as("vertical"),
+      "subverticals.name as subvertical",
+    ])
+    .where("opportunities.id", "=", id)
+    .executeTakeFirstOrThrow();
+}
+
+/** `previous_value` de uma sugestão aplicada no catálogo: os dois ids de antes. */
+const PREFIXO_DO_CATALOGO = '{"v":';
+
+/**
+ * 0174 — aceita `vertical`/`subvertical` pelo NOME no catálogo (a IA nunca cria item). Devolve o
+ * que gravar em `previous_value`; `undefined` = a organização não tem catálogo (segue o texto).
+ */
+async function aplicarNoCatalogo(
+  trx: Transaction<Database>,
+  opportunityId: string,
+  field: "vertical" | "subvertical",
+  nome: string,
+): Promise<string | undefined> {
+  const verticais = await listarVerticais(trx);
+  if (verticais.length === 0 && field === "vertical") return undefined;
+  const atual = await lerOportunidade(trx, opportunityId);
+  const candidatos =
+    field === "vertical"
+      ? verticais
+      : (await listarSubverticais(trx)).filter((s) => s.verticalId === atual.vertical_id);
+  const item = candidatos.find((i) => i.isActive && chaveDoNome(i.name) === chaveDoNome(nome));
+  if (!item) {
+    throw new ConflictException(
+      field === "vertical"
+        ? `não há vertical "${nome}" no cadastro; escolha na lista`
+        : `não há subvertical "${nome}" na vertical desta oportunidade; escolha na lista`,
+    );
+  }
+  const novo =
+    field === "vertical"
+      ? {
+          vertical_id: item.id,
+          subvertical_id: item.id === atual.vertical_id ? atual.subvertical_id : null,
+        }
+      : { subvertical_id: item.id };
+  await trx.updateTable("opportunities").set(novo).where("id", "=", opportunityId).execute();
+  return JSON.stringify({ v: atual.vertical_id, s: atual.subvertical_id });
+}
+
 export interface EnrichmentSuggestionDto {
   id: string;
   field: string;
   value: string;
   currentValue: string | string[] | null;
+  /** 0174, só em vertical/subvertical: falso = a tela oferece "Escolher na lista". */
+  inCatalog?: boolean;
   status: string;
   source: string;
   model: string | null;
@@ -214,22 +287,22 @@ export class OpportunityEnrichmentSuggestionsService {
           .orderBy("created_at", "desc")
           .execute(),
       ),
-      withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .selectFrom("opportunities")
-          .select([
-            "vertical",
-            "description",
-            "deadline",
-            "procurement_modality",
-            "procurement_subtype",
-            "risks",
-          ])
-          .where("id", "=", opportunityId)
-          .executeTakeFirstOrThrow(),
-      ),
+      withTenant(this.db, tenantContext, (trx) => lerOportunidade(trx, opportunityId)),
       hasCapability(this.db, tenantContext, viewerEmail, "business.write"),
     ]);
+
+    const catalogo = await withTenant(this.db, tenantContext, async (trx) => ({
+      verticais: await listarVerticais(trx),
+      subs: await listarSubverticais(trx),
+    }));
+    const noCatalogo = (campo: string, nome: string) => {
+      if (catalogo.verticais.length === 0) return undefined;
+      const itens =
+        campo === "vertical"
+          ? catalogo.verticais
+          : catalogo.subs.filter((s) => s.verticalId === atual.vertical_id);
+      return itens.some((i) => i.isActive && chaveDoNome(i.name) === chaveDoNome(nome));
+    };
 
     return {
       canDecide,
@@ -239,6 +312,9 @@ export class OpportunityEnrichmentSuggestionsService {
           dto.currentValue = atual.risks;
         } else if (isScalarField(row.field)) {
           dto.currentValue = lerCampoEscalar(atual, row.field);
+        }
+        if (row.field === "vertical" || row.field === "subvertical") {
+          dto.inCatalog = noCatalogo(row.field, row.value);
         }
         return dto;
       }),
@@ -300,19 +376,17 @@ export class OpportunityEnrichmentSuggestionsService {
           // `previous_value` fica null para `risks`: o "anterior" é o array sem este item,
           // recomputável a partir do próprio `suggestion.value` no desfazer — nunca um escalar.
         } else if (isScalarField(suggestion.field)) {
-          const opportunity = await trx
-            .selectFrom("opportunities")
-            .select([
-              "vertical",
-              "description",
-              "deadline",
-              "procurement_modality",
-              "procurement_subtype",
-            ])
-            .where("id", "=", opportunityId)
-            .executeTakeFirstOrThrow();
-          previousValue = lerCampoEscalar(opportunity, suggestion.field);
-          await escreverCampoEscalar(trx, opportunityId, suggestion.field, suggestion.value);
+          const campo = suggestion.field;
+          const doCatalogo =
+            campo === "vertical" || campo === "subvertical"
+              ? await aplicarNoCatalogo(trx, opportunityId, campo, suggestion.value)
+              : undefined;
+          if (doCatalogo !== undefined) {
+            previousValue = doCatalogo;
+          } else if (campo !== "subvertical") {
+            previousValue = lerCampoEscalar(await lerOportunidade(trx, opportunityId), campo);
+            await escreverCampoEscalar(trx, opportunityId, campo, suggestion.value);
+          }
         } else {
           // Nunca deveria acontecer — só os dois caminhos de inserção escrevem `field`, e os
           // dois só usam os 5 escalares + `risks`. Falha alto e claro em vez de aplicar um
@@ -399,23 +473,31 @@ export class OpportunityEnrichmentSuggestionsService {
         // normal, e só então clica "desfazer" na sugestão antiga). Só restaura se o campo ainda
         // estiver EXATAMENTE como a aprovação deixou (`suggestion.value`) — mesma régua de
         // `undoStageChange`/`undoRiskMark` em `ai-actions.service.ts`.
-        const opportunity = await trx
-          .selectFrom("opportunities")
-          .select([
-            "vertical",
-            "description",
-            "deadline",
-            "procurement_modality",
-            "procurement_subtype",
-          ])
-          .where("id", "=", opportunityId)
-          .executeTakeFirstOrThrow();
-        if (lerCampoEscalar(opportunity, suggestion.field) !== suggestion.value) {
+        const opportunity = await lerOportunidade(trx, opportunityId);
+        const campo = suggestion.field;
+        const doCatalogo = suggestion.previous_value?.startsWith(PREFIXO_DO_CATALOGO) ?? false;
+        const atual = lerCampoEscalar(opportunity, campo);
+        const igual = doCatalogo
+          ? chaveDoNome(atual ?? "") === chaveDoNome(suggestion.value)
+          : atual === suggestion.value;
+        if (!igual) {
           throw new ConflictException(
-            `o campo "${suggestion.field}" foi alterado depois da aprovação; desfazer não se aplica mais`,
+            `o campo "${campo}" foi alterado depois da aprovação; desfazer não se aplica mais`,
           );
         }
-        await escreverCampoEscalar(trx, opportunityId, suggestion.field, suggestion.previous_value);
+        if (doCatalogo) {
+          const antes = JSON.parse(suggestion.previous_value!) as {
+            v: string | null;
+            s: string | null;
+          };
+          await trx
+            .updateTable("opportunities")
+            .set({ vertical_id: antes.v, subvertical_id: antes.s })
+            .where("id", "=", opportunityId)
+            .execute();
+        } else if (campo !== "subvertical") {
+          await escreverCampoEscalar(trx, opportunityId, campo, suggestion.previous_value);
+        }
       }
 
       const atualizado = await trx

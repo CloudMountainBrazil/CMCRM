@@ -7,11 +7,12 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "./ui.js";
+import { Button } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { createMeeting, type MeetingDto } from "../../api/meetings.js";
+import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
 
 const NONE = "";
 
@@ -118,7 +119,7 @@ function CreateMeetingDialogInterno({
   if (!podeEscrever) return null;
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <Button
           type="button"
@@ -130,71 +131,77 @@ function CreateMeetingDialogInterno({
         </Button>
       }
       title="Nova reunião"
-      description="Cria uma reunião real no CMCRM."
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Título"
-          htmlFor="meeting-title"
-          error={Boolean(errors.title)}
-          help={errors.title?.message}
-        >
-          <Input id="meeting-title" error={Boolean(errors.title)} {...register("title")} />
-        </Field>
-        <Field label="Tipo" htmlFor="meeting-kind">
-          <Select
-            id="meeting-kind"
-            value={watch("kind")}
-            onValueChange={(value) => setValue("kind", value)}
-            options={KIND_OPTIONS}
-          />
-        </Field>
-        <Field
-          label="Data e hora"
-          htmlFor="meeting-scheduled-at"
-          error={Boolean(errors.scheduledAt)}
-          help={errors.scheduledAt?.message}
-        >
-          <Input
-            id="meeting-scheduled-at"
-            type="datetime-local"
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo
+            label="Título"
+            htmlFor="meeting-title"
+            largura="metade"
+            error={Boolean(errors.title)}
+            help={errors.title?.message}
+          >
+            <Input id="meeting-title" error={Boolean(errors.title)} {...register("title")} />
+          </Campo>
+          <Campo label="Tipo" htmlFor="meeting-kind" largura="curto">
+            <Selecao
+              id="meeting-kind"
+              value={watch("kind")}
+              onValueChange={(value) => setValue("kind", value)}
+              options={KIND_OPTIONS}
+            />
+          </Campo>
+          <Campo
+            label="Data e hora"
+            htmlFor="meeting-scheduled-at"
+            largura="curto"
             error={Boolean(errors.scheduledAt)}
-            {...register("scheduledAt")}
-          />
-        </Field>
-        <Field label="Participantes (opcional, separados por vírgula)" htmlFor="meeting-attendees">
-          <Input id="meeting-attendees" {...register("attendeeNames")} />
-        </Field>
-        <Field label="Empresa (opcional)" htmlFor="meeting-company">
-          <Select
-            id="meeting-company"
-            value={watch("companyId")}
-            onValueChange={(value) => setValue("companyId", value)}
-            options={[
-              { value: NONE, label: "Nenhuma" },
-              ...companies.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-        </Field>
-        <Field label="Oportunidade (opcional)" htmlFor="meeting-opportunity">
-          <Select
-            id="meeting-opportunity"
-            value={watch("opportunityId")}
-            onValueChange={(value) => setValue("opportunityId", value)}
-            options={[
-              { value: NONE, label: "Nenhuma" },
-              ...opportunities.map((o) => ({ value: o.id, label: o.name })),
-            ]}
-          />
-        </Field>
+            help={errors.scheduledAt?.message}
+          >
+            <Input
+              id="meeting-scheduled-at"
+              type="datetime-local"
+              error={Boolean(errors.scheduledAt)}
+              {...register("scheduledAt")}
+            />
+          </Campo>
+          <Campo
+            label="Participantes (opcional, separados por vírgula)"
+            htmlFor="meeting-attendees"
+            largura="inteiro"
+          >
+            <Input id="meeting-attendees" {...register("attendeeNames")} />
+          </Campo>
+          <Campo label="Empresa (opcional)" htmlFor="meeting-company">
+            <Selecao
+              id="meeting-company"
+              value={watch("companyId")}
+              onValueChange={(value) => setValue("companyId", value)}
+              options={[
+                { value: NONE, label: "Nenhuma" },
+                ...companies.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </Campo>
+          <Campo label="Oportunidade (opcional)" htmlFor="meeting-opportunity">
+            <Selecao
+              id="meeting-opportunity"
+              value={watch("opportunityId")}
+              onValueChange={(value) => setValue("opportunityId", value)}
+              options={[
+                { value: NONE, label: "Nenhuma" },
+                ...opportunities.map((o) => ({ value: o.id, label: o.name })),
+              ]}
+            />
+          </Campo>
+        </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar reunião"}
-        </Button>
+        <Acoes rotulo="Criar reunião" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }
 

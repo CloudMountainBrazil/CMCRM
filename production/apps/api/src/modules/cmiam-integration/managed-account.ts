@@ -61,15 +61,6 @@ export async function lerEstadoDeContaGerida(
       return NAO_GERIDA;
     }
 
-    const vinculo = await trx
-      .selectFrom("iam_account_link")
-      .select("account_link_id")
-      .where("organization_id", "=", organizationId)
-      .where("local_user_id", "=", userId)
-      .where("status", "=", "active")
-      .executeTakeFirst();
-    if (!vinculo) return NAO_GERIDA;
-
     const usuario = await trx
       .selectFrom("users")
       .select("is_master_email")
@@ -84,6 +75,36 @@ export async function lerEstadoDeContaGerida(
       janelaAte: janela ? new Date(ate!) : null,
       mestre,
     };
+  });
+}
+
+/**
+ * R06 sobre a conta mestre (doc 03 §4.1): ela fica ativa, mas o CMIaM a desligou. A senha dela só
+ * entra na janela de emergência e enquanto ela for a titular do e-mail mestre, também com o produto
+ * em `preparing`, `frozen` ou `local`. Erro de leitura propaga (login falha fechado).
+ */
+export async function mestreDesligadoSemJanela(
+  db: Kysely<Database>,
+  organizationId: string,
+  userId: string,
+  agora: Date = new Date(),
+): Promise<boolean> {
+  return withTenant(db, { organizationId }, async (trx) => {
+    const marcada = await trx
+      .selectFrom("iam_account_link as l")
+      .innerJoin("users as u", "u.id", "l.local_user_id")
+      .select("u.is_master_email")
+      .where("l.local_user_id", "=", userId)
+      .where("l.master_offboarded_at", "is not", null)
+      .executeTakeFirst();
+    if (!marcada) return false;
+    const integracao = await trx
+      .selectFrom("iam_integration")
+      .select("emergency_window_until")
+      .where("organization_id", "=", organizationId)
+      .executeTakeFirst();
+    const ate = integracao?.emergency_window_until;
+    return !(marcada.is_master_email && ate && new Date(ate).getTime() > agora.getTime());
   });
 }
 
@@ -122,11 +143,6 @@ export async function revogarSessoesLocaisDeContasGeridas(
        and s.cmiam_sid is null
        and s.auth_method is null
        and (${userId ?? null}::uuid is null or s.user_id = ${userId ?? null}::uuid)
-       and exists (
-         select 1 from iam_account_link l
-          where l.organization_id = s.organization_id
-            and l.local_user_id = s.user_id
-            and l.status = 'active')
        and not (${janelaAberta} and exists (
          select 1 from users u where u.id = s.user_id and u.is_master_email))
     returning s.id`.execute(trx);

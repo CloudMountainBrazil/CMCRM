@@ -24,7 +24,7 @@ name: cmcrm-dedicated
 # a seguir e o comentário do serviço `clamav`).
 #
 # Achado desta instalação (19/09/2026, medido no navegador): o CSP do `web` é montado em TEMPO
-# DE BUILD a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`, `buildSecurityHeaders`)
+# DE BUILD a partir de `VITE_API_BASE_URL` (`web-nginx/40-cmcrm-nginx.sh`)
 # — a imagem nasce com `connect-src 'self' http://localhost:3200` e bloqueia qualquer outro
 # endereço, mesmo `base-url.ts` trocando o hostname certo em runtime. `proxy` resolve servindo
 # `web` e `api` na MESMA origem (`/` → web, `/api` → api): `connect-src 'self'` passa a bastar
@@ -227,14 +227,10 @@ services:
     restart: unless-stopped
     depends_on:
       - api
-    # Hosts (FQDN/IP) pelos quais o navegador abre o produto atrás de proxy/Caddy. `vite preview`
-    # (o CMD da imagem) confere o cabeçalho Host e devolve 403 "Blocked request" para qualquer
-    # nome fora da allowlist (`preview.allowedHosts` em apps/web/vite.config.ts, lida de
-    # `VITE_HOSTS_ALTERNATIVOS` em RUNTIME — `loadEnv` também lê o ambiente do processo, então
-    # não exige rebuild). Achado 24/11/2026, instalação da demo nova: sem esta variável toda
-    # instalação atrás de proxy com FQDN dava 403 na home. Lista separada por vírgula, vem do
-    # `.env` da instalação (INSTALACAO.md §3.1); vazio (padrão) mantém o comportamento anterior,
-    # só `localhost` — instalação por IP:porta direto na porta do `proxy` não é afetada.
+    # Hosts (FQDN/IP) pelos quais o navegador abre o produto atrás de proxy/Caddy. O nginx da
+    # imagem `web` confere o cabeçalho Host e devolve 403 "Blocked request" para qualquer nome
+    # fora da lista (localhost e IP sempre passam). Lida na subida do contêiner, não exige
+    # rebuild. Lista separada por vírgula, vem do `.env` da instalação (INSTALACAO.md §3.1).
     environment:
       VITE_HOSTS_ALTERNATIVOS: ${VITE_HOSTS_ALTERNATIVOS:-}
     # Idem à `api` acima: deixa de publicar porta própria. O bundle estático embute
@@ -252,9 +248,9 @@ services:
     # Imagem enxuta (Alpine) com versão fixa — nunca `latest` (mesmo cuidado da tag de `api`/
     # `web` acima). Único ponto de entrada do cliente final: `/` vai para `web`, `/api` vai
     # para `api` — mesma origem para o navegador, então `connect-src 'self'` do CSP
-    # (apps/web/vite.config.ts) passa a bastar e o CORS entre front e API deixa de existir. É
+    # (web-nginx/40-cmcrm-nginx.sh) passa a bastar e o CORS entre front e API deixa de existir. É
     # também onde o TLS entra depois (ver INSTALACAO.md, seção 10).
-    image: nginx:1.27.4-alpine3.21
+    image: nginx:1.30.9-alpine3.24@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     container_name: cmcrm-dedicated-proxy
     restart: unless-stopped
     depends_on:
@@ -274,8 +270,14 @@ services:
         # AUD6 (03/12/2026): vale para o server INTEIRO, não só para o retorno do login — o callback
         # OAuth de integrações (`?code=`/`state` em integrations-oauth.controller.ts) também cai em
         # /api e ficava 90 dias em access.log. Sem referer (`"-"`): ele carregaria a query da página.
+        # O token do webhook do Read.ai vai no CAMINHO: `$$uri` o gravaria.
+        map $$uri $$uri_sem_token {
+            "~^(?<prefixo>/api/integrations/webhooks/read-ai/)" "$${prefixo}[REDACTED]";
+            default $$uri;
+        }
+
         log_format cmcrm_sem_query '$$remote_addr - $$remote_user [$$time_local] '
-                                   '"$$request_method $$uri $$server_protocol" $$status '
+                                   '"$$request_method $$uri_sem_token $$server_protocol" $$status '
                                    '$$body_bytes_sent "-" "$$http_user_agent"';
 
         server {
@@ -300,6 +302,36 @@ services:
             resolver 127.0.0.11 valid=10s;
             set $$api_up http://api:3000;
             set $$web_up http://web:4173;
+            # nginx 1.29.7 passou a falar HTTP/1.1 com keepalive com o upstream por padrão. Aqui
+            # segue como era na 1.27: uma conexão por pedido.
+            proxy_http_version 1.0;
+
+            # O `error_log` não aceita formato e repete a linha crua do pedido (query e caminho).
+            # Só nas rotas que levam segredo na URL ele sobe para `crit`; o 502 segue no acesso.
+            location ~ ^/api/integrations/(webhooks/read-ai/|oauth/(google|microsoft)/callback) {
+                error_log /dev/stderr crit;
+                error_log /var/log/cmcrm/error.log crit;
+                # Mesmos limites de `/api/`: este location tem precedência sobre ele.
+                client_max_body_size ${CMCRM_PROXY_MAX_BODY_MB:-64}m;
+                proxy_read_timeout 120s;
+                proxy_send_timeout 120s;
+                client_body_timeout 120s;
+                proxy_pass $$api_up;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Real-IP $$remote_addr;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $$scheme;
+            }
+
+            location ~ ^/auth/cmiam/retorno {
+                error_log /dev/stderr crit;
+                error_log /var/log/cmcrm/error.log crit;
+                proxy_pass $$web_up;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Real-IP $$remote_addr;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $$scheme;
+            }
 
             location /api/ {
                 # Achado 23/09/2026, instalação real: PDF de 4,1MB recusado com 413 ANTES de

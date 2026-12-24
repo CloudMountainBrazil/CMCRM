@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   Badge,
   Button,
@@ -14,6 +21,15 @@ import {
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { rotuloDoStatusDaProposta, versaoExibida } from "../proposals/format.js";
 import { AccountCard } from "../../shared/DetailCard.js";
+import {
+  AvisoSemVertical,
+  catalogoVazio,
+  escolhaPeloNome,
+  SEM_ESCOLHA,
+  useVerticals,
+  VerticalFields,
+  type EscolhaDeVertical,
+} from "../../shared/VerticalFields.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
@@ -54,6 +70,7 @@ import {
   type ProjectSheetDto,
   type RascunhoDaFichaDto,
 } from "../../api/presales.js";
+import type { VerticalDto } from "../../api/verticals.js";
 import { formatDecimalBR } from "../../shared/number.js";
 
 /**
@@ -217,7 +234,14 @@ function BotaoEnviarParaPreVendas({
   );
 }
 
-export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
+export function PresalesPanel({
+  opportunityId,
+  onEnviado,
+}: {
+  opportunityId?: string;
+  /** 0174: o envio grava a vertical na oportunidade; a ficha de trás precisa reler. */
+  onEnviado?: () => void;
+}) {
   const { status, demandas, erro, medias, propostas, recarregar } = usePresalesData(opportunityId);
   const [formularioAberto, setFormularioAberto] = useState(false);
   const [demandaParaReabrir, setDemandaParaReabrir] = useState<DemandaDto | null>(null);
@@ -304,6 +328,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
               setFormularioAberto(false);
               setDemandaParaReabrir(null);
               void recarregar();
+              onEnviado?.();
             }}
           />
         ) : null}
@@ -318,7 +343,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
         {demandas.length === 0 ? (
           <EmptyState
             title="Nenhuma demanda enviada"
-            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado real da entrega."
+            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado da entrega."
           />
         ) : (
           demandas.map((demanda) => (
@@ -579,7 +604,7 @@ function CancelamentoDaDemanda({
       {pedindo ? (
         <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
           <p className="font-sans type-aux text-text-soft">
-            O cancelamento precisa de justificativa e da aprovação do seu líder direto (D18). Nada é
+            O cancelamento precisa de justificativa e da aprovação do seu líder direto. Nada é
             mandado ao pré-vendas antes disso.
           </p>
           <textarea
@@ -740,7 +765,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border-soft p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-sans text-xs font-semibold uppercase tracking-wide text-text-soft">
+        <span className="font-sans text-xs font-semibold text-text-soft">
           Projeto no pré-vendas
         </span>
         <Badge variant={projeto.status === "completed" ? "success" : "inactive"}>
@@ -982,6 +1007,48 @@ function HistoricoDeDevolucao({
   );
 }
 
+/** A ficha com o par escolhido; sem escolha, sem vertical (o texto solto não vai). */
+function fichaComVertical(
+  ficha: Partial<ProjectSheetDto>,
+  verticals: VerticalDto[],
+  escolha: EscolhaDeVertical,
+): Partial<ProjectSheetDto> {
+  const vertical = verticals.find((v) => v.id === escolha.verticalId);
+  const sub = vertical?.subverticals.find((s) => s.id === escolha.subverticalId);
+  return {
+    ...ficha,
+    vertical: vertical?.name ?? "",
+    vertical_id: vertical?.id,
+    subvertical: sub?.name,
+    subvertical_id: sub?.id,
+  };
+}
+
+/**
+ * 0174: a vertical vem do cadastro. A ficha que chega só com o nome (IA, demanda anterior) é
+ * ligada por nome igual; sem igual, fica pendente e a pessoa escolhe.
+ */
+function useVerticalDaFicha(
+  ficha: Partial<ProjectSheetDto>,
+  setFicha: Dispatch<SetStateAction<Partial<ProjectSheetDto>>>,
+) {
+  const { verticals, falhou } = useVerticals(true);
+  const escolha = verticals ? escolhaPeloNome(verticals, ficha) : SEM_ESCOLHA;
+  return {
+    fichaParaEnviar: fichaComVertical(ficha, verticals ?? [], escolha),
+    semCadastro: catalogoVazio(verticals) ? <AvisoSemVertical antesDeEnviar /> : null,
+    campos: {
+      idPrefix: "ficha",
+      verticals,
+      falhou,
+      value: escolha,
+      onChange: (nova: EscolhaDeVertical) =>
+        setFicha((atual) => fichaComVertical(atual, verticals ?? [], nova)),
+      textoAntigo: ficha.vertical,
+    },
+  };
+}
+
 function FormularioDeEnvio({
   opportunityId,
   demandaParaReeditar,
@@ -1042,11 +1109,13 @@ function FormularioDeEnvio({
     setFicha((atual) => ({ ...atual, [nome]: valor }));
   }
 
+  const { fichaParaEnviar, semCadastro, campos } = useVerticalDaFicha(ficha, setFicha);
+
   async function enviar() {
     setEnviando(true);
     try {
       await createPresalesDemand(opportunityId, {
-        sheet: ficha as ProjectSheetDto,
+        sheet: fichaParaEnviar as ProjectSheetDto,
         objective: objetivo || undefined,
         documentIds: selecionados,
         marginPercent: margem.trim() === "" ? undefined : Number(margem),
@@ -1060,7 +1129,7 @@ function FormularioDeEnvio({
   }
 
   const documentos: DocumentoElegivelDto[] = rascunho?.documentos ?? [];
-  const pendencias = calcularPendencias(ficha, selecionados);
+  const pendencias = calcularPendencias(fichaParaEnviar, selecionados);
   const podeEnviar = pendencias.length === 0;
   const tentativasAnteriores = (demandasAnteriores ?? [])
     .slice()
@@ -1087,12 +1156,12 @@ function FormularioDeEnvio({
             ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
             : "Preencha a ficha abaixo antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
       }
-      className="max-w-3xl"
+      className="max-w-[1200px]"
     >
       {carregando ? (
         <SkeletonStack />
       ) : (
-        <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
+        <div className="formulario flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
           {reeditando ? (
             <HistoricoDeDevolucao
               reeditando={reeditando}
@@ -1116,22 +1185,20 @@ function FormularioDeEnvio({
            * altura maior da linha de datas lê como limite do card, não como grade quebrada.
            */}
           <SectionCard title="Dados do projeto" density="compacta">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Título" htmlFor="ficha-titulo" className="max-w-none">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Título" htmlFor="ficha-titulo" className="max-w-none lg:col-span-2">
                 <Input
                   id="ficha-titulo"
                   value={ficha.title ?? ""}
                   onChange={(e) => campo("title", e.target.value)}
                 />
               </Field>
-              <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none">
-                <Input
-                  id="ficha-vertical"
-                  value={ficha.vertical ?? ""}
-                  onChange={(e) => campo("vertical", e.target.value)}
-                />
-              </Field>
+              {/* Mesmo ritmo de rótulo e campo dos `Field` vizinhos. */}
+              <div className="contents [&>div]:gap-1.5 [&_label]:leading-[1.125rem]">
+                <VerticalFields {...campos} />
+              </div>
             </div>
+            {semCadastro}
             <Field label="Descrição" htmlFor="ficha-descricao" className="mt-3 max-w-none">
               <Textarea
                 id="ficha-descricao"
@@ -1143,13 +1210,8 @@ function FormularioDeEnvio({
           </SectionCard>
 
           <SectionCard title="Prazo e modalidade" density="compacta">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field
-                label="Prazo de entrega"
-                htmlFor="ficha-prazo"
-                help="AAAA-MM-DD"
-                className="max-w-none"
-              >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Prazo de entrega" htmlFor="ficha-prazo" className="max-w-none">
                 <Input
                   id="ficha-prazo"
                   type="date"
@@ -1157,12 +1219,7 @@ function FormularioDeEnvio({
                   onChange={(e) => campo("deadline", e.target.value)}
                 />
               </Field>
-              <Field
-                label="Validade da proposta"
-                htmlFor="ficha-validade"
-                help="AAAA-MM-DD"
-                className="max-w-none"
-              >
+              <Field label="Validade da proposta" htmlFor="ficha-validade" className="max-w-none">
                 <Input
                   id="ficha-validade"
                   type="date"
@@ -1182,7 +1239,11 @@ function FormularioDeEnvio({
                   placeholder="Escolha"
                 />
               </Field>
-              <Field label="Modalidade de compra" htmlFor="ficha-modalidade" className="max-w-none">
+              <Field
+                label="Modalidade de compra"
+                htmlFor="ficha-modalidade"
+                className="max-w-none lg:col-span-2"
+              >
                 <Input
                   id="ficha-modalidade"
                   value={ficha.procurement_modality ?? ""}

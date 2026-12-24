@@ -180,7 +180,11 @@ export async function entrar(
 }
 
 /** O que a tela sabe do login único. `redirect` = disponível; a URL só nasce no clique (`iniciarEntradaUnica`). */
-export type EntradaUnica = { mode: "redirect" } | { mode: "contingency" } | { mode: "unavailable" };
+export type EntradaUnica = {
+  mode: "redirect" | "contingency" | "unavailable";
+  /** Janela de emergência aberta no servidor: a tela volta a mostrar o formulário de senha. */
+  emergencia?: boolean;
+};
 
 /**
  * Pergunta ao servidor se esta instalação usa o login único e em que estado ele está — por
@@ -195,9 +199,12 @@ export async function consultarEntradaUnica(): Promise<EntradaUnica | null> {
   try {
     const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/modo`);
     if (!resposta.ok) return null;
-    const dados = (await resposta.json()) as { mode?: string };
-    if (dados.mode === "contingency" || dados.mode === "unavailable") return { mode: dados.mode };
-    if (dados.mode === "available") return { mode: "redirect" };
+    const dados = (await resposta.json()) as { mode?: string; emergencia?: boolean };
+    const emergencia = dados.emergencia === true ? { emergencia: true } : {};
+    if (dados.mode === "contingency" || dados.mode === "unavailable") {
+      return { mode: dados.mode, ...emergencia };
+    }
+    if (dados.mode === "available") return { mode: "redirect", ...emergencia };
     return null;
   } catch {
     return null;

@@ -118,6 +118,8 @@ export interface OrganizationsTable {
   enrichment_usage_month: ColumnType<Date | null, string | undefined | null, string | null>;
   /** Re-enriquecimento agendado, em dias. `0` = desligado (o default — D07 proíbe automático). */
   enrichment_refresh_days: ColumnType<number, number | undefined, number>;
+  /** Migration 0167 — importar pessoas (decisores) da Econodata. Desligado por padrão. */
+  enrichment_decision_makers_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
   /** Migration 0034 — modelo de assinatura de e-mail padrão (HTML sanitizado), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend. */
   email_signature_template: string | null;
@@ -199,6 +201,8 @@ export interface UsersTable {
    * um deles ser esquecido numa rota.
    */
   must_change_password: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Quando a senha provisória abriu a sessão dela (uso único); `null` em senha nova. */
+  provisional_used_at: ColumnType<Date, string | null | undefined, string | null> | null;
 }
 
 export interface TeamsTable {
@@ -367,6 +371,15 @@ export interface IamAccountLinkTable {
   last_known_epoch: ColumnType<string, Int8Input | null | undefined, Int8Input | null> | null;
   linked_at: ColumnType<Date, string | undefined, never>;
   frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** Migration 0170 — último login a este produto (qualquer porta; renovação de sessão não conta). */
+  last_login_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** O que o CMIaM informa (R02/R03 `identity`) e o `auth_source` do login. */
+  identity_status: ColumnType<string, string | null | undefined, string | null> | null;
+  identity_mfa_enrolled: ColumnType<boolean, boolean | null | undefined, boolean | null> | null;
+  identity_origin: ColumnType<string, string | null | undefined, string | null> | null;
+  auth_source: ColumnType<string, string | null | undefined, string | null> | null;
+  /** Migration 0173 — conta mestre desligada por R06 e mantida: senha só na janela de emergência. */
+  master_offboarded_at: ColumnType<Date, string | null | undefined, string | null> | null;
 }
 
 /**
@@ -944,6 +957,34 @@ export interface StagesTable {
 }
 
 /** Dono: módulo `opportunities` (doc 10 §2 item 3). `last_contact_at` alimenta a regra de SLA/reatribuição via Temporal. */
+/** 0174 — catálogo de vertical/subvertical da organização. */
+export interface VerticalsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  name_key: string;
+  /** `bigint`: o driver devolve texto. */
+  sort_order: ColumnType<string, number | undefined, number>;
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  first_used_at: ColumnType<Date | null, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+export interface SubverticalsTable extends VerticalsTable {
+  vertical_id: string;
+}
+
+export interface VerticalCatalogStateTable {
+  organization_id: string;
+  /** bigint: o driver devolve texto. */
+  version: ColumnType<string, number | undefined, number>;
+  synced_version: ColumnType<string | null, number | null | undefined, number | null>;
+  peer_supports: ColumnType<boolean, boolean | undefined, boolean>;
+  synced_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface OpportunitiesTable {
   id: Generated<string>;
   organization_id: string;
@@ -979,6 +1020,8 @@ export interface OpportunitiesTable {
    * nunca `expected_close_date` (quando o vendedor espera FECHAR a venda) — semânticas
    * diferentes, mesma classe de bug já registrada antes neste produto.
    */
+  vertical_id: ColumnType<string | null, string | null | undefined, string | null>;
+  subvertical_id: ColumnType<string | null, string | null | undefined, string | null>;
   vertical: string | null;
   description: string | null;
   deadline: ColumnType<Date, string | undefined | null, string | null>;
@@ -990,9 +1033,81 @@ export interface OpportunitiesTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** Exclusão lógica (D-EXCLUIR-OPORTUNIDADE, migration 0105) — nulo é o estado normal; nunca DELETE físico. */
   deleted_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** CMPEX F7 (0163): 'standard' (padrão) ou 'addendum' — oportunidade de aditivo, ganha e ligada à venda de origem. */
+  kind: ColumnType<
+    "standard" | "addendum",
+    "standard" | "addendum" | undefined,
+    "standard" | "addendum"
+  >;
+  /** CMPEX F7 (0163): a venda original de um aditivo; nulo nas oportunidades comuns. */
+  origin_opportunity_id: string | null;
 }
 
 /** Trilha real de movimentação de etapa (doc 10 §3, critério "tudo persistido") — base de dado para SLA/auditoria futura. */
+/** CMPEX F7 (0161): revisão contígua por oportunidade; escrita só pelo gatilho `cmpex_emit`. */
+export interface CmpexOpportunityRevisionsTable {
+  organization_id: string;
+  opportunity_id: string;
+  /** `bigint`: o driver entrega texto. */
+  last_revision: ColumnType<string, never, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** CMPEX F7 (0161): outbox de eventos de venda. `payload_bytes` são os bytes exatos e imutáveis. */
+export interface CmpexOutboxTable {
+  id: Generated<string>;
+  seq: ColumnType<string, never, never>;
+  organization_id: string;
+  event_id: string;
+  opportunity_id: string;
+  revision: ColumnType<string, number, number>;
+  event_type: string;
+  payload_bytes: ColumnType<Buffer, never, never>;
+  payload_sha256: string;
+  dedupe_key: string | null;
+  state: ColumnType<
+    "pending" | "sent" | "rejected" | "paused",
+    never,
+    "pending" | "sent" | "rejected" | "paused"
+  >;
+  attempts: ColumnType<string, never, number>;
+  next_attempt_at: ColumnType<Date, never, string>;
+  last_error_code: ColumnType<string | null, never, string | null>;
+  delivered_at: ColumnType<Date | null, never, string | null>;
+  receipt: ColumnType<unknown, never, string | null>;
+  occurred_at: Date;
+  created_at: Date;
+}
+
+/** CMPEX F7 (0162): vínculo 1:N oportunidade ganha -> projetos do CMPEX, por desdobramento. */
+export interface OpportunityCmpexProjectsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  desdobramento: string;
+  cmpex_project_ref: string;
+  pair_id: string | null;
+  linked_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** CMPEX F7 (0163): livro append-only dos aditivos (delta assinado; correção = novo aditivo de supressão, delta negativo). */
+export interface OpportunityAddendumLedgerTable {
+  id: Generated<string>;
+  organization_id: string;
+  event_id: string;
+  event_type: "addendum.client_accepted";
+  addendum_ref: string;
+  revision: ColumnType<string, number, never>;
+  origin_opportunity_id: string;
+  addendum_opportunity_id: string | null;
+  signed_amount_delta: ColumnType<string, ColumnNumeric, never>;
+  currency: string;
+  contract_ref: string | null;
+  payload_sha256: string;
+  occurred_at: ColumnType<Date, string, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface OpportunityStageHistoryTable {
   id: Generated<string>;
   organization_id: string;
@@ -2055,6 +2170,19 @@ export interface PlatformPresalesPairTable {
 }
 
 /**
+ * Dono: módulo `cmpex` (migration 0164, CMPEX F7 K1-CRM-C) — a chave do par CMCRM <-> CMPEX que o
+ * CMSaaS ENTREGA no campo `pair_key_cmpex` da licença assinada. Singleton da INSTALAÇÃO, sem RLS.
+ */
+export interface PlatformCmpexPairTable {
+  id: Generated<string>;
+  pair_key_encrypted: string | null;
+  pair_key_hint: string | null;
+  key_received_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  key_removed_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
  * Dono: módulo `presales` (migration 0074, F2 do doc 16) — a Demanda enviada ao PreSales.
  *
  * `envelope` é o corpo EXATO que viajou, congelado: a retentativa reenvia os mesmos bytes, porque
@@ -3024,6 +3152,14 @@ export interface AutomationRulesTable {
   entity_type: string;
   trigger_type: string;
   trigger_field: string | null;
+  /** Migration 0176, só em 'chegar_data': dias em relação à data (negativo = antes). */
+  trigger_days: ColumnType<string | null, number | null | undefined, number | null>; // bigint: o pg devolve texto
+  /** Migration 0176: desde quando vale; nenhuma data que venceu antes disso dispara. */
+  trigger_activated_at: ColumnType<
+    Date | null,
+    Date | string | null | undefined,
+    Date | string | null
+  >;
   condition: ColumnType<unknown, string | null | undefined, string | null>;
   action_type: string;
   action_payload: ColumnType<unknown, string | undefined, string>;
@@ -3122,6 +3258,10 @@ export interface Database {
   stages: StagesTable;
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;
+  cmpex_opportunity_revisions: CmpexOpportunityRevisionsTable;
+  cmpex_outbox: CmpexOutboxTable;
+  opportunity_cmpex_projects: OpportunityCmpexProjectsTable;
+  opportunity_addendum_ledger: OpportunityAddendumLedgerTable;
   leads: LeadsTable;
   sla_events: SlaEventsTable;
   activities: ActivitiesTable;
@@ -3157,6 +3297,7 @@ export interface Database {
   ai_offline_outbox: AiOfflineOutboxTable;
   rate_limit_counters: RateLimitCountersTable;
   platform_presales_pair: PlatformPresalesPairTable;
+  platform_cmpex_pair: PlatformCmpexPairTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
@@ -3206,6 +3347,9 @@ export interface Database {
   opportunity_messages: OpportunityMessagesTable;
   opportunity_message_attachments: OpportunityMessageAttachmentsTable;
   opportunity_enrichment_suggestions: OpportunityEnrichmentSuggestionsTable;
+  verticals: VerticalsTable;
+  subverticals: SubverticalsTable;
+  vertical_catalog_state: VerticalCatalogStateTable;
   custom_field_definitions: CustomFieldDefinitionsTable;
   custom_field_options: CustomFieldOptionsTable;
   custom_field_values: CustomFieldValuesTable;

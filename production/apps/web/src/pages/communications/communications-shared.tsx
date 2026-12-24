@@ -89,7 +89,7 @@ const BLOCKED_REMOTE_IMAGE_SRC =
   );
 
 /**
- * CSP (`img-src \'self\' data:`, `vite.config.ts`) é intencional — nunca deixar o corpo de um
+ * CSP (`img-src \'self\' data:`, `40-cmcrm-nginx.sh`) é intencional — nunca deixar o corpo de um
  * e-mail pedir recurso a terceiro a partir do HTML renderizado. O HTML de origem, porém,
  * chega com `<img>` remotas intactas (assinatura, rastreador de abertura etc.): o navegador
  * tenta, a CSP bloqueia, e cada uma loga um erro de console (achado QA, CMCRM-015/U-CRMA-15).
@@ -102,7 +102,7 @@ const BLOCKED_REMOTE_IMAGE_SRC =
  * `<img srcset>` — o mesmo aviso ("imagem bloqueada por segurança") precisa aparecer também
  * em `<picture><source srcset>` (mesmo mecanismo de escolha de candidato do navegador, mesmo
  * pedido de rede antes de qualquer CSS/JS) e em `style="background-image:url(...)"` inline
- * (a CSP `img-src 'self' data:` de `vite.config.ts` cobre os dois — o ponto aqui é nunca deixar
+ * (a CSP `img-src 'self' data:` de `40-cmcrm-nginx.sh` cobre os dois — o ponto aqui é nunca deixar
  * o navegador TENTAR o pedido, não só confiar que a CSP vai bloquear em silêncio).
  */
 function sanitizeInlineBackgroundImage(style: string): { style: string; blocked: boolean } {

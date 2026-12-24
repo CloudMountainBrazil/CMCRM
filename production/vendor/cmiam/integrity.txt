@@ -1,4 +1,4 @@
-cmiam-product-sdk-0.6.0.tgz
-sha256 c6887051b7b82e1ef272ff693f240aa927ea5bd2f4e91458c972df25c56940b4
-integrity sha512-grGueJhf/Rk5BIQgH6jS3Wz3WnB5YDT/e5hiOJo0yLoWNVgeZB+3At0Ec9nj3C5Yhar5XeSVu7Yfu0MLkyZLWA==
+cmiam-product-sdk-0.10.0.tgz
+sha256 4361943b8eee6ee10613c4250369168c6c8820a5b0015bb43f72035dc78b996c
+integrity sha512-iZ4Mp3cCMvTZGvkkO49zrMc4jXS5fIXPbKpI/IBdTbuxQKT6LjJ5yMGLl/SLJp3z+MV+r7mTUyNB1ZNBlHo8WQ==
 chave de release (DEV) sha256:dec9a5fbfecd8c229ad4c20546f682a26d758877f6f9351dce36e3f9952bade2

@@ -54,7 +54,7 @@ export function AdminPrivacyPage() {
       active="privacidade"
       title="Privacidade"
       publishTitle
-      description="O que os agentes de IA podem acessar, e a memória real que eles guardaram."
+      description="O que os agentes de IA podem acessar, e a memória que guardaram."
     >
       <SectionCard
         title="Regras estruturais reais"
@@ -68,14 +68,15 @@ export function AdminPrivacyPage() {
           </li>
           <li>
             O escopo de dado é sempre herdado da entidade associada (lead/oportunidade/empresa),
-            validado pelo serviço dono do módulo — nunca um agente lê tabela de outro tenant.
+            validado pelo serviço responsável pelo módulo — nunca um agente lê dados de outra
+            organização.
           </li>
           <li>
             Nenhum agente herda automaticamente permissão de Administrador — ações que exigem
-            aprovação passam pela fila real (`/app/approvals`, categoria "IA").
+            aprovação passam pela fila de Aprovações, categoria "IA".
           </li>
           <li>
-            Toda execução gera um registro real de auditoria (ver "Auditoria de IA" e "Execuções").
+            Toda execução gera um registro de auditoria (ver "Auditoria de IA" e "Execuções").
           </li>
         </ul>
       </SectionCard>

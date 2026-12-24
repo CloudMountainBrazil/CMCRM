@@ -185,49 +185,37 @@ describe("CRM-CADEIA — trilha encadeada", () => {
     expect(v.reason).toMatch(/cauda/);
   });
 
-  it("(h) retenção por idade deixa lápide e a cadeia continua íntegra", async () => {
+  it("(h) a retenção por idade não remove linha: sem lápide nova, cadeia íntegra (0165)", async () => {
     const orgId = await novaOrg();
-    await gravar(orgId, "40 days");
-    await gravar(orgId, "30 days");
-    await gravar(orgId);
-    await gravar(orgId);
-    const n = await withTenant(retention, { organizationId: orgId }, async (trx) => {
-      const r = await sql<{ n: string }>`
-        select audit_log_retention_purge(now() - interval '10 days')::text as n`.execute(trx);
-      return Number(r.rows[0]!.n);
-    });
-    expect(n).toBe(2);
+    const velha = await gravar(orgId, "40 days");
+    await expect(sql`delete from audit_log where id = ${velha}`.execute(migrator)).rejects.toThrow(
+      /audit_log e imutavel/,
+    );
     expect(await verificar(orgId)).toMatchObject({
       ok: true,
-      checked: String(BASE + 4),
-      tombstones: "2",
-    });
-    // depois da lápide a cadeia segue crescendo
-    await gravar(orgId);
-    expect(await verificar(orgId)).toMatchObject({
-      ok: true,
-      checked: String(BASE + 5),
-      head_seq: String(BASE + 5),
+      checked: String(BASE + 1),
+      tombstones: "0",
     });
   });
 
-  it("(i) anonimização do titular (UPDATE de changes pela retenção) marca a linha e não quebra", async () => {
+  it("(i) ocultação do titular (audit_log_subject_mask) marca a linha e não quebra", async () => {
     const orgId = await novaOrg();
     const id = await gravar(orgId);
     await gravar(orgId);
+    // a ocultação da linha `id`, pelo titular dela; acrescenta a própria linha à cadeia
     await withTenant(retention, { organizationId: orgId }, (trx) =>
-      sql`update audit_log set changes = '{"old":null,"new":{"a":"anon"}}'::jsonb where id = ${id}`.execute(
-        trx,
-      ),
+      sql`select audit_log_subject_mask(
+            (select array_agg(entity_id) from audit_log where id = ${id}), '{}', '{}', '{}', '{}',
+            '{privacy.subject_purge}')`.execute(trx),
     );
     expect(await verificar(orgId)).toMatchObject({
       ok: true,
       amended: "1",
-      checked: String(BASE + 2),
+      checked: String(BASE + 3),
     });
   });
 
-  it("(j) usuário apagado (FK anula actor_user_id) marca a linha e não quebra", async () => {
+  it("(j) usuário apagado não mexe na trilha (sem FK, 0165)", async () => {
     const orgId = await novaOrg();
     const userId = randomUUID();
     const email = "ator-" + userId.slice(0, 8) + "@exemplo.test";
@@ -243,7 +231,7 @@ describe("CRM-CADEIA — trilha encadeada", () => {
     await gravar(orgId);
     await sql`delete from users where id = ${userId}`.execute(migrator);
     const v = await verificar(orgId);
-    expect(v).toMatchObject({ ok: true, amended: "1" });
+    expect(v).toMatchObject({ ok: true, amended: "0" });
   });
 
   it("(k) linha anterior à cadeia (sem chain_seq) fica como está, é contada e não quebra a verificação", async () => {

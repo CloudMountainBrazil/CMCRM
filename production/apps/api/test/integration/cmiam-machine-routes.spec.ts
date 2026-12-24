@@ -40,7 +40,7 @@ import {
  *  1. OS VETORES DO SDK (`machine-request-vectors.json`), pedidos já assinados, rodados pelo HTTP real
  *     contra `iam_machine_key`/`iam_machine_jti`/`iam_integration` de um banco de teste: o primeiro
  *     passo do doc 03 §3 que falha tem de ser o que o vetor manda (assinatura inválida, jti repetido,
- *     classe errada, janela da chave, modo, licença, TENANT_MISMATCH...). Os 62 vetores rodam; nos
+ *     classe errada, janela da chave, modo, licença, TENANT_MISMATCH...). Os 65 vetores rodam; nos
  *     de limite (IP, `kid`, tamanho) o estado do vetor é PROVOCADO de verdade: teto baixo no
  *     `CmiamMachineLimits` e, para IP e `kid`, um primeiro pedido que o consome.
  *  2. As rotas, com tokens assinados aqui por chaves geradas em execução (nunca gravadas).
@@ -283,6 +283,11 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
           expect(res.statusCode).toBe(ERROR_CATALOG.ROUTE_NOT_AVAILABLE.http);
           expect(json.error.code).toBe("ROUTE_NOT_AVAILABLE");
           expect(json.request_jti).toEqual(expect.any(String));
+        } else if (c.expect.route === "R03") {
+          // R03 só com `identity`, por `system_event`: passa pelo esquema e chega ao produto, que
+          // não tem vínculo para a pessoa do vetor.
+          expect(json.error.code).toBe("ACCOUNT_LINK_NOT_FOUND");
+          expect(json.request_jti).toEqual(expect.any(String));
         } else if (
           c.expect.route === "R17" ||
           c.expect.route === "R02" ||
@@ -306,7 +311,10 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
       // `s13.route_not_available` usa o caminho de R06 como "rota que o produto não tem". R06 existe desde o
       // F4-C2 (passa pelos 13 passos e é recusada no esquema); a recusa de rota indisponível está provada
       // abaixo com R04, que ainda não existe.
-      const code = c.id === "s13.route_not_available" ? "VALIDATION_FAILED" : c.expect.code!;
+      // `s12.preparing_blocks_r06` é o produto SEM `acceptsOffboardInPreparing`. O CMCRM liga o gancho
+      // (decisão do dono, 23/12/2026): o pedido passa o passo 12 e o esquema recusa o corpo do vetor.
+      const passaDoPasso = ["s13.route_not_available", "s12.preparing_blocks_r06"].includes(c.id);
+      const code = passaDoPasso ? "VALIDATION_FAILED" : c.expect.code!;
       expect(json.error.code).toBe(code);
       expect(res.statusCode).toBe(ERROR_CATALOG[code].http);
       expect(json.contract_version).toBe("1");
@@ -588,6 +596,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
+      accepted_features: ["identity", "contingency_preparing", "offboard_preparing"],
       available_routes: [
         "R01",
         "R02",

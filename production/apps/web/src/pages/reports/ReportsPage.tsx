@@ -69,6 +69,7 @@ import { opportunityOriginLabel } from "../../api/opportunities.js";
 import { comRotuloDeOrigem } from "./origem.js";
 import { deleteSalesTarget } from "../../api/sales-targets.js";
 import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
+import { PipelinePorVertical } from "./PipelinePorVertical.js";
 import { AcaoAoVendedorDialog } from "./AcaoAoVendedorDialog.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
@@ -141,6 +142,8 @@ const DISTRIBUTION_DIMENSIONS = [
   { value: "origem", label: "Por origem do lead" },
   { value: "equipe", label: "Por equipe" },
   { value: "vendedor", label: "Por vendedor" },
+  { value: "vertical", label: "Por vertical" },
+  { value: "subvertical", label: "Por subvertical" },
 ] as const;
 type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
 
@@ -409,7 +412,7 @@ function ReportsPageConteudo() {
 
   usePageChrome({
     subtitle:
-      "Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais.",
+      "Visão consolidada de pipeline e qualidade de dados, calculada a partir dos registros atuais.",
   });
 
   if (loading) {
@@ -437,7 +440,7 @@ function ReportsPageConteudo() {
 
   const avisoDeBlocosIndisponiveis =
     blocosIndisponiveis.length > 0
-      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório é dado real.`
+      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório está correto.`
       : null;
 
   const riskyFiltered = risky?.items ?? [];
@@ -449,6 +452,8 @@ function ReportsPageConteudo() {
     estagio: overview.distributionByStage,
     origem: overview.distributionByOrigin,
     equipe: overview.distributionByTeam,
+    vertical: overview.distributionByVertical ?? [],
+    subvertical: overview.distributionBySubvertical ?? [],
     vendedor: overview.distributionBySeller,
   };
   const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some(
@@ -480,6 +485,9 @@ function ReportsPageConteudo() {
         <SectionCard title="Funil de conversão">
           <PipelineFunnelChart stages={overview.funnel} />
         </SectionCard>
+      ) : null}
+      {overview.distributionByVertical ? (
+        <PipelinePorVertical slices={overview.distributionByVertical} />
       ) : null}
       {hasAnyDistribution ? (
         <SectionCard
@@ -1152,8 +1160,8 @@ function ReportsPageConteudo() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl font-sans type-aux text-text-muted">
-          Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas no dado
-          real. Métricas de foto do agora (pipeline aberto, sem próxima ação) comparam o estado
+          Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas nos
+          registros. Métricas de foto do agora (pipeline aberto, sem próxima ação) comparam o estado
           atual, não o acumulado do período.
         </p>
         <CreateSalesTargetDialog
@@ -1172,9 +1180,9 @@ function ReportsPageConteudo() {
           }
           description={
             verTodas
-              ? "Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+              ? "Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento."
               : podeEscrever || podeGerirMetas
-                ? "Cadastre a sua meta de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+                ? "Cadastre a sua meta de receita, atividade, pipeline ou qualidade para acompanhar o atingimento."
                 : "Quando a liderança cadastrar uma meta para você, ela aparece aqui."
           }
         />

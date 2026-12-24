@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promises as fs } from "node:fs";
@@ -11,6 +12,10 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import { DbModule, KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../src/db/db.module.js";
+import {
+  bootstrapLink,
+  setMode,
+} from "../../src/modules/cmiam-integration/cmiam-integration.commands.js";
 import { OrganizationsModule } from "../../src/modules/organizations/organizations.module.js";
 
 /**
@@ -311,6 +316,79 @@ describe("organizations: bootstrap do primeiro cliente, contra banco virgem (Sup
     try {
       const orgs = await migratorDb.selectFrom("organizations").select(["id"]).execute();
       expect(orgs).toHaveLength(1);
+    } finally {
+      await migratorDb.destroy();
+    }
+  });
+
+  it("modo integrado (CMIaM): cria sem senha, ninguém entra por senha e a conta aceita o vínculo", async () => {
+    // Segunda organização no mesmo banco temporário: só o teste usa a flag de várias.
+    process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE = "true";
+    const email = "integrada@segundo-cliente.test";
+    const base = bootstrapPayload(email);
+    const semSenha = { ...base, admin: { nomeCompleto: base.admin.nomeCompleto, email } };
+    const enviar = (corpo: object) =>
+      request(app.getHttpServer()).post("/organizations/bootstrap").send(corpo);
+
+    // o caminho das instalações de hoje não muda: sem a marca, a senha é obrigatória
+    await enviar(semSenha).expect(400);
+    // e a marca com senha é recusada, não ignorada
+    await enviar({ ...base, modoIntegrado: true }).expect(400);
+
+    const res = await enviar({ ...semSenha, modoIntegrado: true }).expect(201);
+    const organizationId = res.body.organizationId as string;
+    process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE = "false";
+
+    const migratorDb = createDb(createPool(tempMigratorUrl, 1));
+    try {
+      const dono = await migratorDb
+        .selectFrom("users")
+        .select([
+          "id",
+          "password_hash",
+          "password_changed_at",
+          "must_change_password",
+          "role",
+          "status",
+          "is_master_email",
+        ])
+        .where("organization_id", "=", organizationId)
+        .executeTakeFirstOrThrow();
+      expect(dono).toMatchObject({
+        password_hash: null,
+        password_changed_at: null,
+        must_change_password: false,
+        role: "org_admin",
+        status: "ativo",
+        is_master_email: true,
+      });
+      const historico = await migratorDb
+        .selectFrom("password_history")
+        .select("id")
+        .where("user_id", "=", dono.id)
+        .execute();
+      expect(historico).toHaveLength(0);
+
+      for (const senha of [ADMIN_SENHA, "x"]) {
+        await request(app.getHttpServer()).post("/auth/login").send({ email, senha }).expect(401);
+      }
+
+      const iam = createDb(
+        createPool(withDbName(process.env.IAM_ADMIN_DATABASE_URL!, TEMP_DB_NAME), 1),
+      );
+      try {
+        await setMode(iam, organizationId, "preparing", "teste");
+        await expect(
+          bootstrapLink(
+            iam,
+            organizationId,
+            { accountLinkId: randomUUID(), externalId: randomUUID(), localUserId: dono.id },
+            "teste",
+          ),
+        ).resolves.toEqual({ outcome: "created" });
+      } finally {
+        await iam.destroy();
+      }
     } finally {
       await migratorDb.destroy();
     }

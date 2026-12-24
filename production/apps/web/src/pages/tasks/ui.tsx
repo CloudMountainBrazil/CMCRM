@@ -15,6 +15,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -512,9 +513,9 @@ export function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -540,7 +541,7 @@ export function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -555,22 +556,29 @@ export function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {rows.length === 0 ? (
-              <tr>
-                <td colSpan={allColumns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className={cartoes.bloco}>
+                <td
+                  colSpan={allColumns.length}
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-mist">
+                <tr
+                  key={row.id}
+                  className={`${cartoes.linha} border-b border-border last:border-b-0 hover:bg-mist`}
+                >
                   {row.getVisibleCells().map((cell) => {
                     const align = cell.column.columnDef.meta?.align;
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloDoCartao(cell.column, "titulo")}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

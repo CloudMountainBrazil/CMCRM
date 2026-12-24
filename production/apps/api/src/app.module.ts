@@ -27,6 +27,7 @@ import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { CustomFieldsModule } from "./modules/custom-fields/custom-fields.module.js";
+import { VerticalsModule } from "./modules/verticals/verticals.module.js";
 import { CompanyProductsModule } from "./modules/company-products/company-products.module.js";
 import { CnpjEnrichmentModule } from "./modules/cnpj-enrichment/cnpj-enrichment.module.js";
 import { EnrichmentModule } from "./modules/enrichment/enrichment.module.js";
@@ -53,6 +54,7 @@ import { SystemHealthModule } from "./modules/system-health/system-health.module
 import { PresalesModule } from "./modules/presales/presales.module.js";
 import { PresalesInboundModule } from "./modules/presales-inbound/presales-inbound.module.js";
 import { CmiamIntegrationModule } from "./modules/cmiam-integration/cmiam-integration.module.js";
+import { CmpexModule } from "./modules/cmpex/cmpex.module.js";
 import { ValueTrailModule } from "./modules/value-trail/value-trail.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
@@ -91,6 +93,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     UsersTeamsModule,
     OrganizationsModule,
     CustomFieldsModule,
+    VerticalsModule,
     AutomationsModule,
     CompaniesModule,
     CnpjEnrichmentModule,
@@ -136,6 +139,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     PresalesModule,
     PresalesInboundModule,
     CmiamIntegrationModule,
+    CmpexModule,
     ValueTrailModule,
     BillingModule,
     HealthModule,

@@ -1,36 +1,7 @@
 import { readFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-
-/**
- * CMCRM-P3-004 (Fase 3, segurança — Alto): `vite preview` (o que `infra/dedicated/
- * Dockerfile.web` roda de verdade) não emitia NENHUM header de segurança — achado real
- * combinado com 2 outros fatores que juntos tornam isto Alto, não Médio: (1) o token de
- * sessão vive no armazenamento do navegador, acessível a qualquer JS da própria origem; (2) `communications-shared.tsx` renderiza corpo de e-mail
- * EXTERNO (atacante controla o conteúdo) via `dangerouslySetInnerHTML` — sanitizado com
- * DOMPurify (bom), mas um bypass de DOMPurify sem CSP nem `frame-ancestors` vira
- * exfiltração direta de token + clickjacking sobre ações destrutivas do CRM, sem nenhum
- * controle compensatório. `default-src 'self'` é seguro para um build de produção do Vite
- * (sem scripts/estilos inline no HTML gerado — ver `index.html`, só o próprio bundle
- * hasheado); `connect-src` precisa incluir a origem real da API (lida do `.env` do próprio
- * ambiente via `loadEnv`, nunca hardcoded — origem muda por instalação).
- *
- * F5 do doc 17 (01/09/2026): a origem do Keycloak saiu daqui. Ela entrava por
- * `VITE_KEYCLOAK_URL`, e a variável foi removida do ambiente na mesma fase — este `connect-src`
- * já ficaria estrito sozinho, sem um segundo deploy sincronizado, que era exatamente o desenho.
- * A linha sai junto porque uma variável que nada mais define é código morto que volta a ligar
- * sozinho se alguém a redefinir por engano.
- */
-function originOf(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Fase 13 — os hostnames por onde este produto é alcançado: IP da rede, IP do Tailscale e nome
@@ -44,100 +15,6 @@ function hostsAlternativos(env: Record<string, string>): string[] {
     .split(",")
     .map((h) => h.trim())
     .filter((h) => h.length > 0);
-}
-
-/**
- * Uma origem por rota: o front deriva o endereço da API trocando o hostname pelo da rota atual
- * (`src/api/base-url.ts`), então a CSP precisa autorizar TODAS as combinações — senão o produto
- * carrega pela rota nova e o navegador barra a primeira chamada, com a CSP dizendo não em
- * silêncio no console.
- */
-function origensPorRota(base: string | undefined, hosts: string[]): string[] {
-  const origem = originOf(base);
-  if (!origem) return [];
-  const todas = [origem];
-  for (const h of hosts) {
-    try {
-      const u = new URL(origem);
-      u.hostname = h;
-      todas.push(u.origin);
-    } catch {
-      // hostname inválido na lista: ignorado de propósito, a origem base continua valendo
-    }
-  }
-  return todas;
-}
-
-function buildSecurityHeaders(mode: string): Record<string, string> {
-  const env = loadEnv(mode, process.cwd(), "");
-  const hosts = hostsAlternativos(env);
-  const connectSrc = ["'self'", ...origensPorRota(env.VITE_API_BASE_URL, hosts)]
-    .filter((origin, i, todas) => Boolean(origin) && todas.indexOf(origin) === i)
-    .join(" ");
-  const csp = [
-    "default-src 'self'",
-    `connect-src ${connectSrc}`,
-    "img-src 'self' data:",
-    "style-src 'self' 'unsafe-inline'",
-    "script-src 'self'",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
-  return {
-    "Content-Security-Policy": csp,
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    // Achados Baixos do ZAP baseline (Fase 3): HSTS/Permissions-Policy/COOP/CORP
-    // ausentes na origem que hospeda o SPA -- mesmos valores já usados pelo helmet do
-    // lado da API (COOP/CORP), relevantes aqui porque o token de sessão vive no
-    // armazenamento desta origem. HSTS é inofensivo sob HTTP puro (navegador ignora).
-    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Resource-Policy": "same-site",
-  };
-}
-
-/**
- * F3 do CMIaM, M3-1 — `Referrer-Policy: no-referrer` por CABEÇALHO em `/auth/cmiam/retorno`.
- *
- * Essa página recebe `code` e `state` na query (doc 01 §3.2). O `<meta name="referrer">` que
- * `RetornoCmiamPage` acrescenta só vale DEPOIS de o React montar; o cabeçalho vale desde a primeira
- * resposta e cobre a janela em que o navegador ainda carrega o bundle. O resto do site continua com
- * `strict-origin-when-cross-origin` (`buildSecurityHeaders`).
- *
- * Um plugin, e não `preview.headers`, porque o cabeçalho é por CAMINHO. Troca o valor na hora do
- * `writeHead`, depois de qualquer `setHeader` do preview ou do dev server, para ser sempre o último.
- * Vale para `vite` e `vite preview` (o `infra/dedicated` roda este último).
- */
-const CAMINHO_DO_RETORNO_CMIAM = "/auth/cmiam/retorno";
-
-function referrerPolicyDoRetornoCmiam(): Plugin {
-  type Servidor = {
-    middlewares: {
-      use: (fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void;
-    };
-  };
-  const instalar = (servidor: Servidor) => {
-    servidor.middlewares.use((req, res, next) => {
-      const caminho = String(req.url ?? "").split("?")[0];
-      if (caminho === CAMINHO_DO_RETORNO_CMIAM) {
-        const escreverCabecalho = res.writeHead.bind(res);
-        res.writeHead = ((...args: Parameters<typeof res.writeHead>) => {
-          res.setHeader("Referrer-Policy", "no-referrer");
-          return escreverCabecalho(...args);
-        }) as typeof res.writeHead;
-      }
-      next();
-    });
-  };
-  return {
-    name: "cmcrm-cmiam-retorno-referrer-policy",
-    configureServer: (servidor) => instalar(servidor),
-    configurePreviewServer: (servidor) => instalar(servidor),
-  };
 }
 
 // HTTPS local opcional (VITE_DEV_HTTPS=true), NUNCA o padrão: a suíte e2e usa
@@ -156,7 +33,7 @@ const devHttps =
     : undefined;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), referrerPolicyDoRetornoCmiam()],
+  plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     ...(devHttps ? { https: devHttps, host: true } : {}),
@@ -196,19 +73,8 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  // Só no `preview` (o que `infra/dedicated` roda de verdade) — o `server` (dev/HMR) usa
-  // WebSocket/eval do próprio Vite para hot-reload, que exigiria relaxar a CSP a ponto de
-  // esvaziá-la; a superfície real de produção é `preview`/build estático atrás de proxy.
-  preview: {
-    headers: buildSecurityHeaders(mode),
-    // `vite preview` tem a MESMA checagem de Host que o `server` (ver comentario em
-    // `server.allowedHosts` acima) mas uma allowlist propria -- faltava aqui, e e o
-    // preview quem o compose de infra/dedicated roda de verdade. Achado real 27/10/2026
-    // (MANUT-20261022): acesso pelo nome do Tailscale devolvia 403 "Blocked request"
-    // mesmo com o host local funcionando, porque so o Host literal default (localhost)
-    // era aceito.
-    allowedHosts: hostsAlternativos(loadEnv(mode, process.cwd(), "")),
-  },
+  // Sem bloco `preview`: a instalação serve o `dist` por nginx. Cabeçalhos (CSP inclusive),
+  // checagem de Host e fallback da SPA moram em infra/dedicated/web-nginx/40-cmcrm-nginx.sh.
   // Até a Fase 4 (etapa B), `design-system` era consumido como pacote workspace linkado
   // (`@fs/...`, código-fonte, não pré-empacotado) — o crawler de dependências do Vite parte do
   // próprio `apps/web` e só descobria um import como `motion/react` (usado por `FunnelChart`,

@@ -40,7 +40,19 @@ export async function existsOtherActiveAdmin(
     .where("u.organization_id", "=", organizationId)
     .where("u.role", "=", "org_admin")
     .where("u.status", "=", "ativo")
-    .where("u.id", "!=", excludeUserId);
+    .where("u.id", "!=", excludeUserId)
+    // Mestre desligado no CMIaM segue ativo, mas não administra: a senha só entra na janela.
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("iam_account_link as d")
+            .select("d.account_link_id")
+            .whereRef("d.local_user_id", "=", "u.id")
+            .where("d.master_offboarded_at", "is not", null),
+        ),
+      ),
+    );
   if (options.mustBeAbleToLogIn) {
     query = query.where((eb) =>
       eb.or([

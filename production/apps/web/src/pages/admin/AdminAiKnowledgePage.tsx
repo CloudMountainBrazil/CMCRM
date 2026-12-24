@@ -22,6 +22,7 @@ import {
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 interface EditDraft {
   title: string;
@@ -165,7 +166,11 @@ export function AdminAiKnowledgePage() {
         próxima etapa — a entrada é gravada, mas sem efeito sobre a resposta de nenhum agente.
       </div>
 
-      <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
+      <SectionCard
+        title="Nova entrada"
+        headingLevel={3}
+        bodyClassName="formulario flex flex-col gap-2"
+      >
         <Input
           id="knowledge-title"
           placeholder="Título"
@@ -240,40 +245,41 @@ export function AdminAiKnowledgePage() {
       />
 
       <Dialog
+        tamanho="curto"
         open={editingEntry !== null}
         onOpenChange={(open) => !open && setEditingEntry(null)}
         title="Editar entrada"
       >
-        <Field label="Título" htmlFor="knowledge-edit-title">
-          <Input
-            id="knowledge-edit-title"
-            value={editDraft.title}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, title: e.target.value }))}
+        <div className="flex flex-col gap-3">
+          <Field label="Título" htmlFor="knowledge-edit-title">
+            <Input
+              id="knowledge-edit-title"
+              value={editDraft.title}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, title: e.target.value }))}
+            />
+          </Field>
+          <Field label="Conteúdo" htmlFor="knowledge-edit-content">
+            <Textarea
+              id="knowledge-edit-content"
+              value={editDraft.content}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, content: e.target.value }))}
+              rows={3}
+            />
+          </Field>
+          <Field label="Fonte (opcional)" htmlFor="knowledge-edit-source">
+            <Input
+              id="knowledge-edit-source"
+              value={editDraft.source}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, source: e.target.value }))}
+            />
+          </Field>
+          {editError ? <InlineError message={editError} /> : null}
+          <Acoes
+            rotulo="Salvar"
+            enviando={editSaving}
+            onConfirmar={() => void submitEdit()}
+            onCancelar={() => setEditingEntry(null)}
           />
-        </Field>
-        <Field label="Conteúdo" htmlFor="knowledge-edit-content">
-          <Textarea
-            id="knowledge-edit-content"
-            value={editDraft.content}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, content: e.target.value }))}
-            rows={3}
-          />
-        </Field>
-        <Field label="Fonte (opcional)" htmlFor="knowledge-edit-source">
-          <Input
-            id="knowledge-edit-source"
-            value={editDraft.source}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, source: e.target.value }))}
-          />
-        </Field>
-        {editError ? <InlineError message={editError} /> : null}
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setEditingEntry(null)}>
-            Cancelar
-          </Button>
-          <Button variant="primary" disabled={editSaving} onClick={() => void submitEdit()}>
-            {editSaving ? "Salvando…" : "Salvar"}
-          </Button>
         </div>
       </Dialog>
     </AdminLayout>

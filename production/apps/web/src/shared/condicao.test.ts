@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { condicaoEmFrase, textoDeCondicaoEmFrase } from "./condicao.js";
+import { condicaoEmFrase } from "./condicao.js";
 
 const rotulo = (campo: string) => (campo === "status" ? "Status" : "Valor");
 
@@ -31,12 +31,10 @@ describe("condição de automação em frase", () => {
     );
   });
 
-  it("formato desconhecido ou texto inválido não vira frase", () => {
+  it("formato desconhecido não vira frase; valor de lista sai pelo nome", () => {
     expect(condicaoEmFrase({ foo: 1 }, rotulo)).toBeNull();
-    expect(textoDeCondicaoEmFrase("", rotulo)).toBeNull();
-    expect(textoDeCondicaoEmFrase("{ruim", rotulo)).toBeUndefined();
-    expect(textoDeCondicaoEmFrase('{"field":"status","op":"neq","value":"x"}', rotulo)).toBe(
-      "Status é diferente de “x”",
-    );
+    expect(
+      condicaoEmFrase({ field: "status", op: "neq", value: "id-1" }, rotulo, () => "Ana"),
+    ).toBe("Status é diferente de “Ana”");
   });
 });

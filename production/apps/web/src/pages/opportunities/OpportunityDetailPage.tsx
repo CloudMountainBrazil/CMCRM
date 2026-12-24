@@ -1,6 +1,14 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { Dialog } from "./ui.js";
+import {
+  Acoes,
+  Campo,
+  FormDialog,
+  Grade,
+  Input as CampoDeTexto,
+  InputDeReais,
+} from "../../shared/Formulario.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
@@ -92,6 +100,14 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { nomeNoCatalogo } from "../../shared/vertical.js";
+import {
+  AvisoSemVertical,
+  catalogoVazio,
+  useVerticals,
+  VerticalFields,
+  type EscolhaDeVertical,
+} from "../../shared/VerticalFields.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
@@ -281,6 +297,7 @@ interface EditOpportunityForm {
   name: string;
   value: string;
   origin: string;
+  vertical: EscolhaDeVertical;
 }
 
 interface OpportunityCoreData {
@@ -521,7 +538,7 @@ function PendingAdvanceBlock({
       }}
       title={`Confirmar mudança para ${stage?.name ?? ""}?`}
       description="Preencha os campos abaixo, se houver algum, e confirme para continuar — isto muda a etapa da oportunidade."
-      className="max-w-[460px]"
+      className="max-w-[560px]"
       onCloseAutoFocus={(event) => {
         const opener = openerRef.current;
         if (opener?.isConnected && opener !== document.body) {
@@ -540,7 +557,7 @@ function PendingAdvanceBlock({
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="formulario flex flex-col gap-3">
         <PendingAdvanceFields
           pendingAdvance={pendingAdvance}
           stage={stage}
@@ -556,7 +573,7 @@ function PendingAdvanceBlock({
 /**
  * Bloco de edição (nome/valor/origem) — CMCRM-026: reusa `updateOpportunity` (`PATCH
  * /opportunities/:id`), que já existia no cliente da API sem nenhuma tela que o chamasse.
- * Bloco inline, não um diálogo modal (o `PendingAdvanceBlock` é o modal desta página).
+ * Popup da peça comum, como o de editar empresa (padrão CMPCP §5: registro curto em popup).
  */
 function EditOpportunityBlock({
   form,
@@ -565,6 +582,8 @@ function EditOpportunityBlock({
   onChangeName,
   onChangeValue,
   onChangeOrigin,
+  onChangeVertical,
+  textoAntigo,
   onCancel,
   onSubmit,
 }: {
@@ -574,62 +593,94 @@ function EditOpportunityBlock({
   onChangeName: (value: string) => void;
   onChangeValue: (value: string) => void;
   onChangeOrigin: (value: string) => void;
+  onChangeVertical: (value: EscolhaDeVertical) => void;
+  textoAntigo?: string | null;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const semNome = form.name.trim().length === 0;
+  const { verticals, falhou } = useVerticals(true);
   return (
-    <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-      <h4 className="type-card-title text-text">Editar oportunidade</h4>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Nome</span>
-        <Input
-          value={form.name}
-          onChange={(event) => onChangeName(event.target.value)}
-          error={form.name.trim().length === 0}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Valor</span>
-        <Input
-          inputMode="decimal"
-          placeholder="0,00"
-          value={form.value}
-          onChange={(event) => onChangeValue(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Origem</span>
-        {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
-            "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
-        <select
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 type-aux text-text focus:border-accent"
-          value={form.origin}
-          onChange={(event) => onChangeOrigin(event.target.value)}
-        >
-          <option value="">Não informado</option>
-          {OPPORTUNITY_ORIGINS.map((value) => (
-            <option key={value} value={value}>
-              {OPPORTUNITY_ORIGIN_LABEL[value]}
-            </option>
-          ))}
-          {form.origin === "lead-convertido" ? (
-            <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
-          ) : null}
-          {form.origin === "presales" ? (
-            <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
-          ) : null}
-        </select>
-      </label>
-      {error ? <InlineError message={error} /> : null}
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={onCancel} disabled={submitting}>
-          Cancelar
-        </Button>
-        <Button variant="primary" onClick={onSubmit} disabled={submitting}>
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
-      </div>
-    </div>
+    <FormDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title="Editar oportunidade"
+      tamanho="longo"
+      initialFocusId="edit-opportunity-name"
+    >
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <Grade>
+          <Campo
+            label="Nome"
+            htmlFor="edit-opportunity-name"
+            largura="metade"
+            error={semNome}
+            help={semNome ? "Informe o nome." : undefined}
+          >
+            <CampoDeTexto
+              id="edit-opportunity-name"
+              value={form.name}
+              onChange={(event) => onChangeName(event.target.value)}
+              error={semNome}
+            />
+          </Campo>
+          <Campo label="Valor" htmlFor="edit-opportunity-value" largura="curto">
+            <InputDeReais
+              id="edit-opportunity-value"
+              placeholder="0,00"
+              value={form.value}
+              onChange={(event) => onChangeValue(event.target.value)}
+            />
+          </Campo>
+          <Campo label="Origem" htmlFor="edit-opportunity-origin" largura="curto">
+            {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
+              "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+            <select
+              id="edit-opportunity-origin"
+              className="border-border-strong bg-surface text-text"
+              value={form.origin}
+              onChange={(event) => onChangeOrigin(event.target.value)}
+            >
+              <option value="">Não informado</option>
+              {OPPORTUNITY_ORIGINS.map((value) => (
+                <option key={value} value={value}>
+                  {OPPORTUNITY_ORIGIN_LABEL[value]}
+                </option>
+              ))}
+              {form.origin === "lead-convertido" ? (
+                <option value="lead-convertido">
+                  {OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}
+                </option>
+              ) : null}
+              {form.origin === "presales" ? (
+                <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
+              ) : null}
+            </select>
+          </Campo>
+          <VerticalFields
+            idPrefix="edit-opportunity"
+            verticals={verticals}
+            falhou={falhou}
+            value={form.vertical}
+            onChange={onChangeVertical}
+            textoAntigo={textoAntigo}
+            opcional
+          />
+        </Grade>
+        {catalogoVazio(verticals) ? <AvisoSemVertical /> : null}
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Salvar" enviando={submitting} onCancelar={onCancel} />
+      </form>
+    </FormDialog>
   );
 }
 
@@ -840,6 +891,36 @@ function ClosedBanner({
   );
 }
 
+/** 0174: vertical e subvertical; o texto antigo só aparece enquanto não ligado ao cadastro. */
+function VerticalRows({ opportunity }: { opportunity: OpportunityListItemDto }) {
+  if (!opportunity.verticalName) {
+    return (
+      <>
+        <ListRow name="Vertical" meta="Sem vertical" />
+        {opportunity.verticalText ? (
+          <ListRow name="Informada antes" meta={opportunity.verticalText} />
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <ListRow
+        name="Vertical"
+        meta={nomeNoCatalogo(opportunity.verticalName, opportunity.verticalActive)}
+      />
+      <ListRow
+        name="Subvertical"
+        meta={
+          opportunity.subverticalName
+            ? nomeNoCatalogo(opportunity.subverticalName, opportunity.subverticalActive)
+            : "—"
+        }
+      />
+    </>
+  );
+}
+
 /** Aba "Visão geral" — extraída de `OpportunityDetailPage`. */
 function OverviewTab({
   opportunity,
@@ -869,6 +950,7 @@ function OverviewTab({
       <AccountCard title="Detalhes comerciais">
         <ListRow name="Etapa" meta={opportunity.stageName} />
         <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
+        <VerticalRows opportunity={opportunity} />
         <ListRow
           name="Valor"
           meta={formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
@@ -1686,6 +1768,10 @@ export function OpportunityDetailPage() {
       name: opportunity.name,
       value: opportunityValueNumber(opportunity) ? String(opportunityValueNumber(opportunity)) : "",
       origin: opportunity.origin ?? "",
+      vertical: {
+        verticalId: opportunity.verticalId ?? "",
+        subverticalId: opportunity.subverticalId ?? "",
+      },
     });
   }
 
@@ -1698,7 +1784,14 @@ export function OpportunityDetailPage() {
       const parsedValue = editingOpportunity.value.trim()
         ? Number(editingOpportunity.value.replace(",", "."))
         : undefined;
+      const { verticalId, subverticalId } = editingOpportunity.vertical;
+      const mudouVertical =
+        verticalId !== (opportunity.verticalId ?? "") ||
+        subverticalId !== (opportunity.subverticalId ?? "");
       const updated = await updateOpportunity(opportunity.id, {
+        ...(mudouVertical
+          ? { verticalId: verticalId || null, subverticalId: subverticalId || null }
+          : {}),
         name: editingOpportunity.name.trim(),
         origin: editingOpportunity.origin.trim() || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
@@ -1774,6 +1867,10 @@ export function OpportunityDetailPage() {
           onChangeOrigin={(value) =>
             setEditingOpportunity({ ...editingOpportunity, origin: value })
           }
+          onChangeVertical={(vertical) =>
+            setEditingOpportunity({ ...editingOpportunity, vertical })
+          }
+          textoAntigo={opportunity.verticalText}
           onCancel={() => setEditingOpportunity(null)}
           onSubmit={() => void submitEdit()}
         />
@@ -1887,7 +1984,15 @@ export function OpportunityDetailPage() {
             // de edital por IA ou do enriquecimento de CNPJ (`opportunity_enrichment_
             // suggestions`). Aba dedicada, não dentro de "Visão geral": diferente da trilha
             // de valor (informativa), aqui há ação por item (aceitar/rejeitar/desfazer).
-            content: <EnrichmentSuggestionsPanel opportunityId={opportunityId} />,
+            content: (
+              <EnrichmentSuggestionsPanel
+                opportunityId={opportunityId}
+                onEscolherNaLista={openEdit}
+                onDecidido={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
+              />
+            ),
           },
           {
             value: "propostas",
@@ -1947,7 +2052,14 @@ export function OpportunityDetailPage() {
                 />
               </span>
             ),
-            content: <PresalesPanel opportunityId={opportunityId} />,
+            content: (
+              <PresalesPanel
+                opportunityId={opportunityId}
+                onEnviado={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
+              />
+            ),
           },
           {
             value: "mensagens",

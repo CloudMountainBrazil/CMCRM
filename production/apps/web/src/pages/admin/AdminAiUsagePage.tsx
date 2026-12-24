@@ -32,6 +32,7 @@ import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.j
 import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 /**
  * `/app/admin/ai/usage` — **Consumo de IA**, no lugar da antiga "Credenciais de IA".
@@ -67,7 +68,7 @@ const AUSENTE = "—";
 
 const LEGENDA_DO_CICLO: Record<AiUsageDto["cycleSource"], string> = {
   cmsaas: "ciclo de faturamento do CMSaaS",
-  heartbeat: "último ciclo recebido no heartbeat",
+  heartbeat: "último ciclo recebido do CMSaaS",
   "mes-corrente": "mês corrente — nenhum ciclo recebido do CMSaaS",
 };
 
@@ -519,14 +520,13 @@ function DialogDeOrcamento({
           />
         </Field>
         {erro ? <InlineError message={erro} /> : null}
-        <div className="flex gap-2">
-          <Button onClick={() => void salvar()} disabled={salvando || settings.loading}>
-            {salvando ? "Salvando…" : "Salvar orçamento"}
-          </Button>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancelar
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Salvar orçamento"
+          enviando={salvando}
+          desabilitado={settings.loading}
+          onConfirmar={() => void salvar()}
+          onCancelar={() => onOpenChange(false)}
+        />
       </div>
     </Dialog>
   );
@@ -595,14 +595,13 @@ function DialogDeLimiteAutomatico({
           />
         </Field>
         {erro ? <InlineError message={erro} /> : null}
-        <div className="flex gap-2">
-          <Button onClick={() => void salvar()} disabled={salvando || settings.loading}>
-            {salvando ? "Salvando…" : "Salvar limite"}
-          </Button>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancelar
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Salvar limite"
+          enviando={salvando}
+          desabilitado={settings.loading}
+          onConfirmar={() => void salvar()}
+          onCancelar={() => onOpenChange(false)}
+        />
       </div>
     </Dialog>
   );

@@ -7,6 +7,7 @@ import {
   Inject,
 } from "@nestjs/common";
 import * as Sentry from "@sentry/node";
+import { redactUrl } from "integrations-security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { PinoLogger } from "nestjs-pino";
 import {
@@ -94,7 +95,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // 4xx fica em `warn()` (esperado do fluxo normal de validação/autorização).
     const logFields = {
       request_id: request.id,
-      route: request.routeOptions.url ?? request.url,
+      route: redactUrl(request.routeOptions.url ?? request.url),
       method: request.method,
       status_code: status,
     };
@@ -154,7 +155,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // leva a pessoa à tela de troca de senha. Só esse valor exato; os demais `code` seguem descartados.
     const codigoDeLicenca =
       typeof codigo === "string" &&
-      (codigo.startsWith("LICENSE_") || codigo === CODIGO_TROCA_DE_SENHA)
+      (codigo.startsWith("LICENSE_") ||
+        codigo.startsWith("VERTICAL_") ||
+        codigo === CODIGO_TROCA_DE_SENHA)
         ? codigo
         : undefined;
     void response.status(status).send({

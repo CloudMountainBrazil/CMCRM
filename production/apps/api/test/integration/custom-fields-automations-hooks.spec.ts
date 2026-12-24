@@ -185,6 +185,50 @@ describe("custom-fields + automations — GANCHOS reais (U-CRMB-22 onda 4)", () 
     }
   });
 
+  it("condição por vertical compara com a vertical da oportunidade", async () => {
+    const org = await createSyntheticOrg("hooks-vertical");
+    try {
+      const admin = await createSyntheticUser(org, "admin@hooks-vertical.test", "org_admin");
+      const vertical = await getMigratorDb()
+        .insertInto("verticals")
+        .values({ organization_id: org.id, name: "Saúde", name_key: "saude" })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      const rule = await new AutomationRulesService(getAppDb()).create(tenantOf(org, admin), {
+        name: "Só saúde",
+        entityType: "opportunity",
+        triggerType: "registro_criado",
+        condition: { field: "vertical_id", op: "eq", value: vertical.id },
+        actionType: "criar_tarefa",
+        actionPayload: { title: "Ligar" },
+      });
+      const companyId = await createSyntheticCompany(org, "Empresa Vertical");
+      const stage = await createSyntheticPipelineStage(org);
+      const opportunities = buildOpportunitiesService();
+      const base = { companyId, pipelineId: stage.pipelineId, stageId: stage.stageId };
+      const comVertical = await opportunities.create(tenantOf(org, admin), admin.email, {
+        ...base,
+        name: "Com vertical",
+        verticalId: vertical.id,
+      } as never);
+      await opportunities.create(tenantOf(org, admin), admin.email, {
+        ...base,
+        name: "Sem vertical",
+      } as never);
+
+      const runs = await withTenant(getAppDb(), tenantOf(org, admin), (trx) =>
+        trx
+          .selectFrom("automation_runs")
+          .select(["entity_id as entityId"])
+          .where("rule_id", "=", rule.id)
+          .execute(),
+      );
+      expect(runs).toEqual([{ entityId: comVertical.id }]);
+    } finally {
+      await deleteSyntheticOrg(org.id);
+    }
+  });
+
   it("campo personalizado obrigatório ausente no create — 400 em pt-BR", async () => {
     const org = await createSyntheticOrg("qaf3-hooks-required-create");
     try {
@@ -312,6 +356,82 @@ describe("custom-fields + automations — GANCHOS reais (U-CRMB-22 onda 4)", () 
       expect(runs).toHaveLength(0);
     } finally {
       await deleteSyntheticOrg(org.id);
+    }
+  });
+
+  it("campo personalizado mudou: a condição sobre campo nativo vale; testar e validar a condição", async () => {
+    const org = await createSyntheticOrg("hooks-blocos");
+    const outra = await createSyntheticOrg("hooks-blocos-b");
+    try {
+      const admin = await createSyntheticUser(org, "admin@hooks-blocos.test", "org_admin");
+      const adminB = await createSyntheticUser(outra, "admin@hooks-blocos-b.test", "org_admin");
+      const db = getAppDb();
+      const definicao = await new CustomFieldDefinitionsService(db).create(tenantOf(org, admin), {
+        entityType: "company",
+        key: "porte",
+        label: "Porte",
+        fieldType: "text",
+      } as never);
+      const rules = new AutomationRulesService(db);
+      const condition = { field: "sector", op: "eq" as const, value: "saude" };
+      const base = {
+        name: "Porte mudou na saúde",
+        entityType: "company" as const,
+        triggerType: "mudanca_campo" as const,
+        triggerField: `custom:${definicao.id}`,
+        actionType: "criar_tarefa" as const,
+        actionPayload: { title: "Revisar" },
+      };
+      const rule = await rules.create(tenantOf(org, admin), { ...base, condition });
+      expect(rule.condition).toEqual(condition);
+
+      const companies = buildCompaniesService();
+      const created = await companies.create(tenantOf(org, admin), admin.email, {
+        name: "Clínica Fictícia",
+        sector: "saude",
+      } as never);
+      const opportunities = buildOpportunitiesService();
+      const leads = new LeadsService(db, opportunities, null as never);
+      await new CustomFieldValuesService(db, opportunities, leads).setValue(
+        tenantOf(org, admin),
+        admin.email,
+        "company",
+        created.id,
+        definicao.id,
+        "grande",
+      );
+      const contarRuns = () =>
+        withTenant(db, tenantOf(org, admin), (trx) =>
+          trx.selectFrom("automation_runs").select(["id"]).where("rule_id", "=", rule.id).execute(),
+        );
+      expect(await contarRuns()).toHaveLength(1);
+
+      const pedido = {
+        entityType: "company" as const,
+        triggerType: "mudanca_campo" as const,
+        entityId: created.id,
+        condition: { any: [condition, { field: "name", op: "contains" as const, value: "xyz" }] },
+      };
+      const teste = await rules.simulate(tenantOf(org, admin), pedido);
+      expect(teste.passou).toBe(true);
+      expect(teste.condicao?.filhos?.map((f) => [f.passou, f.valor])).toEqual([
+        [true, "saude"],
+        [false, "Clínica Fictícia"],
+      ]);
+      // testar não enfileira nada, e outra organização não enxerga o registro
+      expect(await contarRuns()).toHaveLength(1);
+      await expect(rules.simulate(tenantOf(outra, adminB), pedido)).rejects.toThrow(
+        "registro não encontrado",
+      );
+
+      for (const ruim of [{ all: "x" }, { field: "sector", op: "like", value: "a" }]) {
+        await expect(
+          rules.create(tenantOf(org, admin), { ...base, condition: ruim as never }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+    } finally {
+      await deleteSyntheticOrg(org.id);
+      await deleteSyntheticOrg(outra.id);
     }
   });
 });

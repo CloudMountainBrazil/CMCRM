@@ -10,11 +10,10 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { importCompaniesCsvWithProgress, type ImportCompaniesResult } from "../../api/companies.js";
 import { formatDecimalBR } from "../../shared/number.js";
+import { FormDialog } from "../../shared/Formulario.js";
 
 /*
  * Fase 3 do refactor de interface: classes Tailwind inline, sem o pacote `design-system` —
@@ -33,36 +32,8 @@ interface DialogProps {
 }
 
 /** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
-function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
-  );
+function Dialog(props: DialogProps) {
+  return <FormDialog tamanho="curto" {...props} />;
 }
 
 /** Botão secundário — a única variante que este diálogo usa (gatilho e "Concluir"). */

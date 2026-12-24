@@ -11,6 +11,7 @@ import { apiGet, apiPatch, apiPost } from "./client.js";
  */
 export type EnrichmentSuggestionField =
   | "vertical"
+  | "subvertical"
   | "description"
   | "deadline"
   | "procurement_modality"

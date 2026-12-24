@@ -439,3 +439,76 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
     expect(chaveDoPasso(undefined, 0)).toBeUndefined();
   });
 });
+
+/**
+ * Parecer jurídico, questão 20 (22/12/2026): sem a plataforma não há IA. Cada cenário registra TODA
+ * URL chamada; qualquer destino fora do ai-proxy reprova.
+ */
+describe("N013 desligado — nada sai para destino direto", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const chave = "11111111-1111-4111-8111-111111111111";
+  const pedido = { taskType: "copiloto", prompt: "conteúdo fictício" };
+  const cenarios: Array<[string, () => Promise<Response>]> = [
+    ["queda", async () => Promise.reject(new TypeError("fetch failed"))],
+    [
+      "lentidão (tempo esgotado)",
+      async () => Promise.reject(new DOMException("t", "TimeoutError")),
+    ],
+    ["lentidão (504)", async () => respostaErro(504, { code: "timeout" })],
+    ["indisponibilidade (503)", async () => respostaErro(503, { code: "unavailable" })],
+    ["recusa (403)", async () => respostaErro(403, { code: "forbidden", message: "recusado" })],
+    [
+      "resposta parcial (corpo cortado)",
+      async () => new Response('{"success":tr', { status: 200 }),
+    ],
+    [
+      "resposta parcial (conexão cai no meio)",
+      async () =>
+        new Response(new ReadableStream({ start: (c) => c.error(new Error("socket")) }), {
+          status: 200,
+        }),
+    ],
+  ];
+
+  it.each(cenarios)("%s: falha, uma única tentativa, só o ai-proxy", async (_nome, responder) => {
+    const fetchFalso = vi.fn((..._a: unknown[]) => responder());
+    vi.stubGlobal("fetch", fetchFalso);
+    const r = await gerarTextoViaGateway({ ...baseSincrono, idempotencyKey: chave }, pedido);
+    expect(r.ok).toBe(false);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect(fetchFalso.mock.calls.map((c) => c[0])).toEqual([
+      "https://saasmanager-01/api/ai-proxy/generate-text",
+    ]);
+  });
+
+  it("queda diz na tela que nada foi a outro destino e que o CRM segue", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("fetch failed"))),
+    );
+    const r = await gerarTextoViaGateway(baseSincrono, pedido);
+    expect(!r.ok && r.motivo).toMatch(/Nada foi enviado a outro destino.*CRM segue funcionando/);
+  });
+
+  it("reenvio: mesma Idempotency-Key, mesmo destino, e o 409 encerra sem segunda cobrança", async () => {
+    const vistas: Array<[string, string]> = [];
+    const respostas = [
+      () => Promise.reject(new TypeError("caiu")),
+      async () => respostaErro(409, {}),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init: RequestInit) => {
+        vistas.push([url, (init.headers as Record<string, string>)["Idempotency-Key"]!]);
+        return respostas[vistas.length - 1]!();
+      }),
+    );
+    const opts = { ...baseAssincrono, idempotencyKey: chave };
+    await expect(gerarTextoViaGateway(opts, pedido)).rejects.toThrow(GatewayIndisponivelError);
+    await expect(gerarTextoViaGateway(opts, pedido)).rejects.toThrow(
+      GatewayConflitoDeIdempotenciaError,
+    );
+    expect(vistas).toEqual([vistas[0], vistas[0]]);
+    expect(vistas[0]).toEqual(["https://saasmanager-01/api/ai-proxy/generate-text", chave]);
+  });
+});

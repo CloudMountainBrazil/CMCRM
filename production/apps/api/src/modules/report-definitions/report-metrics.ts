@@ -16,7 +16,16 @@ export const METRICS = [
 ] as const;
 export type ReportMetric = (typeof METRICS)[number];
 
-export const DIMENSIONS = ["estagio", "origem", "equipe", "vendedor", "geral", "mensal"] as const;
+export const DIMENSIONS = [
+  "estagio",
+  "origem",
+  "equipe",
+  "vendedor",
+  "vertical",
+  "subvertical",
+  "geral",
+  "mensal",
+] as const;
 export type ReportDimension = (typeof DIMENSIONS)[number];
 
 /**
@@ -80,13 +89,13 @@ interface MetricCompat {
  */
 export const METRIC_COMPAT: Record<ReportMetric, MetricCompat> = {
   pipeline_value: {
-    dimensions: ["estagio", "origem", "equipe", "vendedor"],
+    dimensions: ["estagio", "origem", "equipe", "vendedor", "vertical", "subvertical"],
     defaultDimension: "estagio",
     chartTypes: ["funil", "pizza", "barra", "tabela"],
     requiresPeriod: false,
   },
   win_rate: {
-    dimensions: ["vendedor", "origem", "geral"],
+    dimensions: ["vendedor", "origem", "geral", "vertical", "subvertical"],
     defaultDimension: "geral",
     chartTypes: ["pizza", "barra", "tabela"],
     requiresPeriod: false,

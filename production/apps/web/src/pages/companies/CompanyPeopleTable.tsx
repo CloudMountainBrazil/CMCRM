@@ -137,7 +137,7 @@ function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className="-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text"
+                          className="-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text"
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -314,9 +314,7 @@ export function CompanyPeopleTable({
           ) : null}
           {/* Nível cru da fonte — vocabulário da Econodata, exibido como veio. */}
           {row.original.decisionLevel ? (
-            <span className="uppercase tracking-wide text-text-muted">
-              {row.original.decisionLevel}
-            </span>
+            <span className="text-text-muted">{row.original.decisionLevel}</span>
           ) : null}
         </div>
       ),

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, Input } from "../admin/ui.js";
+import { Dialog, Input } from "../admin/ui.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 export interface RichTextEditorProps {
   onChangeHtml: (html: string) => void;
@@ -217,12 +218,11 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
             }
           }}
         />
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setLinkAberto(false)}>
-            Cancelar
-          </Button>
-          <Button onClick={confirmarLink}>Inserir</Button>
-        </div>
+        <Acoes
+          rotulo="Inserir"
+          onConfirmar={confirmarLink}
+          onCancelar={() => setLinkAberto(false)}
+        />
       </Dialog>
     </div>
   );

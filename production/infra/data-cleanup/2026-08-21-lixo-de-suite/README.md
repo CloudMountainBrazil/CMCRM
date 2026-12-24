@@ -48,6 +48,8 @@ varredura as percorre igual. E `VACUUM` não roda dentro de transação.
 
 Daí a separação:
 
+> Os scripts `fase-a-audit.sql` e `fase-c-audit.sql` apagavam trilha e foram removidos (dono, 14/12/2026); ficam no histórico do git. A lista abaixo é o registro do que rodou em 21/08.
+
 1. **Fase A** — `fase-a-audit.sql`: remove a trilha das organizações efêmeras (3.161.092 linhas,
    34s). Seguida de `VACUUM (FULL, ANALYZE) audit_log` (27s), que é o que torna a Fase B viável.
 2. **Fase B** — `fase-b-orgs.sql`: remove as 5.198 organizações; as outras 67 tabelas com

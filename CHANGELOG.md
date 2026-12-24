@@ -4,6 +4,174 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Automação "chegar a data" (23/12/2026, regra-quando-data-2312, não publicado)
+- O "Quando" ganha "chegar a data": campo de data personalizado ou, no negócio, fechamento previsto, próxima ação e prazo final; N dias antes, no dia ou N dias depois. A frase diz isso em português.
+- Varredura de hora em hora no fuso da empresa; uma ação por regra, registro e data; recupera até 3 dias; no máximo 50 por regra a cada hora; nada anterior à ativação da regra.
+- As três datas do negócio entram também nas condições. "Testar" diz quantos registros a regra pegaria hoje.
+- Modelo pronto "Renovação chegando". A lista de regras vira cartões no celular.
+- Exige as migrações 0176 e 0177 e o agendador `ensure-automation-date-sweep-schedule`.
+- Corrigido: nas telas de administração, um nome longo escolhido numa caixa de seleção quebrava em duas linhas. Agora fica em uma, com reticências, e o nome inteiro aparece ao pousar o ponteiro.
+
+### O endereço do sistema volta sozinho depois de reiniciar o servidor (23/12/2026)
+- Corrigido: após a rotação diária do log, o proxy ficava parado na partida seguinte do servidor. A rotação agora reabre o log sem mexer no contêiner. Instalação existente: copiar `logrotate-cmcrm-proxy` de novo e rodar `docker restart cmcrm-dedicated-proxy` uma vez.
+
+### Automação: data que anda e dado do registro na tarefa (23/12/2026, sobras-2312)
+- A condição de data passa a aceitar "nos próximos N dias", "há mais de N dias", "hoje", "esta semana" e "este mês", calculados quando a regra dispara, no fuso da empresa. A data fixa continua valendo.
+- No título e na descrição da tarefa, um botão insere empresa, negócio, valor, vertical ou responsável. O dado só aparece se quem recebe a tarefa puder ler o registro; campo vazio sai como "sem valor", "sem vertical" etc.
+- "Testar com um registro" mostra o título preenchido e quem receberia a tarefa.
+- Os modelos prontos se recolhem quando você começa a montar, e um botão os reabre. O aviso em vermelho só aparece depois de sair do campo ou tentar salvar.
+- Corrigido: campo personalizado de data podia ser lido com um dia a menos em servidor com fuso adiantado em relação a UTC.
+
+### Regra de automação em blocos (23/12/2026, sobras-2312, aprovada)
+- Criar e editar regra vira montagem em três blocos, QUANDO, SE e ENTÃO, com a regra escrita em português no topo. Substitui o formulário em campos descrito abaixo.
+- Condições com "e / ou", grupos aninhados, lista de campos com busca, arrastar ou mover por botões, duplicar e remover. Quatro modelos prontos. Regra incompleta não é salva.
+- "Testar com um registro" mostra, bloco a bloco, o que passa. Não executa nem grava nada.
+- Servidor: rota de teste `POST /automation-rules/simulate` (só Administrador); condição malformada é recusada ao salvar; valor e subvertical entram nos campos da automação de oportunidade.
+- Corrigido: regra disparada por mudança de campo personalizado avalia também os campos do próprio registro (antes, qualquer condição sobre eles dava falso). Editar uma regra de "preencher campo" deixou de apagar o valor gravado.
+- Empresas: "prospect" passa a aparecer como "Prospecto".
+
+### Condição de automação em campos (23/12/2026, sobras-2312, desenho para aprovação)
+- A condição deixa de ser digitada em JSON: campo, operador e valor, com "todas as condições" ou "qualquer uma". Etapa, vertical, responsável e os demais campos com lista são escolhidos nela.
+- Condição antiga que não cabe nos campos aparece por extenso e continua gravada como está.
+- Servidor: a vertical entra nos campos que a automação de oportunidade enxerga. Etapa e situação só valem no gatilho "Mudança de etapa".
+
+### Listas em cartões no celular (23/12/2026, sobras-2312, não publicado)
+- Empresas, Pessoas, Leads, Propostas, Produtos, Grupos econômicos, oportunidades sem responsável, Tarefas e Reuniões: em telas estreitas cada linha vira um cartão, como já era em Oportunidades. Nada rola de lado.
+
+### Caixa alta e telas de celular (23/12/2026, entrega-2312, não publicado)
+- Nenhum cabeçalho de tabela, rótulo, título ou selo em caixa alta. Siglas continuam siglas.
+- Oportunidades em telas estreitas: cada linha da tabela vira um cartão, sem rolagem lateral.
+- Cadastro de verticais em 390 px: nome em linha própria, entre as setas e as ações.
+- Configuração inicial: o envio do cartão CNPJ deixa de virar uma tira estreita em tela larga, e o primeiro clique em "Continuar" deixa de se perder.
+
+### Entrega de 23/12: login, formulários e vertical juntos (entrega-2312, não publicado)
+- "Vertical" e "Subvertical" nos popups de criar e editar oportunidade. A segunda lista só as da primeira.
+- Ficha de Pré-vendas: os dois seletores vêm preenchidos pela oportunidade, e a escolha é gravada nela no envio. Sem vertical cadastrada, a tela diz o motivo e dá ao administrador o atalho para cadastrar.
+- Sugestão da IA sem vertical de mesmo nome no cadastro: o botão vira "Escolher na lista".
+- Auditoria: rótulos para as tabelas do catálogo de verticais.
+- Ordem das verticais em `bigint` (0174, ainda não aplicada em banco persistente).
+
+### Desligamento no CMIaM corta a senha local antes da virada (23/12/2026, login-decisoes-2312, não publicado)
+- Com o produto em `preparing`, o desligamento (R06) é executado como em `managed`: conta inativa, sessões encerradas e itens repassados. O R01 passa a anunciar `offboard_preparing`.
+- Conta mestre desligada continua existindo, mas a senha dela só entra com a janela de emergência aberta no servidor. Migração 0173. O administrador da instalação devolve o acesso pelo CMIaM.
+- SDK do CMIaM 0.10.0. A conexão com `/oidc/token` passa a ser cortada em 2 s (5 s no total).
+
+### Sobras dos formulários (23/12/2026, formularios-sobras-2312, não publicado)
+- Usuários: cada linha mostra só "Editar acesso" (ou "Abrir o CMIaM", quando a conta é gerida lá); as outras ações ficam no menu "⋯", com as mesmas confirmações. Em telas estreitas, "Editar acesso" também vai para o menu.
+- Acabamento: datas da ficha de pré-vendas sem a dica "AAAA-MM-DD" (o campo já mostra o formato do idioma); campos de "Editar entrada" (conhecimento) com espaçamento; no teste do agente, o identificador deixou de aparecer espremido.
+
+### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
+- Cadastro e edição de empresa e de oportunidade: popup largo, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.
+- Pessoa, lead, tarefa, reunião, proposta, produto, grupo econômico, meta, e-mail e agenda: os mesmos popups e a mesma barra de ações.
+- Administração (convite, acesso, equipes, perfis, funis, campos, automações, limites de IA) e confirmações de arquivar: mesma peça, com largura de acordo com o conteúdo.
+- Formulários dentro das páginas (regras comerciais, política de senha, integrações, minha conta, configuração inicial): mesmos controles e rótulos.
+- Campos, validações, permissões e chamadas de API não mudaram.
+- Popups de cadastro e edição com 1200 px (4 colunas; 2 em telas médias, 1 no celular); confirmações e popups de até 3 campos, menores.
+- Editar oportunidade passou a abrir em popup.
+- CNPJ e valores em reais aparecem formatados; o que é enviado não mudou.
+- "Dono" passou a se chamar "Responsável" em todas as telas e mensagens.
+- Textos técnicos (referências internas, "real no CMCRM") reescritos ou retirados.
+- Seletores com uma única aparência.
+
+### Vertical e subvertical da oportunidade, parte de dentro (23/12/2026, vertical-2312, não publicado)
+- Cadastro em dois níveis por organização (API `/verticals`, só o administrador mantém). Começa vazio. Item já usado não se exclui, só se desativa.
+- A oportunidade ganha vertical e subvertical, opcionais no cadastro, com filtro na lista e na fila sem responsável. O texto antigo fica guardado e a ação **Ligar** casa só nome igual.
+- A vertical passa a ser obrigatória para enviar ao CMPCP. Sem nenhuma vertical cadastrada, o envio pede a primeira. Texto livre igual a um item continua valendo; demanda já enviada não muda.
+- O CMCRM manda a lista inteira ao CMPCP (quando muda e a cada 30 minutos). CMPCP antigo segue como antes.
+- A IA sugere nomes do cadastro e nunca cria item. Relatórios ganham as dimensões Vertical e Subvertical, com "Sem vertical".
+- Telas: aba **Verticais** em Administração › Comercial e Cadastros (cadastro, ordem, renomear, desativar, excluir só o nunca usado, textos antigos com **Ligar**), coluna, filtro e cartão do kanban, ficha da oportunidade e cartão "Pipeline por vertical" nos Relatórios. O **Ligar** agora também aceita a escolha manual por texto.
+- Migrações 0174 e 0175, só aditivas. **Ainda falta escolher a vertical nos popups de criar/editar e na ficha do Pré-vendas: não publicar antes disso.**
+
+### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
+- A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.
+
+### IA só pelo CMSaaS: a chave já guardada é preservada (23/12/2026, sem-ia-direta-2312, não publicado)
+- A migração 0167 deixa de apagar a chave do provedor e o par de chaves guardados: marca a configuração como revogada. Nada os lê.
+- Guia do administrador e roteiro de instalação sem a chave própria de IA, que o produto já não usava.
+
+### Porta dos testes na esteira (23/12/2026, integracao-2212)
+- As portas sorteadas por execução ficam abaixo da faixa efêmera do Linux, e a checagem de saúde do Postgres passa a testar o TCP em 127.0.0.1.
+
+### SDK 0.8.1 do CMIaM (23/12/2026, integracao-2212, não publicado)
+- Resposta da sonda do CMIaM com vida acima de 30 s, ou vencida há 60 s ou mais, passa a contar como anomalia.
+- A recusa de ID token com `organization_id` e `tenant_id` juntos agora é do SDK.
+- Proxy das instalações em nginx 1.30.9, com a imagem presa pelo digest.
+- Roteiro de publicação de DEV e demo em `docs/operacao/ROTEIRO-PUBLICACAO.md`.
+
+### Correções da esteira da PR #94 (23/12/2026, integracao-2212, não publicado)
+- Dependências com falha conhecida: `domutils` 4.1.0 e `es-toolkit` 1.53.1. Imagem web com nginx 1.30.9.
+- Migrations 0161 a 0170: teto de espera por lock e por comando; contadores do CMPEX em `bigint`; chave estrangeira de aditivo criada sem bloquear a tabela e validada na 0172; sai o índice `opportunities_origin_idx`, que nenhuma consulta usava.
+- 0165: as duas funções que apagavam a trilha continuam existindo, mas só recusam a chamada.
+- O gerador de SQL da esteira passa a mostrar a transação em que o Kysely roda as migrations.
+- Login pelo CMIaM: ID token que traz `organization_id` e `tenant_id` juntos é recusado (`invalid_proof`).
+
+### SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212, não publicado)
+- O CMCRM passa a pedir o material de emergência antes da virada (`contingency_preparing`) e aceita a situação da pessoa (`identity`) também quando a mudança foi feita por ela mesma, como aceitar o convite.
+- O `cutover-report` lista quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local. Administrador nessa situação não conta para a virada.
+- Sem migration.
+
+### Acesso de emergência por pessoa antes da virada (23/12/2026, integracao-2212, não publicado)
+- O material de emergência de cada pessoa (R17) é aceito já em `preparing`. O login local não muda até a virada.
+- Pessoa suspensa ou desligada no CMIaM durante o `preparing` perde o material na hora (feed de segurança), e uma R17 atrasada não o recria.
+- `cutover-report` lista quem está sem acesso de emergência. A virada recusa administrador vinculado sem material, chave de limite ausente e feed não lido nos últimos 5 minutos.
+- **Instalação:** rode `infra/dedicated/gerar-segredos-cmiam.sh` antes do primeiro `up`. Migration 0171 (só permissão de leitura).
+- A consulta dos Perfis de acesso não manda mais marcar permissões; na edição, o aviso perdeu a data interna.
+
+### Credencial em claro nos registros (23/12/2026, mascara-credenciais-2212)
+- **Defeito medido em teste.** A linha de acesso da API gravava a URL inteira (`code` e `state` do login, token do webhook do Read.ai no caminho); o log de erro gravava o texto da exceção sem máscara. Com o painel de erros ligado (`GLITCHTIP_DSN`), o evento levava cabeçalhos (inclusive `x-pair-key`), cookie, `Authorization` e corpo, com senha. O nginx da instalação gravava o token do Read.ai no log de acesso, e o `error_log` repetia a linha crua do pedido. A imagem web servida por nginx recebe a mesma proteção, e os erros de renovação de agenda e e-mail e o do heartbeat também passam pela máscara.
+- **Agora.** Uma regra só (`packages/integrations-security/src/redaction.ts`) para linha de acesso, pino (API e worker), `console`, painel de erros (API e web), spans do OTel, coleta de logs do heartbeat e relato de problema. No painel de erros, da requisição vão só método e URL sem query. No nginx, o token do caminho sai mascarado e as três rotas com segredo na URL registram erro só a partir de `crit` (o 502 segue no log de acesso).
+- **Não muda** o que já foi gravado, nem a trilha de auditoria. Sem migration.
+
+### Com o CMIaM, a entrada é só por ele (22/12/2026, integracao-2212, não publicado)
+- Em instalação integrada a tela de login mostra só o botão **Entrar pelo CMIaM**. E-mail e senha voltam com o CMIaM fora do ar (contingência) ou com a janela de emergência aberta.
+- Conta sem vínculo com o CMIaM deixa de entrar com a senha do CMCRM quando a instalação vira integrada, e as sessões locais dela caem. Vincule todas as contas antes da virada.
+- **Abrir o CMIaM** vai à página certa: a ficha da pessoa, as pessoas, os perfis ou as equipes.
+- A trilha de auditoria mostra o nome em português das duas tabelas do CMPEX.
+- Instalação sem CMIaM não muda.
+
+### Lista de usuários e virada para o CMIaM (22/12/2026, integracao-2212, não publicado)
+- Com o CMIaM ligado, a lista de usuários mostra último acesso ao CMCRM, segundo fator e origem, e busca por nome ou e-mail. Sem o dado, "Não informado".
+- Antes da virada, o comando lista quem perde o acesso, pede confirmação escrita e recusa sem contingência pronta.
+- Com o CMIaM fora do ar, a tela de login ganhou **Tentar de novo**.
+- Migration `0170`.
+
+### Registros do CMIaM deixam de ser apagados (22/12/2026, pos-f7-crm, não publicado)
+- Os eventos de contingência e os eventos enviados ao CMIaM não são mais apagados aos 90 dias, e o banco passa a recusar o `DELETE` (migration `0166`). As memórias de idempotência e anti-replay continuam com limpeza.
+
+### Migrações não travam mais o banco (22/12/2026, pos-f7-crm, não publicado)
+- O executor de migrações espera no máximo 5 s por uma tabela ocupada (e 5 min por comando), desfaz o lote e tenta de novo até 5 vezes. Vale para todas as migrações.
+
+### A interface passa a ser servida por nginx (22/12/2026, pos-f7-crm, não publicado)
+- A imagem web troca o `vite preview` por nginx sem root e sem `node_modules` (de 974 MB para 121 MB). Os cabeçalhos de segurança, a CSP, a checagem de Host, as rotas da aplicação e o repasse de `/api` continuam os mesmos.
+
+### Parecer jurídico: IA direta, correio e decisores (22/12/2026, juridico-2212)
+- **IA só pela plataforma.** A chamada direta ao provedor (D17/IAcache) saiu do código. Sem a plataforma da CloudMountain, a IA fica indisponível, com aviso na tela.
+- **E-mail em revisão.** Nenhuma caixa é lida ou sincronizada, em instalação nova ou existente. Envio, calendário e transcrição não mudaram. Nenhum acesso guardado foi revogado.
+- **Decisores (Econodata) desligados por padrão.** Só o administrador liga, depois do aviso. Redes sociais, LinkedIn e foto deixaram de ser importados.
+- **Migration 0167.** Apaga a chave de provedor guardada e cria o interruptor dos decisores.
+- **Aceite do aviso na trilha.** Ao ligar os decisores, a trilha de auditoria grava quem aceitou, quando e a versão do texto do aviso, na mesma transação da mudança.
+- **Textos de e-mail.** Saíram a "Última sincronização" do cartão de conexão e a promessa de que a próxima sincronização traria De, Para e Cc. No diálogo, o IMAP aparece como leitura em revisão, usado só para testar a conexão.
+
+### A trilha de auditoria deixa de expirar por prazo (22/12/2026, trilha-sem-expurgo-2212, não publicado)
+- "Trilha de auditoria" saiu da tela de retenção; a varredura diária e o botão "Executar expurgo agora" não apagam mais a trilha. Os outros tipos de dado continuam como antes.
+- Política de prazo já salva para a trilha é desligada pela migration `0168` e ignorada, sem erro.
+- A eliminação de titular não muda neste lote.
+
+### Senha provisória com prazo e uso único (22/12/2026, senha-provisoria-2212, não publicado)
+- Senha de convite, redefinição, instalação ou do script do servidor vale por 24 horas e para uma única entrada; a troca continua obrigatória. Vencida ou usada, a tela de login diz a quem pedir outra.
+- A redefinição não aceita repetir a senha atual da conta.
+- **Ao atualizar:** quem ainda não trocou uma provisória gravada há mais de 24 horas precisa de outra. Se for o único administrador, use o script de recuperação no servidor.
+- Migration `0169` (coluna `users.provisional_used_at`).
+
+### Instalação sem internet (22/12/2026, migracao-offline-2212)
+- **Defeito.** As migrações rodam com `pnpm` no contêiner da API como o usuário `node`, mas o `pnpm` tinha sido preparado como `root`. Sem internet, o primeiro comando falhava tentando baixá-lo.
+- **Correção.** As imagens da API e do worker levam o `pnpm` num caminho próprio e não baixam nada em execução. Vale a partir das próximas imagens. Sem migration.
+
+### CMIaM em toda instalação, primeira leva (22/12/2026, cmiam-universal-f0)
+- Com a integração ligada, a política de senha é só leitura e a gravação responde 409.
+- Com a integração ligada, conta vinculada ao CMIaM não se desativa nem se remove no CMCRM (409); a tela mostra "Abrir o CMIaM". Conta sem vínculo continua como antes.
+- A instalação pode criar a organização sem senha do administrador (`modoIntegrado: true`).
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
@@ -11,12 +179,30 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Sem migration.** `override` em `production/pnpm-workspace.yaml`.
 - **Esteira.** O teste "Contas sem dono" do Meu Dia estourava o prazo no runner: as buscas por papel varriam a página inteira; agora procuram só na grade de contadores. Os scans do Trivy ganharam nome de container único por run e remoção ao fim.
 
+### A trilha de auditoria não se apaga (22/12/2026, fix/crm-trilha-ocultar, não publicado)
+- **Eliminação de titular (LGPD).** Deixa de apagar linhas do `audit_log`: oculta o dado pessoal e mantém quem, quando, qual ação e qual objeto. O autor eliminado vira pseudônimo (migration `0165`).
+- **Retenção.** "Trilha de auditoria" saiu das opções em Privacidade e Retenção; políticas já salvas foram desligadas.
+- **Banco.** Nenhuma role apaga, trunca ou altera a trilha direto.
+- **Limpeza de organização de teste.** Desativa em vez de apagar; o timer semanal saiu do repositório.
+- **Correção junto.** O nome do titular saía do pedido só depois da ocultação e voltava para a trilha.
+
 ### Limite de requisições por usuário logado (18/12/2026, feat/crm-rl-por-usuario)
 - **Defeito medido.** O limite de 600 requisições por minuto valia por IP de origem. Com ~0,26 req/s por usuário (MED-17-12), 35 a 38 pessoas atrás do mesmo IP (escritório com NAT) já recebiam 429.
 - **Agora.** Rota autenticada: balde por organização e usuário, 600/min (`RATE_LIMIT_USER_PER_MINUTE`). Teto por IP, alto e só contra abuso, para toda requisição: 12000/min (`RATE_LIMIT_IP_CEILING_PER_MINUTE`), o que comporta 200 usuários no perfil medido. O usuário só vira chave depois de a assinatura do token ser verificada; token inválido ou forjado cai no balde do IP.
 - **Não mudou.** Login, refresh, recuperação de senha e toda rota `/api/auth/*` seguem por IP (600/min), mesmo com token, além do limite próprio de falhas de login. Rotas do CMIaM seguem em balde próprio por IP, com limite por `kid` no verificador. Rotas sem usuário (PreSales por chave de par, webhooks) seguem por IP. O 429 continua com `Retry-After` e mensagem em português.
 - **Ajuste junto.** A poda de baldes expirados varre no máximo uma vez por segundo (antes, com 5000 baldes vivos, varria a cada requisição).
 - **Teste.** `test/unit/global-rate-limit.guard.spec.ts`. Sem migration.
+
+### Par CMCRM ↔ CMPEX: eventos de venda, porta de máquina e aditivos (17/12/2026, branch cmpex-f7, sem deploy)
+- **Decisão.** Obra do CMPEX F7 (K1-CRM-B), decisão N-14 do dono: só na branch `cmpex-f7`, a partir da master `9ceba434`; nada na master, na demo nem no Miami até o teste único e o aviso da gerente.
+- **Saída (migration `0161`).** Um gatilho de banco grava, na mesma transação do fato, o evento de venda em `cmpex_outbox`: ganho, perda, reabertura, arquivamento, mudança de etapa, de valor e de responsável, e proposta aceita. Os bytes são congelados; a revisão por oportunidade é contígua e não avança se a transação desfaz. Organização sem CMPEX ligado não grava nada. O drenador entrega com espera crescente; a rejeição trava só a oportunidade afetada, e a retomada é do administrador e fica em `audit_log`.
+- **Contrato novo, `CMCRM.v2`.** Schema e texto em `docs/tecnico/cmpex/`. O v1 não foi tocado. O `dados` passa a levar o novo responsável (`owner_changed`), a etapa (`stage_changed`, `won`, `lost`, `reopened`), o documento e o país da empresa. O CMCRM nunca emite `opportunity.cancelled`.
+- **Porta `external/cmpex/v1`.** Leitura por cursor dos mesmos bytes, retrato mínimo da oportunidade, vínculo 1:N da venda ganha com projetos do CMPEX (migration `0162`) e receptor de aditivo. Chave do par com o lado `cmpex`; a chave do PreSales não abre. A porta `external/presales/v1` e o aviso ao PreSales ficam byte a byte iguais.
+- **Aditivos (migration `0163`).** `addendum.client_accepted` com delta positivo cria uma oportunidade ganha ligada à venda de origem; delta zero ou negativo fica só no livro. Não existe `addendum.adjusted`: a correção de um aditivo aplicado é um novo aditivo de supressão (delta negativo), que chega como outro `addendum.client_accepted`. O delta entra só na receita líquida das metas; fica fora de negócios ganhos, taxa de conversão e ticket médio.
+- **"Ganha exige proposta aceita".** Opção por organização, padrão desligada; bloqueada sem par com o PreSales.
+- **Configuração.** Administração › Integrações › CMPEX. O endereço do CMPEX não tem valor de fábrica.
+- **Acertos finais (K1-CRM-C, migration `0164`).** (A1) a receita líquida do aditivo soma só na `receita_ganha`; aditivo também saiu das contas de ganhos por empresa (saúde da conta, ficha da conta, ranking de contas e série de conversão do copiloto). (A2) o país vai ao CMPEX em ISO 3166-1 alfa-2 pela tabela completa, só na emissão; sem correspondência o campo sai ausente. (A3) a rota é `POST {endereço do par}/api/external/cmcrm/v1/eventos` e o recibo traz `protocolo`; o endereço do par não leva caminho. (A4) a chave de saída vem do campo `pair_key_cmpex` da licença assinada (tabela `platform_cmpex_pair`); o campo `pairKey` saiu da tela de integração.
+- **Testes.** `cmpex-contract` (unitário), `cmpex-receita-aditivo`, `cmpex-iso-pais-e-chave`, `cmpex-outbox`, `cmpex-entrega-e-porta`, `cmpex-aditivo`. O CMPEX nos testes é um simulador local, não homologação.
 
 ### Consumo de IA: botões de edição só para quem salva (15/12/2026, fix/crm-q3c)
 - **Defeito.** Em Administração > Consumo de IA, "Editar limite" e "Editar orçamento" apareciam para quem não é Administrador da Organização; ao salvar, a API respondia 403 ("Você não tem permissão") e nada mudava. Os dois botões agora só aparecem para o Administrador, a mesma regra do servidor (`OrgAdminGuard` em `PATCH /api/ai/org-settings`: `users.role = org_admin`). Quem só lê continua vendo o limite e o orçamento.

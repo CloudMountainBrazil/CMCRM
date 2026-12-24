@@ -1,5 +1,6 @@
 import type { BadgeVariant } from "./ui.js";
 import type { UserDto } from "../../api/users-teams.js";
+import { formatEventDateTime } from "../../shared/datetime.js";
 
 export interface BadgeInfo {
   label: string;
@@ -48,4 +49,43 @@ export function userRoleLabel(user: UserDto): string {
 
 export function userTeamLabel(user: UserDto): string {
   return user.teamName ?? "—";
+}
+
+/** Colunas do modo gerido. O que o CMIaM não informou é "Não informado", nunca um palpite. */
+export function userLastAccessLabel(user: UserDto): string {
+  const em = user.cmiamIdentity?.lastLoginAt;
+  return em ? formatEventDateTime(em) : "Sem registro";
+}
+
+export function userSecondFactorLabel(user: UserDto): string {
+  const cadastrado = user.cmiamIdentity?.mfaEnrolled;
+  if (cadastrado === true) return "Cadastrado";
+  return cadastrado === false ? "Não cadastrado" : "Não informado";
+}
+
+const AUTH_SOURCE_LABEL = { cmiam: "CMIaM", directory: "Diretório" } as const;
+const ORIGIN_LABEL = {
+  invite: "Convite",
+  directory: "Diretório",
+  product_import: "Importada do produto",
+  temporary_password: "Senha provisória",
+} as const;
+
+/** De onde a pessoa entra; para quem nunca entrou, como a conta chegou ao CMIaM. */
+export function userOriginLabel(user: UserDto): string {
+  const dados = user.cmiamIdentity;
+  if (dados?.authSource) return AUTH_SOURCE_LABEL[dados.authSource];
+  return dados?.origin ? ORIGIN_LABEL[dados.origin] : "Não informado";
+}
+
+const IDENTITY_STATUS_NOTE = {
+  invited: "Ainda não entrou",
+  suspended: "Suspensa no CMIaM",
+  disabled: "Desativada no CMIaM",
+} as const;
+
+/** Situação no CMIaM só quando diz algo que o selo da conta local não diz. */
+export function userIdentityNote(user: UserDto): string | null {
+  const status = user.cmiamIdentity?.status;
+  return status && status !== "active" ? IDENTITY_STATUS_NOTE[status] : null;
 }

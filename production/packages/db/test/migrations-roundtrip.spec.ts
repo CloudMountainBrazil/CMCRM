@@ -272,4 +272,46 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     await ctx.db.deleteFrom("organizations").where("id", "=", org.id).execute();
     await ctx.migrator.migrateToLatest();
   }, 60_000);
+
+  it("0176/0177 (chegar a data): ida e volta preserva a regra antiga; com regra nova a volta se recusa", async () => {
+    await ctx.migrator.migrateToLatest();
+    const { rows } = await sql<{ id: string }>`
+      insert into organizations (name, slug) values ('volta 0176', 'volta-0176') returning id
+    `.execute(ctx.db);
+    const org = rows[0]!.id;
+    const regra = (tipo: string, campo: string | null, dias: number | null) =>
+      sql`
+        insert into automation_rules
+          (organization_id, name, entity_type, trigger_type, trigger_field, trigger_days, action_type)
+        values (${org}, ${tipo}, 'opportunity', ${tipo}, ${campo}, ${dias}, 'criar_tarefa')
+      `.execute(ctx.db);
+    const validadas = await sql<{ conname: string; convalidated: boolean }>`
+      select conname, convalidated from pg_constraint
+      where conname in ('automation_rules_trigger_date_ck', 'automation_rules_trigger_type_ck')
+      order by conname
+    `.execute(ctx.db);
+    expect(validadas.rows.map((r) => r.convalidated)).toEqual([true, true]);
+    try {
+      await expect(regra("chegar_data", "deadline", null)).rejects.toThrow(/trigger_date_ck/);
+      await sql`
+        insert into automation_rules (organization_id, name, entity_type, trigger_type, action_type)
+        values (${org}, 'antiga', 'company', 'registro_criado', 'criar_tarefa')
+      `.execute(ctx.db);
+      const volta = () => ctx.migrator.migrateTo("0175_vertical_catalog_validar_restricoes");
+
+      expect((await volta()).error).toBeUndefined();
+      expect(await columnExists(ctx.db, "automation_rules", "trigger_days")).toBe(false);
+      expect((await ctx.migrator.migrateToLatest()).error).toBeUndefined();
+
+      await regra("chegar_data", "deadline", -30);
+      expect(String((await volta()).error)).toContain("mantenha a migração 0176");
+      expect(await columnExists(ctx.db, "automation_rules", "trigger_days")).toBe(true);
+      const nomes = await sql<{ name: string }>`
+        select name from automation_rules where organization_id = ${org} order by name
+      `.execute(ctx.db);
+      expect(nomes.rows.map((r) => r.name)).toEqual(["antiga", "chegar_data"]);
+    } finally {
+      await sql`delete from organizations where id = ${org}`.execute(ctx.db);
+    }
+  });
 });

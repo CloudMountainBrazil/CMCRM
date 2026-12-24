@@ -6,12 +6,13 @@
    **Chave de licença (desde 06/12/2026):** não há padrão. `build.sh` exige `CMSAAS_LICENSE_PUBLIC_KEY=<pública do CMSaaS do ambiente>` (demo: sempre a da demo) ou, só no `cmcrm-dev-01`, `CMCRM_BUILD_DEV=1`; sem isso o build falha. Detalhe em `production/infra/dedicated/README-build.md`.
 2. **Versão em execução**: prove-a pelo label `org.opencontainers.image.revision` do container, não pelo `git log`.
 3. **Levar ao host**: imagens carregadas e `docker compose -f docker-compose.install.yml up -d`. Para trocar só `api` e `web`, recrie esses serviços e recarregue o nginx do `proxy`, que guarda em cache o IP antigo dos containers.
-4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação. Em upgrade o bootstrap não troca senha de role existente; troca de senha é `pnpm --filter db run roles:set-passwords`.
+4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação. Em upgrade o bootstrap não troca senha de role existente; troca de senha é `pnpm --filter db run roles:set-passwords`. **Sem internet:** o `pnpm` vai dentro das imagens da API e do worker (`COREPACK_HOME` na imagem, `COREPACK_ENABLE_NETWORK=0`), e nenhum passo de migração baixa nada. Em imagem anterior a 22/12/2026 (numa volta de versão, por exemplo), use `node_modules/.bin/tsx` no lugar de `pnpm exec tsx` dentro de `packages/db`.
+   - `migrate.ts` espera no máximo 5 s por uma tabela ocupada (`lock_timeout`) e 5 min por comando (`statement_timeout`). Ao estourar, o lote inteiro é desfeito e tentado de novo até 5 vezes (pausas de 2 a 32 s), com a linha `[espera] ...` na saída. Se todas falharem, sai com erro e nada fica aplicado: encerre a transação longa e rode de novo.
 5. **Demonstração**: o roteiro está em [PUBLICACAO-DEMO.md](../../production/infra/dedicated/PUBLICACAO-DEMO.md) e [INSTALACAO-DEMO-VM-NOVA.md](../../production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md).
 
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.
 
-A imagem do web tem dois estágios (`Dockerfile.web`): o cache do corepack fica só no estágio de build e a imagem final sobe o `vite preview` direto, sem `pnpm`. Quem precisar de `pnpm exec` dentro do contêiner do web não o encontra pronto; rode o comando no estágio de build ou no repositório.
+A imagem do web tem dois estágios (`Dockerfile.web`): Node, pnpm e `node_modules` ficam só no estágio de build; a imagem final é um nginx sem root (porta 4173) com o `dist`. A configuração nasce na subida do contêiner (`infra/dedicated/web-nginx/40-cmcrm-nginx.sh`) e traz os cabeçalhos de segurança, a checagem de Host (`VITE_HOSTS_ALTERNATIVOS`), o fallback da SPA e o proxy de `/api` (`VITE_DEV_API_TARGET`). O nginx do `web` não grava log de acesso, para não registrar `code` e `state` do login.
 
 ## Integração contínua
 
@@ -61,9 +62,9 @@ O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montad
 ## Dumps manuais e agendadores de automação (CRM-J)
 
 - **Dumps manuais, no máximo 7 dias (EXT-CRM-03).** `production/infra/dedicated/sweep-manual-dumps.sh [--apply] [diretório...]` (cron diário, `--apply`) apaga `pre-*`, `aud*-bkp*`, `*.dump`, `*.sql(.gz)` e `*.tar.gz` com mais de 7 dias (`CMCRM_MANUAL_DUMP_RETENCAO_DIAS`), nunca o `pre-*` mais novo de cada diretório (rollback vigente) e nada fora desses nomes. Sem `--apply` só lista. Diretórios em `CMCRM_MANUAL_DUMP_DIRS` (separados por `:`). O `--apply` fecha o diretório em 0700 (o `backups-cm2` estava 755). Prova: `test-sweep-manual-dumps.sh`.
-- **Agendador de automações (A-C-03).** São 15 agendadores (`pnpm run ensure-*` em `infra/temporal`). `cmcrm-automation-sweep` e `cmcrm-ai-run-expiration` faltavam no roteiro. Em instalação em uso, rode antes `discard-automation-backlog` (conta) e `discard-automation-backlog -- --apply` (marca o acúmulo de `automation_runs` pendentes como expirado, sem executar), depois `ensure-automation-sweep-schedule`. Roteiro em `INSTALACAO.md` §7.
+- **Agendador de automações (A-C-03).** São 16 agendadores (`pnpm run ensure-*` em `infra/temporal`). `cmcrm-automation-sweep` e `cmcrm-ai-run-expiration` faltavam no roteiro. Em instalação em uso, rode antes `discard-automation-backlog` (conta) e `discard-automation-backlog -- --apply` (marca o acúmulo de `automation_runs` pendentes como expirado, sem executar), depois `ensure-automation-sweep-schedule`. Roteiro em `INSTALACAO.md` §7.
 - **Verificar o livro das eliminações:** `pnpm run verify-erasure-ledger` no worker.
-- **Restart (C-CRM-OPS-02).** Todo serviço de longa duração dos compose do repositório declara `restart: unless-stopped` (teste `compose-restart-policy.spec.ts`), inclusive o `proxy`. Um contêiner parado à mão com `docker stop` não volta no reinício do host (é o desenho do `unless-stopped`): suba com `docker compose up -d`, não com `docker stop`/`docker start` avulsos.
+- **Restart (C-CRM-OPS-02).** Todo serviço de longa duração dos compose do repositório declara `restart: unless-stopped` (teste `compose-restart-policy.spec.ts`), inclusive o `proxy`. Um contêiner parado à mão com `docker stop` não volta no reinício do host (é o desenho do `unless-stopped`): suba com `docker compose up -d`, não com `docker stop`/`docker start` avulsos. `docker kill --signal=...` tem o mesmo efeito, mesmo quando o contêiner continua rodando: para mandar o nginx reabrir o log, use `docker exec cmcrm-dedicated-proxy nginx -s reopen`.
 
 ## Segurança operacional
 
@@ -74,3 +75,30 @@ O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montad
 ## Semente de demonstração
 
 Cenário fictício para vídeo e capturas, idempotente: [semente-de-demonstracao.md](semente-de-demonstracao.md).
+
+## Credencial nos registros (23/12/2026)
+
+Tudo o que o produto escreve como registro passa por `packages/integrations-security/src/redaction.ts`: saem a query de qualquer URL, o token do webhook do Read.ai no caminho, `Authorization`, cookie, `x-pair-key` e campos com nome de senha, token, segredo ou chave. Ao criar rota que receba segredo na URL, acrescente-a também ao nginx de `docker-compose.install.yml` (`map` e `location` com `error_log ... crit`) e ao da imagem web (`web-nginx/40-cmcrm-nginx.sh`). Registro gravado antes desta correção continua como está até sair pela retenção de cada destino.
+
+### Proxy do host com log de acesso (Caddy)
+
+O Caddy redige sozinho só `Cookie`, `Set-Cookie`, `Authorization` e `Proxy-Authorization`; a chave do par (`x-pair-key`) sai em claro. Todo bloco `log` de um Caddy na frente do CMCRM precisa deste filtro (provado no Caddy 2.6.2):
+
+```
+log {
+    output file /var/log/caddy/acesso.log
+    format filter {
+        wrap json
+        fields {
+            request>headers>X-Pair-Key delete
+            request>headers>X-Api-Key delete
+            request>headers>X-Cmcrm-Worker-Secret delete
+            request>uri regexp (\?.*|webhooks/read-ai/.*) REDACTED
+        }
+    }
+}
+```
+
+## Automação "chegar a data" (23/12/2026)
+
+`cmcrm-automation-date-sweep` roda de hora em hora (`AUTOMATION_DATE_SWEEP_INTERVAL_SECONDS`, padrão 3600) e só enfileira em `automation_runs`; a ação sai pelo `cmcrm-automation-sweep`. "Hoje" é o dia no fuso da organização. Uma regra ou organização que falhar registra `[automation-date-sweep] ...: <erro>` no log do worker, não interrompe as outras e é tentada de novo na hora seguinte. Recupera até 3 dias parados. Teto de 50 disparos por regra a cada varredura.

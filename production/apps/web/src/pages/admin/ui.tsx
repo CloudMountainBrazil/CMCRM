@@ -6,13 +6,7 @@ import type {
   ReactNode,
   TextareaHTMLAttributes,
 } from "react";
-import {
-  Dialog as RadixDialog,
-  DropdownMenu,
-  Select as RadixSelect,
-  Tabs as RadixTabs,
-} from "radix-ui";
-import { X } from "lucide-react";
+import { DropdownMenu, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -30,6 +24,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Campo, FormDialog, type TamanhoDoPopup } from "../../shared/Formulario.js";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -154,36 +149,8 @@ export function Checkbox({
   );
 }
 
-/** Rotulo do campo — escala de rotulo (texto curto, nunca a escala de secao). */
-export function Field({
-  label,
-  htmlFor,
-  help,
-  error,
-  className,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  help?: string;
-  error?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`flex max-w-80 flex-col gap-1.5 ${className ?? ""}`}>
-      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
-        {label}
-      </label>
-      {children}
-      {help ? (
-        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
-          {help}
-        </span>
-      ) : null}
-    </div>
-  );
-}
+/** Rótulo, ajuda e erro da peça comum de formulário. */
+export const Field = Campo;
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
@@ -242,10 +209,14 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[34px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? "w-full"}`}
+        title={options.find((o) => o.value === value)?.label}
+        className={`flex h-[34px] min-w-0 items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? "w-full"}`}
       >
-        <RadixSelect.Value className="whitespace-nowrap" />
-        <RadixSelect.Icon>
+        {/* o Radix descarta className no Value: quem corta com reticências é o span de fora */}
+        <span className="min-w-0 truncate text-left">
+          <RadixSelect.Value />
+        </span>
+        <RadixSelect.Icon className="shrink-0">
           <SelectChevronIcon />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
@@ -397,8 +368,10 @@ export function RowActionsMenuItem({
   disabled,
   title,
   variant = "default",
+  className = "",
   children,
 }: {
+  className?: string;
   onSelect: () => void;
   disabled?: boolean;
   title?: string;
@@ -412,7 +385,7 @@ export function RowActionsMenuItem({
       onSelect={() => {
         if (!disabled) onSelect();
       }}
-      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${
+      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${className} ${
         variant === "danger"
           ? "text-danger data-[highlighted]:text-danger"
           : "text-text data-[highlighted]:text-accent"
@@ -503,7 +476,7 @@ export function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${
                             align === "right" ? "flex-row-reverse" : ""
                           }`}
                           onClick={header.column.getToggleSortingHandler()}
@@ -810,7 +783,7 @@ const dataPanelToneClasses: Record<DataPanelTone, string> = {
 };
 
 /**
- * Painel de dado — rotulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo;
+ * Painel de dado — rotulo pequeno mono em cima, valor mono em destaque embaixo;
  * porta da peca criada em AdminSubscriptionPage.tsx (Fase de feedback 12/10, censo do PreSales)
  * para o resto do lote Administracao. Substitui a antiga linha de rotulo a esquerda / valor a
  * direita (reprovada pelo dono em telas de 1600px) nas telas que ainda a usavam.
@@ -828,7 +801,7 @@ export function DataPanel({
 }) {
   return (
     <div className="rounded-lg border border-border bg-page-bg p-3">
-      <span className="block type-meta uppercase text-text-muted">{label}</span>
+      <span className="block type-meta text-text-muted">{label}</span>
       <span
         className={`mt-1 block text-sm font-extrabold font-mono ${dataPanelToneClasses[tone]}`}
         data-testid={testId}
@@ -871,55 +844,13 @@ export interface DialogProps {
   children?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Sobrepoe `max-w-[380px]` — unico consumidor: HistoricoDeMetricaModal (`max-w-3xl`, grafico). */
-  className?: string;
+  /** Sem ele é uma confirmação (448px); formulário passa `curto` ou `longo`. */
+  tamanho?: TamanhoDoPopup;
 }
 
-/** Modal — vocabulario C, a unica excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
-export function Dialog({
-  trigger,
-  title,
-  description,
-  children,
-  open,
-  onOpenChange,
-  className,
-}: DialogProps) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content
-            // o Radix já marca o Content como role="dialog" por padrão, mas não marca
-            // aria-modal — os dois ficam explícitos aqui (mesmo padrão de CommandMenu.tsx).
-            role="dialog"
-            aria-modal="true"
-            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? ""}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
-  );
+/** Popup da Administração: a peça comum, estreita por padrão porque aqui há muita confirmação. */
+export function Dialog({ tamanho = "confirmacao", ...props }: DialogProps) {
+  return <FormDialog tamanho={tamanho} {...props} />;
 }
 
 export interface TabItem {

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/node";
+import { redactErrorEvent } from "integrations-security/redaction";
 
 /**
  * Fase 6, item 5 (doc 10 §3): error tracking via GlitchTip (backend self-hostado, item 5
@@ -25,5 +26,7 @@ export function initSentry(): void {
     // aqui é usado só como error tracker (evita dois sistemas de trace concorrentes
     // reportando a mesma requisição com semânticas diferentes).
     tracesSampleRate: 0,
+    // O SDK anexa cabeçalhos, cookie, corpo e query ao evento: nada disso sai.
+    beforeSend: (event) => redactErrorEvent(event),
   });
 }

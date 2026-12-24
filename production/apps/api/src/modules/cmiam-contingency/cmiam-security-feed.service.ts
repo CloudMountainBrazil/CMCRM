@@ -11,6 +11,8 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import { CmiamOidcService } from "../cmiam-login/cmiam-oidc.service.js";
 import { comTravaDeSessao } from "./cmiam-session-lock.js";
+import { emPreparacao } from "../cmiam-integration/integration-mode.js";
+import { apagarMaterialDeContingencia } from "./contingency-access.js";
 
 /** Aviso R18 `security_events_available`: só antecipa a próxima consulta de P05 (doc 02 §5). */
 export const CMIAM_SECURITY_EVENTS_NOTICE = Symbol("CMIAM_SECURITY_EVENTS_NOTICE");
@@ -206,6 +208,14 @@ export class CmiamSecurityFeedService implements SecurityEventsNotice {
           resultado = "obsoleto";
         } else {
           resultado = await this.mudar(trx, organizationId, ev, epoca);
+          // Antes da virada, suspensão e material revogado apagam o material na hora.
+          if (
+            (ev.type === "refusal_set" || ev.type === "material_revoked") &&
+            resultado !== "ignorado" &&
+            (await emPreparacao(trx, organizationId))
+          ) {
+            await apagarMaterialDeContingencia(trx, organizationId, ev.local_user_id);
+          }
           await trx
             .updateTable("iam_account_link")
             .set({

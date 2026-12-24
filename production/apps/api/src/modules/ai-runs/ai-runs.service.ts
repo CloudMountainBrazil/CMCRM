@@ -1,3 +1,4 @@
+import { redactData } from "integrations-security";
 import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -153,7 +154,9 @@ export class AiRunsService {
           ...(patch.relatedApprovalId !== undefined
             ? { related_approval_id: patch.relatedApprovalId }
             : {}),
-          ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
+          ...(patch.errorMessage !== undefined
+            ? { error_message: redactData(patch.errorMessage) }
+            : {}),
           finished_at: new Date().toISOString(),
         })
         .where("id", "=", id)

@@ -557,7 +557,7 @@ export function CompanyDetailPage() {
       <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
         <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
           <div className="min-w-0">
-            <div className="type-eyebrow tracking-[0.05em] text-text-muted">Empresa</div>
+            <div className="type-eyebrow text-text-muted">Empresa</div>
             <h2 className="type-page-title text-text">{company.name}</h2>
             <p className="mt-0.5 type-body text-text-soft">
               <span className="flex flex-wrap items-center gap-2">
@@ -759,7 +759,7 @@ export function CompanyDetailPage() {
                   {people.length === 0 ? (
                     <EmptyState
                       title="Nenhuma pessoa cadastrada"
-                      description="Esta empresa ainda não tem contatos vinculados no CMCRM."
+                      description="Esta empresa ainda não tem contatos vinculados."
                     />
                   ) : (
                     /**

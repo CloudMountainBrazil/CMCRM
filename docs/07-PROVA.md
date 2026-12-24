@@ -1053,3 +1053,47 @@ Banco de teste isolado (porta 5547, só desta tarefa). Migration `0138`: `up`, `
 
 ## CRM-G1 — campo personalizado, meta duplicada, telefone na eliminação (07/12/2026) — base master 549b5582
 Banco de teste isolado (porta 5599, só desta tarefa). Os três testes novos FALHAM na base (PUT 400 em vez de 200; POST/PATCH duplicado 500 em vez de 409; "fone ([removido]. Segue") e PASSAM no conserto. Suíte da API: 195 arquivos, 1742 passed, 3 skipped, 0 failed; pacote db: 47 passed; eslint sem erro.
+
+## Parecer jurídico (22/12/2026, `resgate-2212-juridico`, cmcrm-dev-01)
+
+Banco descartável (porta 5611), migrations até a `0167`. `typecheck` sem erro; `eslint` sem erro (313 avisos). `ai-gateway`, `integrations-security` e `db`: 113/113. Worker (área): 47/47; `imap-sync-real.spec.ts` não rodou (exige Greenmail e chave que o ambiente não tinha; `imap-sync.ts` não mudou). API (área): 411/411 e 81/81. Web (área): 217/217. Sem teste completo, sem prova visual em navegador e sem publicação.
+
+### Telas no navegador (22/12/2026, `juridico-2212`)
+
+Servidor de desenvolvimento da web no cmcrm-dev-01, com dependências já instaladas (Vite 8.3.5, anterior ao 8.3.8 do lockfile da branch) e **API simulada no navegador**: prova as telas, não o backend. IA (Subscrição), e-mail (caixa e Minha conta) e decisores, em 1920×1080 e 390×844, sem rolagem horizontal e sem erro no console. Decisores: botão desabilitado até a confirmação (tecla Espaço), ligar envia `supplierNoticeAccepted`, desligar volta ao início. Revisão de UI apontou três textos que ainda prometiam leitura de e-mail; corrigidos (teste do cartão, `DecisionMakersCard` e `EmailQueueView`: 16/16, `tsc -b` sem erro, `eslint` sem erro). Revisão de segurança sem bloqueante.
+
+## 23/12/2026: máscara de credencial nos registros (mascara-credenciais-2212)
+
+Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 segredos no evento do painel de erros, 4 no log) e verde depois. nginx 1.27.4 com a configuração do compose: 0 linhas com segredo no `access.log` e no `error.log`.
+
+**Junção na `integracao-2212`.** nginx 1.27.4 (o da instalação e o da imagem web) com o repasse recusando a conexão: pedidos malformados (400, 405, 413, 501), decididos antes do `location`, não geram linha no `error.log` em `warn`; rotas com segredo na URL também não; o pedido de controle aparece. Colunas de erro gravadas no banco: `infra/temporal/test/colunas-de-erro-mascara.spec.ts` e `apps/api/test/unit/ai-run-erro-mascara.spec.ts`.
+
+Suíte inteira sobre `98edd736` (cmcrm-dev-01, bancos em memória, Greenmail real): 3.265 testes, 3.262 passaram, 0 falhou, 3 pulados (API 2.178, web 667, worker 289, `integrations-security` 62, `db` 34, `ai-gateway` 25, `update-plan` 10). `typecheck` e `lint` sem erro. Playwright (`e2e`) não rodou.
+
+## SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212)
+Vermelho antes (código anterior e SDK 0.6.0, testes novos): 7 de 159 falhavam. Depois: área CMIaM (`vitest run cmiam`, cmcrm-dev-01, banco em memória), 31 arquivos, 543 passaram, 0 falhas, 1 pulado. Vetores `cmcrm`: 65/65 de pedido de máquina (HTTP real), 32/32 de contingência (funções do SDK e leitor de códigos do R17), 13/13 de versão de entrada, JWS em `cmiam-login`. ESLint 0 erros, Prettier sem diferença. Ensaio sem `install`, com o `node_modules` de um checkout anterior e o SDK desempacotado nele: o `tsc` da API acusou 2 erros em `multipart-upload.ts`, arquivo não mudado; build, typecheck limpo e `pnpm install --frozen-lockfile` ficam para o CI.
+
+## Emergência por pessoa antes da virada (23/12/2026, integracao-2212)
+Vermelho antes: 6 de 8 casos de `cmiam-emergencia-preparing.spec.ts` falhavam no código anterior (R17 409 em `preparing`). Depois: `test/integration/cmiam-*` + `test/migrations/iam-*` 485 passam, 1 falha do próprio teste (mestre sem material), 1 pulado; refeitos os arquivos tocados: `cmiam-emergencia-preparing` 8/8, virada, códigos e rotas verdes; tela 11/11; typecheck de api e web ok. Suíte inteira e e2e não rodaram. Não provado contra CMIaM real.
+
+## SDK 0.8.1 do CMIaM e nginx 1.30.9 no proxy (23/12/2026, integracao-2212)
+
+Ensaio sem install na .110, em `/ram`, com Postgres em tmpfs. `vitest run cmiam`: 548 passam, 1 pulado; as 7 falhas eram da sonda no teste novo (chave pública com nome errado no próprio teste). Corrigido o teste, `cmiam-limites-de-prova.spec.ts` passa 12/12: os vetores `proof-limits-vectors.json` do CMCRM (4 de ID token, 7 de sonda) pelo `OidcClient` que o produto monta, e o prazo de 5 s do `/oidc/token` contra um servidor que não responde. Tipos e lint sem erro.
+
+Proxy: `nginx -t` na 1.30.9 com a configuração extraída do compose; o upstream recebe `HTTP/1.0` nas quatro rotas, como na 1.27, e o log de acesso não traz a query.
+
+
+O roteiro de DEV e demo da `integracao-2212` está em `docs/operacao/ROTEIRO-PUBLICACAO.md`.
+
+## Entrega de login, formulários e vertical (23/12/2026, entrega-2312)
+
+Na .110, tudo em memória: API e web reais, banco descartável, dados fictícios, CMSaaS de mentira só para confirmar o par. O administrador cadastrou duas verticais; o vendedor criou a oportunidade com vertical e subvertical, filtrou a lista, editou, abriu a ficha e enviou ao Pré-vendas. A oportunidade ficou com a escolha feita no envio. Capturas em 1850, 1366 e 390 px no dossiê `cmcrm-ci/entrega-2312/`.
+
+Não provado: a entrega da demanda e da lista a um CMPCP de verdade (o worker não rodou) e a suíte completa (fica para o CI).
+
+
+## 23/12/2026: caixa alta, cartões em 390 px e configuração inicial (entrega-2312)
+
+Na .110, em memória: API, web e banco reais, dados fictícios. Suíte do web 679/679, tipos sem erro. Os e2e `phase1-profiles-and-user-lifecycle` e `phase1-visual` passam, cada um em banco vazio, depois de atualizados (troca da senha provisória, filtro "Mostrar inativos", lista mínima de usuários sem e-mail). Nas telas capturadas não há texto com `text-transform: uppercase` nem rolagem lateral da página. Capturas em `cmcrm-ci/entrega-2312/`.
+
+Não provado: a suíte completa (fica para o CI). Em 390 px a tabela de Empresas ainda rola de lado; o pedido cobria oportunidades e verticais.

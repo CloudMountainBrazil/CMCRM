@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Purga dos tenants efêmeros que a suíte e2e deixa no Postgres.
+# Desativa os tenants efêmeros que a suíte e2e deixa no Postgres (nada é apagado).
 #
 # Envelope fino sobre `apps/api/scripts/purge-test-tenants.ts`: lê a lista de preservação de
 # `preserve-tenants.txt`, exporta o `.env` de onde sai `MIGRATOR_DATABASE_URL` e chama o script.
@@ -12,7 +12,7 @@
 #   ./purge-e2e-tenants.sh           # ensaio: mostra o que sairia, não altera nada
 #   ./purge-e2e-tenants.sh --apply   # executa
 #
-# É o que o timer `cmcrm-purge-e2e.timer` roda toda segunda-feira às 04:00.
+# Execução manual: o timer semanal foi retirado do repositório (22/12/2026). Nada é apagado.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

@@ -293,4 +293,38 @@ describe("CRM-L14", () => {
       .execute();
     expect(trilha.length).toBeGreaterThan(0);
   });
+
+  it("CMIaM universal: em managed, desativar e remover conta vinculada dão 409 e nada muda", async () => {
+    const db = getMigratorDb();
+    const vinculada = await createSyntheticUser(org, "vinc2@crm-l14.test", "member");
+    const local = await createSyntheticUser(org, "local2@crm-l14.test", "member");
+    // o teste anterior já deixou a organização em `managed`
+    await db
+      .insertInto("iam_account_link")
+      .values({
+        organization_id: org.id,
+        account_link_id: randomUUID(),
+        local_user_id: vinculada.id,
+        external_id: randomUUID(),
+        status: "active",
+      })
+      .execute();
+
+    como(admin);
+    for (const acao of ["deactivate", "remove"]) {
+      const r = await request(app.getHttpServer()).post(`/users/${vinculada.id}/${acao}`).send({});
+      expect(r.status, acao).toBe(409);
+      expect(String(r.body.message), acao).toContain("CMIaM");
+    }
+    const intacta = await db
+      .selectFrom("users")
+      .select(["status", "email"])
+      .where("id", "=", vinculada.id)
+      .executeTakeFirstOrThrow();
+    expect(intacta).toEqual({ status: "ativo", email: "vinc2@crm-l14.test" });
+
+    // a conta sem vínculo continua sendo desativada aqui
+    const ok = await request(app.getHttpServer()).post(`/users/${local.id}/deactivate`).send({});
+    expect(ok.status).toBeLessThan(300);
+  });
 });

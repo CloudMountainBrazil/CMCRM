@@ -30,7 +30,10 @@ for (const arq of arquivos) {
     const m = await import(pathToFileURL(resolve(arq)).href);
     if (typeof m.up !== "function") throw new Error("migração sem função up exportada");
     await m.up(db);
-    writeFileSync(`${saida}/${basename(arq, ".ts")}.sql`, stmts.join("\n") + "\n");
+    // O Migrator do Kysely roda as migrações numa transação (Postgres). Sem `begin`/`commit` aqui o
+    // squawk julgaria cada comando como solto, que não é o que executa.
+    const corpo = ["begin;", ...stmts, "commit;"].join("\n") + "\n";
+    writeFileSync(`${saida}/${basename(arq, ".ts")}.sql`, corpo);
   } catch (e) {
     falha++;
     console.log("FALHA", basename(arq), String(e && e.message).slice(0, 160));

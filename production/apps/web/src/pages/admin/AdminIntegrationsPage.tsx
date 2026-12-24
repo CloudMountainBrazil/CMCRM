@@ -27,20 +27,22 @@ import {
   type IntegrationProvider,
 } from "../../api/integrations.js";
 import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
+import { DecisionMakersCard } from "../integrations/DecisionMakersCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
 import { PresalesIntegrationTab } from "../integrations/PresalesIntegrationTab.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
   microsoft: "Microsoft 365",
 };
 const PROVIDER_ACCOUNT_LABEL: Record<IntegrationProvider, string> = {
-  google: "Gmail + Calendar",
-  microsoft: "Outlook + Calendar",
+  google: "Agenda (e-mail em revisão)",
+  microsoft: "Agenda (e-mail em revisão)",
 };
 const RESOURCE_LABEL: Record<string, string> = {
   gmail: "Gmail",
@@ -367,8 +369,8 @@ export function AdminIntegrationsPage() {
               <div className="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans type-aux text-text-soft">
                   Conectar Google Workspace ou Microsoft 365 na aba <strong>E-mail</strong> já cobre
-                  o calendário daquela conta — na Microsoft o consentimento é o mesmo para e-mail e
-                  agenda. A conexão abaixo é para quem usa uma conta Google comum, sem Workspace.
+                  o calendário daquela conta. A conexão abaixo é para quem usa uma conta Google
+                  comum, sem Workspace.
                 </p>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <GoogleCalendarConnectionCard
@@ -388,10 +390,13 @@ export function AdminIntegrationsPage() {
             label: "Outras integrações",
             icon: <Puzzle />,
             content: (
-              <OtherIntegrationsTab
-                canConfigure={isOrgAdmin}
-                onConfigured={() => window.location.reload()}
-              />
+              <div className="flex flex-col gap-3">
+                <DecisionMakersCard canConfigure={isOrgAdmin} />
+                <OtherIntegrationsTab
+                  canConfigure={isOrgAdmin}
+                  onConfigured={() => window.location.reload()}
+                />
+              </div>
             ),
           },
           {
@@ -478,6 +483,7 @@ function ConnectMicrosoftDialog({
     <Dialog
       title="Conectar Microsoft 365"
       description="O Tenant ID (Directory ID) identifica a organização no Entra ID — disponível no Azure Portal, em Microsoft Entra ID › Visão geral."
+      tamanho="curto"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -495,9 +501,7 @@ function ConnectMicrosoftDialog({
             {...register("tenantId")}
           />
         </Field>
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Conectando…" : "Continuar"}
-        </Button>
+        <Acoes rotulo="Continuar" rotuloEnviando="Conectando…" enviando={submitting} />
       </form>
     </Dialog>
   );

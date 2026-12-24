@@ -37,9 +37,6 @@ const BATCH = 200;
 const DEFAULT_INTERVAL_MS = 30_000;
 /** Depois disso o evento não é mais tentado: R08 e R10 já dizem o que ele anteciparia. */
 const PRAZO_DO_EVENTO_MS = 7 * 24 * 60 * 60_000;
-/** Retenção do que já foi entregue (ou venceu); alinhada a `security_event` e D-14 (90 dias). */
-const RETENCAO_MS = 90 * 24 * 60 * 60_000;
-const INTERVALO_DA_VARREDURA_MS = 60 * 60_000;
 
 export interface ProductEventsDrain {
   sent: number;
@@ -61,7 +58,6 @@ function codigoDaFalha(erro: unknown): string {
 export class CmiamProductEventsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger("CmiamProductEvents");
   private timer: NodeJS.Timeout | undefined;
-  private ultimaVarredura = 0;
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
@@ -106,42 +102,7 @@ export class CmiamProductEventsService implements OnApplicationBootstrap, OnModu
         total.retried += r.retried;
       }
     }
-    if (now.getTime() - this.ultimaVarredura >= INTERVALO_DA_VARREDURA_MS) {
-      this.ultimaVarredura = now.getTime();
-      await this.varrer(now);
-    }
     return total;
-  }
-
-  /**
-   * Apaga o que passou de 90 dias, entregue ou vencido. Um `local_deactivation` ainda não encerrado
-   * (`cleared_at` nulo) fica: é a origem do desligamento que a reativação por R03 consulta.
-   */
-  async varrer(now: Date = new Date()): Promise<{ removidas: number }> {
-    const corte = new Date(now.getTime() - RETENCAO_MS);
-    const orgs = await withScheduler(this.db, (trx) =>
-      trx
-        .selectFrom("iam_event_outbox")
-        .select("organization_id")
-        .distinct()
-        .where("created_at", "<", corte)
-        .execute(),
-    );
-    let removidas = 0;
-    for (const { organization_id } of orgs) {
-      const apagadas = await withTenant(this.db, { organizationId: organization_id }, (trx) =>
-        trx
-          .deleteFrom("iam_event_outbox")
-          .where("created_at", "<", corte)
-          .where((eb) =>
-            eb.or([eb("event_type", "<>", "local_deactivation"), eb("cleared_at", "is not", null)]),
-          )
-          .returning("id")
-          .execute(),
-      );
-      removidas += apagadas.length;
-    }
-    return { removidas };
   }
 
   async drainOrganization(

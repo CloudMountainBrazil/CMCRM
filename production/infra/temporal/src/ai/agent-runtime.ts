@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
@@ -987,7 +989,7 @@ interface ChatMessage {
  * `computeCostUsd`) deixaria de corresponder ao modelo real que atendeu — e o acumulado mensal
  * (`addMonthlyUsage`) precisa do custo REAL, não de uma estimativa sobre o modelo errado.
  */
-type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number; /** D17: esta chamada saiu pelo provedor direto (IAcache), não pelo proxy. */ offline?: boolean };
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number;  };
 
 /**
  * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
@@ -1018,10 +1020,6 @@ function isRetryableStatus(status: number): boolean {
  * (`Incorrect API key provided: sk-…`). A mensagem exposta fica com provedor + status + código
  * de erro do provedor; o corpo inteiro só vai para o log do servidor, com redação de segredo.
  */
-function redactSecrets(text: string): string {
-  return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Z0-9._-]+/gi, "Bearer <redacted>");
-}
-
 // `readError` existia aqui para construir `ModelCallError` a partir do `Response` cru do
 // `fetch` direto ao provedor. Removida na Fase 4 do doc 14 (D11): a chamada passou a falar com
 // o provedor através do ai-proxy do CMSaaS (`callModel`, mais abaixo), que reclassifica a
@@ -1067,7 +1065,7 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
       const jitter = Math.floor(Math.random() * MODEL_CALL_BASE_BACKOFF_MS);
       const delayMs = modelError?.retryAfterMs ?? exponential + jitter;
       onRetry?.(attempt, delayMs, err);
-      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactSecrets(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
+      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactText(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
       await sleep(delayMs);
     }
   }
@@ -1143,7 +1141,6 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
       message,
       usage: { inputTokens: dados.inputTokens, outputTokens: dados.outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 },
       costUsd: resultado.custoCobradoUsd,
-      ...(resultado.origem === "offline" ? { offline: true } : {}),
     };
   } catch (err) {
     // 409 = chave já vista (em andamento ou concluída): definitivo, NUNCA retentável — repetir
@@ -1714,6 +1711,8 @@ async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunA
       ])
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no ranking de contas do agente de IA.
       .where("companies.archived_at", "is", null)
+      // CMPEX F7 (A1): aditivo fora de contagem e valor de ganhos; entra só na receita líquida.
+      .where("opportunities.kind", "=", "standard")
       .$call(whereOpportunityNotDeleted)
       .groupBy(["companies.id", "companies.name"])
       .orderBy("openValue", "desc")
@@ -1955,7 +1954,7 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
         select o.id, s.type as stage_type
         from opportunities o
         join stages s on s.id = o.stage_id
-        where o.status in ('ganha', 'perdida')
+        where o.status in ('ganha', 'perdida') and o.kind = 'standard'
       ),
       fechamento as (
         select osh.opportunity_id, min(osh.changed_at) as closed_at
@@ -2186,9 +2185,7 @@ export interface RunAiAgentOutcome {
   provider: AiProvider;
   model: string;
   /** ETAPA 3C — `"proxy"`: `costUsd` é o `billed_cost_usd` que o CMSaaS de fato bilhetou, não uma estimativa por tabela de preço local. */
-  pricingSource: "catalog" | "fallback" | "proxy" | "offline";
-  /** IAcache (D17, migration 0144): "offline" quando ALGUMA chamada do laço saiu direto ao provedor. */
-  origin?: "proxy" | "offline";
+  pricingSource: "catalog" | "fallback" | "proxy";
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
@@ -2406,7 +2403,6 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
 
   const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   let costTotal = 0;
-  let algumaOffline = false;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
   /**
@@ -2427,11 +2423,14 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     tokensCacheWrite: usageTotal.cacheWriteTokens ?? 0,
     provider,
     model: spec.model,
-    pricingSource: algumaOffline ? "offline" : "proxy",
-    origin: algumaOffline ? "offline" : "proxy",
+    pricingSource: "proxy",
     costUsd: costTotal,
     toolTrace,
   });
+
+  // Sem chave de entrada (workflow antigo), o gateway sortearia uma por TENTATIVA: o retry abaixo
+  // viraria segunda cobrança. Uma base por execução do laço mantém a mesma chave em cada passo.
+  const chaveBase = gateway.idempotencyKey ?? randomUUID();
 
   for (let step = 0; step < MAX_STEPS; step += 1) {
     let result: ModelCallResult;
@@ -2440,8 +2439,8 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(gateway.idempotencyKey, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
-        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
+        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(chaveBase, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
+        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactText(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
       // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),
@@ -2459,7 +2458,6 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
     usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
     costTotal += result.costUsd;
-    if (result.offline) algumaOffline = true;
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {

@@ -84,6 +84,14 @@ export interface OpportunityListItemDto {
   lastContactAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** 0174: catálogo de vertical. `verticalText` é o texto livre antigo, só leitura. */
+  verticalId?: string | null;
+  verticalName?: string | null;
+  verticalActive?: boolean | null;
+  subverticalId?: string | null;
+  subverticalName?: string | null;
+  subverticalActive?: boolean | null;
+  verticalText?: string | null;
   /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
   customFields: Record<string, string>;
 }
@@ -107,6 +115,9 @@ export interface CreateOpportunityPayload {
   nextAction?: string;
   nextActionDate?: string;
   risks?: string[];
+  /** 0174: id do item do catálogo; `null` limpa. */
+  verticalId?: string | null;
+  subverticalId?: string | null;
   /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
   customFields?: Record<string, string | number | boolean | null>;
 }
@@ -135,12 +146,15 @@ export function listOpportunities(
   /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
   customFieldId?: string,
   customFieldValue?: string,
+  vertical?: { verticalId: string; subverticalId: string },
 ): Promise<OpportunityListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
   if (customFieldId) params.set("customFieldId", customFieldId);
   if (customFieldValue) params.set("customFieldValue", customFieldValue);
+  if (vertical?.verticalId) params.set("verticalId", vertical.verticalId);
+  if (vertical?.subverticalId) params.set("subverticalId", vertical.subverticalId);
   const search = params.toString();
   return apiGet(`/opportunities${search ? "?" + search : ""}`);
 }
@@ -218,8 +232,15 @@ export function rerouteOpportunity(id: string): Promise<OpportunityDetailDto> {
  * listagem é por dono (`owner_user_id in (equipe)`), e uma oportunidade sem dono não está em
  * equipe nenhuma — o filtro a excluiria justamente para o gerente que tem de adotá-la.
  */
-export function listUnassignedOpportunities(): Promise<OpportunityListItemDto[]> {
-  return apiGet("/opportunities/sem-dono");
+export function listUnassignedOpportunities(vertical?: {
+  verticalId: string;
+  subverticalId: string;
+}): Promise<OpportunityListItemDto[]> {
+  const params = new URLSearchParams();
+  if (vertical?.verticalId) params.set("verticalId", vertical.verticalId);
+  if (vertical?.subverticalId) params.set("subverticalId", vertical.subverticalId);
+  const search = params.toString();
+  return apiGet(`/opportunities/sem-dono${search ? "?" + search : ""}`);
 }
 
 /** Adota da fila ou troca o responsável (CRM-L13). 409 quando alguém chegou primeiro. */

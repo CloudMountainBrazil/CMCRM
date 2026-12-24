@@ -4,15 +4,20 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { encryptSecret } from "integrations-security";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { EnrichmentModule } from "../../src/modules/enrichment/enrichment.module.js";
-import { EnrichmentService } from "../../src/modules/enrichment/enrichment.service.js";
+import {
+  DECISION_MAKERS_NOTICE_VERSION,
+  EnrichmentService,
+} from "../../src/modules/enrichment/enrichment.service.js";
 import { IntegrationCatalogService } from "../../src/modules/integrations/integration-catalog.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
   createSyntheticOrg,
+  createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
   getMigratorDb,
@@ -51,6 +56,7 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
   };
 
   let semEconodata: SyntheticOrg;
+  const enviadoAEconodata: string[] = [];
   let comEconodata: SyntheticOrg;
   let service: EnrichmentService;
   let catalogo: IntegrationCatalogService;
@@ -70,7 +76,10 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
           });
         }
         // Qualquer chamada à API da Econodata falha: só a organização configurada chega aqui.
-        if (url.includes("econodata")) return new Response("indisponível", { status: 503 });
+        if (url.includes("econodata")) {
+          enviadoAEconodata.push(`${url} ${typeof init?.body === "string" ? init.body : ""}`);
+          return new Response("indisponível", { status: 503 });
+        }
         return fetchReal(input, init);
       }),
     );
@@ -142,5 +151,64 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
     expect(quota.econodataConfigured).toBe(true);
     const lista = await catalogo.getCatalog(tenantOf(comEconodata));
     expect(lista.integrations.some((e) => e.key === "econodata")).toBe(true);
+  }, 20000);
+
+  it("N014: decisores nascem desligados — o bucket de pessoas não é pedido", async () => {
+    expect((await service.getQuota(tenantOf(comEconodata))).decisionMakersEnabled).toBe(false);
+    const empresa = await createSyntheticCompany(comEconodata, "Empresa decisores off", {
+      taxId: CNPJ,
+    });
+    enviadoAEconodata.length = 0;
+    const run = await service.enrichCompany(tenantOf(comEconodata), empresa, { trigger: "manual" });
+    expect(run.buckets).not.toContain("contatosAvancados");
+    expect(enviadoAEconodata.join("\n")).toContain("cadastro");
+    expect(enviadoAEconodata.join("\n")).not.toContain("contatosAvancados");
+  }, 20000);
+
+  it("N014: ligar exige o aviso aceito; ligado, o bucket volta a ser pedido", async () => {
+    await expect(
+      service.updateQuotaSettings(tenantOf(comEconodata), { decisionMakersEnabled: true }),
+    ).rejects.toThrow(/aviso/);
+    const linhas = () =>
+      getMigratorDb()
+        .selectFrom("audit_log")
+        .select([
+          "action",
+          "actor_user_id",
+          "created_at",
+          "changes",
+          sql<string>`xmin::text`.as("transacao"),
+        ])
+        .where("organization_id", "=", comEconodata.id)
+        .where("entity_table", "=", "organizations")
+        .orderBy("created_at")
+        .execute();
+    const aceites = async () =>
+      (await linhas()).filter((l) => l.action === "enrichment.decision_makers.notice_accepted");
+    expect(await aceites()).toEqual([]); // a recusa acima não registra aceite
+
+    const admin = await createSyntheticUser(comEconodata, "aceite@f3n.test", "org_admin");
+    const q = await service.updateQuotaSettings(tenantOf(comEconodata, admin), {
+      decisionMakersEnabled: true,
+      supplierNoticeAccepted: true,
+    });
+    expect(q.decisionMakersEnabled).toBe(true);
+
+    // quem, quando e qual texto; na mesma transação da mudança da opção
+    const [aceite, ...resto] = await aceites();
+    expect(resto).toEqual([]);
+    expect(aceite?.actor_user_id).toBe(admin.id);
+    expect(aceite?.created_at).toBeInstanceOf(Date);
+    expect(aceite?.changes).toEqual({
+      evento: { notice_version: DECISION_MAKERS_NOTICE_VERSION },
+    });
+    const daTransacao = (await linhas()).filter((l) => l.transacao === aceite?.transacao);
+    expect(daTransacao).toHaveLength(2); // o aceite e a mudança da opção (gatilho)
+    const empresa = await createSyntheticCompany(comEconodata, "Empresa decisores on", {
+      taxId: CNPJ,
+    });
+    enviadoAEconodata.length = 0;
+    await service.enrichCompany(tenantOf(comEconodata), empresa, { trigger: "manual" });
+    expect(enviadoAEconodata.join("\n")).toContain("contatosAvancados");
   }, 20000);
 });

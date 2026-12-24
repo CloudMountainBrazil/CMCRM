@@ -1,5 +1,15 @@
 # 08 — Pendências
 
+## Squawk na 0176: exceção aceita (decisão do dono de 24/12/2026)
+
+- A 0176 troca o CHECK de `trigger_type` por um mais amplo (entra `chegar_data`), e o squawk acusa `ban-drop-constraint`. Resposta do dono no formulário: "Autorizar só esta (Recomendado)".
+- A exceção é um `squawk-ignore ban-drop-constraint` só nessa instrução; a regra continua ligada para as demais.
+
+## CMIaM em toda instalação (22/12/2026)
+
+- **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.
+- **es-toolkit 1.50.0** (GHSA-mc5p-3gj7-h877, corrigido na 1.53.1): vem de `recharts` 3.10.1, sem import direto. A troca pede install e fica para depois do SSD.
+
 
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
 
@@ -1181,7 +1191,6 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 - **Sem rota ainda.** `abrirSessaoCmiam` e `revogarPorCmiamSid` não têm chamador em produção até o M3-1 (`/auth/cmiam/{callback,backchannel-logout}`); só os testes os exercitam. `abrirSessaoCmiam` NÃO confere vínculo nem modo: quem chama (o `callback`) resolve a conta pelo vínculo.
 - **Janela de emergência e sessão.** Quando a janela fecha, a sessão local que o mestre abriu dentro dela continua válida até expirar ou ser revogada. A regra do contrato é só sobre ENTRAR; revogar na saída da janela seria decisão nova.
-- **Conta gerida sem hash em `managed`** que ainda não tem vínculo ativo segue local (por desenho). Se o CMIaM quiser fechar também "gerida sem vínculo", é regra nova.
 - **Uma consulta a mais por login** (`iam_integration`, uma linha por candidato). Medida só em teste; sem número de latência.
 
 ## CMIaM F3, M2-2 (19/11/2026) — o que ficou aberto
@@ -1312,3 +1321,35 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 - **Interruptor por instalação (SEGINFO R3/L5)** é do lado do CMSaaS: o admin confere a impressão mostrada em Subscrição e Licença e liga o IAcache lá.
 
 - **Piloto cloudflare (15/12/2026), 3 decisões do dono: FECHADAS no CRM-Q3 (15/12/2026).** (a) demanda amarrada ao par (migration `0159`; demandas antigas seguem como legado); (b) limite de análises automáticas de IA por usuário, configurável em Administração > Consumo de IA, padrão 20 por 24 horas (migration `0160`); (c) criação direta em etapa ganha/perdida recusada com 400. Detalhe em `05-DECISOES.md`. Resta como limite aceito: o teto de (b) não reserva vaga sob pedidos simultâneos do mesmo usuário, e (a) só muda o comportamento quando houver um segundo par.
+
+## Parecer jurídico de 22/12/2026: o que fica em aberto
+
+Substitui o item do interruptor por instalação do IAcache (D17): a função foi desligada no produto.
+
+- **CMSaaS:** parar de emitir `offline_config` e `offline_config_signature` no heartbeat e de guardar ou enviar a chave do provedor para a instalação; não exigir `iacache_public_key` nem `applied_offline_config_version`; manter `POST /api/ai-proxy/usage-batch` até os usos antigos escoarem; honrar `Idempotency-Key` (409), sem o que o repetir do laço do agente pode ser cobrado duas vezes.
+- **Chave de provedor já guardada (decisão do dono: manter ou apagar):** `platform_iacache.config_encrypted` e o par X25519 (`private_key_encrypted`, `public_key_spki`), cifrados, sem leitor no código. Só existem em instalação que ligou o IAcache.
+- **`.env.example` de `apps/api` e `infra/temporal`:** não conferidos (leitura barrada por regra de permissão); se ainda listarem `OPENAI_API_KEY`, a linha é morta.
+- **Instalação sem internet:** o pnpm está dentro das imagens da API e do worker; falta rodar `infra/dedicated/test-offline-migrations.sh` em imagem construída deste código.
+- **Correio:** refazer conforme `tecnico/correio-integrado-desenho.md`, depois da validação jurídica.
+
+## 23/12/2026: credencial em registro, o que falta fora do código
+
+- **Caddy do cmcrm-dev-01** (precisa de root): `/var/log/caddy/acesso.log` tem 432 linhas com `x-pair-key` em claro (27/10 a 06/12/2026, 4 chaves distintas), legível por qualquer usuário do host. Aplicar o filtro de `docs/tecnico/operacao.md`. Apagar o arquivo antigo e trocar as chaves é decisão do dono.
+- O código de `mascara-credenciais-2212` está na `integracao-2212`, sem merge na `master` nem publicação.
+- Pedido montado com `..` depois do token do Read.ai (`read-ai/<token>/../../x`) sai do `location` protegido e, com o upstream fora, vai ao `error.log` do nginx. Só quem já tem o token monta esse pedido.
+
+## Emergência antes da virada (23/12/2026)
+- Prova contra um CMIaM real da emergência antes da virada e do `identity` por `system_event` (SDK 0.8.0 e branch do CMIaM ainda fora da main).
+- Contrato x CMPEX: o CMPEX aceita R06/R19 em `preparing`; o contrato §4.1 e o vetor do SDK mandam recusar, e o CMCRM segue o contrato (o feed P05 cobre suspensão e desligamento). Eliminação (R19) pedida em `preparing` precisa ser repetida depois da virada.
+- Janela estreita entre o relatório da virada e o commit: recusa do feed que chegue nela tira o material sem barrar a virada (falha fechado: a pessoa não entra).
+
+## Squawk da 0165: exceção aceita (decisão do dono de 23/12/2026)
+- A linha 276 da `0165_audit_log_mask_never_delete` remove a chave estrangeira `audit_log.actor_user_id -> users` (`drop constraint`); o squawk acusa `ban-drop-constraint`.
+- Ela é necessária porque a chave era `on delete set null`: apagar um usuário ou uma organização zerava o "quem" da trilha.
+- Sem ela, a máscara de titular também pode gravar um pseudônimo que não existe em `users`.
+- Na trilha, a linha não apaga nem altera registro; o banco só deixa de exigir que o autor ainda exista em `users`.
+- O dono aceitou a exceção em 23/12/2026. Ela é um `squawk-ignore ban-drop-constraint` só nessa instrução; a regra continua ligada para as demais.
+
+## API não sobe fora de `NODE_ENV=production` (achado em 23/12/2026, já vinha da master)
+
+`main.ts` monta o Swagger quando `NODE_ENV` não é `production`, e o adaptador Fastify pede `@fastify/static`, que não é dependência do projeto: a API encerra na partida. DEV e demo rodam em `production` e não são afetados. Conserto: acrescentar a dependência (ou retirar o Swagger).

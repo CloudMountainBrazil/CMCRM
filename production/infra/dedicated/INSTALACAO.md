@@ -109,7 +109,7 @@ CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
 # CMCRM_PROXY_MAX_BODY_MB=64
 # Hosts pelos quais o navegador abre o produto (FQDN do Caddy/proxy na frente, IP, nome do
 # Tailscale), separados por vírgula, sem esquema nem porta. OBRIGATÓRIO em instalação atrás de
-# proxy com nome: o `web` (vite preview) confere o cabeçalho Host e responde 403 "Blocked
+# proxy com nome: o `web` (nginx) confere o cabeçalho Host e responde 403 "Blocked
 # request" na home para qualquer nome que não esteja aqui (achado 24/11/2026, demo nova).
 # Vazio mantém só `localhost`. Lido em runtime — mudou, recrie só o `web`.
 VITE_HOSTS_ALTERNATIVOS=<fqdn-da-instalacao>[,<outro-host>]
@@ -154,9 +154,10 @@ TEMPORAL_NAMESPACE=default
 DOTENV_CONFIG_QUIET=true
 ```
 
-As integrações (`OPENAI_API_KEY`, `GOOGLE_*`, `MS_*`, `META_*`) seguem o mesmo `api.env` de
+As integrações (`GOOGLE_*`, `MS_*`, `META_*`) seguem o mesmo `api.env` de
 desenvolvimento como referência de NOME de chave — preencha só as que o contrato deste cliente
-ativa; nenhuma delas é exigida para os passos 4-8 abaixo.
+ativa; nenhuma delas é exigida para os passos 4-8 abaixo. A IA não tem chave própria: passa só pelo
+proxy do CMSaaS, e sem CMSaaS a instalação fica sem IA.
 
 **`CLAMAV_HOST`/`CLAMAV_PORT` NÃO entram nessa lista — não são integração opcional.** Achado
 23/09/2026: a instalação de 19/09 tratava a varredura de vírus como se fosse uma (a chave
@@ -202,7 +203,16 @@ Precisa devolver `OK: nenhuma chave de desenvolvimento presente`. Se acusar
 de bootstrap (passo 6) cria organização duplicada em vez de recusar. Desde 03/12/2026 a própria API
 recusa subir com essa chave `true` e `NODE_ENV=production` (erro na partida, mensagem nomeia a chave).
 
-### 3.5 IP do cliente e integração com o CMIaM (opcional enquanto `integration_mode='local'`)
+### 3.5 IP do cliente, segredos de emergência e integração com o CMIaM
+
+**Segredos de emergência (toda instalação, antes do primeiro `up`).**
+
+```bash
+sudo ./gerar-segredos-cmiam.sh   # cria cmiam/contingency-pepper e contingency-limit-key e aponta o api.env
+```
+
+O script não troca arquivo que já existe e não imprime valor. Guarde a pasta `cmiam/` fora do backup
+do banco. Sem os dois arquivos, `cmiam-integration mode managed` recusa a virada.
 
 **IP do cliente atrás do `proxy` (recomendado em toda instalação).** Sem configuração, o `request.ip`
 da API é o do contêiner do nginx: o limite global por IP (600 pedidos/60 s) e o de login (20 por
@@ -231,15 +241,13 @@ contêiner `proxy` (`docker inspect cmcrm-dedicated-proxy`), sabendo que ele mud
 recriado.
 
 **Material do CMIaM.** Em `integration_mode='local'` (o padrão) nada abaixo é necessário. Para parear
-com o CMIaM, crie o diretório de montagem e coloque os três arquivos, que o `api` lê em
+com o CMIaM, coloque no mesmo diretório os dois arquivos abaixo, que o `api` lê em
 `/etc/cmcrm/cmiam` (somente leitura, fora do banco e fora da imagem):
 
 ```bash
 install -d -o 1000 -g 1000 -m 700 cmiam        # ou CMCRM_CMIAM_DIR=<outro caminho> no .env
 install -o 1000 -g 1000 -m 644 <CA da instalação>   cmiam/cmiam-ca.pem
 install -o 1000 -g 1000 -m 600 <chave Ed25519 do cliente> cmiam/cmiam-client.key
-install -o 1000 -g 1000 -m 600 <pepper de 32 bytes>        cmiam/contingency-pepper
-install -o 1000 -g 1000 -m 600 <outros 32 bytes, DIFERENTES> cmiam/contingency-limit-key
 ```
 
 O dono é o uid 1000 porque a imagem roda como `USER node`; com outro dono e modo 600 a API não lê.
@@ -253,7 +261,7 @@ exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/0
 pelo canal fixado (CA + pino SPKI). O JWKS do CMIaM fica em `iam_jwks_cache` e se atualiza pelo aviso
 R18 ou a cada ~10 min. Exigem `CMIAM_CLIENT_KEY_ID` além das variáveis do `.env.example`. A página
 `/auth/cmiam/retorno` sai com `Referrer-Policy: no-referrer` por cabeçalho (plugin em
-`apps/web/vite.config.ts`, vale para `vite` e `vite preview`). Em dev, `docker-compose.cmiam-dev.yml`
+`web-nginx/40-cmcrm-nginx.sh` na instalação; `apps/web/vite.config.ts` no desenvolvimento). Em dev, `docker-compose.cmiam-dev.yml`
 resolve os nomes da borda no `api` (`CMIAM_DEV_BORDA_IP` no `.env`).
 
 O log de acesso do `proxy` NÃO grava a query do retorno do login único
@@ -279,6 +287,8 @@ progresso se quiser acompanhar). Reinícios seguintes são rápidos: o volume
 **Log HTTP fora do contêiner (AUD5).** O proxy grava `access.log` e `error.log` em `CMCRM_LOG_DIR` (padrão
 `/var/log/cmcrm`, pasta do host, sobrevive a recriação). Antes da primeira subida: `sudo install -d -m 750 -o root -g adm /var/log/cmcrm`
 (diretório `750`, arquivos `640`; nunca `mkdir -p`, que cria `755`) e `sudo cp logrotate-cmcrm-proxy /etc/logrotate.d/cmcrm-proxy` (gira todo dia e guarda 90 dias, comprimido).
+Instalação feita antes de 23/12/2026 precisa copiar o arquivo de novo e, uma vez, `docker restart cmcrm-dedicated-proxy`:
+a regra antiga usava `docker kill`, e o proxy não voltava depois de reiniciar o servidor.
 Confira com `sudo logrotate -d /etc/logrotate.d/cmcrm-proxy`. O log grava só o caminho (`cmcrm_sem_query`): `?code=` e `state` do OAuth não ficam nele.
 
 ## 5. Como aplicar as migrations
@@ -297,6 +307,11 @@ docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/d
 Espera-se, na segunda chamada, uma lista de migrations aplicadas terminando sem erro; nas duas
 chamadas de `bootstrap-roles.ts`, uma linha por role confirmando criação, senha inicial definida ou senha mantida.
 
+**Sem internet.** Os três comandos não usam a rede: o `pnpm` vai dentro da imagem (desde
+22/12/2026). Numa imagem anterior a essa data, o `pnpm` da API tenta baixar da internet; troque
+`pnpm exec tsx` por `node_modules/.bin/tsx` nos três comandos (e no `migrate.ts down` de uma volta).
+Para provar numa imagem recém-construída: `./test-offline-migrations.sh <imagem-api> <imagem-worker>`.
+
 **O bootstrap nunca troca a senha de role que já tem senha** (desde 06/12/2026). Numa reinstalação ou upgrade com `.env` diferente, as roles seguem com a senha que já valia e a API não cai. Para trocar a senha de propósito, rode o comando separado `pnpm exec tsx scripts/bootstrap-roles.ts --set-passwords` (no `packages/db`, ou `pnpm --filter db run roles:set-passwords`) e reinicie api e worker com a senha nova.
 
 ## 6. Como criar a primeira organização
@@ -313,6 +328,23 @@ curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
     "teams": [ { "nome": "<nome do primeiro time>" } ]
   }'
 ```
+
+**Instalação integrada ao CMIaM (sem senha):** envie `"modoIntegrado": true` no corpo e tire
+`admin.senha`. Ninguém entra por senha nessa conta. Depois, nesta ordem:
+`cmiam-integration mode preparing`, `keys add`, `bootstrap-link` e `mode managed`
+(`docs/04-INTEGRACOES.md`). Se o CMIaM não
+entregar a entrada, abra a janela (`cmiam-integration emergency-window open`) e defina a senha da
+conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`: a senha vai para
+um arquivo 600).
+
+**Virada (`mode managed`).** Rode `cmiam-integration cutover-report`: ele lista quem fica sem acesso
+quem está sem acesso de emergência, quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local,
+e o que impede a virada (administrador sem vínculo ou sem material de emergência, falta de conta
+mestre ativa, de chave `contingency`, de pepper, de chave de limite, de `CMIAM_PROBE_BASE_URL` ou do
+feed de segurança lido nos últimos 5 minutos). O material de cada pessoa chega por R17, aceito já em
+`preparing`, quando ela entra no CMIaM. Sem pendência, ele imprime a frase de
+confirmação; ligue com `mode managed --confirmacao="SEM ACESSO: N (xxxxxxxx)"`. Se a lista mudar,
+a frase antiga deixa de valer. Em `managed`, conta sem vínculo não entra.
 
 Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
 
@@ -335,7 +367,7 @@ Espera-se `200` com `accessToken`/`refreshToken` no corpo.
 
 **Sem este passo o produto sobe e a tela carrega normalmente — e nenhuma das ausências abaixo
 aparece em tela.** Sem o heartbeat não há licença (o CMSaaS nunca vê o produto vivo); sem a
-retenção não há conformidade com a LGPD. Os 15 agendadores vivem em `infra/temporal/`, expostos
+retenção não há conformidade com a LGPD. Os 16 agendadores vivem em `infra/temporal/`, expostos
 como scripts no `package.json` daquele pacote, e o worker já os carrega (mesma imagem,
 `WORKDIR` naquela pasta) — rode um a um:
 
@@ -359,6 +391,8 @@ docker compose -f docker-compose.install.yml exec worker pnpm run ensure-ai-run-
 docker compose -f docker-compose.install.yml exec worker pnpm run discard-automation-backlog
 docker compose -f docker-compose.install.yml exec worker pnpm run discard-automation-backlog -- --apply
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-automation-sweep-schedule
+# "Quando chegar a data" (de hora em hora): só enfileira; quem executa é o de cima.
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-automation-date-sweep-schedule
 ```
 
 **Automações: descarte o acúmulo antes de ligar o agendador (A-C-03, decisão do dono,
@@ -386,7 +420,7 @@ docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.1
   temporal schedule list --address temporal:7233
 ```
 
-Espera-se **15 linhas**, uma por agendador acima.
+Espera-se **16 linhas**, uma por agendador acima.
 
 ## 8. Como verificar que deu certo
 
@@ -403,7 +437,7 @@ Espera-se **15 linhas**, uma por agendador acima.
 3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_PORT>` (ou `https://`, se houver TLS na
    frente) num navegador de fora do host e entre com o e-mail/senha do passo 6. **Por que isto
    funciona sem reconstruir a imagem**: achado 19/09/2026 — o CSP do `web` nasce em tempo de
-   build a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`), então antes daquele
+   build a partir de `VITE_API_BASE_URL` (`web-nginx/40-cmcrm-nginx.sh`), então antes daquele
    conserto uma imagem construída para `localhost:3200` bloqueava, no navegador, qualquer
    outro endereço, mesmo com `apps/web/src/api/base-url.ts` trocando o hostname certo em
    runtime. O `proxy` (serviço novo do compose) resolve isto servindo `web` e `api` na MESMA
@@ -417,7 +451,7 @@ Espera-se **15 linhas**, uma por agendador acima.
    `connect-src 'self'` do CSP passa a bastar. Se a tela carregar e travar na primeira chamada,
    confira `WEB_ORIGIN` (passo 3.2) contra a origem real usada no navegador — é a causa mais
    comum de CORS depois da tela já ter carregado.
-4. A lista de 15 agendadores do passo 7 confere.
+4. A lista de 16 agendadores do passo 7 confere.
 5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
    desenvolvimento foi reintroduzida durante a instalação).
 6. **Corpo grande passa pelo `proxy`** (achado 23/09/2026: instalação real recusou um PDF de

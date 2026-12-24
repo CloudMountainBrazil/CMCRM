@@ -149,7 +149,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     name: "Econodata",
     tab: "outras",
     description:
-      "Enriquece empresas com faturamento, número de funcionários, sócios, telefones, tecnologias e decisores. Cobrança em tokens por dado entregue — o teto mensal de consumo é configurado por organização em Empresas › Enriquecimento.",
+      "Enriquece empresas com faturamento, número de funcionários, sócios, telefones e tecnologias. A importação de decisores vem desligada. Cobrança em tokens por dado entregue — o teto mensal de consumo é configurado por organização em Empresas › Enriquecimento.",
     storage: "generic",
     fields: [
       {
@@ -228,6 +228,44 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
         label: "Fonte de análise preferida",
         required: false,
         help: "'cmcrm' ou 'read_ai' — depois da janela de comparação, qual fonte passa a valer sozinha. Vazio = ainda comparando as duas.",
+      },
+    ],
+  },
+  {
+    /**
+     * CMPEX F7, K1-CRM-B (17/12/2026) — o par CMCRM <-> CMPEX por organização. Sem migration
+     * própria: `integration_settings` (0044) guarda o interruptor e a configuração; o outbox de
+     * vendas (0161) só grava quando esta entrada está `enabled`.
+     *
+     * O endereço do CMPEX (`eventsUrl`) NÃO tem valor de fábrica: o CMPEX confirma a rota na
+     * integração. A credencial de saída NÃO é campo desta tela: o CMSaaS a entrega
+     * (`pair_key_cmpex`) na licença assinada e ela fica cifrada em `platform_cmpex_pair`. `wonRequiresAcceptedProposal` (C13) só liga com o par do PreSales ativo.
+     */
+    key: "cmpex",
+    name: "CMPEX (gestão de execução de obras)",
+    tab: "outras",
+    description:
+      "Envia ao CMPEX os eventos de venda (ganho, perda, reabertura, mudança de etapa, valor e responsável, proposta aceita) e recebe dele os aditivos de contrato aceitos pelo cliente. Só funciona com o par CMCRM-CMPEX declarado no CMSaaS.",
+    storage: "generic",
+    fields: [
+      {
+        key: "pairId",
+        label: "Identificador do par (CMSaaS)",
+        required: true,
+        help: "O pair_id do par CMCRM-CMPEX, como o CMSaaS o declara. A porta do CMPEX neste CRM só atende a chave deste par.",
+      },
+      {
+        key: "eventsUrl",
+        label: "Endereço do CMPEX (par)",
+        required: true,
+        placeholder: "https://cmpex.exemplo.ts.net",
+        help: "Nome completo (FQDN) do CMPEX em https, sem caminho e nunca um IP. Sem valor de fábrica. Os eventos vão para este endereço + /api/external/cmcrm/v1/eventos.",
+      },
+      {
+        key: "wonRequiresAcceptedProposal",
+        label: "Ganha exige proposta aceita (true/false)",
+        required: false,
+        help: "Padrão false. Só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
       },
     ],
   },

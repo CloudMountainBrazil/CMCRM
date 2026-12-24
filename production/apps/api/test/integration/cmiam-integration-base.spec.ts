@@ -23,6 +23,7 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+import { virar } from "../helpers/virada.js";
 
 /**
  * F3 do CMIaM, onda 1 — a base de integração (migration 0123) e o comando local `cmiam-integration`.
@@ -217,7 +218,7 @@ describe("CMIaM F3 onda 1: base de integração e comando local", () => {
       { keyClass: "contingency", jwk: novaJwk("k-ciclo-cont-2") },
       OPERADOR,
     );
-    await setMode(iamAdmin, org.id, "managed", OPERADOR);
+    await virar(iamAdmin, org, OPERADOR);
 
     // managed → frozen: write, admin e contingency caem; a read fica (abre só R01).
     const congelou = await setMode(iamAdmin, org.id, "frozen", OPERADOR);
@@ -334,6 +335,8 @@ describe("CMIaM F3 onda 1: base de integração e comando local", () => {
       .selectFrom("iam_account_link")
       .select(["status", "external_id", "local_user_id"])
       .where("organization_id", "=", org.id)
+      // A virada de um teste anterior deixa o vínculo da conta mestre: aqui interessa só o deste admin.
+      .where((eb) => eb.or([eb("external_id", "=", UUID_B), eb("local_user_id", "=", admin.id)]))
       .execute();
     expect(linhas).toEqual([{ status: "active", external_id: UUID_B, local_user_id: admin.id }]);
     // `users` não ganhou coluna nem foi tocada: o vínculo é lateral.
@@ -347,7 +350,7 @@ describe("CMIaM F3 onda 1: base de integração e comando local", () => {
 
   it("janela de emergência: só em managed, 1 a 30 min, e fica na auditoria como crítica", async () => {
     await recusa(openEmergencyWindow(iamAdmin, org.id, 10, OPERADOR), "MODE"); // está em preparing
-    await setMode(iamAdmin, org.id, "managed", OPERADOR);
+    await virar(iamAdmin, org, OPERADOR);
     await recusa(openEmergencyWindow(iamAdmin, org.id, 31, OPERADOR), "USAGE");
     await recusa(openEmergencyWindow(iamAdmin, org.id, 0, OPERADOR), "USAGE");
 

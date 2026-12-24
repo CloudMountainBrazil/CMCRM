@@ -47,6 +47,9 @@ const TABLE_ORDER = [
   "company_people",
   "pipelines",
   "stages",
+  // 0174: cópia de `tenant-export.ts`; o catálogo entra antes de `opportunities`.
+  "verticals",
+  "subverticals",
   "opportunities",
   "opportunity_stage_history",
   "leads",
@@ -172,6 +175,10 @@ const TABLE_ORDER = [
   // CRM-FINAL3 (migration 0153) — cópia deliberada de `tenant-export.ts`, mesma posição final:
   // o histórico do documento da proposta (metadados; depende de `presales_proposal_provenance`).
   "presales_proposal_document_history",
+  // CMPEX F7 (migrations 0162/0163) — cópia deliberada de `tenant-export.ts`, mesma posição final:
+  // vínculo com projetos do CMPEX e livro append-only de aditivos (dependem de `opportunities`).
+  "opportunity_cmpex_projects",
+  "opportunity_addendum_ledger",
 ] as const;
 
 /**
@@ -207,6 +214,8 @@ const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
   people: ["reports_to_person_id"],
   /** Meta desdobrada: `parent_target_id` aponta para outra linha da mesma tabela. */
   sales_targets: ["parent_target_id"],
+  /** CMPEX F7 (0163): oportunidade de aditivo aponta para a venda de origem, da mesma tabela. */
+  opportunities: ["origin_opportunity_id"],
 };
 
 /**

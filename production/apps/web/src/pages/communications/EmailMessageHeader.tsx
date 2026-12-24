@@ -10,7 +10,7 @@ import { formatEventDateTimeLong } from "../../shared/datetime.js";
  * ninguém"** (ver a migration `0067_message_email_headers`). Mensagem ingerida antes de a
  * coluna existir tem tudo `null`, e nesse caso o cabeçalho DIZ que não sabe, em vez de
  * mostrar "Para: —" como se tivesse conferido. É a metade do entregável que o D08 pede em
- * voz alta: as 12 threads que já existem ficam sem cabeçalho até a próxima sincronização.
+ * voz alta: as 12 threads que já existem ficam sem cabeçalho.
  */
 
 export function formatEmailAddress(entry: EmailAddressDto): string {
@@ -152,8 +152,7 @@ export function EmailMessageHeader({
           data-testid="email-header-unavailable"
         >
           Remetente e destinatários não foram registrados nesta mensagem — ela entrou antes de o
-          CMCRM guardar o cabeçalho do e-mail. A próxima sincronização da caixa traz De, Para e Cc
-          reais.
+          CMCRM guardar o cabeçalho do e-mail.
         </p>
       ) : (
         <RecipientsBlock to={to} cc={cc} bcc={bcc} assuntoProprio={assuntoProprio} />

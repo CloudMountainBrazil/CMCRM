@@ -43,6 +43,8 @@ export class AnalysisSuggestionsService {
       const opportunities = await trx
         .selectFrom("opportunities")
         .$call(whereOpportunityNotDeleted)
+        // CMPEX F7 (L7): aditivo fora de contagem e de ganho; entra só na receita líquida.
+        .where("kind", "=", "standard")
         .select((eb) => [
           sql<number>`count(*) filter (where created_at >= ${currentStart.toISOString()})`.as(
             "createdCurrent",

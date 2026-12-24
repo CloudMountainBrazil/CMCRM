@@ -96,11 +96,19 @@ describe("GET /session: cmiamAdminUrl (F5 do CMIaM)", () => {
     await closeTestDbConnections();
   });
 
-  async function sessao(email: string, senha: string): Promise<{ cmiamAdminUrl: unknown }> {
+  // O login por senha é feito fora de `managed` (lá a conta sem vínculo não entra); só então o modo
+  // do caso é ligado e a sessão lida.
+  async function sessao(
+    email: string,
+    senha: string,
+    modo: string,
+  ): Promise<{ cmiamAdminUrl: unknown }> {
+    await setMode(org.id, "local");
     const login = await request(app.getHttpServer())
       .post("/auth/login")
       .send({ email, senha })
       .expect(200);
+    await setMode(org.id, modo);
     const res = await request(app.getHttpServer())
       .get("/session")
       .set("Authorization", `Bearer ${login.body.accessToken}`)
@@ -109,22 +117,19 @@ describe("GET /session: cmiamAdminUrl (F5 do CMIaM)", () => {
   }
 
   it("org_admin em managed recebe CMIAM_ISSUER + /admin?look=cmcrm", async () => {
-    await setMode(org.id, "managed");
-    expect((await sessao(admin.email, senhaAdmin)).cmiamAdminUrl).toBe(
+    expect((await sessao(admin.email, senhaAdmin, "managed")).cmiamAdminUrl).toBe(
       `${ISSUER}/admin?look=cmcrm`,
     );
   });
 
   it("quem não é org_admin recebe null, mesmo em managed", async () => {
-    await setMode(org.id, "managed");
-    expect((await sessao(membro.email, senhaMembro)).cmiamAdminUrl).toBeNull();
+    expect((await sessao(membro.email, senhaMembro, "managed")).cmiamAdminUrl).toBeNull();
   });
 
   it.each(["local", "preparing", "frozen"])(
     "org_admin fora de managed (%s) recebe null",
     async (modo) => {
-      await setMode(org.id, modo);
-      expect((await sessao(admin.email, senhaAdmin)).cmiamAdminUrl).toBeNull();
+      expect((await sessao(admin.email, senhaAdmin, modo)).cmiamAdminUrl).toBeNull();
     },
   );
 });

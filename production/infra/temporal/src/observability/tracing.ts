@@ -17,6 +17,7 @@ import { resourceFromAttributes } from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic-conventions";
+import { redactingSpanExporter } from "integrations-security/redaction";
 
 const SERVICE_NAME = "cmcrm-temporal-worker";
 
@@ -31,7 +32,7 @@ function startSdk(): NodeSDK | undefined {
       [ATTR_SERVICE_VERSION]: process.env.GIT_COMMIT_SHA ?? "unknown",
       "deployment.environment": process.env.NODE_ENV ?? "development",
     }),
-    traceExporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
+    traceExporter: redactingSpanExporter(new OTLPTraceExporter({ url: `${endpoint}/v1/traces` })),
     metricReader: new PeriodicExportingMetricReader({
       exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
       exportIntervalMillis: 15_000,

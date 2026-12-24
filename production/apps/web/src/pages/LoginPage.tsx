@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   consultarEntradaUnica,
@@ -15,6 +15,80 @@ import {
   RotuloDeEntrada,
   TelaDeEntrada,
 } from "./TelaDeEntrada";
+
+function AvisoDaEntrada({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="rounded-lg border border-amber-300 bg-amber-50 p-3 font-sans text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+    >
+      {children}
+    </p>
+  );
+}
+
+/** Os avisos e o botão do CMIaM. Fora de instalação integrada não mostra nada. */
+function SituacaoDoCmiam({
+  estado,
+  comSenha,
+  indo,
+  onEntrar,
+  onTentarDeNovo,
+}: {
+  estado: EntradaUnica | null | undefined;
+  comSenha: boolean;
+  indo: boolean;
+  onEntrar: () => void;
+  onTentarDeNovo: () => void;
+}) {
+  return (
+    <>
+      {estado?.mode === "contingency" ? (
+        <AvisoDaEntrada>
+          <strong>O CMIaM está fora do ar.</strong> Você ainda pode entrar aqui com o mesmo e-mail e
+          senha.
+        </AvisoDaEntrada>
+      ) : null}
+      {estado?.emergencia ? (
+        <AvisoDaEntrada>
+          <strong>Janela de emergência aberta.</strong> Só a conta mestre entra com e-mail e senha.
+        </AvisoDaEntrada>
+      ) : null}
+      {estado?.mode === "unavailable" ? (
+        <AvisoDaEntrada>
+          <strong>O CMIaM está indisponível no momento.</strong> Tente de novo em instantes ou fale
+          com o administrador.
+        </AvisoDaEntrada>
+      ) : null}
+
+      {estado?.mode === "unavailable" ? (
+        <button
+          type="button"
+          onClick={onTentarDeNovo}
+          className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          Tentar de novo
+        </button>
+      ) : null}
+
+      {estado?.mode === "redirect" ? (
+        <button
+          type="button"
+          disabled={indo}
+          onClick={onEntrar}
+          aria-busy={indo}
+          className={
+            comSenha
+              ? "w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+              : "w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 bg-brand-600 py-2.5 font-sans text-sm font-semibold text-white transition-colors hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+          }
+        >
+          {indo ? "Entrando…" : "Entrar pelo CMIaM"}
+        </button>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * `/login` — F4 do doc 17: deixou de ser passagem e virou A TELA.
@@ -57,11 +131,12 @@ export function LoginPage() {
   // A-NEW-04: conta desativada derruba a sessão e a tela diz isso, em vez de "sessão encerrada".
   const [erro, setErro] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("erro") === "cmiam"
-      ? "Não foi possível entrar pelo login único. Tente de novo ou entre com e-mail e senha."
+      ? "Não foi possível entrar pelo CMIaM. Tente de novo."
       : consumirAvisoDeEntrada(),
   );
   const [entrando, setEntrando] = useState(false);
-  const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null>(null);
+  // `undefined` = ainda perguntando: sem isto o formulário piscava antes do botão do CMIaM.
+  const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null | undefined>(undefined);
   const [indoParaOLoginUnico, setIndoParaOLoginUnico] = useState(false);
 
   useEffect(() => {
@@ -109,92 +184,99 @@ export function LoginPage() {
     }
   }
 
+  // Instalação integrada: a senha só aparece aqui com o CMIaM fora (contingência) ou em emergência.
+  const comSenha =
+    entradaUnica === null ||
+    entradaUnica?.mode === "contingency" ||
+    entradaUnica?.emergencia === true;
+
   return (
     <TelaDeEntrada>
       <form onSubmit={enviar} className="w-full space-y-4">
         {erro ? <AvisoDeErroDeEntrada message={erro} /> : null}
 
-        <div>
-          <RotuloDeEntrada htmlFor="login-email">E-mail Corporativo</RotuloDeEntrada>
-          <CampoDeEntrada
-            icone="mail"
-            id="login-email"
-            type="email"
-            name="email"
-            /* `username` e `current-password` são o que o gerenciador de senhas do navegador
-               procura para oferecer o preenchimento — sem eles, quem guarda a senha no navegador
-               precisa digitá-la à mão todas as vezes. */
-            autoComplete="username"
-            autoFocus
-            required
-            placeholder="voce@empresa.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+        <SituacaoDoCmiam
+          estado={entradaUnica}
+          comSenha={comSenha}
+          indo={indoParaOLoginUnico}
+          onEntrar={() => void irParaOLoginUnico()}
+          onTentarDeNovo={() => {
+            // Volta ao "perguntando": sem isto, continuar fora não muda nada na tela.
+            setEntradaUnica(undefined);
+            void consultarEntradaUnica().then(setEntradaUnica);
+          }}
+        />
 
-        <div>
-          <RotuloDeEntrada htmlFor="login-senha">Senha</RotuloDeEntrada>
-          <CampoDeEntrada
-            icone="lock"
-            id="login-senha"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            placeholder="••••••••"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-          />
-        </div>
+        {comSenha ? (
+          <>
+            <div>
+              <RotuloDeEntrada htmlFor="login-email">E-mail Corporativo</RotuloDeEntrada>
+              <CampoDeEntrada
+                icone="mail"
+                id="login-email"
+                type="email"
+                name="email"
+                /* `username` e `current-password` são o que o gerenciador de senhas do navegador
+                   procura para oferecer o preenchimento — sem eles, quem guarda a senha no navegador
+                   precisa digitá-la à mão todas as vezes. */
+                autoComplete="username"
+                autoFocus
+                required
+                placeholder="voce@empresa.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
 
-        {entradaUnica?.mode === "contingency" ? (
-          <div>
-            <RotuloDeEntrada htmlFor="login-codigo">
-              Código de contingência ou de liberação
-            </RotuloDeEntrada>
-            <CampoDeEntrada
-              icone="lock"
-              id="login-codigo"
-              type="text"
-              name="codigo"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="CRM-XXXX-XXXX-XXXX-XXXX"
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value)}
-            />
-          </div>
+            <div>
+              <RotuloDeEntrada htmlFor="login-senha">Senha</RotuloDeEntrada>
+              <CampoDeEntrada
+                icone="lock"
+                id="login-senha"
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+                placeholder="••••••••"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+              />
+            </div>
+
+            {entradaUnica?.mode === "contingency" ? (
+              <div>
+                <RotuloDeEntrada htmlFor="login-codigo">Código de contingência</RotuloDeEntrada>
+                <CampoDeEntrada
+                  icone="lock"
+                  id="login-codigo"
+                  type="text"
+                  name="codigo"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="CRM-XXXX-XXXX-XXXX-XXXX"
+                  aria-describedby="login-codigo-ajuda"
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value)}
+                />
+                <AuxiliarDeEntrada id="login-codigo-ajuda">
+                  Só para quem usa segundo fator ou recebeu uma liberação.
+                </AuxiliarDeEntrada>
+              </div>
+            ) : null}
+
+            <BotaoDeEntrada disabled={entrando} carregando={entrando}>
+              Entrar
+            </BotaoDeEntrada>
+
+            <AuxiliarDeEntrada>
+              {entradaUnica?.mode === "contingency"
+                ? "Nunca entrou antes, ou esqueceu a senha? Aguarde o CMIaM voltar ou fale com o administrador."
+                : entradaUnica?.emergencia
+                  ? "Use o e-mail e a senha da conta mestre."
+                  : "Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha temporária para você."}
+            </AuxiliarDeEntrada>
+          </>
         ) : null}
-
-        <BotaoDeEntrada disabled={entrando} carregando={entrando}>
-          Entrar
-        </BotaoDeEntrada>
-
-        {entradaUnica?.mode === "redirect" ? (
-          <button
-            type="button"
-            disabled={indoParaOLoginUnico}
-            onClick={() => void irParaOLoginUnico()}
-            className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            Entrar com o login único
-          </button>
-        ) : null}
-        {entradaUnica?.mode === "contingency" ? (
-          <AuxiliarDeEntrada>
-            O login único está em contingência. Entre com e-mail, senha e o código de contingência
-            ou de liberação.
-          </AuxiliarDeEntrada>
-        ) : null}
-        {entradaUnica?.mode === "unavailable" ? (
-          <AuxiliarDeEntrada>O login único está indisponível no momento.</AuxiliarDeEntrada>
-        ) : null}
-
-        <AuxiliarDeEntrada>
-          Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha
-          temporária para você.
-        </AuxiliarDeEntrada>
       </form>
     </TelaDeEntrada>
   );

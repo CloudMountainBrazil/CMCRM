@@ -55,6 +55,10 @@ import {
   type PipelineStageDto,
   type PipelineStageTone,
 } from "../../api/pipelines.js";
+import { listVerticals } from "../../api/verticals.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { nomeNoCatalogo, resumoDaVertical } from "../../shared/vertical.js";
+import { SEM_FILTRO_DE_VERTICAL, VerticalFilter } from "../../shared/VerticalFilter.js";
 import { CreateOpportunityDialog } from "./CreateOpportunityDialog.js";
 import { InfoPopover, InfoPopoverField } from "./InfoPopover.js";
 import { OpportunityCardContent } from "./OpportunityCard.js";
@@ -72,6 +76,7 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
+import { cartoes } from "../../shared/cartoes.js";
 
 type OpportunityView = "kanban" | "tabela";
 
@@ -351,6 +356,8 @@ export function OpportunitiesPage() {
   const customFieldDefinitions = useCustomFieldDefinitions("opportunity");
   const [customFieldFilterId, setCustomFieldFilterId] = useState("");
   const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
+  const catalogo = useAsyncData(listVerticals, []);
+  const [verticalFilter, setVerticalFilter] = useState(SEM_FILTRO_DE_VERTICAL);
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
   const [quickViewOpportunityId, setQuickViewOpportunityId] = useState<string | null>(null);
   /** Cartão do kanban ou linha da tabela que abriu o popup — o foco volta para cá ao fechar. */
@@ -409,6 +416,7 @@ export function OpportunitiesPage() {
         undefined,
         customFieldFilterId || undefined,
         customFieldFilterValue || undefined,
+        verticalFilter,
       ).then(
         (data) => {
           if (cancelled) return;
@@ -427,7 +435,7 @@ export function OpportunitiesPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, customFieldFilterId, customFieldFilterValue]);
+  }, [searchQuery, customFieldFilterId, customFieldFilterValue, verticalFilter]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -468,12 +476,14 @@ export function OpportunitiesPage() {
     (opportunity) => ownerFilter === ALL_FILTER || opportunity.ownerUserId === ownerFilter,
   );
 
-  const filtersActive = ownerFilter !== ALL_FILTER || customFieldFilterId !== "";
+  const filtersActive =
+    ownerFilter !== ALL_FILTER || customFieldFilterId !== "" || verticalFilter.verticalId !== "";
 
   function clearFilters() {
     setOwnerFilter(ALL_FILTER);
     setCustomFieldFilterId("");
     setCustomFieldFilterValue("");
+    setVerticalFilter(SEM_FILTRO_DE_VERTICAL);
   }
 
   function replaceOpportunity(updated: OpportunityListItemDto) {
@@ -698,6 +708,12 @@ export function OpportunitiesPage() {
           <span className="type-aux text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
+    },
+    {
+      id: "vertical",
+      header: "Vertical",
+      accessorFn: (row) => resumoDaVertical(row.opportunity) ?? "",
+      cell: ({ row }) => <VerticalCell opportunity={row.original.opportunity} />,
     },
     {
       id: "etapa",
@@ -1013,6 +1029,12 @@ export function OpportunitiesPage() {
                     ) : null;
                   })()
                 : null}
+              <VerticalFilter
+                verticals={catalogo.data}
+                falhou={catalogo.error !== null}
+                value={verticalFilter}
+                onChange={setVerticalFilter}
+              />
               {filtersActive ? (
                 <button
                   type="button"
@@ -1025,7 +1047,7 @@ export function OpportunitiesPage() {
             </div>
           </div>
 
-          {opportunities.length === 0 ? (
+          {opportunities.length === 0 && !verticalFilter.verticalId ? (
             <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
               <h4 className="text-xs font-semibold text-text">
                 Nenhuma oportunidade cadastrada ainda
@@ -1162,6 +1184,26 @@ export function OpportunitiesPage() {
   );
 }
 
+function VerticalCell({ opportunity }: { opportunity: OpportunityListItemDto }) {
+  if (!opportunity.verticalName) {
+    return (
+      <span className="inline-flex whitespace-nowrap rounded-full bg-warning-bg px-2.5 py-0.5 type-caption font-semibold text-warning">
+        Sem vertical
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-col">
+      <span>{nomeNoCatalogo(opportunity.verticalName, opportunity.verticalActive)}</span>
+      {opportunity.subverticalName ? (
+        <span className="type-aux text-text-muted">
+          {nomeNoCatalogo(opportunity.subverticalName, opportunity.subverticalActive)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function SearchIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -1177,6 +1219,13 @@ function SearchIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** No cartão não há cabeçalho: estas três não se explicam sozinhas. */
+const rotuloNoCartao: Record<string, string> = {
+  fechamento: "Fechamento: ",
+  proxima: "Próxima ação: ",
+  risco: "Risco: ",
+};
 
 interface OpportunityRowForTable {
   opportunity: OpportunityListItemDto;
@@ -1221,9 +1270,10 @@ function OpportunityTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        {/* Abaixo de 768px cada linha é um cartão empilhado: nada rola de lado. */}
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           <caption className="sr-only">Oportunidades</caption>
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -1259,7 +1309,7 @@ function OpportunityTable({
                            * da palavra (mínimo 24px, WCAG 2.5.8). `-my` anula o vão que o `h-9`
                            * do `<th>` já reserva, para o cabeçalho não crescer — só o alvo cresce.
                            */
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -1274,10 +1324,13 @@ function OpportunityTable({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {tableRows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className={cartoes.bloco}>
+                <td
+                  colSpan={columns.length}
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
@@ -1291,7 +1344,7 @@ function OpportunityTable({
                   key={row.id}
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
-                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  className={`${cartoes.linha} cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2`}
                   onClick={(event) => onRowClick(row.original, event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -1305,7 +1358,8 @@ function OpportunityTable({
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloNoCartao[cell.column.id]}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

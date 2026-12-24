@@ -73,12 +73,12 @@ const CAMPO =
 const ICONE =
   "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500";
 
-/** Rótulo no padrão: 11px, mono, maiúsculas (pelo CSS), tracking-wider, mb 6px. */
+/** Rótulo no padrão: 11px, mono, mb 6px. */
 export function RotuloDeEntrada({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
   return (
     <label
       htmlFor={htmlFor}
-      className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400"
+      className="mb-1.5 block font-mono text-[11px] text-slate-500 dark:text-slate-400"
     >
       {children}
     </label>
@@ -136,9 +136,11 @@ export function AvisoDeErroDeEntrada({ message }: { message: string }) {
 }
 
 /** Texto auxiliar da entrada: 12px, centralizado, slate-500 / slate-400. */
-export function AuxiliarDeEntrada({ children }: { children: ReactNode }) {
+export function AuxiliarDeEntrada({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <p className="text-center font-sans text-xs text-slate-500 dark:text-slate-400">{children}</p>
+    <p id={id} className="text-center font-sans text-xs text-slate-600 dark:text-slate-300">
+      {children}
+    </p>
   );
 }
 
@@ -218,9 +220,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
         {marca ? (
           <>
-            <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/60">
-              Licensed to
-            </span>
+            <span className="font-mono text-[9px] leading-none text-white/60">Licensed to</span>
             <div className="flex items-center gap-2">
               {marca.logoBase64 ? (
                 /* `alt` vazio de propósito: o nome do cliente está escrito ao lado, e um leitor
@@ -234,9 +234,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
             <div aria-hidden="true" className="my-1 h-px w-full bg-white/10" />
           </>
         ) : null}
-        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
-          Powered by
-        </span>
+        <span className="font-mono text-[9px] leading-none text-white/80">Powered by</span>
         <img
           src="/logo-cloudmountain.png"
           alt="CloudMountain"

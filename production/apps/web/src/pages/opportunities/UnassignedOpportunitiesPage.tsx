@@ -17,8 +17,16 @@ import {
   listUnassignedOpportunities,
   type OpportunityListItemDto,
 } from "../../api/opportunities.js";
+import { listVerticals } from "../../api/verticals.js";
+import { resumoDaVertical } from "../../shared/vertical.js";
+import {
+  SEM_FILTRO_DE_VERTICAL,
+  VerticalFilter,
+  type FiltroDeVertical,
+} from "../../shared/VerticalFilter.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCloseDate, formatCurrencyBRL, opportunityValueNumber } from "./format.js";
+import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 
 /**
  * F6 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (D13, ADR 0014 §2.10) — a FILA DE
@@ -238,9 +246,9 @@ function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -271,7 +279,7 @@ function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -286,22 +294,29 @@ function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className={cartoes.bloco}>
+                <td
+                  colSpan={columns.length}
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-mist">
+                <tr
+                  key={row.id}
+                  className={`${cartoes.linha} border-b border-border last:border-b-0 hover:bg-mist`}
+                >
                   {row.getVisibleCells().map((cell) => {
                     const align = cell.column.columnDef.meta?.align;
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloDoCartao(cell.column, "oportunidade")}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
@@ -359,7 +374,12 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
 }
 
 function FilaSemDono() {
-  const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
+  const catalogo = useAsyncData(listVerticals, []);
+  const [vertical, setVertical] = useState<FiltroDeVertical>(SEM_FILTRO_DE_VERTICAL);
+  const fila = useAsyncData<OpportunityListItemDto[]>(
+    () => listUnassignedOpportunities(vertical),
+    [vertical],
+  );
   const usuarios = useAsyncData<UserDto[]>(() => listUsers({ eligibleOwner: true }), []);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [atribuindo, setAtribuindo] = useState<string | null>(null);
@@ -427,6 +447,11 @@ function FilaSemDono() {
           <span className="text-text-muted">{row.original.origin ?? "—"}</span>
         ),
     },
+    {
+      id: "vertical",
+      header: "Vertical",
+      accessorFn: (o) => resumoDaVertical(o) ?? "Sem vertical",
+    },
     { id: "etapa", header: "Etapa", accessorFn: (o) => o.stageName },
     {
       id: "valor",
@@ -474,17 +499,26 @@ function FilaSemDono() {
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div>
-        <h2 className="text-xl font-semibold text-text">Oportunidades sem dono</h2>
+        <h2 className="text-xl font-semibold text-text">Oportunidades sem responsável</h2>
         <p className="mt-0.5 font-sans text-xs text-text-soft">
           {fila.loading
             ? "Carregando…"
             : `${oportunidades.length} ${
                 oportunidades.length === 1 ? "oportunidade aberta" : "oportunidades abertas"
-              } esperando responsável (sem dono ou com o dono inativo)`}
+              } esperando responsável (sem responsável ou com o responsável inativo)`}
         </p>
       </div>
 
       {erroDaAcao ? <InlineError message={erroDaAcao} variant="banner" /> : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <VerticalFilter
+          verticals={catalogo.data}
+          falhou={catalogo.error !== null}
+          value={vertical}
+          onChange={setVertical}
+        />
+      </div>
 
       {fila.loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
@@ -492,13 +526,18 @@ function FilaSemDono() {
         </div>
       ) : fila.error ? (
         <InlineError
-          message={mensagemDeCarregamento(fila.error, "a fila de oportunidades sem dono")}
+          message={mensagemDeCarregamento(fila.error, "a fila de oportunidades sem responsável")}
           variant="banner"
+        />
+      ) : oportunidades.length === 0 && vertical.verticalId ? (
+        <EmptyState
+          title="Nenhum resultado para o filtro"
+          description="Escolha outra vertical para ver as demais oportunidades da fila."
         />
       ) : oportunidades.length === 0 ? (
         <EmptyState
-          title="Nenhuma oportunidade sem dono"
-          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem dono."
+          title="Nenhuma oportunidade sem responsável"
+          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem responsável."
         />
       ) : (
         <DataTable
@@ -506,7 +545,7 @@ function FilaSemDono() {
           data={oportunidades}
           getRowId={(o) => o.id}
           pageSize={20}
-          caption="Oportunidades sem dono"
+          caption="Oportunidades sem responsável"
         />
       )}
     </div>
@@ -525,7 +564,7 @@ export function UnassignedOpportunitiesPage() {
     return (
       <EmptyState
         title="🔒 Sem acesso a esta fila"
-        description="A fila de oportunidades sem dono é do Administrador, do Executivo, do Gestor e do Diretor Comercial."
+        description="A fila de oportunidades sem responsável é do Administrador, do Executivo, do Gestor e do Diretor Comercial."
       />
     );
   }

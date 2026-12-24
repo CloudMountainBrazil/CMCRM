@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Button, Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { createTeam } from "../../api/users-teams.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const teamSchema = z.object({ name: z.string().min(1, "Informe o nome da equipe.") });
 
@@ -66,9 +67,7 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
           <Input id="team-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar equipe"}
-        </Button>
+        <Acoes rotulo="Criar equipe" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
     </Dialog>
   );

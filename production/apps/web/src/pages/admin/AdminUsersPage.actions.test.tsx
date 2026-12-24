@@ -89,60 +89,43 @@ function setup() {
 }
 
 /**
- * CMCRM-049 (QA F4, reteste R4, 10/11/2026) — quarta rodada do mesmo defeito: a pilha
- * `flex-col` de botões (resolvida no reteste R2) virou, abaixo de `sm`, um único gatilho com
- * menu suspenso (reteste R3) — mas esse gatilho ainda era um `Button` com o TEXTO "Ações", que
- * cortava em 390px (achado real: x=341–403, aparece "Aç"). Esta rodada troca o texto por ícone
- * ("⋯", `RowActionsMenu` em `pages/admin/ui.tsx`) com `aria-label` próprio por linha
- * ("Ações do usuário <nome>") — mesmas ações, mesmos componentes, só o rótulo visível que
- * sai.
- *
- * jsdom não aplica `@media` (`vitest.config.ts` roda com `css: false`), então não dá para
- * provar visibilidade real em 390px aqui — mesma limitação já registrada em
- * `AppBar.test.tsx`. A prova possível, e a que importa para não regredir: (1) as duas
- * variantes têm o par de classes Tailwind certo, cada uma só LIGANDO o próprio `display`,
- * nunca desligando o que a outra ligou; (2) o menu realmente abre o MESMO diálogo que o botão
- * largo abriria, pelo mesmo componente, não uma cópia da lógica; (3) o gatilho é alcançável
- * pelo `aria-label`, não por texto visível (o ponto desta rodada).
+ * Linha de usuário: "Editar acesso" visível e o resto no menu "⋯" (rótulo próprio por linha). O
+ * menu abre os diálogos de fora dele, senão sumiriam quando ele fecha (CMCRM-049).
  */
-describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (CMCRM-049, reteste R4)", () => {
-  it("a pilha larga só liga em sm, o menu estreito só liga abaixo de sm", async () => {
-    setup();
-    render(<AdminUsersPage />);
-
-    const wideButton = await screen.findByRole("button", { name: "Desativar" });
-    const wideWrapper = wideButton.closest("div");
-    expect(wideWrapper?.className).toContain("hidden");
-    expect(wideWrapper?.className).toContain("sm:flex");
-
-    const menuTrigger = screen.getByRole("button", { name: `Ações do usuário ${USER.name}` });
-    const narrowWrapper = menuTrigger.closest("div");
-    expect(narrowWrapper?.className).toContain("flex");
-    expect(narrowWrapper?.className).toContain("sm:hidden");
-    // tokens exatos, não substring: "sm:hidden" contém "hidden" como texto, mas a classe
-    // precisa SÓ desligar abaixo de `sm` — nunca ter o token solto "hidden" (sempre oculto).
-    expect(narrowWrapper?.className.split(/\s+/)).not.toContain("hidden");
-  });
-
-  it("o menu 'Ações' lista as mesmas ações e abre o mesmo diálogo de Desativar", async () => {
+describe("AdminUsersPage — ações da linha", () => {
+  it("só 'Editar acesso' fica visível; o menu tem o resto e abre a confirmação", async () => {
     const user = userEvent.setup();
     setup();
     render(<AdminUsersPage />);
 
-    await screen.findByRole("button", { name: "Desativar" });
+    expect(await screen.findByRole("button", { name: "Editar acesso" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: `Ações do usuário ${USER.name}` }));
-
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Editar acesso" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Redefinir senha" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Remover" })).toBeInTheDocument();
+    for (const name of ["Promover a Administrador", "Redefinir senha", "Desativar", "Remover"]) {
+      expect(within(menu).getByRole("menuitem", { name })).toBeInTheDocument();
+    }
 
     await user.click(within(menu).getByRole("menuitem", { name: "Desativar" }));
-
     await waitFor(() =>
       expect(screen.getByRole("dialog", { name: `Desativar ${USER.name}` })).toBeInTheDocument(),
     );
+    expect(deactivateUserMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Promover a Administrador", `Promover a Administrador ${USER.name}?`],
+    ["Redefinir senha", `Redefinir a senha de ${USER.name}?`],
+    ["Remover", `Remover ${USER.name}`],
+  ])("'%s' no menu pede confirmação antes de agir", async (item, titulo) => {
+    const user = userEvent.setup();
+    setup();
+    render(<AdminUsersPage />);
+
+    await user.click(await screen.findByRole("button", { name: `Ações do usuário ${USER.name}` }));
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+    expect(await screen.findByRole("dialog", { name: titulo })).toBeInTheDocument();
   });
 });
 

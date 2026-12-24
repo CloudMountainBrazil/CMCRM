@@ -75,6 +75,13 @@ export class CmiamMachineAuthService {
       recordJti: (jti, retainUntilSec) =>
         recordMachineJti(this.db, organizationId as string, jti, retainUntilSec),
       integrationMode: () => readIntegrationMode(this.db, organizationId as string),
+      // R17 também em `preparing` (doc 03 §4.1): o acesso de emergência chega ANTES da virada. O login
+      // de contingência continua fechado fora de `managed`, e R19 segue só em `managed` (a suspensão em
+      // `preparing` chega pelo feed P05). Par do anúncio em R01.
+      acceptsContingencyInPreparing: () => true,
+      // R06 também em `preparing` (decisão do dono, 23/12/2026): o desligamento corta a senha local
+      // antes da virada. Par do anúncio `offboard_preparing` em R01.
+      acceptsOffboardInPreparing: () => true,
       licenseBlocked: async () => (await getEffectiveBlockMode(this.db)) !== null,
       routeAvailable: (route) => IMPLEMENTED_ROUTES.includes(route),
     };

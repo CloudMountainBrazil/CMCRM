@@ -309,7 +309,11 @@ export function ManualReportsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionCard title="Montar relatório" headingLevel={3} bodyClassName="flex flex-col gap-3">
+      <SectionCard
+        title="Montar relatório"
+        headingLevel={3}
+        bodyClassName="formulario flex flex-col gap-3"
+      >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Métrica" htmlFor="report-metric">
             <Select

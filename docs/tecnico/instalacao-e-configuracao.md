@@ -36,12 +36,13 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 | Antivírus | `CLAMAV_HOST`, `CLAMAV_PORT` |
 | CMSaaS | `CMSAAS_BASE_URL`, `CMSAAS_INSTALLATION_API_KEY`, `CMSAAS_HEARTBEAT_INTERVAL_SECONDS` (padrão 1800) |
 | PreSales | `PRESALES_BASE_URL` |
+| CMPEX | `CMPEX_OUTBOX_DRAIN_INTERVAL_MS` (opcional; padrão 30000; `0` desliga o drenador). O endereço do CMPEX é configuração por organização em Integrações › CMPEX; a chave de saída não é configuração: chega na licença assinada (`pair_key_cmpex`). Precisa de `CMSAAS_BASE_URL`, para verificar a chave do par na porta `external/cmpex/v1`. |
 | Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL` |
 | Microsoft | `MS_OAUTH_CLIENT_ID`, `MS_OAUTH_CLIENT_SECRET`, `MS_OAUTH_REDIRECT_URI`, `MS_GRAPH_NOTIFICATION_PUBLIC_URL` |
 | Trava de e-mail (S-INV-02) | `CMCRM_MAIL_ALLOWED_RECIPIENT_DOMAINS` (em `api.env` E `worker.env`; vazia = sem trava). Lista de domínios de destinatário permitidos, separados por vírgula (ex.: `cloudmountain.com.br`; vale o domínio e seus subdomínios). Com a lista preenchida, toda mensagem com `to`, `cc` ou `bcc` fora dela é recusada antes de sair, nos cinco pontos de envio (resposta de comunicação nas duas rotas, e-mail de marco do PreSales, resumo diário, ação `enviar_email` da automação). Recomendado preenchida na demo e no dev. **Limite:** ela restringe o destinatário, não o servidor SMTP; um relay interno por IP privado continua barrado por `resolvePublicHost`. |
 | Cifragem de tokens | `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` |
 | Meta | `META_*` |
-| IA | `OPENAI_API_KEY` (em instalação gerenciada, o uso passa pelo proxy do CMSaaS) |
+| IA | Nenhuma variável própria: só pelo proxy do CMSaaS (`CMSAAS_BASE_URL` e a chave da instalação). `OPENAI_API_KEY` não é lida |
 | Observabilidade | `LOG_*`, `OTEL_*`, `GLITCHTIP_DSN` |
 | Limites | `RATE_LIMIT_USER_PER_MINUTE` (por usuário logado, padrão 600), `RATE_LIMIT_IP_CEILING_PER_MINUTE` (teto por IP só contra abuso, padrão 12000, comporta 200 usuários atrás de um IP), `CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE` (padrão 300), `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE` (padrão 120). Valor inválido volta ao padrão. Sem `TRUSTED_PROXIES` o IP visto é o do proxy e o teto passa a valer para a instalação inteira. Janela e limite por IP das rotas sem usuário (padrão 600 a cada 60 s) vêm de `platform_settings`. |
 | CMIaM (opcional) | `CMIAM_*` e `UV_THREADPOOL_SIZE` (mínimo 8) |

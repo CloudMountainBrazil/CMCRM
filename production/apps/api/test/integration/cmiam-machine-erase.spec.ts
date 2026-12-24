@@ -96,6 +96,18 @@ async function setupOrg(label: string): Promise<Ctx> {
   return { org, write, admin, adminExternal };
 }
 
+/**
+ * Em `managed` a conta vinculada não se desativa nem se remove no produto (409, `crm-l14.spec.ts`);
+ * o núcleo local com vínculo se exercita em `frozen`, onde as telas locais voltam.
+ */
+async function definirModo(ctx: Ctx, modo: "managed" | "frozen") {
+  await migrator
+    .updateTable("iam_integration")
+    .set({ integration_mode: modo })
+    .where("organization_id", "=", ctx.org.id)
+    .execute();
+}
+
 let keySeq = 0;
 const nextKey = () => `erase-chave-de-teste-${String(++keySeq).padStart(8, "0")}`;
 
@@ -351,6 +363,7 @@ describe("R19 — eliminação de dados pessoais (aceite 1)", () => {
     );
     const t = await linkedMember(ctx, "alvo-local");
     const tenant = tenantOf(ctx.org, actor);
+    await definirModo(ctx, "frozen");
 
     // mestre
     const master = await linkedMember(ctx, "mestre-local", "org_admin");
@@ -437,6 +450,7 @@ describe("P07 — gravado na mesma transação e drenado ao CMIaM (aceite 2)", (
     );
     const m = await linkedMember(ctx, "desligado");
     const tenant = tenantOf(ctx.org, actor);
+    await definirModo(ctx, "frozen");
 
     await guardTrigger(ctx.org.id);
     await expect(users.deactivateUser(tenant, m.user.id, { reason: "saiu" })).rejects.toThrow();
@@ -455,6 +469,7 @@ describe("P07 — gravado na mesma transação e drenado ao CMIaM (aceite 2)", (
     });
     expect(JSON.stringify(rows[0]?.payload)).not.toContain("texto livre");
 
+    await definirModo(ctx, "managed");
     // CRM-L14 (20b): conta vinculada ao CMIaM não se reativa aqui (409); sem o vínculo, é local e volta
     await expect(users.reactivateUser(tenant, m.user.id)).rejects.toMatchObject({ status: 409 });
     await migrator.deleteFrom("iam_account_link").where("local_user_id", "=", m.user.id).execute();
@@ -472,6 +487,7 @@ describe("P07 — gravado na mesma transação e drenado ao CMIaM (aceite 2)", (
     );
     const t = await linkedMember(ctx, "alvo-rb");
     const tenant = tenantOf(ctx.org, actor);
+    await definirModo(ctx, "frozen");
 
     await guardTrigger(ctx.org.id);
     await expect(users.removeUser(tenant, t.user.id, {}, actor.email)).rejects.toThrow();
@@ -495,8 +511,10 @@ describe("P07 — gravado na mesma transação e drenado ao CMIaM (aceite 2)", (
     const a = await linkedMember(ctx, "dren-a");
     const b = await linkedMember(ctx, "dren-b");
     const tenant = tenantOf(ctx.org, actor);
+    await definirModo(ctx, "frozen");
     await users.deactivateUser(tenant, a.user.id, {});
     await users.removeUser(tenant, b.user.id, {}, actor.email);
+    await definirModo(ctx, "managed");
 
     const received: { body: Record<string, unknown>; url: string }[] = [];
     let mode: "down" | "ok" | "unchanged" = "down";

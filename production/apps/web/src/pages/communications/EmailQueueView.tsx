@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { CorreioEmRevisao } from "../../shared/CorreioEmRevisao.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
@@ -648,45 +649,52 @@ function EmailWorkspace(props: {
     );
   }
   return (
-    <div className="flex min-h-0 flex-1">
-      <FolderRail
-        folder={props.folder}
-        statusFilter={props.statusFilter}
-        folderCounts={props.folderCounts}
-        onSelectFolder={props.onSelectFolder}
-        onSelectStatus={props.onSelectStatus}
-      />
-      {props.emails.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <EmptyState
-            title={props.debouncedSearch ? "Nenhum e-mail encontrado" : "Nenhum e-mail nesta pasta"}
-            description={
-              props.debouncedSearch
-                ? "Nenhuma conversa bate com essa busca."
-                : "A fila fica vazia até a primeira mensagem real chegar por e-mail (IMAP/SMTP ou OAuth Google/Microsoft já religados)."
-            }
-          />
-        </div>
-      ) : (
-        <>
-          <div
-            className={`min-h-0 min-w-0 flex-1 lg:flex lg:flex-none ${
-              props.leitorNaFrente ? "hidden lg:flex" : "flex"
-            }`}
-          >
-            <ThreadList
-              emails={props.emails}
-              selectedId={props.selectedId}
-              onSelect={props.onSelect}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="p-3 pb-0">
+        <CorreioEmRevisao />
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <FolderRail
+          folder={props.folder}
+          statusFilter={props.statusFilter}
+          folderCounts={props.folderCounts}
+          onSelectFolder={props.onSelectFolder}
+          onSelectStatus={props.onSelectStatus}
+        />
+        {props.emails.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <EmptyState
+              title={
+                props.debouncedSearch ? "Nenhum e-mail encontrado" : "Nenhum e-mail nesta pasta"
+              }
+              description={
+                props.debouncedSearch
+                  ? "Nenhuma conversa bate com essa busca."
+                  : "A integração de e-mail está em revisão e nenhuma mensagem nova está sendo recebida."
+              }
             />
           </div>
-          <div
-            className={`min-h-0 min-w-0 flex-1 ${props.leitorNaFrente ? "flex" : "hidden lg:flex"}`}
-          >
-            <ReaderPane {...props.readerProps} />
-          </div>
-        </>
-      )}
+        ) : (
+          <>
+            <div
+              className={`min-h-0 min-w-0 flex-1 lg:flex lg:flex-none ${
+                props.leitorNaFrente ? "hidden lg:flex" : "flex"
+              }`}
+            >
+              <ThreadList
+                emails={props.emails}
+                selectedId={props.selectedId}
+                onSelect={props.onSelect}
+              />
+            </div>
+            <div
+              className={`min-h-0 min-w-0 flex-1 ${props.leitorNaFrente ? "flex" : "hidden lg:flex"}`}
+            >
+              <ReaderPane {...props.readerProps} />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

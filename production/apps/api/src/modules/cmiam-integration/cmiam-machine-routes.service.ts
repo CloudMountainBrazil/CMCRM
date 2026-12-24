@@ -20,6 +20,9 @@ import {
   type AuthenticatedMachineRequest,
   type ErrorCode,
   type MachineRouteId,
+  CONTINGENCY_PREPARING_FEATURE,
+  OFFBOARD_PREPARING_FEATURE,
+  IDENTITY_FEATURE,
 } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
 import { lockEmail } from "./email-lock.js";
@@ -83,7 +86,7 @@ import {
   countTeamSalesTargets,
   isValidTeamManager,
 } from "../users-teams/team-rules.js";
-import { readIntegrationMode } from "./integration-mode.js";
+import { emPreparacao, readIntegrationMode } from "./integration-mode.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
 /** Resposta pronta para o transporte: status, corpo (envelope do contrato) e `Retry-After`. */
@@ -172,6 +175,53 @@ const REACTIVATION_ORIGIN_INSTALLATION_ADMIN = "installation_admin";
 
 type R02Outcome = "created" | "unchanged";
 
+/** `identity` de R02/R03 (ESPEC-F1 (d)): o que o CMIaM sabe da pessoa e o produto só mostra. */
+interface Identidade {
+  identity_status: string;
+  identity_mfa_enrolled: boolean;
+  identity_origin: string | null;
+}
+
+const IDENTITY_STATUS: ReadonlySet<unknown> = new Set([
+  "invited",
+  "active",
+  "suspended",
+  "disabled",
+]);
+const IDENTITY_ORIGIN: ReadonlySet<unknown> = new Set([
+  "invite",
+  "directory",
+  "product_import",
+  "temporary_password",
+]);
+
+/** Ausente é `undefined` (o gravado fica). Presente e fora do formato recusa o pedido inteiro. */
+function parseIdentity(value: unknown): Identidade | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const { status, mfa_enrolled, never_signed_in_origin, ...resto } = value as Record<
+    string,
+    unknown
+  >;
+  const origin = never_signed_in_origin ?? null;
+  if (
+    Object.keys(resto).length > 0 ||
+    !IDENTITY_STATUS.has(status) ||
+    typeof mfa_enrolled !== "boolean" ||
+    // A origem só existe para quem nunca entrou.
+    (origin !== null && (status !== "invited" || !IDENTITY_ORIGIN.has(origin)))
+  ) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return {
+    identity_status: status as string,
+    identity_mfa_enrolled: mfa_enrolled,
+    identity_origin: origin as string | null,
+  };
+}
+
 /** `users.status` do CMCRM como o contrato fala (mesma tabela de R08). */
 const R03_STATUS: Record<string, string> = {
   ativo: "active",
@@ -189,6 +239,7 @@ interface R02Item {
   email: string;
   permissionProfileId: string | null;
   teamId: string | null;
+  identity: Identidade | undefined;
 }
 
 /** Forma mínima: uma só `@`, algo antes, domínio com ponto no meio, sem espaço (a entrega é do CMIaM). */
@@ -222,7 +273,15 @@ function parseExpectedEntryVersion(value: unknown): string | undefined {
 
 /** Item de R02. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
 function parseR02Item(raw: Record<string, unknown>): R02Item {
-  const allowed = ["item_ref", "external_id", "account_link_id", "name", "email", "assignment"];
+  const allowed = [
+    "item_ref",
+    "external_id",
+    "account_link_id",
+    "name",
+    "email",
+    "assignment",
+    "identity",
+  ];
   if (Object.keys(raw).some((k) => !allowed.includes(k))) {
     throw new MachineRequestError("VALIDATION_FAILED");
   }
@@ -256,6 +315,7 @@ function parseR02Item(raw: Record<string, unknown>): R02Item {
     email: parseEmail(raw["email"]),
     permissionProfileId: nullableId(a["permission_profile_id"]),
     teamId: nullableId(a["team_id"]),
+    identity: parseIdentity(raw["identity"]),
   };
 }
 
@@ -621,6 +681,13 @@ export class CmiamMachineRoutesService {
       product_license_state: block ?? "active",
       supported_contract_versions: [...SUPPORTED_CONTRACT_VERSIONS],
       available_routes: [...IMPLEMENTED_ROUTES],
+      // O CMIaM só envia `identity`, e só entrega R17 e R06 em `preparing`, a quem anuncia
+      // (doc 03 §4.1).
+      accepted_features: [
+        IDENTITY_FEATURE,
+        CONTINGENCY_PREPARING_FEATURE,
+        OFFBOARD_PREPARING_FEATURE,
+      ],
       server_time: new Date().toISOString(),
     };
   }
@@ -1098,7 +1165,10 @@ export class CmiamMachineRoutesService {
       .limit(1)
       .executeTakeFirst();
     const replay = (row?.changes as { replay?: unknown } | undefined)?.replay;
-    return typeof replay === "object" && replay !== null
+    // resposta guardada que a eliminação do titular ocultou não serve de replay
+    return typeof replay === "object" &&
+      replay !== null &&
+      !JSON.stringify(replay).includes("[oculto]")
       ? (replay as Record<string, unknown>)
       : null;
   }
@@ -1553,6 +1623,15 @@ export class CmiamMachineRoutesService {
               current.permission_profile_id === item.permissionProfileId &&
               current.team_id === item.teamId;
             if (!same) throw new MachineRequestError("EXTERNAL_ID_CONFLICT");
+            // Só preenche o que falta: um lote antigo reenviado não desfaz o que R03 já trouxe.
+            if (item.identity) {
+              await trx
+                .updateTable("iam_account_link")
+                .set(item.identity)
+                .where("external_id", "=", item.externalId)
+                .where("identity_status", "is", null)
+                .execute();
+            }
             return { outcome: "unchanged", localUserId: byExternal.local_user_id };
           }
           const byLinkId = await trx
@@ -1601,6 +1680,7 @@ export class CmiamMachineRoutesService {
                 local_user_id: localUserId,
                 external_id: item.externalId,
                 status: "active",
+                ...item.identity,
               })
               .execute();
           } catch (err) {
@@ -1696,7 +1776,13 @@ export class CmiamMachineRoutesService {
    * humano local (`deactivated_by_user_id`), a reativação alerta os administradores.
    */
   private async r03(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
-    const body = parseJsonBody(bytes, ["idempotency_key", "changes", "reactivation_origin"]);
+    const body = parseJsonBody(bytes, [
+      "idempotency_key",
+      "changes",
+      "reactivation_origin",
+      "identity",
+    ]);
+    const identity = parseIdentity(body["identity"]);
     const externalId = req.pathParams["external_id"];
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
     const rawChanges = body["changes"];
@@ -1705,7 +1791,11 @@ export class CmiamMachineRoutesService {
     }
     const c = rawChanges as Record<string, unknown>;
     const keys = Object.keys(c);
-    if (keys.length === 0 || keys.some((k) => k !== "name" && k !== "email" && k !== "status")) {
+    // Com `identity`, `changes` pode vir vazio: só a situação da pessoa mudou.
+    if (
+      (keys.length === 0 && identity === undefined) ||
+      keys.some((k) => k !== "name" && k !== "email" && k !== "status")
+    ) {
       throw new MachineRequestError("VALIDATION_FAILED");
     }
     const name = c["name"] === undefined ? undefined : parseName(c["name"]);
@@ -1749,7 +1839,13 @@ export class CmiamMachineRoutesService {
 
           const link = await trx
             .selectFrom("iam_account_link")
-            .select(["account_link_id", "local_user_id"])
+            .select([
+              "account_link_id",
+              "local_user_id",
+              "identity_status",
+              "identity_mfa_enrolled",
+              "identity_origin",
+            ])
             .where("external_id", "=", externalId)
             .where("status", "=", "active")
             .executeTakeFirst();
@@ -1790,7 +1886,20 @@ export class CmiamMachineRoutesService {
           const changed: string[] = [];
           if (nameChanges) changed.push("name");
           if (emailChanges) changed.push("email");
-          if (reactivates) changed.push("status");
+          // "Devolver acesso" do mestre que o R06 manteve: a conta já está ativa, o que volta é a senha.
+          // Só o administrador da instalação devolve; uma sincronização de diretório não tira a marca.
+          const devolveAcesso =
+            installationAdminOrigin &&
+            (
+              await trx
+                .updateTable("iam_account_link")
+                .set({ master_offboarded_at: null })
+                .where("local_user_id", "=", user.id)
+                .where("master_offboarded_at", "is not", null)
+                .returning("account_link_id")
+                .execute()
+            ).length > 0;
+          if (reactivates || devolveAcesso) changed.push("status");
           const status = reactivates ? "ativo" : user.status;
           const view = {
             external_id: externalId,
@@ -1798,7 +1907,20 @@ export class CmiamMachineRoutesService {
             changed_fields: changed,
             status: R03_STATUS[status] ?? "inactive",
           };
-          if (changed.length === 0) {
+          const identityChanges =
+            identity !== undefined &&
+            (identity.identity_status !== link.identity_status ||
+              identity.identity_mfa_enrolled !== link.identity_mfa_enrolled ||
+              identity.identity_origin !== link.identity_origin);
+          if (identityChanges) {
+            await trx
+              .updateTable("iam_account_link")
+              .set(identity)
+              .where("account_link_id", "=", link.account_link_id)
+              .execute();
+          }
+          // `changed_fields` segue só com o que o contrato conhece (nome, e-mail, status).
+          if (changed.length === 0 && !identityChanges) {
             return {
               result: { outcome: "unchanged", ...view, sessions_revoked: false },
               revokeUserId: null,
@@ -1815,22 +1937,24 @@ export class CmiamMachineRoutesService {
             sessions_revoked: emailChanges,
           };
 
-          await trx
-            .updateTable("users")
-            .set({
-              ...(nameChanges ? { name } : {}),
-              ...(emailChanges ? { email } : {}),
-              ...(reactivates
-                ? {
-                    status: "ativo",
-                    deactivated_at: null,
-                    deactivated_by_user_id: null,
-                    deactivation_reason: null,
-                  }
-                : {}),
-            })
-            .where("id", "=", user.id)
-            .execute();
+          if (nameChanges || emailChanges || reactivates) {
+            await trx
+              .updateTable("users")
+              .set({
+                ...(nameChanges ? { name } : {}),
+                ...(emailChanges ? { email } : {}),
+                ...(reactivates
+                  ? {
+                      status: "ativo",
+                      deactivated_at: null,
+                      deactivated_by_user_id: null,
+                      deactivation_reason: null,
+                    }
+                  : {}),
+              })
+              .where("id", "=", user.id)
+              .execute();
+          }
           if (reactivates) await clearLocalDeactivation(trx, organizationId, user.id);
           await this.audit(
             trx,
@@ -1844,6 +1968,7 @@ export class CmiamMachineRoutesService {
               external_id: externalId,
               local_user_id: user.id,
               changed_fields: changed,
+              ...(identityChanges ? { identity_updated: true } : {}),
               // Só o campo e o fato: nunca o valor antigo nem o novo (nome e e-mail são dado pessoal).
               reactivated_after_local_deactivation: reactivates && localDeactivation,
               ...(installationAdminOrigin ? { reactivation_origin: rawOrigin } : {}),
@@ -2715,7 +2840,18 @@ export class CmiamMachineRoutesService {
           if (user.is_master_email && user.status !== "inativo") {
             // SEC-2, achado 6: a conta fica, mas o CMIaM a desligou — os códigos CRM-... e as
             // liberações não podem sobreviver a isso (mesma regra 9 do ramo normal abaixo).
+            await trx
+              .deleteFrom("iam_contingency_credential")
+              .where("organization_id", "=", organizationId)
+              .where("local_user_id", "=", user.id)
+              .execute();
             await invalidarAcessoDeContingencia(trx, organizationId, user.id);
+            // A conta continua ativa: a marca é o que barra a senha dela fora da janela.
+            await trx
+              .updateTable("iam_account_link")
+              .set({ master_offboarded_at: new Date().toISOString() })
+              .where("account_link_id", "=", link.account_link_id)
+              .execute();
             const retained = {
               external_id: externalId,
               local_user_id: user.id,
@@ -2753,6 +2889,13 @@ export class CmiamMachineRoutesService {
             throw new MachineRequestError("LAST_ADMIN_PROTECTED");
           }
 
+          // Daqui em diante quem barra é `status = inativo`; a marca do mestre sai, para a
+          // reativação da conta valer.
+          await trx
+            .updateTable("iam_account_link")
+            .set({ master_offboarded_at: null })
+            .where("local_user_id", "=", user.id)
+            .execute();
           const deactivates = user.status !== "inativo";
           if (deactivates) {
             await trx
@@ -3150,6 +3293,14 @@ export class CmiamMachineRoutesService {
             adminUserId = await this.requireProductAdmin(trx, req);
           }
 
+          // Antes da virada, R17 atrasada não recria o material de quem está recusado.
+          if (
+            (await emPreparacao(trx, organizationId)) &&
+            (await this.recusaVigente(trx, organizationId, item.localUserId))
+          ) {
+            return "unchanged";
+          }
+
           const codigosAntigos =
             item.codigos !== null && (await this.codigosSaoAtrasados(trx, organizationId, item));
           let result = await this.gravarMaterial(trx, organizationId, item, pepper);
@@ -3215,6 +3366,26 @@ export class CmiamMachineRoutesService {
         },
       };
     }
+  }
+
+  /** Recusa do feed P05 ainda aberta, pela mesma regra do login de contingência. */
+  private async recusaVigente(
+    trx: Trx,
+    organizationId: string,
+    localUserId: string,
+  ): Promise<boolean> {
+    const linha = await sql`
+      select 1
+        from iam_refusal_ledger r
+        join iam_account_link l
+          on l.organization_id = r.organization_id and l.local_user_id = r.local_user_id
+       where r.organization_id = ${organizationId}
+         and r.local_user_id = ${localUserId}
+         and r.cleared_at is null
+         and r.identity_epoch >= coalesce(l.last_known_epoch, 0)
+       limit 1
+    `.execute(trx);
+    return linha.rows.length > 0;
   }
 
   /**

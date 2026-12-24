@@ -51,14 +51,14 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
    cmcrm-web:3c8330f6 | gzip > cmcrm-images-3c8330f6.tar.gz`; levar junto
    `docker-compose.install.yml` e `check-release-env.sh` desta pasta. Imagens de terceiros
    (pgvector/pgvector:pg18, temporalio/auto-setup:1.28.1, temporalio/ui:2.40.1,
-   clamav/clamav:1.4.5, nginx:1.27.4-alpine3.21) vêm do Docker Hub se a VM tiver saída; senão,
+   clamav/clamav:1.4.5, nginx:1.30.9-alpine3.24, preso por digest no compose) vêm do Docker Hub se a VM tiver saída; senão,
    `docker save` delas também.
 2. `gunzip -c cmcrm-images-3c8330f6.tar.gz | docker load`; conferir o label de revisão == 3c8330f6.
 3. Criar `.env`, `api.env`, `worker.env` (`install -m 600`) com **valores novos** (INSTALACAO.md §3):
    `CMCRM_IMAGE_TAG=3c8330f6`, `CMCRM_PORT=8080`, `CMCRM_BIND_ADDRESS=127.0.0.1` (o Caddy do
    host termina TLS e faz `reverse_proxy 127.0.0.1:8080`); `WEB_ORIGIN=https://<FQDN da demo>`;
    `TEMPORAL_ADDRESS=temporal:7233`; `AUTH_JWT_SECRET` igual nos dois arquivos.
-   **No `.env`: `VITE_HOSTS_ALTERNATIVOS=<FQDN da demo>`** — sem isso o `web` (vite preview) recusa
+   **No `.env`: `VITE_HOSTS_ALTERNATIVOS=<FQDN da demo>`** — sem isso o `web` (nginx) recusa
    o Host do Caddy e a home dá **403** "Blocked request" (achado 24/11/2026). Mudou depois?
    `docker compose -f docker-compose.install.yml up -d web` (recria só o web).
    `./check-release-env.sh .env api.env worker.env` precisa dar OK.
@@ -67,7 +67,7 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
 6. `POST /api/organizations/bootstrap` (1 vez) e login do admin (INSTALACAO.md §6). **A senha do
    admin exige 12+ caracteres, número e caractere especial** (política de fábrica); sem especial
    o bootstrap recusa.
-7. Os 15 `ensure-*-schedule` no worker (inclui `ensure-automation-sweep-schedule`, depois do `discard-automation-backlog`); `temporal schedule list` deve dar 15 (INSTALACAO.md §7).
+7. Os 16 `ensure-*-schedule` no worker (inclui `ensure-automation-sweep-schedule`, depois do `discard-automation-backlog`); `temporal schedule list` deve dar 16 (INSTALACAO.md §7).
 8. Caddy do host com o FQDN da demo → `127.0.0.1:8080`; provar `/api/health/readiness` 200 de fora.
 9. Só na F3, com a chave nova já embutida: `docker-compose.cmsaas-peer.yml` (`CMSAAS_PEER_HOST` =
    FQDN MagicDNS do CMSaaS demo, `CMSAAS_PEER_IP` = IP tailscale dele) e conferir `license_verified=t`.

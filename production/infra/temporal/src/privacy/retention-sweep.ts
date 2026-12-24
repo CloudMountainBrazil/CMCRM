@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { RETENTION_DATA_TYPES, withScheduler, withTenant, type Database } from "db";
 import { deleteObject } from "../storage/filesystem-storage.js";
@@ -12,9 +11,7 @@ import { deleteObject } from "../storage/filesystem-storage.js";
  * Três disciplinas que o resto do repo já usa e que valem em dobro aqui:
  * - `withScheduler()` só para enumerar organizações e políticas (nunca para apagar);
  *   todo DELETE acontece dentro de `withTenant()`, com a RLS da própria organização ativa.
- * - `audit_log` tem role própria (`cmcrm_retention`, migration 0038) porque o ledger é
- *   imutável para `cmcrm_app` — o pool privilegiado só é aberto se houver política de
- *   auditoria ligada, e só apaga `audit_log`.
+ * - `audit_log` NÃO entra em retenção: a trilha não se apaga (decisão do dono, 14/12/2026).
  * - Arquivo em storage sai ANTES da linha do banco. Se a ordem fosse inversa e o processo
  *   morresse no meio, o arquivo viraria órfão sem nenhuma referência que permitisse achá-lo.
  */
@@ -48,19 +45,16 @@ function cutoff(retentionDays: number): string {
 
 export async function runRetentionSweep(params: {
   db: Kysely<Database>;
-  /** Pool da role `cmcrm_retention` — só existe para `audit_log`. */
-  retentionDb: Kysely<Database>;
   storageRoot: string;
   /** Limita a varredura a uma organização (execução manual pela Administração). */
   organizationId?: string;
   /**
    * Quem disparou, quando é execução manual. Sem isto, uma destruição irreversível de dados
-   * ficava registrada no ledger como se fosse o agendador — inclusive o expurgo do próprio
-   * `audit_log` (achado da revisão de segurança desta fase). Ausente = varredura agendada.
+   * ficava registrada no ledger como se fosse o agendador (achado da revisão de segurança desta fase). Ausente = varredura agendada.
    */
   actorUserId?: string;
 }): Promise<RetentionSweepResult> {
-  const { db, retentionDb, storageRoot } = params;
+  const { db, storageRoot } = params;
 
   const policies = await withScheduler(db, async (trx) => {
     let query = trx
@@ -96,6 +90,10 @@ export async function runRetentionSweep(params: {
 
   for (const [organizationId, orgPolicies] of byOrganization) {
     for (const policy of orgPolicies) {
+      // Instalação existente (ou importação de tenant) pode trazer política salva para a trilha:
+      // é ignorada, sem erro, para o resto da varredura seguir concluída.
+      if (policy.dataType === "audit_log") continue;
+
       const definition = RETENTION_DATA_TYPES.find((t) => t.key === policy.dataType);
       if (!definition) {
         // Política órfã (tipo removido do catálogo numa versão futura) — nunca adivinhar o
@@ -105,16 +103,14 @@ export async function runRetentionSweep(params: {
       }
 
       try {
-        const deleted = definition.privileged
-          ? await purgePrivileged(retentionDb, organizationId, policy)
-          : await purgeTenantData(
-              db,
-              storageRoot,
-              organizationId,
-              policy,
-              result,
-              expurgosPendentes,
-            );
+        const deleted = await purgeTenantData(
+          db,
+          storageRoot,
+          organizationId,
+          policy,
+          result,
+          expurgosPendentes,
+        );
         if (deleted > 0) {
           result.deletedByType[policy.dataType] =
             (result.deletedByType[policy.dataType] ?? 0) + deleted;
@@ -137,22 +133,6 @@ export async function runRetentionSweep(params: {
    * porque reexecutá-la não reencontra estes ids — as linhas já foram apagadas.
    */
   return result;
-}
-
-/** `audit_log` — única tabela que exige a role dedicada (ver migration 0038). */
-async function purgePrivileged(
-  retentionDb: Kysely<Database>,
-  organizationId: string,
-  policy: RetentionPolicyRow,
-): Promise<number> {
-  return withTenant(retentionDb, { organizationId }, async (trx) => {
-    // CRM-AUDG (migration 0149): a retenção por idade passa pela função SECURITY DEFINER, a única
-    // porta que o gatilho BEFORE DELETE do `audit_log` reconhece (alem da purga LGPD abaixo).
-    const res = await sql<{ n: string }>`
-      select audit_log_retention_purge(${cutoff(policy.retentionDays)}::timestamptz)::text as n
-    `.execute(trx);
-    return Number(res.rows[0]?.n ?? 0);
-  });
 }
 
 async function purgeTenantData(
@@ -364,28 +344,17 @@ async function recordPurgeInAudit(
 }
 
 /**
- * Redação da trilha de auditoria de um titular atendido pelo direito ao esquecimento (achado
- * ALTO da revisão de segurança da Fase 1 do doc 14).
- *
- * O problema: `audit_log_capture()` (migration 0013) grava `to_jsonb(old)` — a linha INTEIRA.
- * Anonimizar uma pessoa dispara o trigger de `people` e escreve nome, e-mails e telefones
- * originais no ledger; apagar as comunicações dela escreve `contact_email`, `contact_phone` e
- * o preview da última mensagem. Como `audit_log` é imutável para `cmcrm_app` e sua retenção
- * nasce desligada, o dado "esquecido" sobrevivia indefinidamente — e ainda saía no arquivo de
- * exportação do tenant. O pedido era marcado como concluído sem que a remoção tivesse
- * acontecido de fato.
- *
- * A solução usa a mesma role dedicada da retenção (única com DELETE em `audit_log`) para
- * apagar as entradas daquelas entidades. Não é "editar o ledger": as entradas somem, e o que
- * prova a operação passa a ser `data_subject_requests` — que registra quem pediu, quem
- * executou, quando e o que foi afetado, sem guardar o dado pessoal em si.
+ * Direito ao esquecimento sobre a trilha (achado ALTO da revisão da Fase 1 do doc 14): o gatilho
+ * grava a linha INTEIRA, então nome, e-mail e telefone originais ficam em `audit_log`. A trilha
+ * não se apaga (decisões do dono de 29/09 e 14/12/2026): `audit_log_subject_mask` (migration 0165)
+ * OCULTA o dado pessoal e mantém quem, quando, qual ação e qual objeto.
  */
 /**
  * AUD11: tabelas em que a linha de `audit_log` É dado do titular (a conexão, a preferência, a conversa
- * ou o vínculo dele). Aqui `user_id`/`person_id` do titular em `changes.old`/`changes.new` APAGA a
- * linha. Em QUALQUER outra tabela (oportunidades, tarefas, atividades, metas, automações...) a
- * linha é trilha de um registro de negócio da organização: ela fica, e o id do titular vira um
- * pseudônimo de eliminação (ver `purgeSubjectAuditTrail`).
+ * ou o vínculo dele). Aqui `user_id`/`person_id` do titular em `changes.old`/`changes.new` oculta o
+ * conteúdo inteiro da linha. Em QUALQUER outra tabela (oportunidades, tarefas, atividades, metas, automações...) a
+ * linha é trilha de um registro de negócio da organização: só saem o id do titular (vira
+ * pseudônimo) e o valor que o cite.
  *
  * - integration_calendar_connections / integration_custom_email_connections: conexão de agenda e de
  *   e-mail do próprio usuário (o `user_id` é o dono da credencial).
@@ -413,81 +382,15 @@ export const AUDIT_TABLES_SUBJECT_OWNED = [
   "user_ui_preferences",
 ] as const;
 
-/** AUD13: resultado de uma purga, com as contagens por tabela (sem o id do titular). */
+/** Resultado da ocultação, com as contagens por tabela (sem o id do titular). */
 export interface SubjectPurgeResult {
-  /** Id próprio da purga (vai para a linha `privacy.subject_purge`); não tem relação com o titular. */
-  purgeId: string;
+  /** Sempre 0: a trilha não se apaga. Fica no contrato do workflow e do pedido do titular. */
   auditEntriesDeleted: number;
   auditEntriesAnonymized: number;
-  deletedByTable: Record<string, number>;
   anonymizedByTable: Record<string, number>;
 }
 
-function emptyPurgeResult(): SubjectPurgeResult {
-  return {
-    purgeId: randomUUID(),
-    auditEntriesDeleted: 0,
-    auditEntriesAnonymized: 0,
-    deletedByTable: {},
-    anonymizedByTable: {},
-  };
-}
-
-function countByTable(tables: string[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const t of tables) out[t] = (out[t] ?? 0) + 1;
-  return out;
-}
-
-function sumCounts(counts: Record<string, number>): number {
-  return Object.values(counts).reduce((a, b) => a + b, 0);
-}
-
 export const SUBJECT_PURGE_ACTION = "privacy.subject_purge";
-
-/**
- * AUD13: a purga altera o ledger (apaga e anonimiza), então ela própria deixa UMA linha no ledger:
- * o id da purga, as contagens por tabela e nada que identifique o titular (nem o id, nem o tipo
- * dele, nem o pedido). Gravada pela role da aplicação (só INSERT), depois da purga: a role de
- * retenção não ganha INSERT. Se a gravação falhar a activity falha e o Temporal repete; a repetição
- * acha 0 linhas e grava uma linha com zeros, por isso o erro leva as contagens ao log do worker.
- */
-export async function recordSubjectPurgeAudit(
-  db: Kysely<Database>,
-  organizationId: string,
-  result: SubjectPurgeResult,
-): Promise<void> {
-  try {
-    await withTenant(db, { organizationId }, async (trx: Transaction<Database>) => {
-      await trx
-        .insertInto("audit_log")
-        .values({
-          organization_id: organizationId,
-          actor_user_id: null,
-          action: SUBJECT_PURGE_ACTION,
-          entity_table: "privacy_subject_purge",
-          entity_id: result.purgeId,
-          changes: JSON.stringify({
-            old: null,
-            new: {
-              purgeId: result.purgeId,
-              deleted: result.deletedByTable,
-              anonymized: result.anonymizedByTable,
-              deletedTotal: result.auditEntriesDeleted,
-              anonymizedTotal: result.auditEntriesAnonymized,
-            },
-          }),
-        })
-        .execute();
-    });
-  } catch (error) {
-    console.error(
-      `[AUD13] purga ${result.purgeId} feita, linha de auditoria NAO gravada: ` +
-        `apagadas=${JSON.stringify(result.deletedByTable)} anonimizadas=${JSON.stringify(result.anonymizedByTable)}`,
-    );
-    throw error;
-  }
-}
 
 export async function purgeSubjectAuditTrail(params: {
   retentionDb: Kysely<Database>;
@@ -500,70 +403,31 @@ export async function purgeSubjectAuditTrail(params: {
    */
   localUserIds?: string[];
   externalIds?: string[];
-  /** Ações que ficam mesmo casando (a auditoria do próprio R19 prova a eliminação e só leva ids). */
+  /** Ações que ficam intactas (a auditoria do próprio R19 prova a eliminação e só leva ids). */
   keepActions?: string[];
 }): Promise<SubjectPurgeResult> {
   const { retentionDb, organizationId, entityIds } = params;
   const localUserIds = params.localUserIds ?? [];
   const externalIds = params.externalIds ?? [];
-  const keepActions = params.keepActions ?? [];
+  const keepActions = [...(params.keepActions ?? []), SUBJECT_PURGE_ACTION];
   const subjectIds = [...new Set([...entityIds, ...localUserIds])];
   if (entityIds.length + localUserIds.length + externalIds.length === 0) {
-    return emptyPurgeResult();
+    return { auditEntriesDeleted: 0, auditEntriesAnonymized: 0, anonymizedByTable: {} };
   }
 
   return withTenant(retentionDb, { organizationId }, async (trx) => {
-    // CRM-AUDG (migration 0149): a role de retenção não tem mais DELETE direto; a eliminação do
-    // titular passa pela função SECURITY DEFINER, presa ao tenant corrente e aos mesmos critérios.
+    // A role de retenção não altera o ledger direto: só a função SECURITY DEFINER, presa ao tenant.
+    // Ela mesma grava a linha `privacy.subject_purge` quando algo mudou (mesma transação).
     const res = await sql<{ entity_table: string }>`
-      select audit_log_subject_purge(
+      select audit_log_subject_mask(
         ${entityIds}::uuid[], ${localUserIds}::text[], ${externalIds}::text[],
         ${subjectIds}::text[], ${[...AUDIT_TABLES_SUBJECT_OWNED]}::text[], ${keepActions}::text[]
       ) as entity_table
     `.execute(trx);
-    const deleted = res.rows;
-    const deletedByTable = countByTable(deleted.map((r) => r.entity_table));
-
-    // AUD11: o que sobrou e ainda cita o titular (dono, responsável, criador, vendedor...) é trilha de
-    // registro de negócio: a linha fica, o id do titular vira um pseudônimo de eliminação. Vale
-    // para qualquer chave de primeiro nível de `old`/`new` (owner_user_id, assignee_user_id,
-    // created_by_user_id, user_id, person_id...). O pseudônimo é um uuid novo por purga, sem
-    // tabela de correspondência: não há como voltar ao titular.
-    let anonymizedByTable: Record<string, number> = {};
-    if (subjectIds.length > 0) {
-      const pseudonym = randomUUID();
-      const ids = sql.join(subjectIds);
-      const lado = (nome: "old" | "new") => {
-        const l = sql.lit(nome);
-        return sql`
-        case when jsonb_typeof(changes->${l}) = 'object' then (
-          select jsonb_object_agg(e.key,
-            case when jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') in (${ids})
-                 then to_jsonb(${pseudonym}::text) else e.value end)
-          from jsonb_each(changes->${l}) e
-        ) else changes->${l} end`;
-      };
-      const temTitular = (nome: "old" | "new") => {
-        const l = sql.lit(nome);
-        return sql`exists (
-        select 1 from jsonb_each(case when jsonb_typeof(changes->${l}) = 'object' then changes->${l} else '{}'::jsonb end) e
-        where jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') in (${ids}))`;
-      };
-      const res = await sql<{ entity_table: string }>`
-        update audit_log
-        set changes = changes || jsonb_build_object('old', ${lado("old")}, 'new', ${lado("new")})
-        where (${temTitular("old")} or ${temTitular("new")})
-          ${keepActions.length > 0 ? sql`and action not in (${sql.join(keepActions)})` : sql``}
-        returning entity_table
-      `.execute(trx);
-      anonymizedByTable = countByTable(res.rows.map((r) => r.entity_table));
+    const anonymizedByTable: Record<string, number> = {};
+    for (const r of res.rows) {
+      anonymizedByTable[r.entity_table] = (anonymizedByTable[r.entity_table] ?? 0) + 1;
     }
-    return {
-      purgeId: randomUUID(),
-      auditEntriesDeleted: deleted.length,
-      auditEntriesAnonymized: sumCounts(anonymizedByTable),
-      deletedByTable,
-      anonymizedByTable,
-    };
+    return { auditEntriesDeleted: 0, auditEntriesAnonymized: res.rows.length, anonymizedByTable };
   });
 }

@@ -11,6 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
 import { empresaAcompanhaDono } from "./company-follows-owner.js";
 import { marcosDoNegocio } from "./opportunity-timeline.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
@@ -32,6 +33,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -47,24 +49,15 @@ import {
 } from "../permissions/opportunity-scope.js";
 import { ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL } from "../proposals/presales-estado.js";
 import { opportunityTextMatch } from "./opportunity-text-search.js";
+import { filtroDeVertical, resolverEscolha } from "../verticals/vertical-choice.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
  * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
- * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`. `status`/`stage_id` ficam
+ * `AUTOMATION_NATIVE_FIELDS` em `automation-snapshot.ts`. `status`/`stage_id` ficam
  * de fora de propósito: `update()` nunca os escreve (mover de etapa é só por `moveStage()`,
  * que dispara `mudanca_etapa`, trigger PRÓPRIO — não `mudanca_campo`).
  */
-const OPPORTUNITY_AUTOMATION_NATIVE_FIELDS = [
-  "name",
-  "owner_user_id",
-  "presales_user_id",
-  "origin",
-  "currency",
-  "probability",
-  "deal_type",
-] as const;
-
 type ViewerScope = OpportunityViewerScope;
 
 /**
@@ -105,6 +98,29 @@ const DETAIL_COLUMNS = [
   "opportunities.created_at as createdAt",
   "opportunities.deal_type as dealType",
   "opportunities.updated_at as updatedAt",
+  // 0174: catálogo por subconsulta, para nenhuma consulta que usa estas colunas precisar de join.
+  "opportunities.vertical_id as verticalId",
+  sql<string | null>`(select v.name from verticals v where v.id = opportunities.vertical_id)`.as(
+    "verticalName",
+  ),
+  sql<
+    boolean | null
+  >`(select v.is_active from verticals v where v.id = opportunities.vertical_id)`.as(
+    "verticalActive",
+  ),
+  "opportunities.subvertical_id as subverticalId",
+  sql<
+    string | null
+  >`(select s.name from subverticals s where s.id = opportunities.subvertical_id)`.as(
+    "subverticalName",
+  ),
+  sql<
+    boolean | null
+  >`(select s.is_active from subverticals s where s.id = opportunities.subvertical_id)`.as(
+    "subverticalActive",
+  ),
+  // Texto livre antigo ("informada antes"), só leitura.
+  "opportunities.vertical as verticalText",
 ] as const;
 
 /**
@@ -148,6 +164,8 @@ export class OpportunitiesService {
     /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
     customFieldId?: string,
     customFieldValue?: string,
+    verticalId?: string,
+    subverticalId?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -164,12 +182,19 @@ export class OpportunitiesService {
       // (auditoria via `audit_opportunities`), só não é mais lida por aqui.
       builder = builder.where("opportunities.deleted_at", "is", null);
 
+      // CMPEX F7 (L7): oportunidade de aditivo não entra em lista, funil nem métrica de negócios
+      // (R5 l.123: fora de ganhos, taxa de conversão e ticket médio). Só a aba da Empresa 360
+      // (`companyId`) a mostra, como a oportunidade ganha separada que o R5 pede.
+      if (!companyId) builder = builder.where("opportunities.kind", "=", "standard");
+
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
 
       // doc 12 Fase 4: aba "Oportunidades" da Empresa 360 nunca foi religada — reusa este
       // mesmo `list()` filtrado, em vez de um endpoint novo.
       if (companyId) builder = builder.where("opportunities.company_id", "=", companyId);
+      if (verticalId) builder = builder.where(filtroDeVertical("vertical_id", verticalId));
+      if (subverticalId) builder = builder.where(filtroDeVertical("subvertical_id", subverticalId));
 
       if (customFieldId) {
         if (!customFieldValue) {
@@ -245,8 +270,32 @@ export class OpportunitiesService {
           "opportunities.value",
           "opportunities.currency",
           "opportunities.created_at as createdAt",
+          "opportunities.vertical_id as verticalId",
+          sql<
+            string | null
+          >`(select v.name from verticals v where v.id = opportunities.vertical_id)`.as(
+            "verticalName",
+          ),
+          sql<
+            boolean | null
+          >`(select v.is_active from verticals v where v.id = opportunities.vertical_id)`.as(
+            "verticalActive",
+          ),
+          "opportunities.subvertical_id as subverticalId",
+          sql<
+            string | null
+          >`(select s.name from subverticals s where s.id = opportunities.subvertical_id)`.as(
+            "subverticalName",
+          ),
+          sql<
+            boolean | null
+          >`(select s.is_active from subverticals s where s.id = opportunities.subvertical_id)`.as(
+            "subverticalActive",
+          ),
         ])
-        .where("opportunities.status", "in", ["ganha", "perdida"]);
+        .where("opportunities.status", "in", ["ganha", "perdida"])
+        // CMPEX F7 (L7): o aditivo entra só na receita líquida, nunca em contagem, taxa ou ticket.
+        .where("opportunities.kind", "=", "standard");
 
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
@@ -277,16 +326,35 @@ export class OpportunitiesService {
     });
   }
 
+  /**
+   * CMPEX F7 (L7) — os deltas ASSINADOS dos aditivos (livro append-only), atribuídos ao dono da
+   * venda de origem e sob o mesmo recorte de visibilidade de `list()`. Alimenta só a receita
+   * líquida das metas; nunca contagem, taxa de conversão nem ticket médio.
+   */
+  async listAddendumDeltas(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunity_addendum_ledger as l")
+        .innerJoin("opportunities", "opportunities.id", "l.origin_opportunity_id")
+        .select([
+          "opportunities.owner_user_id as ownerUserId",
+          "l.signed_amount_delta as value",
+          "l.currency",
+          "l.occurred_at as occurredAt",
+        ]);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      return builder.execute();
+    });
+  }
+
   /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
   private async readAutomationNativeFields(
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("opportunities")
-      .select([...OPPORTUNITY_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "opportunity", id))!;
   }
 
   /**
@@ -484,7 +552,8 @@ export class OpportunitiesService {
           "opportunities.owner_user_id as ownerUserId",
           "opportunities.deal_type as dealType",
         ])
-        .where("opportunities.deleted_at", "is", null);
+        .where("opportunities.deleted_at", "is", null)
+        .where("opportunities.kind", "=", "standard");
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
@@ -556,6 +625,8 @@ export class OpportunitiesService {
         }
       }
 
+      const escolha = await resolverEscolha(trx, dto);
+
       const inserted = await trx
         .insertInto("opportunities")
         .values({
@@ -578,6 +649,8 @@ export class OpportunitiesService {
           next_action: dto.nextAction ?? null,
           next_action_date: dto.nextActionDate ?? null,
           risks: dto.risks ?? [],
+          vertical_id: escolha?.verticalId ?? null,
+          subvertical_id: escolha?.subverticalId ?? null,
           last_contact_at: new Date().toISOString(),
         })
         .returning(["id"])
@@ -649,7 +722,13 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id", "company_id as companyId", "owner_user_id as ownerUserId"])
+        .select([
+          "id",
+          "company_id as companyId",
+          "owner_user_id as ownerUserId",
+          "vertical_id as verticalId",
+          "subvertical_id as subverticalId",
+        ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
@@ -704,7 +783,13 @@ export class OpportunitiesService {
        * "syntax error at or near where": um 500 numa operação que funcionou. Um teste de
        * integração desta fase pegou isso na primeira execução.
        */
+      const escolha = await resolverEscolha(trx, dto, existing);
       const mudancas = {
+        ...(escolha &&
+        (escolha.verticalId !== existing.verticalId ||
+          escolha.subverticalId !== existing.subverticalId)
+          ? { vertical_id: escolha.verticalId, subvertical_id: escolha.subverticalId }
+          : {}),
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
         ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
@@ -955,6 +1040,8 @@ export class OpportunitiesService {
             "a data de fechamento é obrigatória para marcar como ganha",
           );
         }
+        // CMPEX F7 (C13): opção por organização, padrão desligada.
+        await assertGanhoComPropostaAceita(trx, tenantContext.organizationId, existing.id);
       }
       if (targetStage.type === "perdida") {
         const motivoInformado = dto.outcomeReason?.trim();
@@ -1206,7 +1293,9 @@ export class OpportunitiesService {
         .select([
           "audit_log.id",
           "audit_log.created_at as createdAt",
-          "actor.name as actorName",
+          // autor pseudonimizado pela eliminação não tem linha em `users`: não é "o sistema"
+          sql<string | null>`case when audit_log.actor_user_id is null then null
+            else coalesce(actor.name, 'Usuário removido') end`.as("actorName"),
           "audit_log.entity_table as entityTable",
           "audit_log.action",
           "audit_log.changes",
@@ -1305,12 +1394,17 @@ export class OpportunitiesService {
     return pode ? this.listUnassigned(tenantContext, viewerEmail) : [];
   }
 
-  async listUnassigned(tenantContext: TenantContext, viewerEmail: string) {
+  async listUnassigned(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    verticalId?: string,
+    subverticalId?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
         throw new ForbiddenException(
-          "somente administrador, executivo, gestor ou diretor comercial acessa a fila de oportunidades sem dono",
+          "somente administrador, executivo, gestor ou diretor comercial acessa a fila de oportunidades sem responsável",
         );
       }
       const trocaDono = perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug);
@@ -1345,6 +1439,10 @@ export class OpportunitiesService {
           // Só as ABERTAS: uma oportunidade perdida sem dono não espera adoção nenhuma, e enchê-la
           // na fila faria a fila crescer para sempre sem que ninguém pudesse esvaziá-la.
           .where("opportunities.status", "=", "aberta")
+          .$if(Boolean(verticalId), (qb) => qb.where(filtroDeVertical("vertical_id", verticalId!)))
+          .$if(Boolean(subverticalId), (qb) =>
+            qb.where(filtroDeVertical("subvertical_id", subverticalId!)),
+          )
           .orderBy("opportunities.created_at", "desc")
           .limit(500)
           .execute()
@@ -1413,7 +1511,7 @@ export class OpportunitiesService {
           viewer.profileSlug === "executivo-comercial" && existente.ownerUserId === viewer.userId;
         if (!podeTrocar && !ehExecutivoNaPropria) {
           throw new ForbiddenException(
-            "somente administrador, gestor ou diretor comercial troca o responsável de uma oportunidade que já tem dono",
+            "somente administrador, gestor ou diretor comercial troca o responsável de uma oportunidade que já tem responsável",
           );
         }
         if (viewer.role !== "org_admin" && viewer.profileSlug === "gestor-comercial") {

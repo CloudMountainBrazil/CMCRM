@@ -49,7 +49,7 @@ async function contaEmail(orgId: string, foraDeUsers = false): Promise<number> {
 }
 
 describe("AUD9 — nenhum e-mail do titular sobra no audit_log depois da purga", () => {
-  it("triggers gravam [omitido]; a purga apaga o legado por user_id/person_id", async () => {
+  it("triggers gravam [omitido]; a ocultação alcança o legado por user_id/person_id", async () => {
     const orgId = randomUUID();
     await migrator
       .insertInto("organizations")
@@ -59,15 +59,21 @@ describe("AUD9 — nenhum e-mail do titular sobra no audit_log depois da purga",
     const userId = randomUUID();
     const personId = randomUUID();
     const companyId = randomUUID();
-    await sql`insert into users (id, organization_id, email, name) values (${userId}, ${orgId}, ${EMAIL}, 'Titular AUD8')`.execute(migrator);
-    await sql`insert into companies (id, organization_id, name) values (${companyId}, ${orgId}, 'Empresa AUD9')`.execute(migrator);
+    await sql`insert into users (id, organization_id, email, name) values (${userId}, ${orgId}, ${EMAIL}, 'Titular AUD8')`.execute(
+      migrator,
+    );
+    await sql`insert into companies (id, organization_id, name) values (${companyId}, ${orgId}, 'Empresa AUD9')`.execute(
+      migrator,
+    );
     await sql`insert into company_products (organization_id, company_id, estimated_price, notes)
               values (${orgId}, ${companyId}, 1, ${"falar com " + EMAIL})`.execute(migrator);
     await sql`insert into integration_calendar_connections (organization_id, user_id, account_email)
               values (${orgId}, ${userId}, ${EMAIL})`.execute(migrator);
     await sql`insert into integration_custom_email_connections
                 (organization_id, user_id, imap_host, imap_port, smtp_host, smtp_port, username, password_encrypted)
-              values (${orgId}, ${userId}, 'imap.exemplo.invalid', 993, 'smtp.exemplo.invalid', 587, ${EMAIL}, 'x')`.execute(migrator);
+              values (${orgId}, ${userId}, 'imap.exemplo.invalid', 993, 'smtp.exemplo.invalid', 587, ${EMAIL}, 'x')`.execute(
+      migrator,
+    );
 
     // Trigger novo: o fato (tabela, operação, id) fica; o valor pessoal não entra.
     const omitidos = await sql<{ n: string }>`
@@ -116,12 +122,8 @@ describe("AUD9 — nenhum e-mail do titular sobra no audit_log depois da purga",
       entityIds: [userId, personId],
       localUserIds: [userId],
     });
-    expect(r.auditEntriesDeleted).toBeGreaterThanOrEqual(5);
+    expect(r.auditEntriesDeleted).toBe(0);
+    expect(r.auditEntriesAnonymized).toBeGreaterThanOrEqual(3);
     expect(await contaEmail(orgId)).toBe(0);
-    const resto = await sql<{ n: string }>`
-      select count(*)::text as n from audit_log
-      where organization_id = ${orgId}
-        and (changes->'new'->>'user_id' = ${userId} or changes->'new'->>'person_id' = ${personId})`.execute(migrator);
-    expect(Number(resto.rows[0]!.n)).toBe(0);
   });
 });

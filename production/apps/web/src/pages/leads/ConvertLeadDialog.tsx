@@ -2,12 +2,11 @@ import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { convertLead, type ConvertLeadResult, type LeadDto } from "../../api/leads.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 export interface ConvertLeadDialogProps {
   lead: LeadDto;
@@ -92,8 +91,8 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   if (!podeEscrever) return null;
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
-      <RadixDialog.Trigger asChild>
+    <FormDialog
+      trigger={
         <button
           type="button"
           disabled={escrita.desabilitado}
@@ -102,111 +101,75 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
         >
           Converter em oportunidade
         </button>
-      </RadixDialog.Trigger>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                Converter lead em oportunidade
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="font-sans type-aux text-text-soft">
-              Cria uma oportunidade real vinculada à empresa escolhida e marca este lead como
-              convertido.
-            </RadixDialog.Description>
-            <div className="flex flex-col gap-3">
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="convert-lead-company" className="type-eyebrow text-text-soft">
-                  Empresa
-                </label>
-                <CompanySearchField
-                  id="convert-lead-company"
-                  onSelect={(company) => {
-                    setCompanyId(company.id);
-                    setCompanyName(company.name);
-                  }}
-                />
-                {companyName ? (
-                  <p className="mt-1 font-sans type-aux text-text-muted">
-                    Selecionada: {companyName}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="convert-lead-opportunity-name"
-                  className="type-eyebrow text-text-soft"
-                >
-                  Nome da oportunidade
-                </label>
-                <input
-                  id="convert-lead-opportunity-name"
-                  value={opportunityName}
-                  onChange={(event) => setOpportunityName(event.target.value)}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="convert-lead-value" className="type-eyebrow text-text-soft">
-                  Valor (opcional)
-                </label>
-                <input
-                  id="convert-lead-value"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="convert-lead-owner" className="type-eyebrow text-text-soft">
-                  Responsável
-                </label>
-                <select
-                  id="convert-lead-owner"
-                  value={ownerUserId}
-                  onChange={(event) => setOwnerUserId(event.target.value)}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                >
-                  <option value="">Quem converter</option>
-                  {users.map((user) => (
-                    <option key={user.id} value={user.id}>
-                      {user.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {error ? <InlineError message={error} /> : null}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleOpenChange(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleSubmit()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {submitting ? "Convertendo…" : "Converter"}
-                </button>
-              </div>
-            </div>
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+      }
+      title="Converter lead em oportunidade"
+      description="Cria a oportunidade na empresa escolhida e marca o lead como convertido."
+      tamanho="longo"
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit();
+        }}
+      >
+        <Grade>
+          <Campo
+            label="Empresa"
+            htmlFor="convert-lead-company"
+            largura="metade"
+            help={companyName ? `Selecionada: ${companyName}` : undefined}
+          >
+            <CompanySearchField
+              id="convert-lead-company"
+              onSelect={(company) => {
+                setCompanyId(company.id);
+                setCompanyName(company.name);
+              }}
+            />
+          </Campo>
+          <Campo label="Valor (opcional)" htmlFor="convert-lead-value" largura="curto">
+            <InputDeReais
+              id="convert-lead-value"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </Campo>
+          <Campo label="Responsável" htmlFor="convert-lead-owner" largura="curto">
+            <select
+              id="convert-lead-owner"
+              value={ownerUserId}
+              onChange={(event) => setOwnerUserId(event.target.value)}
+              className="border-border-strong bg-surface text-text"
+            >
+              <option value="">Quem converter</option>
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo
+            label="Nome da oportunidade"
+            htmlFor="convert-lead-opportunity-name"
+            largura="inteiro"
+          >
+            <Input
+              id="convert-lead-opportunity-name"
+              value={opportunityName}
+              onChange={(event) => setOpportunityName(event.target.value)}
+            />
+          </Campo>
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Converter" rotuloEnviando="Convertendo…" enviando={submitting} />
+      </form>
+    </FormDialog>
   );
 }

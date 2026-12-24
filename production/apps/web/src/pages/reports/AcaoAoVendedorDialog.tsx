@@ -4,7 +4,8 @@ import type { PipelineRiskItemDto } from "../../api/analytics.js";
 import { createTask } from "../../api/tasks.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { dateOnlyToIsoBusinessNoon } from "../tasks/format.js";
-import { Button, Dialog, Field, Input } from "../tasks/ui.js";
+import { Button } from "../tasks/ui.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 function hojeEmFormatoDeData(): string {
   const agora = new Date();
@@ -81,7 +82,7 @@ export function AcaoAoVendedorDialog({
   }
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <Button variant="secondary" className="px-2.5 py-1 type-button-sm">
           Criar ação ao vendedor
@@ -93,41 +94,42 @@ export function AcaoAoVendedorDialog({
           ? `A tarefa vai para ${oportunidade.ownerName}, responsável por "${oportunidade.name}".`
           : `"${oportunidade.name}" não tem responsável: a tarefa fica sem responsável.`
       }
+      tamanho="curto"
       open={aberto}
       onOpenChange={aoMudarAbertura}
     >
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
           void confirmar();
         }}
       >
-        <Field label="Título" htmlFor="acao-titulo">
-          <Input id="acao-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
-        </Field>
-        <Field label="O que o vendedor vai receber" htmlFor="acao-descricao">
-          <Input
-            id="acao-descricao"
-            value={descricao}
-            placeholder="Ex.: ligar hoje e confirmar o próximo passo"
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-        </Field>
-        <Field label="Prazo" htmlFor="acao-prazo">
-          <Input
-            id="acao-prazo"
-            type="date"
-            value={prazo}
-            onChange={(e) => setPrazo(e.target.value)}
-          />
-        </Field>
+        <Grade>
+          <Campo label="Título" htmlFor="acao-titulo" largura="inteiro">
+            <Input id="acao-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          </Campo>
+          <Campo label="O que o vendedor vai receber" htmlFor="acao-descricao" largura="inteiro">
+            <Input
+              id="acao-descricao"
+              value={descricao}
+              placeholder="Ex.: ligar hoje e confirmar o próximo passo"
+              onChange={(e) => setDescricao(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Prazo" htmlFor="acao-prazo" largura="medio">
+            <Input
+              id="acao-prazo"
+              type="date"
+              value={prazo}
+              onChange={(e) => setPrazo(e.target.value)}
+            />
+          </Campo>
+        </Grade>
         {erro ? <InlineError message={erro} /> : null}
-        <Button type="submit" disabled={enviando}>
-          {enviando ? "Criando…" : "Criar ação"}
-        </Button>
+        <Acoes rotulo="Criar ação" rotuloEnviando="Criando…" enviando={enviando} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }

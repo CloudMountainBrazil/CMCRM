@@ -137,9 +137,7 @@ function IntegrationCard({
         // `integration-catalog.ts`/`integration-catalog.service.ts`). Uma futura integração
         // com o mesmo formato precisaria do seu próprio endpoint de gravação aqui, como
         // `updateWhatsappConfig` era para o WhatsApp (removido).
-        throw new Error(
-          `integração "${entry.key}" declara storage "organization_columns" mas não há endpoint de gravação implementado para ela.`,
-        );
+        throw new Error(`Não é possível gravar a integração "${entry.key}" nesta versão.`);
       }
       await configureIntegration(entry.key, enabled, values);
       await onSaved();
@@ -156,7 +154,7 @@ function IntegrationCard({
   return (
     <div
       data-testid={`integration-catalog-${entry.key}`}
-      className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
+      className="formulario flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">

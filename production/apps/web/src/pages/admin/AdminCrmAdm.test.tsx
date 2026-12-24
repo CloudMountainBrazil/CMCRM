@@ -168,7 +168,10 @@ describe("CRM-ADM — Administração (HML58)", () => {
     await abrir("/app/admin/users");
     const aviso = await screen.findByTestId("aviso-gerido-cmiam");
     expect(aviso).toHaveTextContent("são geridos no CMIaM");
-    expect(screen.getByRole("link", { name: "Abrir o CMIaM" })).toHaveAttribute("href", URL_CMIAM);
+    expect(screen.getByRole("link", { name: "Abrir o CMIaM" })).toHaveAttribute(
+      "href",
+      URL_CMIAM.replace("/admin?", "/admin/pessoas?"),
+    );
     expect(screen.queryByRole("button", { name: "Convidar usuário" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar acesso" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Promover|Rebaixar)/ })).not.toBeInTheDocument();
@@ -178,7 +181,7 @@ describe("CRM-ADM — Administração (HML58)", () => {
     servidor({ role: "org_admin", managed: true });
     await abrir("/app/admin/users");
     const botao = await screen.findByTestId("abrir-cmiam");
-    expect(botao).toHaveAttribute("href", URL_CMIAM);
+    expect(botao).toHaveAttribute("href", URL_CMIAM.replace("/admin?", "/admin/pessoas?"));
     expect(botao).toHaveAttribute("target", "_blank");
     expect(botao).toHaveAccessibleName("Abrir o CMIaM");
     const logo = screen.getByRole("img", { name: "Logo do CMIaM" });

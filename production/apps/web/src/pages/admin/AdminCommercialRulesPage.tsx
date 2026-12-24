@@ -134,7 +134,7 @@ export function AdminCommercialRulesPage() {
       publishTitle
       description="Alçadas de aprovação de desconto por faixa: até onde vale a aprovação automática, quem decide acima disso e em quanto tempo."
     >
-      <SectionCard bodyClassName="flex max-w-sm flex-col gap-3">
+      <SectionCard bodyClassName="formulario flex max-w-3xl flex-col gap-3">
         <Field label="Limite de desconto sem aprovação (%)" htmlFor="discount-approval-threshold">
           <Input
             id="discount-approval-threshold"

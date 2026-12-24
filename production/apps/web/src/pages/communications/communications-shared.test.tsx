@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { EmailBodyHtml } from "./communications-shared.js";
 
 /**
- * U-CRMA-15 (QA F2, 08/11/2026, CMCRM-015): a CSP (`img-src 'self' data:`, `vite.config.ts`)
+ * U-CRMA-15 (QA F2, 08/11/2026, CMCRM-015): a CSP (`img-src 'self' data:`, `40-cmcrm-nginx.sh`)
  * já bloqueava a imagem — o achado era o RUÍDO (12 erros de console por thread, uma tentativa
  * de rede por `<img>` remota) e a ausência de aviso visível. Este teste prova que o
  * componente troca a `<img>` remota por um placeholder ANTES do navegador tentar qualquer

@@ -89,3 +89,27 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - `PUT /external/presales/v1/demands/:ref/proposals/:version/document`: sem `X-Pair-Key` válido o corpo não é lido (401/403 antes do parse).
 
 - `GET/PATCH /api/ai/org-settings` (CRM-Q3 b): além de `aiEnabled` e `monthlyBudgetUsd`, trazem `autoAnalysisPerUserDaily` (0 a 1000; 0 desliga a análise automática de empresa por IA) e `autoAnalysisPerUserDailyDefault` (20). O `PATCH` é só do Administrador e a mudança é auditada.
+
+## Par CMCRM ↔ CMPEX (17/12/2026, branch `cmpex-f7`)
+
+- **`/api/external/cmpex/v1`** (máquina, `X-Pair-Key` com o lado `cmpex`; `X-Crm-Organization-Id` quando mais de uma organização liga o par): `GET pair/verify`, `GET outbox?after&limit`, `GET opportunities/{id}`, `PUT opportunities/{id}/projects/{desdobramento}`, `POST addendum-events`. Corpo de erro `{error, message, details?}`. Outro caminho: 404 com chave válida, 401 sem. Mais de 20 falhas de autenticação por origem em 5 minutos: 429.
+- **`/api/integrations/cmpex/outbox`** (administrador da organização): `GET` lista o que não foi entregue, sem o conteúdo; `POST :id/resume` retoma um evento rejeitado ou pausado (auditado).
+- **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` é o endereço do CMPEX: https, nome completo, sem caminho (a entrega vai a `{eventsUrl}/api/external/cmcrm/v1/eventos`); a chave de saída não é campo, vem da licença (`pair_key_cmpex`); `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
+- **`moveStage`** responde 400 ao ganho sem proposta aceita quando a organização ligou essa opção.
+- Contrato completo: `docs/tecnico/cmpex/CMCRM.v2.md`.
+
+## Regras de automação: teste com um registro
+
+`POST /api/automation-rules/simulate` (JWT + Administrador da Organização; só leitura, na transação da própria organização). Corpo: `entityType`, `triggerType`, `entityId` (UUID) e `condition` (opcional). Resposta: `{ passou, condicao }`, em que `condicao` repete a árvore enviada com `passou` em cada nó, `valor` (o que o registro tem) nas cláusulas e `filhos` nos grupos. Registro inexistente ou de outra organização: 404. Não enfileira nem executa. Criar, editar e testar recusam com 400 condição com grupo sem lista, campo vazio ou operador desconhecido.
+
+Os campos nativos que a condição enxerga têm uma fonte só: `AUTOMATION_NATIVE_FIELDS` (`automation-snapshot.ts`). `stage_id` e `status` da oportunidade só entram nos gatilhos `mudanca_etapa` e `chegar_data`. As datas `expected_close_date`, `next_action_date` e `deadline` entram no retrato como `AAAA-MM-DD`.
+
+**Gatilho `chegar_data`.** `triggerField` é uma dessas datas (só oportunidade) ou `custom:<id>` de um campo de data do mesmo tipo de registro; `triggerDays` é um inteiro de -3650 a 3650 (negativo = antes, 0 = no dia). Vence no dia `data + triggerDays`, no fuso da organização. Uma execução por regra, registro, campo e valor da data. Nada vence antes do dia em que a regra foi ligada pela última vez (criar, religar ou trocar data ou prazo renova essa marca). Arquivado ou excluído não entra; ganho e perdido entram, salvo condição sobre a situação. Em `simulate`, envie `triggerField` e `triggerDays`; `entityId` passa a ser opcional e a resposta traz `pegariaHoje`.
+
+### Datas que andam
+
+Operadores de condição para campo de data, calculados no disparo no dia de `organizations.timezone`: `next_days` (de hoje até hoje+N), `older_than_days` (antes de hoje−N), `today`, `this_week` (segunda a domingo) e `this_month`. `next_days` e `older_than_days` levam `value` inteiro de 0 a 3650; os outros não levam valor. Data vazia não passa. A data fixa (`eq`, `gt`, `lt` etc.) continua valendo.
+
+### Dado do registro na tarefa
+
+`title` e `description` de `criar_tarefa` aceitam peças gravadas como `\uE000<nome>\uE001`. Lista fechada por entidade: oportunidade `empresa`, `negocio`, `valor`, `vertical`, `responsavel`; empresa e pessoa `empresa`, `responsavel`; lead `responsavel`. Peça fora da lista ou marcador solto: 400. A troca acontece no worker, ao criar a tarefa, numa passada só, e apenas com o que o responsável pela tarefa pode ler; sem acesso, sai "não disponível". Campo vazio vira "sem valor", "sem vertical" etc. O texto fica gravado na tarefa: não muda se o registro mudar, e quem vê a tarefa vê o texto. `simulate` aceita `taskTitle` e `taskDescription` e devolve `tarefa: { titulo, descricao, responsavel }`. Contrato em `packages/db/src/automation-task.ts`.

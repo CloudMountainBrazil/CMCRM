@@ -12,6 +12,7 @@ import {
   getMigratorDb,
   type SyntheticOrg,
 } from "../helpers/test-db.js";
+import { virar } from "../helpers/virada.js";
 
 /**
  * Revisão de segurança do login e da contingência, MÉDIO 2: a sessão LOCAL (sem `cmiam_sid`) que uma
@@ -76,7 +77,7 @@ describe("sessões locais anteriores ao modo gerido", () => {
       revogarSessoesLocaisDeContasGeridas(trx, org.id, userId),
     );
 
-  it("set-mode managed derruba a sessão local das contas vinculadas (mestre incluso, janela fechada) e só ela", async () => {
+  it("set-mode managed derruba toda sessão local da organização (mestre incluso, janela fechada), com vínculo ou sem", async () => {
     const tag = randomUUID().slice(0, 6);
     const gerida = await createSyntheticUser(org, `g-${tag}@sessoes.test`);
     const mestre = await createSyntheticUser(org, `m-${tag}@sessoes.test`, "org_admin");
@@ -98,13 +99,13 @@ describe("sessões locais anteriores ao modo gerido", () => {
     await setMode(iamAdmin, org.id, "preparing", OPERADOR);
     // Em `preparing` a conta ainda é local: nada cai (e o comando, que roda como `cmcrm_iam_admin`, funciona).
     expect(await revogada(sGerida.id)).toBe(false);
-    await setMode(iamAdmin, org.id, "managed", OPERADOR);
+    await virar(iamAdmin, org, OPERADOR);
 
     expect(await revogada(sGerida.id)).toBe(true);
     expect(await revogada(sMestre.id)).toBe(true); // set-mode zera a janela: o mestre segue a regra dela
     expect(await revogada(sGeridaCmiam.id)).toBe(false); // sessão do login central
     expect(await revogada(sGeridaContingencia.id)).toBe(false); // sessão de contingência
-    expect(await revogada(sLivre.id)).toBe(false); // conta sem vínculo
+    expect(await revogada(sLivre.id)).toBe(true); // sem vínculo também perde a senha local (decisão "a")
     const motivo = await migrator
       .selectFrom("user_sessions")
       .select("revoked_reason")

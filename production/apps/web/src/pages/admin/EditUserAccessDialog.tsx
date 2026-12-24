@@ -12,6 +12,7 @@ import {
   type UserDto,
 } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
+import { Acoes, Grade } from "../../shared/Formulario.js";
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
@@ -32,7 +33,7 @@ export interface EditUserAccessDialogProps {
   onDone: () => void;
   /**
    * CMCRM-049 (QA F4, reteste R3, 10/11/2026): quando informados, substituem o botão e o
-   * estado internos — usado pelo menu "Ações" abaixo de 640px (`UserRowActionsMenu`,
+   * estado internos — usado pelo menu "Ações" abaixo de 640px (`AcoesDoUsuario`,
    * `AdminUsersPage.tsx`). O item de menu que abre isto precisa estar DENTRO do
    * `DropdownMenu.Content` do menu (para aparecer nele); o diálogo precisa ficar FORA — Radix
    * desmonta o conteúdo do menu ao fechar, e um diálogo aberto como filho dali desmontava
@@ -84,7 +85,7 @@ export function EditUserAccessDialog({
   /**
    * O reset de valores PRECISA acontecer sempre que `open` fica `true`, não só quando ESTE
    * componente decide abrir (`handleOpenChange(true)` abaixo): em modo controlado, quem abre
-   * é o estado externo (`UserRowActionsMenu`), e um `useEffect` em `open` é o único jeito de
+   * é o estado externo (`AcoesDoUsuario`), e um `useEffect` em `open` é o único jeito de
    * reagir à abertura seja ela qual for a origem.
    */
   useEffect(() => {
@@ -137,40 +138,42 @@ export function EditUserAccessDialog({
       <Dialog
         title={`Editar acesso de ${user.name}`}
         description="Troca o perfil de acesso e/ou a equipe de um usuário já existente."
+        tamanho="curto"
         open={open}
         onOpenChange={handleOpenChange}
       >
         <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-          <Field
-            label="Perfil de acesso"
-            htmlFor="edit-access-perfil"
-            error={Boolean(errors.permissionProfileId)}
-            help={errors.permissionProfileId?.message}
-          >
-            <Select
-              id="edit-access-perfil"
-              value={watch("permissionProfileId")}
-              onValueChange={(value) =>
-                setValue("permissionProfileId", value, { shouldValidate: true })
-              }
-              options={profiles.map((profile) => ({ value: profile.id, label: profile.name }))}
-            />
-          </Field>
-          <Field label="Equipe" htmlFor="edit-access-team">
-            <Select
-              id="edit-access-team"
-              value={watch("teamId") || SEM_EQUIPE}
-              onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
-              options={[
-                { value: SEM_EQUIPE, label: "Sem equipe" },
-                ...teams.map((team) => ({ value: team.id, label: team.name })),
-              ]}
-            />
-          </Field>
+          <Grade>
+            <Field
+              label="Perfil de acesso"
+              htmlFor="edit-access-perfil"
+              largura="metade"
+              error={Boolean(errors.permissionProfileId)}
+              help={errors.permissionProfileId?.message}
+            >
+              <Select
+                id="edit-access-perfil"
+                value={watch("permissionProfileId")}
+                onValueChange={(value) =>
+                  setValue("permissionProfileId", value, { shouldValidate: true })
+                }
+                options={profiles.map((profile) => ({ value: profile.id, label: profile.name }))}
+              />
+            </Field>
+            <Field label="Equipe" htmlFor="edit-access-team" largura="metade">
+              <Select
+                id="edit-access-team"
+                value={watch("teamId") || SEM_EQUIPE}
+                onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
+                options={[
+                  { value: SEM_EQUIPE, label: "Sem equipe" },
+                  ...teams.map((team) => ({ value: team.id, label: team.name })),
+                ]}
+              />
+            </Field>
+          </Grade>
           {error ? <InlineError message={error} /> : null}
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Salvando…" : "Salvar"}
-          </Button>
+          <Acoes rotulo="Salvar" enviando={submitting} />
         </form>
       </Dialog>
     </>

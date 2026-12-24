@@ -38,3 +38,21 @@ export async function invalidarAcessoDeContingencia(
     .where("revoked_at", "is", null)
     .execute();
 }
+
+/**
+ * Antes da virada (`preparing`): quem o feed P05 diz suspenso ou desligado perde TODO o material de
+ * emergência na hora — verificador, códigos e liberações não usadas. A conta, a senha e a sessão
+ * local não mudam.
+ */
+export async function apagarMaterialDeContingencia(
+  trx: Transaction<Database>,
+  organizationId: string,
+  localUserId: string,
+): Promise<void> {
+  await trx
+    .deleteFrom("iam_contingency_credential")
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", localUserId)
+    .execute();
+  await invalidarAcessoDeContingencia(trx, organizationId, localUserId);
+}

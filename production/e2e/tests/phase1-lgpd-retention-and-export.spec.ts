@@ -9,7 +9,8 @@ import { obterAccessToken } from "./helpers/sessao.js";
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 4 e 5) — os dois critérios de aceite de LGPD:
  *
- *  1. "Expurgo roda e apaga dado real de teste; audit_log registra a operação."
+ *  1. "Expurgo roda e apaga dado real de teste; audit_log registra a operação." A trilha em si
+ *     nunca é expurgada (0168).
  *  2. "Export gera arquivo íntegro" (a metade "reimportável" é provada por
  *     `apps/api/test/integration/tenant-export-roundtrip.spec.ts`, que faz a volta completa
  *     entre dois bancos reais).
@@ -20,7 +21,7 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * produto para "fingir que faz 400 dias", e esperar 400 dias de relógio não é teste.
  *
  * O expurgo em si é 100% real: o botão dispara o workflow no Temporal, que roda no worker, que
- * abre o pool da role dedicada `cmcrm_retention` — a única com DELETE em `audit_log`.
+ * apaga o tipo ligado (notificações) e deixa `audit_log` intacto.
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-lgpd-${stamp}.test`;
@@ -99,42 +100,47 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
         .execute();
     });
 
-    const antesDoExpurgo = await withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("audit_log").selectAll().execute(),
+    const { id: userId } = await withTenant(db, { organizationId }, (trx) =>
+      trx.selectFrom("users").select("id").where("email", "=", adminEmail).executeTakeFirstOrThrow(),
     );
-    const antigasAntes = antesDoExpurgo.filter(
-      (row) => new Date(row.created_at).getTime() < Date.now() - 300 * 86_400_000,
+    await withTenant(db, { organizationId }, (trx) =>
+      trx
+        .insertInto("notifications")
+        .values({
+          organization_id: organizationId,
+          user_id: userId,
+          kind: "teste",
+          title: "notificação antiga",
+          route: "/app",
+          created_at: antigo,
+        })
+        .execute(),
     );
-    expect(antigasAntes.length).toBe(2);
 
     // --- Política de retenção configurada pela UI ----------------------------------------
     await page.goto("/app/admin/data-retention");
-    const linhaAuditoria = page.getByRole("row", { name: /Trilha de auditoria/ });
-    await expect(linhaAuditoria).toBeVisible();
-    await linhaAuditoria.getByLabel("Prazo de retenção de Trilha de auditoria").fill("30");
-    await linhaAuditoria.getByRole("button", { name: "Ativar" }).click();
-    await expect(linhaAuditoria.getByText("Ativa")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("row", { name: /Trilha de auditoria/ })).toHaveCount(0);
+    const linha = page.getByRole("row", { name: /Notificações/ });
+    await expect(linha).toBeVisible();
+    await linha.getByLabel("Prazo de retenção de Notificações").fill("30");
+    await linha.getByRole("button", { name: "Ativar" }).click();
+    await expect(linha.getByText("Ativa")).toBeVisible({ timeout: 15_000 });
 
     // --- Expurgo real, via Temporal ------------------------------------------------------
     await page.getByRole("button", { name: "Executar expurgo agora" }).click();
     await expect(page.getByText("Resultado da varredura")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText(/audit_log/)).toBeVisible();
+    await expect(page.getByText(/notifications/)).toBeVisible();
 
-    // --- Critério: o dado antigo sumiu, o recente ficou, e a operação está na trilha ------
-    const depoisDoExpurgo = await withTenant(db, { organizationId }, (trx) =>
+    // --- Critério: o dado antigo sumiu, a trilha antiga ficou, e a operação está na trilha ----
+    const depois = await withTenant(db, { organizationId }, (trx) =>
       trx.selectFrom("audit_log").selectAll().execute(),
     );
-    const antigasDepois = depoisDoExpurgo.filter(
-      (row) => new Date(row.created_at).getTime() < Date.now() - 300 * 86_400_000,
-    );
-    expect(antigasDepois.length).toBe(0);
     expect(
-      depoisDoExpurgo.some((row) => JSON.stringify(row.changes).includes("linha recente")),
-    ).toBe(true);
-
-    const registroDoExpurgo = depoisDoExpurgo.find((row) => row.action === "retention_purge");
-    expect(registroDoExpurgo).toBeTruthy();
-    expect(registroDoExpurgo?.entity_table).toBe("audit_log");
+      depois.filter((row) => new Date(row.created_at).getTime() < Date.now() - 300 * 86_400_000)
+        .length,
+    ).toBe(2);
+    const registroDoExpurgo = depois.find((row) => row.action === "retention_purge");
+    expect(registroDoExpurgo?.entity_table).toBe("notifications");
     expect(JSON.stringify(registroDoExpurgo?.changes)).toContain("deletedCount");
   } finally {
     await db.destroy();

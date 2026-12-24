@@ -1,6 +1,6 @@
 import type { Transaction } from "kysely";
 import type { Database } from "db";
-import { evaluateAutomationCondition } from "./automation-condition.js";
+import { diaNoFuso, evaluateAutomationCondition } from "./automation-condition.js";
 import type { AutomationEntityType, AutomationTriggerType } from "./automations.constants.js";
 
 /**
@@ -104,11 +104,23 @@ export async function enqueueAutomationRuns(
 
   const candidates = await query.execute();
 
+  // "hoje" é o dia do DISPARO no fuso da empresa, o mesmo para todas as regras dele.
+  let hoje: string | undefined;
+  if (candidates.some((rule) => rule.condition !== null)) {
+    const org = await trx
+      .selectFrom("organizations")
+      .select("timezone")
+      .where("id", "=", organizationId)
+      .executeTakeFirstOrThrow();
+    hoje = diaNoFuso(new Date(), org.timezone);
+  }
+
   let enqueued = 0;
   for (const rule of candidates) {
     const matches = evaluateAutomationCondition(
       (rule.condition as Parameters<typeof evaluateAutomationCondition>[0]) ?? null,
       params.snapshot,
+      hoje,
     );
     if (!matches) continue;
 

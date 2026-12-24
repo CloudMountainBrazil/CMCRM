@@ -42,7 +42,7 @@ export function PatternsCatalogPage() {
 
   usePageChrome({
     title: "Catálogo de padrões",
-    subtitle: "Os padrões de composição do CMCRM, renderizados pelo build real desta aplicação.",
+    subtitle: "Os padrões de composição do CMCRM, como aparecem neste sistema.",
     actions: (
       <Button variant="secondary" onClick={() => window.print()}>
         Imprimir

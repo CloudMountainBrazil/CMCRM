@@ -35,6 +35,21 @@ export class ProjectSheetDto implements ProjectSheet {
   @IsString()
   vertical!: string;
 
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  vertical_id?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  subvertical?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  subvertical_id?: string;
+
   @ApiProperty()
   @IsOptional()
   @IsString()

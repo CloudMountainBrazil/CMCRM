@@ -57,6 +57,7 @@ import {
   soltarIdempotencia,
 } from "./inbound-idempotency.js";
 import type { VerifiedPair } from "./pair-key-verifier.service.js";
+import { verticalRecebida } from "../verticals/vertical-choice.js";
 
 /**
  * F3 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014) — o RETORNO.
@@ -2641,10 +2642,15 @@ export class PresalesInboundService {
           );
         }
 
+        const classificacao = await verticalRecebida(trx, pedido);
         const oportunidade = await trx
           .insertInto("opportunities")
           .values({
             organization_id: org.organizationId,
+            // 0174 (contrato §7): liga pelo id ou pelo nome; sem igual, guarda o texto.
+            vertical_id: classificacao.verticalId,
+            subvertical_id: classificacao.subverticalId,
+            vertical: classificacao.texto,
             name: pedido.name,
             company_id: empresa.id,
             pipeline_id: rota.pipelineId,

@@ -1,3 +1,4 @@
+import { redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -30,8 +31,9 @@ import { encryptSecret } from "integrations-security";
 export type IntegrationProvider = "google" | "microsoft";
 
 const WATCH_RESOURCES_BY_PROVIDER: Record<IntegrationProvider, readonly string[]> = {
-  google: ["gmail", "google_calendar"],
-  microsoft: ["graph_mail", "graph_calendar"],
+  // Sem recurso de correio enquanto a integração estiver em revisão (22/12/2026).
+  google: ["google_calendar"],
+  microsoft: ["graph_calendar"],
 };
 
 interface WatchSummary {
@@ -149,6 +151,8 @@ export class IntegrationsService {
         "last_renewal_error as lastRenewalError",
       ])
       .where("connection_id", "=", connection.id)
+      // Watch de correio antigo não aparece: a leitura está desligada.
+      .where("resource", "in", [...WATCH_RESOURCES_BY_PROVIDER[provider]])
       .execute();
 
     return {
@@ -382,7 +386,9 @@ export class IntegrationsService {
       });
       return this.buildCallbackRedirectUrl("google", "conectado");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Falha ao conectar Google Workspace.";
+      const message = redactText(
+        err instanceof Error ? err.message : "Falha ao conectar Google Workspace.",
+      );
       await withTenant(this.db, { organizationId: resolved.organization_id }, (trx) =>
         trx
           .updateTable("integration_connections")
@@ -472,7 +478,9 @@ export class IntegrationsService {
       });
       return this.buildCallbackRedirectUrl("microsoft", "conectado");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Falha ao conectar Microsoft 365.";
+      const message = redactText(
+        err instanceof Error ? err.message : "Falha ao conectar Microsoft 365.",
+      );
       await withTenant(this.db, { organizationId: resolved.organization_id }, (trx) =>
         trx
           .updateTable("integration_connections")

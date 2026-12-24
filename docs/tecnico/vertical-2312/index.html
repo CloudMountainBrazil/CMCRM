@@ -1,0 +1,136 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMCRM: vertical e subvertical (desenho)</title>
+<style>
+:root{--ink:#16324f;--soft:#3e5872;--muted:#56626d;--bg:#f6f8fa;--surface:#fff;--border:#dce3ea;--strong:#7c8a97;--action:#236cc7;--accent:#1d5fc2;--mist:#e4f0f7;--nav:#10192c;--navm:#93a1af;--ok:#1b7a42;--okbg:#e5f5ec;--off:#616e7d;--offbg:#eef1f4;--warn:#90610e;--warnbg:#fbf0dd;--danger:#c23b31;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:12px var(--sans)}
+.top{display:flex;align-items:center;gap:22px;height:56px;padding:0 16px;background:var(--nav);color:var(--navm);font-size:14px;white-space:nowrap;overflow:hidden}
+.top b.logo{color:#fff;font-size:18px}.top a{color:var(--navm);text-decoration:none}.top a.on{color:#fff;font-weight:700}.top .sp{flex:1}
+.menu{display:none;color:#fff;font-size:20px}
+.demo{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;background:var(--warnbg);color:var(--warn);align-items:center}
+.demo a{color:var(--warn);font-weight:700;margin-left:8px}
+.screen{display:none}.screen.on{display:block}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0;font-family:var(--mono)}h3{font-size:12px;margin:0;font-family:var(--mono)}
+.sub{color:var(--muted);margin:4px 0 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 8px rgba(22,50,79,.05)}
+.pad{padding:16px}
+.btn{height:30px;padding:0 10px;border:1px solid var(--strong);border-radius:4px;background:var(--surface);color:var(--ink);font:500 12px var(--mono);white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--action);border-color:var(--action);color:#fff}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ico{width:30px;padding:0}
+input,select{height:30px;width:100%;min-width:0;border:1px solid var(--strong);border-radius:4px;padding:0 10px;font:12px var(--mono);color:var(--ink);background:var(--surface)}
+select:disabled{background:var(--offbg)}
+.tag{display:inline-block;border-radius:99px;padding:2px 8px;font:700 10px var(--mono)}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.off{background:var(--offbg);color:var(--off)}.tag.warn{background:var(--warnbg);color:var(--warn)}
+/* administração */
+.adm{display:flex;min-height:calc(100vh - 92px)}
+aside{width:288px;flex:none;background:var(--nav);color:var(--navm);padding:20px 12px}
+aside h2{color:#fff;font:700 18px var(--sans);margin:4px 8px 16px}
+aside div{padding:8px 12px;border-radius:8px;margin-bottom:4px}aside div b{display:block}aside div.on{background:#fff;color:var(--ink)}
+.main{flex:1;min-width:0;padding:20px;display:flex;flex-direction:column;gap:16px}
+.over{font:10px var(--mono);letter-spacing:.2em;color:var(--muted)}
+.tabs{display:flex;gap:4px;background:var(--mist);border-radius:99px;padding:4px;overflow-x:auto;white-space:nowrap}
+.tabs span{padding:5px 12px;border-radius:99px;color:var(--soft);font-weight:600}.tabs span.on{background:var(--accent);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.add{display:flex;gap:8px;margin:12px 0}
+.row{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--border)}
+.row.sel{background:var(--mist)}.row .nm{flex:1;min-width:0;font-weight:600;cursor:pointer}.row .nm small{display:block;font-weight:400;color:var(--muted)}
+.old{display:grid;grid-template-columns:1fr 130px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+/* popup */
+.veil{position:fixed;inset:0;background:rgba(22,50,79,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.pop{width:100%;max-width:1200px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.ph{display:flex;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--border)}
+.pb{overflow:auto;padding:16px 24px}
+.pf{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--border)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:12px;align-items:start}
+.s2{grid-column:span 2}
+.f label{display:block;font:700 12px var(--mono);color:var(--soft);margin-bottom:4px}
+.f small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+.sec+.sec{border-top:1px solid var(--border);margin-top:16px;padding-top:12px}
+/* lista, kanban, ficha */
+.page{padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px}.bar>*{width:220px}.bar input,.bar select{height:34px;border-radius:8px;font-family:var(--sans)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-top:1px solid var(--border);vertical-align:top}th{border:0;font:700 11px var(--mono);color:var(--muted)}
+td small{display:block;color:var(--muted)}
+.kan{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.col{padding:10px}.kc{border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:8px}.kc p{margin:4px 0;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0}.kv span{color:var(--muted);text-align:right}
+.barra{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin-top:10px}.barra i{display:block;height:14px;border-radius:3px;background:var(--action)}
+@media(max-width:1023px){aside{display:none}.two,.kan{grid-template-columns:1fr}}
+@media(max-width:767px){
+.top a,.top .hide{display:none}.menu{display:block}.main,.page{padding:12px}.grid{grid-template-columns:1fr}.s2{grid-column:auto}
+.old{grid-template-columns:1fr auto}.old select{grid-column:1/-1;order:3}.old button{grid-column:1/-1;order:4}
+.row{flex-wrap:wrap}.row .nm{flex-basis:100%}
+.bar>*{width:100%}.pop .ph,.pop .pb,.pop .pf{padding-left:16px;padding-right:16px}
+table,tbody,tr,td{display:block}thead,tr.h{display:none}tr{border-top:1px solid var(--border);padding:8px 0}td{border:0;padding:2px 12px}}
+</style></head><body>
+<nav class="top"><span class="menu">☰</span><b class="logo">CMCRM</b><a>Meu Dia</a><a>Calendário</a><a>E-mail</a><a>Trabalho</a><a>Relacionamentos</a><a id="nv" class="on">Vendas</a><a>Inteligência</a><a id="na">Administração</a><span class="sp"></span><button class="btn pri">+ Criar</button><span class="hide" style="color:#fff;font-size:12px">Ana Fictícia</span></nav>
+<div class="demo">Desenho com dados fictícios. Telas:<a href="#cadastro">Cadastro</a><a href="#popup">Oportunidade</a><a href="#lista">Lista e kanban</a><a href="#ficha">Ficha, IA e relatório</a></div>
+
+<section class="screen" id="cadastro"><div class="adm">
+<aside><span class="over">ADMINISTRAÇÃO</span><h2>Configurações</h2><div><b>Visão Geral</b>Saúde e identidade</div><div><b>Usuários e Acessos</b>Perfis, equipes e permissões</div><div class="on"><b>Comercial e Cadastros</b>Alçadas, funis e duplicatas</div><div><b>Agentes de IA</b>Catálogo e autonomia</div><div><b>Integrações e APIs</b>Conectores</div><div><b>Auditoria e Diagnóstico</b>Trilhas e execuções</div></aside>
+<div class="main">
+<header class="card pad"><div class="over">ADMINISTRAÇÃO DO SISTEMA</div><h1>Verticais e subverticais</h1><p class="sub">Lista usada nos campos Vertical e Subvertical da oportunidade.</p></header>
+<div class="tabs"><span>Regras comerciais</span><span>Pipelines e etapas</span><span>Duplicatas</span><span>Campos personalizados</span><span>Automações</span><span class="on">Verticais</span></div>
+<div class="two">
+<div class="card pad"><h2>Verticais</h2><div class="add"><input aria-label="Nova vertical" placeholder="Nova vertical"><button class="btn pri">Adicionar</button></div><div id="lv"></div></div>
+<div class="card pad"><h2 id="tsub">Subverticais</h2><div class="add"><input aria-label="Nova subvertical" placeholder="Nova subvertical"><button class="btn pri">Adicionar</button></div><div id="ls"></div></div>
+</div>
+<div class="card pad"><h2>Textos antigos sem ligação</h2><p class="sub">Escritos em oportunidades antes do cadastro. Nome igual já vem selecionado; o resto fica “Sem vertical” até alguém escolher.</p>
+<div class="old"><b>saude <span class="tag ok">nome igual</span></b><span>7 oportunidades</span><select aria-label="Vertical"><option>Saúde</option></select><button class="btn">Ligar</button></div>
+<div class="old"><b>Governo Estadual</b><span>3 oportunidades</span><select aria-label="Vertical"><option>Escolha, se for o caso</option><option>Governo</option></select><button class="btn" disabled>Ligar</button></div></div>
+</div></div></section>
+
+<section class="screen" id="popup"><div class="veil"><div class="pop" role="dialog" aria-modal="true" aria-label="Nova oportunidade">
+<div class="ph"><div><h2>Nova oportunidade</h2><p class="sub">Cria uma oportunidade no CMCRM, na primeira etapa do pipeline padrão.</p></div><button class="btn ico" aria-label="Fechar">×</button></div>
+<div class="pb">
+<div class="sec"><h3>Negócio</h3><div class="grid">
+<div class="f s2"><label for="n">Nome</label><input id="n" value="Renovação da rede das unidades"></div>
+<div class="f s2"><label for="e">Empresa</label><input id="e" value="Hospital Serra Clara (fictício)"></div>
+<div class="f"><label for="v">Vertical (opcional)</label><select id="v"></select></div>
+<div class="f"><label for="s">Subvertical (opcional)</label><select id="s"></select><small id="sh"></small></div>
+<div class="f"><label for="val">Valor (opcional)</label><input id="val" placeholder="0,00"></div>
+<div class="f"><label for="tp">Tipo de negócio</label><select id="tp"><option>Nova venda</option></select><small>Vai para o pipeline “Vendas novas”.</small></div>
+</div></div>
+<div class="sec"><h3>Responsável e origem</h3><div class="grid">
+<div class="f"><label for="r">Responsável (opcional)</label><select id="r"><option>Ana Fictícia</option></select></div>
+<div class="f"><label for="o">Origem (opcional)</label><select id="o"><option>Não informado</option></select></div>
+</div></div></div>
+<div class="pf"><button class="btn">Cancelar</button><button class="btn pri">Criar oportunidade</button></div></div></div></section>
+
+<section class="screen" id="lista"><div class="page">
+<div><h1>Oportunidades</h1><p class="sub">4 negócios</p></div>
+<div class="bar"><input aria-label="Buscar" placeholder="Buscar oportunidade ou empresa…"><select aria-label="Responsável"><option>Responsável: todos</option></select><select aria-label="Vertical"><option>Vertical: todas</option><option>Saúde</option><option>Governo</option><option>Sem vertical</option></select><select aria-label="Subvertical" disabled><option>Subvertical: todas</option></select></div>
+<div class="card"><table><tr class="h"><th>Oportunidade</th><th>Vertical</th><th>Etapa</th><th>Responsável</th><th>Valor</th></tr>
+<tr><td><b>Renovação da rede das unidades</b><small>Hospital Serra Clara</small></td><td>Saúde<small>Hospitais privados</small></td><td>Qualificação</td><td>Ana Fictícia</td><td>R$ 185 mil</td></tr>
+<tr><td><b>Videomonitoramento urbano</b><small>Prefeitura de Vale Azul</small></td><td>Governo<small>Municipal</small></td><td>Proposta</td><td>Bruno Exemplo</td><td>R$ 920 mil</td></tr>
+<tr><td><b>Wi-Fi dos campi</b><small>Faculdade Horizonte</small></td><td>Educação <small>(desativada)</small></td><td>Negociação</td><td>Ana Fictícia</td><td>R$ 240 mil</td></tr>
+<tr><td><b>Cabeamento do galpão</b><small>Aurora Logística</small></td><td><span class="tag warn">Sem vertical</span></td><td>Qualificação</td><td>Bruno Exemplo</td><td>R$ 76 mil</td></tr></table></div>
+<h2>Kanban</h2><div class="kan">
+<div class="card col"><b>Qualificação</b><div class="kc"><b>Renovação da rede das unidades</b><p>Hospital Serra Clara</p><span class="tag off">Saúde · Hospitais privados</span><p><b>R$ 185 mil</b></p></div></div>
+<div class="card col"><b>Proposta</b><div class="kc"><b>Videomonitoramento urbano</b><p>Prefeitura de Vale Azul</p><span class="tag off">Governo · Municipal</span><p><b>R$ 920 mil</b></p></div></div>
+</div></div></section>
+
+<section class="screen" id="ficha"><div class="page">
+<div class="card pad"><span class="over">OPORTUNIDADE</span><h1>Renovação da rede das unidades · Hospital Serra Clara</h1></div>
+<div class="two">
+<div class="card pad"><h2>Detalhes comerciais</h2><div class="kv"><b>Etapa</b><span>Qualificação</span></div><div class="kv"><b>Vertical</b><span>Saúde</span></div><div class="kv"><b>Subvertical</b><span>Hospitais privados</span></div><div class="kv"><b>Valor</b><span>R$ 185 mil</span></div></div>
+<div class="card pad"><h2>Sugestão lida do edital</h2><div class="kv"><b>Vertical</b><span>Saúde › Hospitais públicos</span></div><p class="sub">Atual: Saúde › Hospitais privados. Nada muda sem confirmação.</p><div class="add"><button class="btn pri">Aceitar</button><button class="btn">Rejeitar</button></div>
+<div class="kv"><b>Vertical</b><span>“Terceiro setor” <span class="tag warn">fora do cadastro</span></span></div><div class="add"><button class="btn">Escolher na lista</button></div></div>
+<div class="card pad"><h2>Pipeline aberto por vertical</h2>
+<div class="barra"><span>Governo</span><span><i style="width:100%"></i></span><b>R$ 920 mil</b></div>
+<div class="barra"><span>Educação</span><span><i style="width:26%"></i></span><b>R$ 240 mil</b></div>
+<div class="barra"><span>Saúde</span><span><i style="width:20%"></i></span><b>R$ 185 mil</b></div>
+<div class="barra"><span>Sem vertical</span><span><i style="width:8%;background:var(--strong)"></i></span><b>R$ 76 mil</b></div></div>
+</div></div></section>
+<script>
+const C=[{n:"Governo",on:1,u:9,s:[["Federal",1,2],["Estadual",1,3],["Municipal",1,4]]},{n:"Saúde",on:1,u:12,s:[["Hospitais privados",1,8],["Hospitais públicos",1,4],["Laboratórios",1,0]]},{n:"Educação",on:0,u:3,s:[["Ensino superior",0,3]]},{n:"Varejo",on:1,u:0,s:[]}];
+let sel=1;
+const $=id=>document.getElementById(id);
+function row(n,on,u,i,attr){return `<div class="row ${attr?.sel?'sel':''}"><button class="btn ico" aria-label="Subir ${n}" ${i?'':'disabled'}>↑</button><button class="btn ico" aria-label="Descer ${n}">↓</button><span class="nm" ${attr?.i!=null?`data-i="${attr.i}" tabindex="0" role="button"`:''}>${n}<small>${u?u+' oportunidades':'nunca usada'}${attr?.q!=null?' · '+attr.q+' subverticais':''}</small></span><span class="tag ${on?'ok':'off'}">${on?'Ativa':'Desativada'}</span><button class="btn">Renomear</button><button class="btn">${on?'Desativar':'Reativar'}</button><button class="btn ico" aria-label="Excluir ${n}" title="${u?'Já foi usada: desative':'Excluir'}" ${u?'disabled':''} style="color:var(--danger)">×</button></div>`}
+function cad(){$('lv').innerHTML=C.map((v,i)=>row(v.n,v.on,v.u,i,{sel:i===sel,i,q:v.s.length})).join('');$('tsub').textContent='Subverticais de '+C[sel].n;$('ls').innerHTML=C[sel].s.map((s,i)=>row(s[0],s[1],s[2],i)).join('')||'<p class="sub">Nenhuma subvertical.</p>';document.querySelectorAll('[data-i]').forEach(e=>{e.onclick=()=>{sel=+e.dataset.i;cad()};e.onkeydown=k=>{if(k.key==='Enter')e.onclick()}})}
+const v=$('v'),s=$('s');
+v.innerHTML='<option value="">Não informada</option>'+C.map((x,i)=>x.on?`<option value="${i}">${x.n}</option>`:'').join('');
+function subs(){const x=C[v.value];const l=v.value===''?[]:x.s.filter(a=>a[1]);s.disabled=!l.length;s.innerHTML='<option value="">Não informada</option>'+l.map(a=>`<option>${a[0]}</option>`).join('');$('sh').textContent=v.value===''?'Escolha a vertical primeiro.':l.length?'Só as de '+x.n+'.':x.n+' não tem subvertical.'}
+v.onchange=subs;v.value="1";subs();s.value="Hospitais privados";cad();
+function go(){const h=(location.hash||'#cadastro').slice(1);document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===h));$('na').className=h==='cadastro'?'on':'';$('nv').className=h==='cadastro'?'':'on'}
+onhashchange=go;go();
+</script></body></html>

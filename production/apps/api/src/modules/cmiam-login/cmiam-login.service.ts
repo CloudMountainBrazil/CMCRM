@@ -151,6 +151,23 @@ export class CmiamLoginService {
     return (await this.configuradoOuNull(org)) ? "available" : "unavailable";
   }
 
+  /**
+   * Há janela de emergência aberta? Só então a tela de login de uma instalação integrada mostra o
+   * formulário de senha (quem passa continua sendo apenas a conta mestre, decidido no `login()`).
+   */
+  async janelaDeEmergenciaAberta(): Promise<boolean> {
+    const org = await this.organizacaoGerida();
+    const linha = await withTenant(this.db, { organizationId: org }, (trx) =>
+      trx
+        .selectFrom("iam_integration")
+        .select("emergency_window_until")
+        .where("organization_id", "=", org)
+        .executeTakeFirst(),
+    );
+    const ate = linha?.emergency_window_until;
+    return !!ate && new Date(ate).getTime() > Date.now();
+  }
+
   private async organizacaoGerida(): Promise<string> {
     const org = this.oidc.organizacao();
     if (!org) throw new CmiamLoginError(404, "not_found");
@@ -398,6 +415,10 @@ export class CmiamLoginService {
         .updateTable("iam_account_link")
         .set({
           last_known_epoch: sql<string>`greatest(coalesce(last_known_epoch, 0), ${epoch})`,
+          // Origem que a tela de Usuários mostra: onde a senha é conferida (CMIaM ou diretório).
+          ...(claims["auth_source"] === "cmiam" || claims["auth_source"] === "directory"
+            ? { auth_source: claims["auth_source"] }
+            : {}),
         })
         .where("organization_id", "=", org)
         .where("local_user_id", "=", localUserId)

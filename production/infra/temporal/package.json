@@ -22,6 +22,7 @@
     "ensure-health-snapshot-schedule": "tsx scripts/ensure-health-snapshot-schedule.ts",
     "trigger-health-snapshot-now": "tsx scripts/trigger-health-snapshot-now.ts",
     "ensure-automation-sweep-schedule": "tsx scripts/ensure-automation-sweep-schedule.ts",
+    "ensure-automation-date-sweep-schedule": "tsx scripts/ensure-automation-date-sweep-schedule.ts",
     "discard-automation-backlog": "tsx scripts/discard-automation-backlog.ts",
     "verify-erasure-ledger": "tsx scripts/verify-erasure-ledger.ts",
     "ensure-ai-run-expiration-schedule": "tsx scripts/ensure-ai-run-expiration-schedule.ts",

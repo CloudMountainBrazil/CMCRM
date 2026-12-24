@@ -396,9 +396,7 @@ function RodapeRotativo({
         ›
       </span>
       <div className="flex min-w-0 flex-col">
-        <span className="font-sans type-aux uppercase tracking-wide text-text-soft">
-          {atual.rotulo}
-        </span>
+        <span className="font-sans type-aux text-text-soft">{atual.rotulo}</span>
         <span className="truncate font-sans type-aux text-text">{atual.valor}</span>
       </div>
     </div>

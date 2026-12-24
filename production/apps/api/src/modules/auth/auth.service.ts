@@ -12,7 +12,10 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuditEventService } from "../audit/audit-event.service.js";
-import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
+import {
+  lerEstadoDeContaGerida,
+  mestreDesligadoSemJanela,
+} from "../cmiam-integration/managed-account.js";
 import {
   AUTH_METHOD_CONTINGENCY,
   CmiamContingencyService,
@@ -30,6 +33,11 @@ import {
 } from "../password-policy/password-policy.core.js";
 import { RateLimitCountersService } from "./rate-limit-counters.service.js";
 import { comparePasswords, hashPassword } from "./password-hash.js";
+import {
+  MENSAGEM_PROVISORIA_SEM_VALOR,
+  fimDaProvisoria,
+  provisoriaVencida,
+} from "./senha-provisoria.js";
 import { contaDesativada } from "./conta-desativada.js";
 import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
@@ -81,6 +89,8 @@ const MOTIVOS_DE_REVOGACAO = {
   reconciliacaoCmiam: "reconciliacao-cmiam",
   /** Sessão nascida de liberação temporária: não renova, e o retorno ao normal a derruba (F4, C6). */
   liberacaoEncerrada: "liberacao-encerrada",
+  /** Sessão aberta por senha provisória que não foi trocada dentro do prazo. */
+  provisoriaVencida: "senha-provisoria-vencida",
 } as const;
 
 /** Estados terminais/suspensos — os mesmos que `JwtAuthGuard` já barrava (migration 0037). */
@@ -232,13 +242,55 @@ export class AuthService {
 
     // CMIaM (M3-1): o mestre que entra pela janela de emergência vale só até o fim dela.
     const estado = await lerEstadoDeContaGerida(this.db, usuario.organization_id, usuario.id);
-    const fimDaJanela = estado.gerida && estado.janelaDeEmergenciaAberta ? estado.janelaAte : null;
-    const sessao = await this.abrirSessao(usuario, meta, null, fimDaJanela);
+    let limite = estado.gerida && estado.janelaDeEmergenciaAberta ? estado.janelaAte : null;
+
+    // Senha provisória: dentro do prazo e uma vez só. A sessão dela não passa do prazo.
+    if (usuario.must_change_password && !estado.gerida) {
+      const vencida = provisoriaVencida(usuario.password_changed_at);
+      if (vencida || !(await this.consumirProvisoria(usuario))) {
+        await this.auditar(
+          usuario.organization_id,
+          "auth.local.login_failed",
+          usuario.id,
+          {
+            motivo: vencida ? "senha_provisoria_vencida" : "senha_provisoria_usada",
+            ip: meta.ip ?? null,
+          },
+          null,
+        );
+        throw new UnauthorizedException(MENSAGEM_PROVISORIA_SEM_VALOR);
+      }
+      limite = fimDaProvisoria(usuario.password_changed_at);
+    }
+
+    const sessao = await this.abrirSessao(usuario, meta, null, limite);
     await this.auditar(usuario.organization_id, "auth.local.login", usuario.id, {
       metodo: "senha",
       ip: meta.ip ?? null,
     });
     return sessao;
+  }
+
+  /**
+   * Marca a provisória como usada. `false` = outra entrada já a usou, ou a senha mudou entre a
+   * conferência e a marca. O `update` condicional é o que impede duas entradas simultâneas.
+   */
+  private async consumirProvisoria(usuario: UsuarioAutenticavel): Promise<boolean> {
+    const marcada = await withTenant(
+      this.db,
+      { organizationId: usuario.organization_id, actorUserId: usuario.id },
+      (trx) =>
+        trx
+          .updateTable("users")
+          .set({ provisional_used_at: new Date().toISOString() })
+          .where("id", "=", usuario.id)
+          .where("must_change_password", "=", true)
+          .where("provisional_used_at", "is", null)
+          .where("password_hash", "=", usuario.password_hash)
+          .returning("id")
+          .executeTakeFirst(),
+    );
+    return marcada !== undefined;
   }
 
   /** Candidatos cuja senha local confere. Sem candidato, paga o scrypt do mesmo jeito. */
@@ -322,11 +374,13 @@ export class AuthService {
   /**
    * Conta gerida pelo CMIaM (organização `managed` + vínculo ativo) não usa a senha local. O mestre
    * só passa enquanto a janela de emergência (`cmiam-integration emergency-window`) está aberta.
-   * Em `local` — o padrão — isto é sempre `false`. Erro de leitura propaga (login falha fechado).
+   * Fora de `managed` só é `true` para o mestre desligado no CMIaM (R06), sem a janela. Em `local`
+   * sem integração — o padrão — é sempre `false`. Erro de leitura propaga (login falha fechado).
    */
   private async loginLocalRecusado(candidato: UsuarioAutenticavel): Promise<boolean> {
     const estado = await lerEstadoDeContaGerida(this.db, candidato.organization_id, candidato.id);
-    return estado.gerida && !estado.janelaDeEmergenciaAberta;
+    if (estado.gerida) return !estado.janelaDeEmergenciaAberta;
+    return mestreDesligadoSemJanela(this.db, candidato.organization_id, candidato.id);
   }
 
   /**
@@ -440,8 +494,28 @@ export class AuthService {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
+    await this.registrarUltimoAcesso(usuario);
 
     return this.emitirResposta(usuario, sessao.id, refreshToken);
+  }
+
+  /**
+   * Último acesso (0170): só login novo passa aqui; a renovação da sessão não conta. É dado de
+   * tela: se a gravação falhar, o login (inclusive o de contingência) segue.
+   */
+  private async registrarUltimoAcesso(usuario: UsuarioAutenticavel): Promise<void> {
+    try {
+      await withTenant(this.db, { organizationId: usuario.organization_id }, (trx) =>
+        trx
+          .updateTable("iam_account_link")
+          .set({ last_login_at: new Date().toISOString() })
+          .where("local_user_id", "=", usuario.id)
+          .where("status", "=", "active")
+          .execute(),
+      );
+    } catch {
+      console.warn(`auth: último acesso não gravado (usuário ${usuario.id})`);
+    }
   }
 
   /**
@@ -582,6 +656,18 @@ export class AuthService {
           throw new UnauthorizedException("sessão expirada");
         }
         expiraAte = estado.janelaAte;
+      }
+    }
+
+    // Sessão aberta por senha provisória: renovar não alonga o prazo dela.
+    if (usuario.must_change_password && linha.cmiam_sid === null && linha.auth_method === null) {
+      const estado = await lerEstadoDeContaGerida(this.db, linha.organization_id, linha.user_id);
+      if (!estado.gerida) {
+        if (provisoriaVencida(usuario.password_changed_at)) {
+          await this.revogarSessao(linha.id, MOTIVOS_DE_REVOGACAO.provisoriaVencida);
+          throw new UnauthorizedException(MENSAGEM_PROVISORIA_SEM_VALOR);
+        }
+        expiraAte = fimDaProvisoria(usuario.password_changed_at);
       }
     }
 
@@ -950,6 +1036,9 @@ export class AuthService {
     if (!(await comparePasswords(senhaAtual, usuario.password_hash))) {
       throw new BadRequestException("a senha atual não confere");
     }
+    if (usuario.must_change_password && provisoriaVencida(usuario.password_changed_at)) {
+      throw new BadRequestException(MENSAGEM_PROVISORIA_SEM_VALOR);
+    }
     if (senhaAtual === senhaNova) {
       throw new BadRequestException("a senha nova é igual à atual");
     }
@@ -994,6 +1083,10 @@ export class AuthService {
       );
     }
 
+    if (opcoes.exigirTrocaDepois && (await this.eASenhaAtual(tenantContext, usuario.id, nova))) {
+      throw new BadRequestException("A senha provisória não pode repetir a senha atual da conta.");
+    }
+
     const hash = await hashPassword(nova);
     const agora = new Date().toISOString();
 
@@ -1011,6 +1104,7 @@ export class AuthService {
             password_hash: hash,
             password_changed_at: agora,
             must_change_password: opcoes.exigirTrocaDepois,
+            provisional_used_at: null,
           })
           .where("id", "=", usuario.id)
           .execute();
@@ -1208,6 +1302,17 @@ export class AuthService {
       if (await comparePasswords(senhaNova, anterior.password_hash)) return true;
     }
     return false;
+  }
+
+  /** Vale mesmo com `historico_de_reuso` zerado, que desliga a conferência do histórico. */
+  private async eASenhaAtual(
+    tenantContext: Pick<TenantContext, "organizationId">,
+    userId: string,
+    senha: string,
+  ): Promise<boolean> {
+    const atual = await this.lerUsuario(tenantContext, userId);
+    if (!atual?.password_hash) return false;
+    return comparePasswords(senha, atual.password_hash);
   }
 
   // ---------------------------------------------------------------------------------------

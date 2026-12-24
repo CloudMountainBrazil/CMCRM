@@ -105,12 +105,12 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
   return (
     <div className="flex flex-col gap-3">
       {podeEscrever ? (
-        <div className="flex items-end gap-2">
+        <div className="formulario flex flex-wrap items-end gap-2">
           <select
             aria-label="Tipo de atividade"
             value={kind}
             onChange={(event) => setKind(event.target.value as ActivityKind)}
-            className="h-[34px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] !w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           >
             {KIND_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -123,7 +123,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
             placeholder="Ex.: Ligação de alinhamento"
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
-            className="h-[34px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
+            className="h-[34px] !w-auto min-w-48 flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
           />
           <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
             {submitting ? "Registrando…" : "Registrar"}

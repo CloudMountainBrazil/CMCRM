@@ -7,14 +7,13 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createLead, type LeadDto, type LeadOrigin } from "../../api/leads.js";
 import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 /**
  * CMCRM-025 (QA F3, 09/11/2026, U-CRMA-10): `LeadsPage.tsx`/`LeadDetailPage.tsx` exibiam o
@@ -119,8 +118,8 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
   if (!podeEscrever) return null;
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
-      <RadixDialog.Trigger asChild>
+    <FormDialog
+      trigger={
         <button
           type="button"
           disabled={escrita.desabilitado}
@@ -129,102 +128,66 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
         >
           {triggerLabel}
         </button>
-      </RadixDialog.Trigger>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                Novo lead
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="font-sans type-aux text-text-soft">
-              Cria um lead real no CMCRM.
-            </RadixDialog.Description>
-            <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="lead-contact-name" className="type-eyebrow text-text-soft">
-                  Nome do contato (opcional)
-                </label>
-                <input
-                  id="lead-contact-name"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("contactName")}
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="lead-origin" className="type-eyebrow text-text-soft">
-                  Origem
-                </label>
-                <select
-                  id="lead-origin"
-                  value={watch("origin")}
-                  onChange={(event) => setValue("origin", event.target.value)}
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.origin ? "border-danger" : "border-border-strong"}`}
-                >
-                  {ORIGIN_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {errors.origin ? (
-                  <span className="font-sans type-aux text-danger">{errors.origin.message}</span>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="lead-channel" className="type-eyebrow text-text-soft">
-                  Canal / contato
-                </label>
-                <input
-                  id="lead-channel"
-                  placeholder="Ex.: +55 11 9…, email@empresa.com"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.channelHandle ? "border-danger" : "border-border-strong"}`}
-                  {...register("channelHandle")}
-                />
-                {errors.channelHandle ? (
-                  <span className="font-sans type-aux text-danger">
-                    {errors.channelHandle.message}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="lead-message" className="type-eyebrow text-text-soft">
-                  Mensagem (opcional)
-                </label>
-                <input
-                  id="lead-message"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("message")}
-                />
-              </div>
-              <CustomFieldsCreateFields
-                entityType="lead"
-                values={customFieldValues}
-                onChange={(definitionId, value) =>
-                  setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
-                }
-              />
-              {error ? <InlineError message={error} /> : null}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {submitting ? "Criando…" : "Criar lead"}
-              </button>
-            </form>
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+      }
+      title="Novo lead"
+      tamanho="longo"
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo label="Nome do contato (opcional)" htmlFor="lead-contact-name" largura="metade">
+            <Input id="lead-contact-name" {...register("contactName")} />
+          </Campo>
+          <Campo
+            label="Origem"
+            htmlFor="lead-origin"
+            largura="curto"
+            error={Boolean(errors.origin)}
+            help={errors.origin?.message}
+          >
+            <select
+              id="lead-origin"
+              value={watch("origin")}
+              onChange={(event) => setValue("origin", event.target.value)}
+              className="border-border-strong bg-surface text-text"
+            >
+              {ORIGIN_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo
+            label="Canal / contato"
+            htmlFor="lead-channel"
+            largura="curto"
+            error={Boolean(errors.channelHandle)}
+            help={errors.channelHandle?.message}
+          >
+            <Input
+              id="lead-channel"
+              placeholder="Ex.: +55 11 9…, email@empresa.com"
+              error={Boolean(errors.channelHandle)}
+              {...register("channelHandle")}
+            />
+          </Campo>
+          <Campo label="Mensagem (opcional)" htmlFor="lead-message" largura="inteiro">
+            <Input id="lead-message" {...register("message")} />
+          </Campo>
+          <CustomFieldsCreateFields
+            entityType="lead"
+            values={customFieldValues}
+            onChange={(definitionId, value) =>
+              setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+            }
+          />
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Criar lead" rotuloEnviando="Criando…" enviando={submitting} />
+      </form>
+    </FormDialog>
   );
 }
 

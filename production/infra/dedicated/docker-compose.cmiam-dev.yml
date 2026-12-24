@@ -13,7 +13,7 @@
 #
 # Não confundir com o resto da prova de dev: `TRUSTED_PROXIES` (IP da borda como o `api` o vê,
 # gateway da rede `cmcrm_dedicated`) vai em `api.env`; `VITE_HOSTS_ALTERNATIVOS=cmcrm.dev.cloudmountain.lan`
-# no `.env` do `web` libera o Host no `vite preview` (allowedHosts). Ver INSTALACAO.md §3.5.
+# no `.env` do `web` libera o Host no nginx da imagem `web`. Ver INSTALACAO.md §3.5.
 #
 # Uso: docker compose -f docker-compose.install.yml -f docker-compose.cmiam-dev.yml <comando>
 

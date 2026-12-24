@@ -60,6 +60,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -89,20 +90,6 @@ function normalizarTaxIdVazio(taxId: string | null | undefined): string | null |
   if (taxId === undefined) return undefined;
   return taxId?.trim() ? taxId : null;
 }
-
-const COMPANY_AUTOMATION_NATIVE_FIELDS = [
-  "name",
-  "type",
-  "segment",
-  "sector",
-  "potential",
-  "origin",
-  "relationship_status",
-  "is_strategic",
-  "owner_user_id",
-  "domain",
-  "tax_id",
-] as const;
 
 interface ImportRow {
   name: string;
@@ -566,11 +553,7 @@ export class CompaniesService {
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("companies")
-      .select([...COMPANY_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "company", id))!;
   }
 
   /**

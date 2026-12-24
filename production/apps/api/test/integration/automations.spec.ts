@@ -74,6 +74,60 @@ describe("automations (U-CRMB-22 onda 2)", () => {
     expect(listB.map((r) => r.id)).not.toContain(rule.id);
   });
 
+  it("data que anda dispara pelo dia da empresa; a prévia preenche o título; peça de outro tipo é 400", async () => {
+    const definitions = new CustomFieldDefinitionsService(getAppDb());
+    const campo = await definitions.create(tenantOf(orgA, userA), {
+      entityType: "company",
+      key: "renovacao",
+      label: "Renovação",
+      fieldType: "date",
+    } as never);
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(),
+    );
+    const titulo = "Ligar para \uE000empresa\uE001";
+    const nova = {
+      name: "Renovação chegando",
+      entityType: "company" as const,
+      triggerType: "registro_criado" as const,
+      condition: { field: `custom:${campo.id}`, op: "next_days" as const, value: 7 },
+      actionType: "criar_tarefa" as const,
+    };
+    const rule = await rules.create(tenantOf(orgA, userA), {
+      ...nova,
+      actionPayload: { title: titulo },
+    });
+    const run = (token: string, data: string) =>
+      withTenant(getAppDb(), tenantOf(orgA, userA), (trx) =>
+        enqueueAutomationRuns(trx, orgA.id, {
+          entityType: "company",
+          entityId: companyA,
+          triggerType: "registro_criado",
+          snapshot: { [`custom:${campo.id}`]: data },
+          dedupeToken: token,
+          triggerEvent: "company.created",
+        }),
+      );
+    await run("antiga", "2020-01-01");
+    expect(await countRunsForRule(rule.id)).toBe(0);
+    await run("hoje", hoje);
+    expect(await countRunsForRule(rule.id)).toBe(1);
+
+    const previa = await rules.simulate(tenantOf(orgA, userA), {
+      entityType: "company",
+      triggerType: "registro_criado",
+      entityId: companyA,
+      taskTitle: titulo,
+    });
+    expect(previa.tarefa?.titulo).toBe("Ligar para Empresa A (QA F3 automação)");
+    await expect(
+      rules.create(tenantOf(orgA, userA), {
+        ...nova,
+        actionPayload: { title: "\uE000valor\uE001" },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it("condição falsa: enqueueAutomationRuns não grava run nenhum para a regra", async () => {
     const rule = await rules.create(tenantOf(orgA, userA), {
       name: "Só para empresa do setor indústria",

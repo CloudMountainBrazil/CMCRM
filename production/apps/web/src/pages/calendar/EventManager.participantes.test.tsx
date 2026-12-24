@@ -69,7 +69,7 @@ describe("EventManager — CRM-NEG D3 (participantes)", () => {
       />,
     );
     fireEvent.click(await screen.findByText("Reunião de proposta"));
-    expect(await screen.findByText(/só o dono pode alterá-lo/)).toBeTruthy();
+    expect(await screen.findByText(/só o responsável pode alterá-lo/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Fechar" }).length).toBeGreaterThan(0);

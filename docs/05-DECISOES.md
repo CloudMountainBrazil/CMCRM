@@ -2,7 +2,7 @@
 
 Fonte: os 15 ADRs em `docs/adr/0001-*.md` a `docs/adr/0015-*.md` deste repositório — lidos integralmente para este documento. Datas conforme registradas em cada ADR.
 
-**D17 (dono, 05/12/2026) — IAcache.** Substitui a D16 de 19/10/2026 ("nenhum cai na chave própria") só no fallback offline: com o ai-proxy fora do ar, o CMCRM chama o provedor direto com a chave própria da instalação, entregue em envelope cifrado de 72 h, com outbox e relay ao CMSaaS. Proíbe: usar a chave própria com resposta 4xx do proxy; usar envelope vencido, revogado ou sem saldo do teto; guardar a privada X25519 no `.env`.
+**D17 (dono, 05/12/2026) — IAcache. REVOGADA em 22/12/2026: IA só pelo proxy do CMSaaS.** Substituía a D16 de 19/10/2026 ("nenhum cai na chave própria") só no fallback offline: com o ai-proxy fora do ar, o CMCRM chama o provedor direto com a chave própria da instalação, entregue em envelope cifrado de 72 h, com outbox e relay ao CMSaaS. Proíbe: usar a chave própria com resposta 4xx do proxy; usar envelope vencido, revogado ou sem saldo do teto; guardar a privada X25519 no `.env`.
 
 | ADR | Decisão | Data | Razão declarada | O que proíbe daqui para frente |
 |---|---|---|---|---|
@@ -4491,7 +4491,7 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 
 **Quem lê.** Nenhum CI, build ou script lê esses arquivos commitados. O `ci.yml` só os cita em comentário. O vitest e o sonar usam `artifacts/test-results/`, gerado em runner. O `.dockerignore` já exclui `artifacts`. O `.gitleaks.toml` e o `.gitleaksignore` só tratam o caminho como allowlist/histórico. Os docs de `docs/engineering-control/` citam os caminhos como evidência, em texto, sem link.
 
-**SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica: o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.
+**SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica (substituído pela 0.8.0 em 23/12/2026): o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.
 
 ## 28/11/2026 — CI Forgejo: openssl no job `test`, não no `test-temporal`
 
@@ -4724,3 +4724,94 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+
+## CMPEX F7, K1-CRM-B (17/12/2026) — par CMCRM ↔ CMPEX (decisões da LEAD_CMPEX sobre as lacunas L1–L13)
+
+Decisão do dono N-14: obra só na branch `cmpex-f7`, sem deploy. Decisões aplicadas, todas pela fonte:
+- **L1** contrato novo `CMCRM.v2` (o v1 congelado fica intocado); `dados` leva o dono e a etapa.
+- **L2** o CMCRM nunca emite `opportunity.cancelled`.
+- **L3** o v2 leva documento e país da empresa; o vínculo empresa ↔ cliente fica no CMPEX.
+- **L4** o CMCRM envia os eventos de venda (endereço = configuração do par, sem valor de fábrica) e recebe o aditivo.
+- **L6** (revista em 17/12/2026, K1-CRM-D, pela R6) não existe `addendum.adjusted`: o aditivo do CMPEX termina em `aplicado` e a correção é um novo aditivo de supressão, delta negativo, que chega como outro `addendum.client_accepted` (registro auxiliar, soma na receita líquida). Receptor e CHECK do livro (0163, não publicado) só aceitam `client_accepted`.
+- **L7** o delta assinado entra só na receita líquida; aditivo fora de ganhos, conversão e ticket; negativo = registro auxiliar.
+- **L8** "ganha exige proposta aceita" bloqueada sem par com o PreSales.
+- **L9** num ganho com várias propostas vale a aceita mais recente.
+- **L13** inventário de `chamar_webhook` em dev: leitura mascarada, sem escrita.
+- **Fora**: C15 e C16.
+K1-CRM-C (17/12/2026): **A1** o delta do aditivo soma só em `receita_ganha`; **A2** país por tabela ISO 3166 completa, só na emissão, sem migrar o gravado e ausente se não casar; **A3** rota `/api/external/cmcrm/v1/eventos` definida pelo CMPEX, recibo com `protocolo`; **A4** chave de saída = `pair_key_cmpex` da licença assinada.
+Decisões de implementação: gatilho de banco (não chamada por escritor); contador de revisão em tabela própria (não em `opportunities`); `pais` só quando mapeia com certeza para ISO-2; segundo `client_accepted` do mesmo aditivo é 409 (a correção vai em novo aditivo, outro `addendum_ref`).
+
+## A trilha não se apaga: eliminação de titular oculta o dado (22/12/2026, fix/crm-trilha-ocultar)
+Decisões do dono de 29/09/2026 (ocultar em vez de apagar) e 14/12/2026 (ninguém apaga trilha). Migration `0165`; retenção da trilha retirada; limpeza de organização de teste desativa. Detalhe em `docs/tecnico/auditoria.md`. Não publicado.
+
+## Pós-F7 (22/12/2026, pos-f7-crm): espera das migrações, registros do CMIaM e servidor da interface
+
+Autorização do agent-master pelas ordens do dono (não apagar trilha, consertar a causa, acelerar).
+- **Migrações:** limite no executor (`src/migrate-limits.ts`), não em cada migration.
+- **CMIaM:** `iam_contingency_event` e `iam_event_outbox` são registro e não se apagam (0166). `iam_applied_operation` (idempotência) e `iam_machine_jti` (anti-replay) seguem com limpeza: a operação aplicada está no `audit_log`.
+- **Proteção da 0166:** `REVOKE DELETE` para as roles do produto; o dono das tabelas e a cascata de organização continuam podendo apagar.
+- **Interface:** nginx no lugar do `vite preview`. Diferenças aceitas: cabeçalho `Server: nginx`, `Accept-Ranges`, host em maiúsculas aceito, caminho acima da raiz devolve 400, respostas 404/405 com corpo HTML.
+
+## Parecer jurídico, segunda remessa (22/12/2026, branch `resgate-2212-juridico`)
+
+Decisões do dono, no formulário: IA direta, **"Desligar"**; e-mail integrado, **"Desligar até refazer"**.
+
+- **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo. A chave que já estava no banco (`platform_iacache`) deixa de ser usada e não é apagada pela migração: apagar é decisão do dono.
+- **Correio (questão 22).** `CORREIO_INTEGRADO_EM_REVISAO` desliga leitura e sincronização. O acesso guardado no provedor **não** foi revogado: no Google a revogação derruba a concessão inteira, inclusive a agenda, que não pode mudar. Cada pessoa retira o acesso desconectando a conta. Envio (SMTP), agenda e transcrição não mudam.
+- **Decisores (questão 21, N014).** Desligados por padrão (migration `0167`); ligar exige Administrador e aviso aceito. Redes sociais, LinkedIn e foto não são importados.
+
+## Trilha de auditoria sem expurgo por prazo (22/12/2026, trilha-sem-expurgo-2212)
+Ordem permanente do dono: ninguém apaga trilha; a exceção por prazo é só do CMSaaS. `audit_log` saiu do catálogo de retenção e a migration `0168` tira da role `cmcrm_retention` o EXECUTE de `audit_log_retention_purge` e desliga políticas já salvas. A varredura ignora, sem erro, política de `audit_log` que venha de instalação antiga ou de importação. A eliminação de titular e a limpeza de `iam_contingency_event` e `iam_event_outbox` não mudam aqui: estão em `pos-f7-crm` (0165 e 0166).
+
+## Senha provisória: 24 horas e uma entrada (22/12/2026, senha-provisoria-2212)
+Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de `password_changed_at`, sem configuração; uso único por `users.provisional_used_at` (`0169`), marcado por `update` condicional. A sessão aberta com ela, inclusive renovada, não passa do prazo, e a troca é recusada depois dele. O motivo (vencida ou usada) só aparece para quem acertou a senha. Conta gerida pelo CMIaM não entra na regra. O fundador da instalação também: se não entrar em 24 h, a recuperação é o script do servidor.
+
+## CMIaM em toda instalação, primeira leva (22/12/2026, cmiam-universal-f0)
+
+- **Ordem do dono:** em modo integrado, política de senha só leitura e conta vinculada não se desativa nem se remove no produto. Substitui, para esses casos, a regra anterior de que o desligamento local era sempre possível. Consequência: com o CMIaM fora do ar, não há desligamento de conta vinculada pelo produto.
+- A recusa fica no serviço (`recusarContaGeridaPeloCmiam`), o mesmo predicado da reativação (CRM-L14). R06 e R19 não passam por ela.
+- **Nascer sem senha:** o bootstrap não grava o modo da integração (nenhuma rota o altera; `bootstrap-link` só roda em `preparing`). Sem migration.
+- **Em aberto:** troca do e-mail mestre em modo integrado (o CMIaM não a faz e o R06 da conta mestre depende dela); emergência para administrador sem senha.
+
+## Virada para o CMIaM e colunas da lista (22/12/2026, integracao-2212)
+
+- **Virada como a do CMPEX:** `cmiam-integration mode managed` lista quem perde o acesso, exige `--confirmacao` com a impressão digital da lista (lista mudou, confirmação cai) e recusa sem administrador vinculado ou sem contingência: conta mestre ativa, chave `contingency` válida, pepper legível e `CMIAM_PROBE_BASE_URL`. A conferência roda na mesma transação que muda o modo.
+- **Sem exigir o verificador R17:** o contrato (§4.1) diz que o CMCRM vira sem material e o recebe em `managed`. Exigi-lo travaria toda virada.
+- **Último acesso em `iam_account_link`** (migration 0170), não em `users`: o gatilho de auditoria de `users` gravaria uma linha por login. Só login novo conta; renovação de sessão não.
+- **Origem:** `auth_source` do login; para quem nunca entrou, `identity.never_signed_in_origin`. Sem dado: "Não informado".
+
+## CMIaM em toda instalação, F2 (22/12/2026, integracao-2212)
+
+- **Decisão "a" da obra (dono, resolvida pela GERENTE):** conta sem vínculo perde a senha local quando a instalação vira integrada. Aplicada num ponto só, `lerEstadoDeContaGerida`, que vale para login, renovação de sessão, troca de senha e revogação na virada.
+- **Emergência sem senha (decisão "d"):** os comandos que já existiam bastam: `cmiam-integration emergency-window open` e `scripts/f4-senha-do-master.ts`, ambos no servidor.
+- **Telas aprovadas (dono, 22/12):** com o CMIaM de pé o produto não pede e-mail nem senha.
+- **Continuam locais:** telefone e cargo do próprio perfil (assinatura de e-mail), desativar, reativar e remover conta sem vínculo (limpeza antes da virada) e a troca do e-mail mestre, enquanto o CMIaM não a faz.
+
+## Squawk nas migrations Kysely (23/12/2026, integracao-2212)
+
+- O gerador `scripts/ci/esteira_migracoes_sql.mjs` envolve cada arquivo em `begin`/`commit`, porque o Migrator roda o lote numa transação. Sem isso, 34 dos 62 achados da PR #94 eram do gerador. Nenhuma regra foi desligada.
+- **Em aberto, decisão de quem responde pela esteira:** `ban-drop-constraint` na 0165. A FK `audit_log_actor_user_id_fkey` sai de propósito (a trilha não pode ser alterada quando um usuário é eliminado, e o autor mascarado não existe em `users`). O `pr-extra/squawk` fica vermelho até haver exceção aprovada.
+- Quem já aplicou a 0161–0164 (dev) continua com `integer` e com o índice antigo; o código aceita os dois.
+
+## Desligamento antes da virada (23/12/2026, login-decisoes-2312)
+
+- **Decisão do dono:** desligar no CMIaM corta também a senha local do produto que ainda não virou. Contrato do CMIaM, doc 03 §4.1.
+- **Conta mestre:** continua ativa (D-6), então `users.status` não a barra. A marca fica no vínculo (`master_offboarded_at`, 0173), e não em `users` nem na trilha de auditoria.
+- **Janela de emergência fora de `managed`:** só abre quando há mestre marcado. Sem isso a instalação com um único administrador ficaria sem entrada.
+- **Devolver o acesso do mestre:** exige `reactivation_origin: installation_admin`. Uma sincronização de diretório não tira a marca.
+- **Efeito na virada:** o mestre desligado não recebe material R17. Enquanto o titular não for trocado e o R06 repetido, a virada cobra o material dele e não liga.
+
+## Vertical e subvertical (dono, 23/12/2026, por formulário)
+
+Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP; o CMCRM manda na lista, cadastrada uma vez nele e enviada ao CMPCP; a lista começa vazia.
+
+## Automação "chegar a data" (dono, 23/12/2026, por formulário: "Incluir já")
+
+- O gatilho por data é uma varredura própria, de hora em hora, que só enfileira; o executor é o existente. Avaliador de condição e retrato do registro passaram para `packages/db`, usados pela API e pelo worker.
+- Nada vence antes do dia da última ativação da regra (vale o dia do disparo, não a data do campo). Religar ou trocar data ou prazo renova a marca.
+- Arquivado ou excluído não dispara; ganho e perdido disparam, como nos outros gatilhos. A condição "Situação" permite excluí-los.
+- Desfazer a 0176 se recusa enquanto houver regra do tipo novo, para não apagar regra.
+- A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
+- **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
+

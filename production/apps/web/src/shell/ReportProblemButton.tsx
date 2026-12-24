@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, Field, Textarea } from "./ui.js";
+import { Button, Textarea } from "./ui.js";
 import { InlineError } from "../shared/InlineError.js";
 import { ApiError } from "../api/client.js";
 import { reportProblem } from "../api/report-problem.js";
+import { Acoes, Campo, FormDialog } from "../shared/Formulario.js";
 
 /**
  * B4b — front do "Reportar problema" (consome `POST /report-problem`, B4a já pronto e provado).
@@ -68,7 +69,7 @@ export function ReportProblemButton() {
   }
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <button
           type="button"
@@ -105,15 +106,15 @@ export function ReportProblemButton() {
           </Button>
         </div>
       ) : (
-        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit}>
-          <Field label="O que aconteceu?" htmlFor="report-problem-description">
+        <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
+          <Campo label="O que aconteceu?" htmlFor="report-problem-description">
             <Textarea
               id="report-problem-description"
               rows={4}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
-          </Field>
+          </Campo>
           <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" onClick={handleCapture} disabled={capturing}>
               {capturing
@@ -128,12 +129,10 @@ export function ReportProblemButton() {
           </div>
           {captureError ? <InlineError message={captureError} /> : null}
           {error ? <InlineError message={error} /> : null}
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Enviando…" : "Enviar relato"}
-          </Button>
+          <Acoes rotulo="Enviar relato" rotuloEnviando="Enviando…" enviando={submitting} />
         </form>
       )}
-    </Dialog>
+    </FormDialog>
   );
 }
 

@@ -7,8 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { AlertTriangle, Check, Pencil, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Pencil, RefreshCw } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
@@ -23,6 +22,7 @@ import {
   type EnrichmentFieldDto,
   type EnrichmentRunDto,
 } from "../../api/enrichment.js";
+import { Acoes, FormDialog } from "../../shared/Formulario.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -110,48 +110,6 @@ function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
       className={`h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${className ?? ""}`}
       {...props}
     />
-  );
-}
-
-interface DialogProps {
-  trigger?: ReactNode;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
-
-/** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
-function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
   );
 }
 
@@ -778,8 +736,8 @@ export function CompanyEnrichmentCard({
       ) : null}
       {data ? <QuotaLine quota={data.quota} /> : null}
 
-      <Dialog
-        trigger={null}
+      <FormDialog
+        tamanho="confirmacao"
         open={editing !== null}
         onOpenChange={(open) => {
           if (!open) setEditing(null);
@@ -798,17 +756,13 @@ export function CompanyEnrichmentCard({
               onChange={(event) => setEditValue(event.target.value)}
             />
           </Field>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={() => void handleSaveField()}>
-              <Check aria-hidden className="h-3.5 w-3.5" />
-              Gravar correção
-            </Button>
-          </div>
+          <Acoes
+            rotulo="Gravar correção"
+            onConfirmar={() => void handleSaveField()}
+            onCancelar={() => setEditing(null)}
+          />
         </div>
-      </Dialog>
+      </FormDialog>
     </SectionCard>
   );
 }

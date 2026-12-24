@@ -11,7 +11,7 @@ import {
   type Database,
   type TenantContext,
 } from "db";
-import { encryptSecret, impressaoDaPublica } from "integrations-security";
+import { encryptSecret } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 
@@ -116,13 +116,8 @@ export interface IacacheItemMortoDto {
   reason: string | null;
 }
 
-/** IAcache (D17), só leitura: o que o admin do CMSaaS confere antes de ligar o IAcache e o que ficou sem prestar contas. */
+/** IAcache desligado (22/12/2026): só o uso offline antigo que ainda falta prestar ao CMSaaS. */
 export interface IacacheStatusDto {
-  /** SHA-256 (hex minúsculo, 64) da SPKI da pública X25519 desta instalação; null até o 1º heartbeat gerar o par. */
-  fingerprintSha256: string | null;
-  configStatus: "none" | "active" | "revoked";
-  configVersion: number;
-  configExpiresAt: string | null;
   pendentes: number;
   mortosTotal: number;
   /** Os mais recentes (até 50). */
@@ -228,17 +223,8 @@ export class SubscriptionService {
     }
   }
 
-  /**
-   * IAcache (D17): impressão da pública X25519 (SEGINFO R3 — o admin do CMSaaS a confere antes de
-   * ligar o IAcache) e os itens `dead` do outbox com o motivo. Só leitura. Nunca a privada, a
-   * chave do provedor, o envelope ou o `actor_ref`.
-   */
+  /** Itens do outbox offline ainda pendentes ou recusados (`dead`). Só leitura, sem `actor_ref`. */
   async getIacache(): Promise<IacacheStatusDto> {
-    const estado = await this.db
-      .selectFrom("platform_iacache")
-      .select(["public_key_spki", "config_status", "config_version", "config_expires_at"])
-      .where("id", "=", "singleton")
-      .executeTakeFirst();
     const [mortos, contagem] = await Promise.all([
       this.db
         .selectFrom("ai_offline_outbox")
@@ -265,14 +251,6 @@ export class SubscriptionService {
     const total = (estadoDoItem: string) =>
       Number(contagem.find((c) => c.state === estadoDoItem)?.total ?? 0);
     return {
-      fingerprintSha256: estado?.public_key_spki
-        ? impressaoDaPublica(estado.public_key_spki)
-        : null,
-      configStatus: (estado?.config_status ?? "none") as IacacheStatusDto["configStatus"],
-      configVersion: estado?.config_version ?? 0,
-      configExpiresAt: estado?.config_expires_at
-        ? new Date(estado.config_expires_at).toISOString()
-        : null,
       pendentes: total("pending"),
       mortosTotal: total("dead"),
       mortos: mortos.map((m) => ({

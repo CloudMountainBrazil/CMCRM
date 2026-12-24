@@ -1,5 +1,5 @@
 import { Kysely, PostgresDialect } from "kysely";
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 import type { Database } from "./types.js";
 
 /**
@@ -41,12 +41,17 @@ export function registrarErroDoPool(
   });
 }
 
-export function createPool(connectionString: string, poolSize = 10): Pool {
+export function createPool(
+  connectionString: string,
+  poolSize = 10,
+  extra: Pick<PoolConfig, "lock_timeout" | "statement_timeout"> = {},
+): Pool {
   const pool = new Pool({
     connectionString,
     max: poolSize,
     connectionTimeoutMillis: POOL_CONNECTION_TIMEOUT_MS,
     idle_in_transaction_session_timeout: POOL_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+    ...extra,
   });
   registrarErroDoPool(pool);
   return pool;

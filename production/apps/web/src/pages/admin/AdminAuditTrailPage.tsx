@@ -178,6 +178,8 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "presales_demand_cancellations", label: "Cancelamento de demanda de Pre-Sales" },
   { value: "presales_demand_documents", label: "Documento da demanda de Pre-Sales" },
   { value: "presales_demand_project_state", label: "Estado do projeto de Pre-Sales" },
+  { value: "opportunity_cmpex_projects", label: "Projeto do CMPEX na oportunidade" },
+  { value: "opportunity_addendum_ledger", label: "Aditivo da oportunidade" },
   { value: "presales_proposal_document_history", label: "Histórico do documento da proposta" },
   { value: "presales_proposal_provenance", label: "Origem da proposta (Pre-Sales)" },
   { value: "ai_analysis_schedules", label: "Agendamento de análise de IA" },
@@ -206,7 +208,7 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "calendar_events", label: "Evento de agenda" },
   { value: "presales_inbound_idempotency", label: "Entrada do Pre-Sales (controle de repetição)" },
   { value: "erasure_value_trail_scrub", label: "Limpeza de histórico de valor (LGPD)" },
-  { value: "owner_backfill_log", label: "Atribuição de dono antigo" },
+  { value: "owner_backfill_log", label: "Atribuição de responsável antigo" },
   { value: "iam_event_outbox", label: "Fila de eventos (CMIaM)" },
   { value: "iam_logout_outbox", label: "Fila de saída (CMIaM)" },
   { value: "iam_ended_sid", label: "Sessão encerrada (CMIaM)" },
@@ -225,6 +227,10 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "iam_link_state", label: "Estado do vínculo com o CMIaM" },
   { value: "iam_account_link", label: "Vínculo de conta (CMIaM)" },
   { value: "iam_handover_parked", label: "Entrega pendente (CMIaM)" },
+  // 0174: catálogo de vertical.
+  { value: "verticals", label: "Vertical" },
+  { value: "subverticals", label: "Subvertical" },
+  { value: "vertical_catalog_state", label: "Envio da lista de verticais" },
 ];
 
 export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
@@ -892,7 +898,7 @@ export function AdminAuditTrailPage() {
       active="auditoria-geral"
       title="Trilha de auditoria"
       publishTitle
-      description="Registro imutável de criação/edição/exclusão de dado real da organização — gravado automaticamente pelo sistema, nunca editável."
+      description="Registro imutável de criação/edição/exclusão de dados da organização — gravado automaticamente pelo sistema, nunca editável."
       actions={
         <div className="flex gap-2">
           <Select

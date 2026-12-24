@@ -39,17 +39,17 @@ describe("migration 0135: códigos de contingência, liberação temporária e r
     }
   });
 
-  it("cmcrm_retention tem só SELECT e DELETE em iam_contingency_event, com política por organização", async () => {
+  it("cmcrm_retention tem só SELECT (o DELETE saiu na 0166) em iam_contingency_event, com política por organização", async () => {
     const g = await sql<{ privilege_type: string }>`
       select privilege_type from information_schema.role_table_grants
        where grantee = 'cmcrm_retention' and table_name = 'iam_contingency_event' order by privilege_type
     `.execute(db());
-    expect(g.rows.map((x) => x.privilege_type)).toEqual(["DELETE", "SELECT"]);
+    expect(g.rows.map((x) => x.privilege_type)).toEqual(["SELECT"]);
     const p = await sql<{ cmd: string; qual: string | null }>`
       select cmd, qual from pg_policies
        where tablename = 'iam_contingency_event' and 'cmcrm_retention' = any (roles::text[])
     `.execute(db());
-    expect(p.rows.map((x) => x.cmd).sort()).toEqual(["DELETE", "SELECT"]);
+    expect(p.rows.map((x) => x.cmd).sort()).toEqual(["SELECT"]);
     for (const linha of p.rows) expect(linha.qual).toContain("current_org_id()");
   });
 

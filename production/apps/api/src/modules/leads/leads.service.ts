@@ -11,7 +11,6 @@ import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { opcoesOfflineDaApi } from "../../common/iacache-fallback.js";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   addBudgetUsage,
@@ -39,6 +38,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -52,16 +52,8 @@ import { isOwnRowsProfile } from "../permissions/row-scope.js";
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
  * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
- * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ * `AUTOMATION_NATIVE_FIELDS` em `automation-snapshot.ts`.
  */
-const LEAD_AUTOMATION_NATIVE_FIELDS = [
-  "contact_name",
-  "origin",
-  "channel_handle",
-  "owner_user_id",
-  "status",
-] as const;
-
 interface ViewerScope {
   userId: string;
   role: string;
@@ -267,11 +259,7 @@ export class LeadsService {
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("leads")
-      .select([...LEAD_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "lead", id))!;
   }
 
   /**
@@ -581,7 +569,6 @@ export class LeadsService {
         // D16: há uma pessoa parada na ficha esperando o clique responder.
         natureza: "sincrono",
         // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
-        ...(await opcoesOfflineDaApi(this.db)),
       },
       {
         taskType: SCORE_EXPLANATION_TASK_TYPE,
@@ -616,10 +603,8 @@ export class LeadsService {
           status: "concluido",
           output: JSON.stringify({ explanation }),
           cost_usd: String(resultado.custoCobradoUsd),
-          // D17: com o proxy fora, a chamada saiu pelo provedor direto — custo ESTIMADO, ainda não
-          // bilhetado pelo CMSaaS (o outbox leva o uso). A linha nasce `offline`, como no worker.
-          pricing_source: resultado.origem === "offline" ? "offline" : "proxy",
-          origin: resultado.origem === "offline" ? "offline" : "proxy",
+          pricing_source: "proxy",
+          origin: "proxy",
           finished_at: generatedAt.toISOString(),
         })
         .execute();

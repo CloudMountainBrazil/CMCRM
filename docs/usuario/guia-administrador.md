@@ -7,16 +7,28 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 ## Primeiro acesso à instalação
 
 1. A primeira organização é criada na instalação, com o primeiro administrador. A senha precisa ter 12 caracteres ou mais, com número e caractere especial.
-2. Entre e troque a senha se o produto pedir.
+2. Entre em até 24 horas e troque a senha: a da instalação é provisória e vale para uma única entrada. Se vencer, quem cuida do servidor gera outra com o script de recuperação.
 3. **Crie um segundo administrador.** Se o único administrador perder a senha, ninguém dentro do produto consegue redefini-la, e a recuperação passa a depender de acesso ao servidor.
 
 ## Usuários, equipes e perfis
 
-**Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha.
+**Ações de cada usuário**: na linha fica "Editar acesso" (ou "Abrir o CMIaM"). O menu "⋯" ao lado tem as demais ações que valem para aquela conta: e-mail mestre, promover ou rebaixar, redefinir senha, desativar, reativar e remover. Em telas estreitas, "Editar acesso" também está no menu.
+
+**Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha. A senha temporária vale por 24 horas e para uma única entrada.
 
 **Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado. **Reativar**: aparece para a conta local desativada. Com a organização no CMIaM, a conta ligada a ele mostra "Reative no CMIaM" e só se reativa lá. Ao reativar a pessoa no CMIaM, a conta volta a ficar ativa aqui e a pessoa consegue entrar de novo; as sessões antigas não voltam, ela faz login outra vez. A reativação fica registrada na auditoria.
 
-**Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso.
+**Redefinir senha**: no menu "⋯" da linha, use "Redefinir senha". A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
+
+**Com o CMIaM ligado**: a entrada é pelo botão **Entrar pelo CMIaM**. E-mail e senha só aparecem com o CMIaM fora do ar ou durante a janela de emergência, que é aberta no servidor. A conta sem vínculo com o CMIaM não entra.
+
+**Desligamento no CMIaM antes da virada**: quem for desligado no CMIaM perde o acesso ao CMCRM mesmo que a entrada ainda seja por senha. A conta fica inativa, a sessão aberta cai e os itens seguem o destino indicado. Para a titular ou o titular do e-mail mestre, a conta continua, mas a senha só entra com a janela de emergência aberta no servidor; indique o novo titular para concluir o desligamento.
+
+**Antes da virada para o CMIaM**: o relatório da virada, gerado no servidor, lista quem está sem acesso de emergência. Cada administrador vinculado precisa entrar uma vez no CMIaM antes; sem isso a virada não liga.
+
+A lista de usuários mostra também o último acesso ao CMCRM, o segundo fator e a origem (CMIaM ou diretório), e tem busca por nome ou e-mail. "Não informado" quer dizer que o CMIaM ainda não enviou o dado.
+
+A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", que abre a ficha da pessoa, e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.
 
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.
 
@@ -24,7 +36,7 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador.
 
-**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem dono e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou. Os registros antigos que estavam sem responsável foram atribuídos uma vez ao criador, quando ele ainda está ativo, ou ao administrador da organização.
+**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem responsável e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou. Os registros antigos que estavam sem responsável foram atribuídos uma vez ao criador, quando ele ainda está ativo, ou ao administrador da organização.
 
 **Política de senha**: o administrador a ajusta na tela da organização. O caminho exato no menu: a confirmar.
 
@@ -32,20 +44,30 @@ Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerencia
 
 ## Comercial e cadastros
 
+**Verticais e subverticais** classificam o negócio. Só o administrador da organização cadastra; a lista começa vazia e, com o CMPCP ligado, vai para ele sozinha. A vertical só é exigida na hora de enviar uma oportunidade ao Pré-vendas. Item já usado não se exclui: desative-o. O cadastro fica em **Administração › Comercial e Cadastros › Verticais**: as setas mudam a ordem, **Renomear** e **Desativar** valem também para itens já usados. Em **Textos antigos sem ligação**, escolha a vertical de cada texto e clique em **Ligar**; o nome igual já vem selecionado.
+
 - **Pipelines e etapas**: defina o funil.
 - **Regras comerciais e alçadas**: quem aprova o quê.
 - **Campos personalizados**: acrescente campos às empresas, pessoas e oportunidades.
-- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao dono do registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem dono, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Se nem o criador nem um administrador estiverem ativos, a tarefa fica sem responsável: ela é criada normalmente, sem erro, e aparece na lista de Tarefas com "—" na coluna Responsável, visível ao administrador; não há fila separada para esse caso. Abra a tarefa e escolha um responsável. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer.
+- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao responsável pelo registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem responsável, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Se nem o criador nem um administrador estiverem ativos, a tarefa fica sem responsável: ela é criada normalmente, sem erro, e aparece na lista de Tarefas com "—" na coluna Responsável, visível ao administrador; não há fila separada para esse caso. Abra a tarefa e escolha um responsável. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer. A regra é montada em três blocos, lidos como uma frase: **Quando** (o acontecimento), **Se** (as condições, opcionais) e **Então** (a ação). A frase completa aparece no topo. Em "+ Condição" escolha o campo na lista; o botão "e / ou" entre duas condições troca a ligação, e "+ Grupo" junta condições, como em "A e (B ou C)". Cada bloco pode ser arrastado, movido pelos botões, duplicado ou removido. Se faltar algo, o aviso em vermelho aparece quando você sai do campo ou clica em Salvar, e a regra não é gravada. "Testar com um registro" mostra o que passa e o que não passa e, na tarefa, o título preenchido e quem a receberia, sem executar a ação. Há cinco modelos prontos, entre eles "Renovação chegando" (30 dias antes; escolhe sozinho o campo com "renovação" no nome, se houver); eles se recolhem quando você começa a montar, e "Ver modelos prontos" os reabre. Etapa e situação só aparecem nos acontecimentos "mudar de etapa" e "chegar a data". No acontecimento **"chegar a data"**, escolha a data (um campo personalizado de data ou, no negócio, fechamento previsto, próxima ação e prazo final) e se a regra age alguns dias antes, no dia ou dias depois: "Quando faltarem 30 dias para a Renovação do contrato, ...". O sistema confere de hora em hora, pelo fuso da empresa, e avalia as condições nesse momento. Cada registro dispara uma vez por data; se a data mudar, dispara de novo. Uma regra ligada agora não alcança o que venceu antes de hoje; se o sistema ficar parado, até 3 dias são recuperados. São no máximo 50 registros por regra por hora, e o restante entra nas horas seguintes. Registro arquivado ou excluído não dispara; negócio ganho ou perdido dispara, a não ser que você ponha a condição "a situação for Aberta". "Testar" diz quantos registros a regra pegaria hoje, mesmo sem escolher um. Um campo de data aceita um dia do calendário ou um prazo que anda: "nos próximos N dias" (de hoje até daqui a N dias), "há mais de N dias", "hoje", "esta semana" (segunda a domingo) e "este mês". O prazo é contado no momento em que a regra dispara, no fuso da empresa. No título e na descrição da tarefa, os botões "Inserir" colocam empresa, negócio, valor, vertical ou responsável como uma peça, preenchida quando a tarefa é criada. Se quem recebe a tarefa não puder ler o registro, a peça sai como "não disponível"; campo vazio sai como "sem valor", "sem vertical" etc. O texto fica gravado na tarefa e não muda se o registro mudar depois; quem vê a tarefa vê o texto. Uma condição antiga que não cabe nos blocos aparece por extenso e continua como está até você escolher "Substituir por blocos".
 - **Duplicados**: revise e funda cadastros repetidos.
 - **Produtos**: catálogo usado nas oportunidades.
 
 ## Integrações
 
+**CMPEX (gestão de execução de obras).** Em Integrações › CMPEX você liga o envio das vendas ao CMPEX. Preencha o identificador do par (o `pair_id` que o CMSaaS declara), o endereço do CMPEX (https, nome completo, sem caminho, nunca um IP). A chave do par não se digita: o CMSaaS a entrega na licença da instalação, e sem par CMPEX ativo nada é enviado. Ligada, cada ganho, perda, reabertura, mudança de etapa, de valor ou de responsável e cada proposta aceita vai ao CMPEX; se o CMPEX estiver fora do ar, os eventos esperam e o CRM segue normal. Um evento que o CMPEX rejeita trava só aquela oportunidade; um administrador o retoma e a retomada fica na auditoria. A opção "Ganha exige proposta aceita" vem desligada e só pode ser ligada com o par do PreSales ativo, porque a proposta aceita só chega por ele. Aditivos aceitos pelo cliente aparecem como oportunidade ganha ligada à venda original e contam só na receita das metas, nunca em negócios ganhos nem em ticket médio.
+
 Em **Integrações e APIs**: conecte Google Workspace, Microsoft 365, e-mail próprio (SMTP/IMAP) e Read.ai. Cada provedor precisa de credenciais configuradas na instalação pela equipe de operação. Enquanto elas não existem, o provedor aparece como não configurado. Para o Read.ai, a tela entrega a URL de webhook que você cola no painel do serviço.
 
 A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
+**E-mail em revisão.** O CMCRM não lê nem sincroniza caixas de e-mail. O envio pela conta IMAP/SMTP continua, as conversas já guardadas ficam como estão e o calendário não muda. Não é preciso desconectar nada; quem quiser retirar o acesso desconecta a conta aqui (isso também interrompe o envio ou a agenda daquela conta).
+
+**Decisores (Econodata).** Com a Econodata configurada, a importação de pessoas vem desligada. Para ligar, leia o aviso em **Outras integrações**, confirme que o fornecedor foi validado e clique em **Ligar decisores**. Redes sociais e fotos não são importadas.
+
 ## IA
+
+A IA funciona somente pela plataforma da CloudMountain. Se ela ficar indisponível, as funções de IA param até a volta, nada é enviado a outro destino e o resto do CRM segue normal.
 
 - **Agentes de IA**: configure agentes, habilidades, base de conhecimento e o nível de autonomia.
 - **Consumo de IA**: acompanhe o uso e o orçamento do ciclo. O custo é controlado pelo CMSaaS. Os botões Editar orçamento e Editar limite aparecem só para o Administrador da Organização; os demais perfis com acesso à tela veem os valores, sem editar.
@@ -54,21 +76,23 @@ A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
 ## Privacidade e retenção (LGPD)
 
-Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
+Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. A trilha de auditoria não tem prazo: a retenção não a apaga. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
+
+A trilha de auditoria não tem prazo de retenção e não é apagada. No esquecimento, o dado pessoal da pessoa é ocultado nela (`[oculto]`), e o registro de quem fez o quê e quando permanece.
 
 Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedido: a lista passa a mostrar `[removido]` e guarda só o identificador. Pedidos ainda pendentes mostram o nome até serem concluídos. A eliminação também limpa o e-mail, o telefone e o nome completo do titular das anotações de atividades, tarefas, oportunidades, grupos econômicos, pessoas, empresas e do histórico de valor da oportunidade. O que for de outra pessoa no mesmo texto fica como estava. Pessoa ou lead eliminado não aparece mais nas listas nem na busca global; a linha, o histórico e o pedido de titular ficam guardados, e o texto livre dos campos personalizados é limpo.
 
 ## Quem vê a Administração
 
-O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode usá-las. O Administrador da organização vê tudo. Quem tem a permissão **Governar a IA** (por exemplo, o Gestor) vê só as páginas de IA e de auditoria de IA. Visualizador, Executivo e Diretor não veem o item; se abrirem o endereço direto, a tela diz "Sem acesso a esta área" e explica o que falta. A fila **Sem dono** (oportunidades) é do Administrador, do Executivo Comercial e do Gestor Comercial.
+O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode usá-las. O Administrador da organização vê tudo. Quem tem a permissão **Governar a IA** (por exemplo, o Gestor) vê só as páginas de IA e de auditoria de IA. Visualizador, Executivo e Diretor não veem o item; se abrirem o endereço direto, a tela diz "Sem acesso a esta área" e explica o que falta. A fila **Sem responsável** (oportunidades) é do Administrador, do Executivo Comercial e do Gestor Comercial.
 
 ## Licença e atualizações
 
 **Avisos de licença.** Há três situações, cada uma com aviso próprio no topo da tela. **Somente leitura**: consulta liberada, escrita bloqueada; regularize em Subscrição. **Bloqueio total**: o acesso fica suspenso; regularize em Subscrição. **Verificação indisponível**: o servidor não conseguiu confirmar a licença e, por segurança, recusa as operações por instantes; use "Tentar de novo". Nada se perde, e o aviso some sozinho quando a verificação volta. Se persistir, avise o administrador.
 
-**IA com o CMSaaS fora do ar.** Se a plataforma ficar inacessível, o CMCRM pode continuar respondendo com a chave de IA da própria instalação, por até 72 horas e dentro do teto mensal. Tarefas que dependem de transcrição, embeddings ou arquivos anexos esperam o CMSaaS voltar. O consumo feito assim é enviado à plataforma quando ela volta e aparece no consumo de IA depois disso.
+**IA com o CMSaaS fora do ar.** Toda a IA do CMCRM passa pela plataforma da CloudMountain. Se ela não responder, ficam indisponíveis o copiloto, os agentes e as análises, a explicação da pontuação do lead, a leitura de edital e de CNPJ por imagem, o resumo de reunião, a transcrição e a busca por conteúdo de documentos. A tela avisa que a IA está indisponível, nada é enviado a outro destino e o restante do CRM segue funcionando. Instalação sem CMSaaS fica sem IA; o aviso é de que a chave da instalação não está configurada.
 
-**Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA direta no provedor" mostra a impressão SHA-256 da chave pública desta instalação, que o administrador do CMSaaS confere antes de ligar o IAcache, e os usos de IA feitos direto no provedor que o CMSaaS recusou, cada um com o motivo. É só leitura.
+**Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
 
 ## Auditoria e diagnóstico
 

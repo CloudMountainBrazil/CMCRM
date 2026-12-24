@@ -1,8 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import {
   createOpportunityProduct,
@@ -18,6 +16,7 @@ import type { ProposalDetailDto } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "./format.js";
 import { ProposalItemsTable } from "../proposals/ProposalItemsTable.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 interface ItemFormState {
   productId: string;
@@ -466,103 +465,73 @@ function ItemDialog({
   }
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {isEdit ? "Editar produto vinculado" : "Vincular produto à oportunidade"}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+    <FormDialog
+      tamanho="longo"
+      trigger={trigger}
+      title={isEdit ? "Editar produto vinculado" : "Vincular produto à oportunidade"}
+      description="Rascunho informal — só vira proposta ao clicar em Promover a Proposta."
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSubmit();
+        }}
+      >
+        <Grade>
+          {!isEdit ? (
+            <Campo label="Produto" htmlFor="opportunity-product-product" largura="metade">
+              <select
+                id="opportunity-product-product"
+                value={form.productId}
+                onChange={(event) => onSelectProduct(event.target.value)}
+                className="border-border-strong bg-surface text-text"
               >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="font-sans type-aux text-text-soft">
-              Rascunho informal — só vira Proposta real ao clicar em Promover a Proposta.
-            </RadixDialog.Description>
-            <div className="flex flex-col gap-3">
-              {!isEdit ? (
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="opportunity-product-product"
-                    className="type-eyebrow text-text-soft"
-                  >
-                    Produto
-                  </label>
-                  <select
-                    id="opportunity-product-product"
-                    value={form.productId}
-                    onChange={(event) => onSelectProduct(event.target.value)}
-                    className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  >
-                    <option value="">Selecione…</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} — {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-product-quantity"
-                  className="type-eyebrow text-text-soft"
-                >
-                  Quantidade
-                </label>
-                <input
-                  id="opportunity-product-quantity"
-                  inputMode="decimal"
-                  value={form.quantity}
-                  onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="opportunity-product-price" className="type-eyebrow text-text-soft">
-                  Preço estimado (R$)
-                </label>
-                <input
-                  id="opportunity-product-price"
-                  inputMode="decimal"
-                  value={form.estimatedPrice}
-                  onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="opportunity-product-notes" className="type-eyebrow text-text-soft">
-                  Observações (opcional)
-                </label>
-                <textarea
-                  id="opportunity-product-notes"
-                  value={form.notes}
-                  onChange={(event) => setForm({ ...form, notes: event.target.value })}
-                  className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text outline-none focus:border-accent"
-                />
-              </div>
-              {error ? <InlineError message={error} /> : null}
-              <Button
-                type="button"
-                variant="primary"
-                className="mt-1 h-9 type-aux"
-                disabled={submitting}
-                onClick={() => void onSubmit()}
-              >
-                {submitting ? "Salvando…" : "Salvar"}
-              </Button>
-            </div>
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+                <option value="">Selecione…</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          ) : null}
+          <Campo label="Quantidade" htmlFor="opportunity-product-quantity" largura="curto">
+            <Input
+              id="opportunity-product-quantity"
+              inputMode="decimal"
+              value={form.quantity}
+              onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+            />
+          </Campo>
+          <Campo label="Preço estimado (R$)" htmlFor="opportunity-product-price" largura="curto">
+            <InputDeReais
+              id="opportunity-product-price"
+              inputMode="decimal"
+              value={form.estimatedPrice}
+              onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
+            />
+          </Campo>
+          <Campo
+            label="Observações (opcional)"
+            htmlFor="opportunity-product-notes"
+            largura="inteiro"
+          >
+            <textarea
+              id="opportunity-product-notes"
+              value={form.notes}
+              onChange={(event) => setForm({ ...form, notes: event.target.value })}
+              className="border-border-strong bg-surface text-text"
+            />
+          </Campo>
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Salvar" enviando={submitting} />
+      </form>
+    </FormDialog>
   );
 }
 

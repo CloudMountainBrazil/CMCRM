@@ -1,6 +1,14 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsEmail, IsString, MinLength, ValidateNested } from "class-validator";
+import {
+  ArrayMinSize,
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
 
 export class BootstrapAdminDto {
   @ApiProperty()
@@ -12,10 +20,11 @@ export class BootstrapAdminDto {
   @IsEmail()
   email!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: "Obrigatória, salvo com `modoIntegrado: true`." })
+  @IsOptional()
   @IsString()
   @MinLength(8)
-  senha!: string;
+  senha?: string;
 }
 
 export class BootstrapOrganizationDetailsDto {
@@ -61,6 +70,14 @@ export class BootstrapTeamDto {
  * chamada real de uma vez ao fim da etapa "Equipes".
  */
 export class BootstrapOrganizationDto {
+  @ApiPropertyOptional({
+    description:
+      "CMIaM: a organização nasce com o administrador SEM senha local, pronta para o vínculo. Não envie `admin.senha`.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  modoIntegrado?: boolean;
+
   @ApiProperty({ type: BootstrapAdminDto })
   @ValidateNested()
   @Type(() => BootstrapAdminDto)

@@ -9,6 +9,7 @@ import {
   type CapabilityDto,
   type PermissionProfileDto,
 } from "../../api/users-teams.js";
+import { Acoes, Grade } from "../../shared/Formulario.js";
 
 /**
  * Fase 1 do doc 14 — a matriz de permissões deixou de ser texto descritivo e virou a lista
@@ -34,11 +35,12 @@ export function groupByCategory(capabilities: CapabilityDto[]): [string, Capabil
 }
 
 /**
- * Aviso fixo junto da matriz: o preenchimento automático das duas permissões de contas sem
- * responsável (migration 0120) vale só para os perfis que já existiam em 16/11/2026.
+ * Aviso junto da matriz EDITÁVEL: o preenchimento automático das duas permissões de contas sem
+ * responsável (migration 0120) vale só para os perfis que já existiam naquela atualização. Na
+ * consulta não aparece: ali não há o que marcar.
  */
 export const NEW_PROFILE_NOTICE =
-  "Perfil criado depois de 16/11/2026 não ganha estas permissões sozinho: marque-as aqui.";
+  "As permissões de atender contas sem responsável e de trocar o responsável não entram sozinhas em perfil novo: marque as que este perfil precisa.";
 
 export function CapabilityMatrix({
   capabilities,
@@ -140,7 +142,8 @@ export function CreateProfileDialog({
         </Button>
       }
       title="Novo perfil de acesso"
-      description="Marque só o que este perfil pode fazer. O que ficar desmarcado é recusado pelo backend com 403 real, não apenas escondido na tela."
+      description="Marque só o que este perfil pode fazer. O que ficar desmarcado é recusado pelo sistema, não só escondido na tela."
+      tamanho="longo"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -148,16 +151,22 @@ export function CreateProfileDialog({
       }}
     >
       <div className="flex flex-col gap-3">
-        <Field label="Nome" htmlFor="profile-name">
-          <Input id="profile-name" value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field label="Cargo sugerido (opcional)" htmlFor="profile-job-role">
-          <Input
-            id="profile-job-role"
-            value={jobRole}
-            onChange={(event) => setJobRole(event.target.value)}
-          />
-        </Field>
+        <Grade>
+          <Field label="Nome" htmlFor="profile-name" largura="metade">
+            <Input
+              id="profile-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+          <Field label="Cargo sugerido (opcional)" htmlFor="profile-job-role" largura="metade">
+            <Input
+              id="profile-job-role"
+              value={jobRole}
+              onChange={(event) => setJobRole(event.target.value)}
+            />
+          </Field>
+        </Grade>
         <CapabilityMatrix
           idPrefix="create-profile"
           capabilities={capabilities}
@@ -169,13 +178,13 @@ export function CreateProfileDialog({
           }
         />
         {error ? <InlineError message={error} /> : null}
-        <Button
-          type="button"
-          disabled={submitting || name.trim().length < 2}
-          onClick={handleSubmit}
-        >
-          {submitting ? "Criando…" : "Criar perfil"}
-        </Button>
+        <Acoes
+          rotulo="Criar perfil"
+          rotuloEnviando="Criando…"
+          enviando={submitting}
+          desabilitado={name.trim().length < 2}
+          onConfirmar={handleSubmit}
+        />
       </div>
     </Dialog>
   );
@@ -223,6 +232,7 @@ export function EditProfileDialog({
           ? "Perfil que nasce com a organização: as permissões são editáveis, o identificador interno e a exclusão não."
           : "Perfil criado por esta organização."
       }
+      tamanho="longo"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -252,9 +262,7 @@ export function EditProfileDialog({
           }
         />
         {error ? <InlineError message={error} /> : null}
-        <Button type="button" disabled={submitting} onClick={handleSubmit}>
-          {submitting ? "Salvando…" : "Salvar permissões"}
-        </Button>
+        <Acoes rotulo="Salvar permissões" enviando={submitting} onConfirmar={handleSubmit} />
       </div>
     </Dialog>
   );

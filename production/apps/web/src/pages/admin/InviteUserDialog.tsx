@@ -7,6 +7,7 @@ import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { inviteUser, type PermissionProfileDto, type TeamDto } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
+import { Acoes, Grade } from "../../shared/Formulario.js";
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
@@ -105,15 +106,16 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
         </Button>
       }
       title="Convidar usuário"
-      description="Cria uma conta de acesso real, com senha temporária (o convidado troca no primeiro login)."
+      description="O convidado recebe uma senha temporária e a troca no primeiro acesso."
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
       {temporaryPassword ? (
         <div className="flex flex-col gap-3">
           <p className="font-sans type-aux text-text">
-            Usuário criado. Senha temporária (repasse por um canal seguro — não há envio de e-mail
-            nesta fase):
+            Usuário criado. Senha temporária, válida por 24 horas e para uma única entrada (repasse
+            por um canal seguro — não há envio de e-mail nesta fase):
           </p>
           <code className="rounded-lg bg-neutral-100 px-2 py-1.5 type-body text-text">
             {temporaryPassword}
@@ -124,62 +126,65 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
         </div>
       ) : (
         <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-          <Field
-            label="Nome"
-            htmlFor="invite-name"
-            error={Boolean(errors.name)}
-            help={errors.name?.message}
-          >
-            <Input id="invite-name" error={Boolean(errors.name)} {...register("name")} />
-          </Field>
-          <Field
-            label="E-mail"
-            htmlFor="invite-email"
-            error={Boolean(errors.email)}
-            help={errors.email?.message}
-          >
-            <Input
-              id="invite-email"
-              type="email"
+          <Grade>
+            <Field
+              label="Nome"
+              htmlFor="invite-name"
+              largura="metade"
+              error={Boolean(errors.name)}
+              help={errors.name?.message}
+            >
+              <Input id="invite-name" error={Boolean(errors.name)} {...register("name")} />
+            </Field>
+            <Field
+              label="E-mail"
+              htmlFor="invite-email"
+              largura="metade"
               error={Boolean(errors.email)}
-              {...register("email")}
-            />
-          </Field>
-          <Field
-            label="Perfil de acesso"
-            htmlFor="invite-perfil"
-            error={Boolean(errors.permissionProfileSlug)}
-            help={errors.permissionProfileSlug?.message}
-          >
-            <Select
-              id="invite-perfil"
-              value={watch("permissionProfileSlug") || SELECIONE_PERFIL}
-              onValueChange={(value) =>
-                setValue("permissionProfileSlug", value === SELECIONE_PERFIL ? "" : value, {
-                  shouldValidate: true,
-                })
-              }
-              options={[
-                { value: SELECIONE_PERFIL, label: "Selecione…" },
-                ...profiles.map((profile) => ({ value: profile.slug, label: profile.name })),
-              ]}
-            />
-          </Field>
-          <Field label="Equipe (opcional)" htmlFor="invite-team">
-            <Select
-              id="invite-team"
-              value={watch("teamId") || SEM_EQUIPE}
-              onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
-              options={[
-                { value: SEM_EQUIPE, label: "Sem equipe" },
-                ...teams.map((team) => ({ value: team.id, label: team.name })),
-              ]}
-            />
-          </Field>
+              help={errors.email?.message}
+            >
+              <Input
+                id="invite-email"
+                type="email"
+                error={Boolean(errors.email)}
+                {...register("email")}
+              />
+            </Field>
+            <Field
+              label="Perfil de acesso"
+              htmlFor="invite-perfil"
+              largura="metade"
+              error={Boolean(errors.permissionProfileSlug)}
+              help={errors.permissionProfileSlug?.message}
+            >
+              <Select
+                id="invite-perfil"
+                value={watch("permissionProfileSlug") || SELECIONE_PERFIL}
+                onValueChange={(value) =>
+                  setValue("permissionProfileSlug", value === SELECIONE_PERFIL ? "" : value, {
+                    shouldValidate: true,
+                  })
+                }
+                options={[
+                  { value: SELECIONE_PERFIL, label: "Selecione…" },
+                  ...profiles.map((profile) => ({ value: profile.slug, label: profile.name })),
+                ]}
+              />
+            </Field>
+            <Field label="Equipe (opcional)" htmlFor="invite-team" largura="metade">
+              <Select
+                id="invite-team"
+                value={watch("teamId") || SEM_EQUIPE}
+                onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
+                options={[
+                  { value: SEM_EQUIPE, label: "Sem equipe" },
+                  ...teams.map((team) => ({ value: team.id, label: team.name })),
+                ]}
+              />
+            </Field>
+          </Grade>
           {error ? <InlineError message={error} /> : null}
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Convidando…" : "Convidar"}
-          </Button>
+          <Acoes rotulo="Convidar" rotuloEnviando="Convidando…" enviando={submitting} />
         </form>
       )}
     </Dialog>

@@ -70,7 +70,7 @@ export async function esperarTelaDeLogin(page: Page): Promise<void> {
 export async function entrarComCredencial(page: Page, email: string, senha: string): Promise<void> {
   await page.locator("#login-email").fill(email);
   await page.locator("#login-senha").fill(senha);
-  // `exact`: a tela também tem "Entrar com o login único" (CMIaM), que casa por substring.
+  // `exact`: a tela também tem "Entrar pelo CMIaM" (CMIaM), que casa por substring.
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 

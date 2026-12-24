@@ -8,22 +8,21 @@ export {
   MAIL_ALLOWLIST_ENV,
 } from "./mail-guard.js";
 export { encryptSecret, decryptSecret } from "./token-crypto.js";
+export { canonicalJsonDeep, derivarChaveDeUso, assinarUsageBatch } from "./iacache.js";
+
+/**
+ * Correio integrado desligado (parecer jurídico, questão 22; decisão do dono, 22/12/2026): nenhuma
+ * caixa é lida ou sincronizada, em instalação nova ou existente. Envio, calendário e transcrição
+ * não passam por aqui. Desenho para refazer: `docs/tecnico/correio-integrado-desenho.md`.
+ */
+export const CORREIO_INTEGRADO_EM_REVISAO: boolean = true;
 export {
-  canonicalJsonDeep,
-  gerarParX25519,
-  impressaoDaPublica,
-  abrirEnvelopeOffline,
-  derivarChaveDeUso,
-  assinarUsageBatch,
-  OFFLINE_MAX_VALIDITY_MS,
-  OFFLINE_CLOCK_SKEW_MS,
-} from "./iacache.js";
-export type {
-  ParX25519,
-  EnvelopeOffline,
-  ConfigOfflineClara,
-  PrecosFaturados,
-  MotivoDeRecusa,
-  ResultadoDoEnvelope,
-  EntradaDoEnvelope,
-} from "./iacache.js";
+  MASCARA,
+  redactText,
+  redactUrl,
+  redactData,
+  redactPinoArgs,
+  installConsoleRedaction,
+  redactingSpanExporter,
+  redactErrorEvent,
+} from "./redaction.js";

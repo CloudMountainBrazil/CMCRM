@@ -56,7 +56,7 @@ export function resolveHeaderText(
   const isMultiPageGroup = !!activeGroup && activeGroup.pages.length > 1;
   return {
     heading: isMultiPageGroup ? location!.page.tab : activeGroup ? activeGroup.label : title,
-    overline: isMultiPageGroup ? activeGroup!.label.toUpperCase() : "Administração do sistema",
+    overline: isMultiPageGroup ? activeGroup!.label : "Administração do sistema",
   };
 }
 
@@ -135,9 +135,7 @@ export function AdminLayout({
         </nav>
         <aside className="hidden w-72 flex-shrink-0 flex-col border-r border-nav-border bg-nav-bg text-nav-text-muted lg:flex">
           <div className="border-b border-nav-border p-5">
-            <p className="type-meta mb-1 uppercase tracking-[0.25em] text-nav-text-muted">
-              Administração
-            </p>
+            <p className="type-meta mb-1 text-nav-text-muted">Administração</p>
             <h2 className="text-lg font-bold text-nav-text">Configurações</h2>
             <p className="mt-1 type-aux leading-relaxed text-nav-text-muted">
               Central de configuração global do sistema.
@@ -162,7 +160,7 @@ export function AdminLayout({
           <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="type-meta uppercase tracking-[0.2em] text-text-muted">{overline}</p>
+                <p className="type-meta text-text-muted">{overline}</p>
                 <h1 className="mt-0.5 text-base font-bold text-text">{heading}</h1>
                 {description ? (
                   <p className="mt-0.5 type-aux text-text-soft">{description}</p>
@@ -171,7 +169,7 @@ export function AdminLayout({
               <div className="flex flex-shrink-0 items-center gap-2">
                 {actions}
                 {user ? (
-                  <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
+                  <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold text-brand-action-contrast">
                     {perfilDoUsuarioLabel(user)}
                   </span>
                 ) : null}

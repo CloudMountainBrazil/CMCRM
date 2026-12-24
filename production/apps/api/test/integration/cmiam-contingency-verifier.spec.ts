@@ -890,8 +890,8 @@ describe("C-2a: R17 e o login de contingência", () => {
         expect(r.statusCode, email).toBe(429);
         expect(Number(r.headers["retry-after"]), email).toBeGreaterThanOrEqual(1);
       }
-      // A conta local certa continua entrando (e zera o par dela).
-      expect((await login(local.email, SENHA)).statusCode).toBe(200);
+      // Decisão "a" (22/12/2026): em `managed` a conta sem vínculo não entra nem com a senha certa.
+      expect((await login(local.email, SENHA)).statusCode).toBe(401);
     } finally {
       if (prev === undefined) delete process.env.CMIAM_BOUND_ORG;
       else process.env.CMIAM_BOUND_ORG = prev;
@@ -1070,6 +1070,11 @@ describe("C-2a: R17 e o login de contingência", () => {
     expect(revogada.revoked_reason).toBe("contingencia-encerrada");
 
     // Sessão de login local comum (auth_method nulo) continua renovando como sempre.
+    await migrator
+      .updateTable("iam_integration")
+      .set({ integration_mode: "preparing" })
+      .where("organization_id", "=", org.id)
+      .execute();
     const local = await createSyntheticUser(org, `local-${randomUUID().slice(0, 6)}@c2a.test`);
     await migrator
       .updateTable("users")
@@ -1078,6 +1083,11 @@ describe("C-2a: R17 e o login de contingência", () => {
       .execute();
     const s = (await login(local.email, SENHA)).json();
     expect((await renovar(s.refreshToken)).statusCode).toBe(200);
+    await migrator
+      .updateTable("iam_integration")
+      .set({ integration_mode: "managed" })
+      .where("organization_id", "=", org.id)
+      .execute();
   }, 120_000);
 
   // ---------------------------------------------------------------------------------------

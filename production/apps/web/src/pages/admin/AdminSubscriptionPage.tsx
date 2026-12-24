@@ -211,7 +211,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
         />
       </DataPanelGrid>
       <div>
-        <span className="mb-1 block type-meta uppercase text-text-muted">Módulos habilitados</span>
+        <span className="mb-1 block type-meta text-text-muted">Módulos habilitados</span>
         <div className="flex flex-wrap gap-1.5">
           {platform.modules.length > 0 ? (
             platform.modules.map((m) => (
@@ -338,45 +338,26 @@ function explicarMotivoDoItemMorto(codigo: string | null): string {
   }
 }
 
-function descreverEnvelopeOffline(iacache: IacacheStatusDto): string {
-  if (iacache.configStatus === "revoked") return "Configuração offline revogada";
-  if (iacache.configStatus !== "active") return "Nenhuma configuração offline recebida";
-  const base = `Configuração offline ativa (versão ${iacache.configVersion})`;
-  if (!iacache.configExpiresAt) return base;
-  return `${base}, válida até ${formatDateTimeBR(iacache.configExpiresAt)}`;
-}
-
-function CartaoIacache({ iacache }: { iacache: IacacheStatusDto }) {
-  const estado = descreverEnvelopeOffline(iacache);
+function CartaoIaForaDaPlataforma({ iacache }: { iacache: IacacheStatusDto | null }) {
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
-      <h4 className="type-card-title text-text">IA direta no provedor (IAcache)</h4>
+      <h4 className="type-card-title text-text">IA somente pela plataforma da CloudMountain</h4>
       <p className="type-aux text-text-muted">
-        Só leitura. Quando o CMSaaS fica fora do ar, a instalação pode chamar o provedor de IA com a
-        chave própria e prestar contas depois. Antes de ligar, o administrador do CMSaaS confere a
-        impressão abaixo com a que o CMSaaS fixou para esta instalação.
+        A chamada direta ao provedor de IA está desligada. Se a plataforma ficar indisponível, as
+        funções de IA ficam indisponíveis até ela voltar, e nada é enviado a outro destino. O
+        restante do CRM continua funcionando.
       </p>
-      <div className="[overflow-wrap:anywhere]">
-        <DataPanelGrid count={1}>
+      {iacache && (iacache.pendentes > 0 || iacache.mortosTotal > 0) ? (
+        <DataPanelGrid count={2}>
+          <DataPanel label="Usos antigos aguardando envio" value={String(iacache.pendentes)} />
           <DataPanel
-            label="Impressão SHA-256 da chave pública"
-            value={
-              iacache.fingerprintSha256 ?? "Ainda não gerada (aparece depois do primeiro heartbeat)"
-            }
-            testId="iacache-fingerprint"
+            label="Usos recusados pelo CMSaaS"
+            value={String(iacache.mortosTotal)}
+            tone={iacache.mortosTotal > 0 ? "alerta" : "neutro"}
           />
         </DataPanelGrid>
-      </div>
-      <DataPanelGrid count={3}>
-        <DataPanel label="Situação" value={estado} />
-        <DataPanel label="Usos aguardando envio" value={String(iacache.pendentes)} />
-        <DataPanel
-          label="Usos recusados pelo CMSaaS"
-          value={String(iacache.mortosTotal)}
-          tone={iacache.mortosTotal > 0 ? "alerta" : "neutro"}
-        />
-      </DataPanelGrid>
-      {iacache.mortos.length > 0 ? (
+      ) : null}
+      {iacache && iacache.mortos.length > 0 ? (
         <>
           <h5 className="type-aux font-semibold text-text">Usos recusados e o motivo</h5>
           <ul className="flex flex-col gap-2" data-testid="iacache-mortos">
@@ -449,13 +430,13 @@ function CartaoConexao({
         setResultadoHeartbeat(resumoDoHeartbeat(resultado));
       } else {
         setErroHeartbeat(
-          `Heartbeat executado no worker e recusado pelo CMSaaS (HTTP ${resultado.httpStatus}): ${resultado.error ?? "sem detalhe"}.`,
+          `Sinal de vida enviado e recusado pelo CMSaaS (HTTP ${resultado.httpStatus}): ${resultado.error ?? "sem detalhe"}.`,
         );
       }
       await onRecarregar();
     } catch (err) {
       setErroHeartbeat(
-        err instanceof ApiError ? err.message : "Não foi possível disparar o heartbeat.",
+        err instanceof ApiError ? err.message : "Não foi possível enviar o sinal de vida.",
       );
     } finally {
       setBatendo(false);
@@ -467,16 +448,16 @@ function CartaoConexao({
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
       <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
         <DataPanel
-          label="Último heartbeat"
+          label="Último sinal de vida"
           value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
         />
         <DataPanel
-          label="Resultado do último heartbeat"
+          label="Resultado do último sinal de vida"
           value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
         />
         {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
           /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
-          <DataPanel label="Erro do último heartbeat" value={platform.last_heartbeat_error} />
+          <DataPanel label="Erro do último sinal de vida" value={platform.last_heartbeat_error} />
         ) : null}
       </DataPanelGrid>
 
@@ -487,7 +468,7 @@ function CartaoConexao({
           onClick={() => void handleTestarConexao()}
           data-testid="testar-conexao-cmsaas"
         >
-          {testando ? "Testando…" : "Testar conexão (API)"}
+          {testando ? "Testando…" : "Testar conexão"}
         </Button>
         <Button
           variant="secondary"
@@ -495,7 +476,7 @@ function CartaoConexao({
           onClick={() => void handleForcarHeartbeat()}
           data-testid="forcar-heartbeat"
         >
-          {batendo ? "Executando…" : "Forçar heartbeat agora (worker)"}
+          {batendo ? "Executando…" : "Enviar sinal de vida agora"}
         </Button>
       </div>
       {erroTeste ? <InlineError message={erroTeste} /> : null}
@@ -529,7 +510,7 @@ function notaDeLogs(aviso?: string): string[] {
 function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
   const inbox = resultado.inbox;
   const partes = [
-    `Heartbeat real executado no worker (HTTP ${resultado.httpStatus}).`,
+    `Sinal de vida enviado pelo processo em segundo plano (HTTP ${resultado.httpStatus}).`,
     `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"} (Ed25519).`,
   ];
   if (resultado.apiKeySource) {
@@ -560,7 +541,7 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
     if (coleta.scanErro) partes.push(`ATENÇÃO: ${coleta.scanErro}`);
     if (coleta.reenviadoPorComando) {
       partes.push(
-        "Um comando do CMSaaS pediu coleta forçada, e o heartbeat foi reenviado nesta mesma execução.",
+        "Um comando do CMSaaS pediu coleta forçada, e o sinal de vida foi reenviado na mesma execução.",
       );
     }
   }
@@ -588,7 +569,7 @@ function CartaoChave({
       onTrocada(atualizada);
       setNovaChave("");
       setFeedback(
-        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão (API) e force um heartbeat (worker) para confirmar, sem reiniciar nada.",
+        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão e envie um sinal de vida para confirmar, sem reiniciar nada.",
       );
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível gravar a chave.");
@@ -602,8 +583,8 @@ function CartaoChave({
       <h4 className="type-card-title text-text">Chave da API do CMSaaS</h4>
       <p className="type-aux text-text-soft">
         Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
-        — o processo em segundo plano (heartbeat e IA governada) e a API (consumo de IA). Ele relê a
-        cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
+        — o processo em segundo plano (sinal de vida e IA governada) e o sistema (consumo de IA).
+        Ele relê a cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
       </p>
       <DataPanelGrid count={4}>
         <DataPanel
@@ -619,7 +600,7 @@ function CartaoChave({
         <DataPanel label="Trocada por" value={credential?.updatedByName ?? "—"} />
       </DataPanelGrid>
 
-      <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
         <label className="flex flex-col gap-1.5">
           <span className="type-eyebrow text-text-muted">Nova chave</span>
           <input
@@ -710,9 +691,9 @@ export function AdminSubscriptionPage() {
             </>
           ) : (
             <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
-              Nenhum heartbeat real chegou ainda do CMSaaS (o processo em segundo plano ainda não
+              Nenhum sinal de vida chegou ainda do CMSaaS (o processo em segundo plano ainda não
               rodou o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use
-              "Forçar heartbeat agora", abaixo.
+              "Enviar sinal de vida agora", abaixo.
             </div>
           )}
 
@@ -725,14 +706,15 @@ export function AdminSubscriptionPage() {
             }
           />
 
-          {dados?.iacache ? <CartaoIacache iacache={dados.iacache} /> : null}
+          {dados ? <CartaoIaForaDaPlataforma iacache={dados.iacache} /> : null}
 
           <SectionCard bodyClassName="flex flex-col gap-3">
             <h4 className="type-card-title text-text">Mensagens recebidas do CMSaaS</h4>
             {!dados || dados.messages.length === 0 ? (
               <p className="type-aux text-text-muted">
                 Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo
-                CMSaaS, no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
+                CMSaaS, a cada sinal de vida, e ficam guardadas aqui a partir do momento em que
+                chegam.
               </p>
             ) : (
               <ul className="flex flex-col gap-2">

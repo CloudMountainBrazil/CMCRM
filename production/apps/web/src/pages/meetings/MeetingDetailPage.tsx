@@ -133,7 +133,7 @@ export function MeetingDetailPage() {
       {podeEscrever && !meeting.recordingStorageKey ? (
         <SectionCard title="Gravação">
           <p className="font-sans type-aux text-text-soft">
-            Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram
+            Envie a gravação da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram
             Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via
             Temporal.
           </p>

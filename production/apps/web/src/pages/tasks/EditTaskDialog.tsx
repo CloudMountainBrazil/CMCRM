@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { updateTask, type TaskDto } from "../../api/tasks.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { Button, Dialog, Field, Input } from "./ui.js";
+import { Button } from "./ui.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 /**
  * CRM-L5 (item 2): editar o texto da tarefa (título e descrição) pela tela. O servidor já aceitava
@@ -61,7 +62,7 @@ export function EditTaskDialog({
   }
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <Button
           variant="ghost"
@@ -74,36 +75,41 @@ export function EditTaskDialog({
       }
       title="Editar tarefa"
       description="Muda o título e a descrição. Responsável, prazo e prioridade seguem como estão."
+      tamanho="curto"
       open={aberto}
       onOpenChange={aoMudarAbertura}
     >
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
           void salvar();
         }}
       >
-        <Field label="Título" htmlFor={`editar-titulo-${tarefa.id}`}>
-          <Input
-            id={`editar-titulo-${tarefa.id}`}
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-          />
-        </Field>
-        <Field label="Descrição (opcional)" htmlFor={`editar-descricao-${tarefa.id}`}>
-          <Input
-            id={`editar-descricao-${tarefa.id}`}
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-        </Field>
+        <Grade>
+          <Campo label="Título" htmlFor={`editar-titulo-${tarefa.id}`} largura="inteiro">
+            <Input
+              id={`editar-titulo-${tarefa.id}`}
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+            />
+          </Campo>
+          <Campo
+            label="Descrição (opcional)"
+            htmlFor={`editar-descricao-${tarefa.id}`}
+            largura="inteiro"
+          >
+            <Input
+              id={`editar-descricao-${tarefa.id}`}
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+            />
+          </Campo>
+        </Grade>
         {erro ? <InlineError message={erro} /> : null}
-        <Button type="submit" disabled={enviando}>
-          {enviando ? "Salvando…" : "Salvar"}
-        </Button>
+        <Acoes rotulo="Salvar" rotuloEnviando="Salvando…" enviando={enviando} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }

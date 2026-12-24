@@ -8,8 +8,8 @@ import { sql, type Kysely } from "kysely";
 import { runRetentionSweep } from "../src/privacy/retention-sweep.js";
 
 /**
- * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149) e a
- * função `audit_log_retention_purge`, a única porta de apagamento por idade para o dono/migrator.
+ * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149).
+ * Desde a 0168 não há expurgo por idade para nenhuma role de aplicação.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -58,8 +58,11 @@ async function linha(orgId: string, idade: string): Promise<string> {
 
 const existe = async (id: string) =>
   Number(
-    (await sql<{ n: string }>`select count(*)::text n from audit_log where id = ${id}`.execute(migrator))
-      .rows[0]!.n,
+    (
+      await sql<{ n: string }>`select count(*)::text n from audit_log where id = ${id}`.execute(
+        migrator,
+      )
+    ).rows[0]!.n,
   );
 
 describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
@@ -84,56 +87,38 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     );
   });
 
-  it("(c) a função de retenção apaga só as linhas mais velhas que o limite, só do tenant", async () => {
-    const orgId = await novaOrg();
-    const outra = await novaOrg();
-    const velha = await linha(orgId, "10 days");
-    const nova = await linha(orgId, "1 day");
-    const velhaOutra = await linha(outra, "10 days");
-    const n = await withTenant(retention, { organizationId: orgId }, async (trx) =>
-      Number(
-        (
-          await sql<{
-            n: string;
-          }>`select audit_log_retention_purge(now() - interval '5 days')::text n`.execute(trx)
-        ).rows[0]!.n,
-      ),
-    );
-    expect(n).toBe(1);
-    expect(await existe(velha)).toBe(0);
-    expect(await existe(nova)).toBe(1);
-    expect(await existe(velhaOutra)).toBe(1);
-    // GUC zerado ao sair: um DELETE solto do migrator continua barrado
-    await expect(sql`delete from audit_log where id = ${nova}`.execute(migrator)).rejects.toThrow();
-    // cutoff no futuro é recusado, e a app não tem EXECUTE
+  it("(c) as funções que apagavam a trilha só recusam (0165)", async () => {
     await expect(
-      withTenant(retention, { organizationId: orgId }, (trx) =>
-        sql`select audit_log_retention_purge(now() + interval '1 day')`.execute(trx),
-      ),
-    ).rejects.toThrow(/cutoff/);
+      sql`select audit_log_retention_purge(now())`.execute(migrator),
+    ).rejects.toMatchObject({ code: "42501" });
     await expect(
-      withTenant(app, { organizationId: orgId }, (trx) =>
-        sql`select audit_log_retention_purge(now() - interval '5 days')`.execute(trx),
-      ),
-    ).rejects.toThrow();
+      sql`select audit_log_subject_purge('{}'::uuid[], '{}'::text[], '{}'::text[],
+        '{}'::text[], '{}'::text[], '{}'::text[])`.execute(migrator),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
-  it("(d) a varredura de retenção (runRetentionSweep) continua apagando o audit_log por idade", async () => {
+  it("(d) a varredura de retenção não apaga a trilha, mesmo com uma política antiga ligada", async () => {
     const orgId = await novaOrg();
     const velha = await linha(orgId, "40 days");
-    const nova = await linha(orgId, "1 day");
     await sql`insert into data_retention_policies (organization_id, data_type, retention_days, enabled)
-      values (${orgId}, 'audit_log', 30, true)`.execute(migrator);
+      values (${orgId}, 'audit_log', 30, true), (${orgId}, 'notifications', 30, true)`.execute(
+      migrator,
+    );
+    const userId = randomUUID();
+    await sql`insert into users (id, organization_id, email, name)
+      values (${userId}, ${orgId}, ${`${userId}@teste.local`}, 'Teste')`.execute(migrator);
+    await sql`insert into notifications (organization_id, user_id, kind, title, route, created_at)
+      values (${orgId}, ${userId}, 'teste', 'velha', '/app', now() - interval '40 days')`.execute(
+      migrator,
+    );
     const r = await runRetentionSweep({
       db: migrator,
-      retentionDb: retention,
       storageRoot: "/nonexistent",
       organizationId: orgId,
     });
     expect(r.errors).toEqual([]);
-    expect(r.deletedByType["audit_log"]).toBe(1);
-    expect(await existe(velha)).toBe(0);
-    expect(await existe(nova)).toBe(1);
+    expect(r.deletedByType).toEqual({ notifications: 1 });
+    expect(await existe(velha)).toBe(1);
   });
 
   it("(f) cmcrm_retention não apaga por DELETE direto (nem do próprio tenant)", async () => {
@@ -145,43 +130,6 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
       ),
     ).rejects.toThrow(/permission denied/);
     expect(await existe(id)).toBe(1);
-  });
-
-  it("(g) a eliminação LGPD pela função apaga só o titular e só o tenant", async () => {
-    const orgId = await novaOrg();
-    const outra = await novaOrg();
-    const titular = randomUUID();
-    const comTitular = async (org: string, entity: string, action = "insert") =>
-      (
-        await sql<{ id: string }>`
-          insert into audit_log (organization_id, action, entity_table, entity_id, changes)
-          values (${org}, ${action}, 'opportunities', ${entity}, '{"old":null,"new":{"a":1}}'::jsonb)
-          returning id`.execute(migrator)
-      ).rows[0]!.id;
-    const alvo = await comTitular(orgId, titular);
-    const mantida = await comTitular(orgId, titular, "privacy.subject_purge");
-    const outroTenantIgual = await comTitular(outra, titular);
-    const outroTitular = await comTitular(orgId, randomUUID());
-    const apagadas = await withTenant(retention, { organizationId: orgId }, async (trx) =>
-      (
-        await sql<{
-          entity_table: string;
-        }>`select audit_log_subject_purge(${[titular]}::uuid[], '{}', '{}', ${[titular]}::text[], '{}', ${["privacy.subject_purge"]}::text[]) as entity_table`.execute(
-          trx,
-        )
-      ).rows,
-    );
-    expect(apagadas).toHaveLength(1);
-    expect(await existe(alvo)).toBe(0);
-    expect(await existe(mantida)).toBe(1);
-    expect(await existe(outroTitular)).toBe(1);
-    expect(await existe(outroTenantIgual)).toBe(1);
-    // sem titular nenhum a função recusa (não é um "apague tudo")
-    await expect(
-      withTenant(retention, { organizationId: orgId }, (trx) =>
-        sql`select audit_log_subject_purge('{}', '{}', '{}', '{}', '{}', '{}')`.execute(trx),
-      ),
-    ).rejects.toThrow(/sem titular/);
   });
 
   it("(h) nenhuma role de aplicação tem DELETE no audit_log", async () => {

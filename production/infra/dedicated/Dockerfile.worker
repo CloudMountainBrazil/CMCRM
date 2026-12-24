@@ -124,6 +124,10 @@ RUN ARQUIVO_CHAVE=/workspace/production/infra/temporal/src/platform/cmsaas-clien
 # porque `infra-temporal` não tem script `build` (roda via `tsx`, ver comentário acima).
 RUN pnpm --filter infra-temporal^... build
 
+# Instalação sem internet (22/12/2026): o pnpm já está no COREPACK_HOME; em execução o corepack não
+# baixa nada.
+ENV COREPACK_ENABLE_NETWORK=0
+
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production
 

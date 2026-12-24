@@ -53,3 +53,8 @@ ad7377c1094bc2e56bfc8efb1d17bfffb64e4ba7:production/apps/api/test/integration/cu
 253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:54
 253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:63
 253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:jwt:30
+
+# 22/12/2026, permanente, aprovado pelo agent-master com parecer da QUALITY: Falso positivo do
+# gitleaks em fixture de teste, sem credencial real (assinatura Ed25519 pública); revisado pela
+# QUALITY em 22/12/2026
+7bf3283127ed9c36cf9eab19f8bc1a153b63af87:production/infra/temporal/test/fixtures/cmsaas-f2/heartbeat-keyset-v1.json:generic-api-key:53

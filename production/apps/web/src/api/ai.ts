@@ -19,7 +19,7 @@ export type AutonomyLevel =
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 /** `teste_real` (CMCRM-051): chama o modelo e as tools de verdade, mas nunca enfileira aprovação nem escreve efeito no CRM — modo intermediário entre `dry_run` (nem chama o provedor) e `real` (efeito real). */
 export type AgentRunMode = "real" | "dry_run" | "teste_real";
-export type AiByoProvider = "openai" | "anthropic";
+export type AiProviderKey = "openai" | "anthropic";
 
 /** Fase 2 (doc 14 §2) — estado real de verificação de cada adaptador de provedor. */
 export interface ProviderVerificationDto {
@@ -52,11 +52,7 @@ export interface OrgAiSettingsDto {
   autoAnalysisPerUserDailyDefault: number;
   currentMonthUsageUsd: number;
   currentMonthKey: string;
-  byoProvider: AiByoProvider | null;
-  providerVerification: Record<AiByoProvider, ProviderVerificationDto>;
-  byoConfigured: boolean;
-  byoKeyMasked: string | null;
-  byoConfiguredAt: string | null;
+  providerVerification: Record<AiProviderKey, ProviderVerificationDto>;
   // Fase 4 do doc 14 (D11/D17): `platformKeyConfigured` e `activeSource` saíram do retorno real
   // de `getOrgSettings` — a IA passou a ser sempre fornecida pelo CMSaaS, e qual chave ele usa
   // por baixo (o pool dele ou a própria da instalação) deixou de ser uma pergunta que o CMCRM

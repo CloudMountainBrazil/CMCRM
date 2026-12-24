@@ -1,5 +1,7 @@
 # Backup e restauração — instalação dedicada (Bloqueador 4)
 
+Em 22/12/2026 o `cmcrm-purge-e2e.timer` saiu do repositório: nada de limpeza periódica apaga dado. Onde a unidade já está instalada, remova-a com `sudo systemctl disable --now cmcrm-purge-e2e.timer`. O texto a seguir é o registro da época.
+
 Até aqui o único timer do produto no host era `cmcrm-purge-e2e.timer`, que **expurga** dados —
 o oposto de um backup. Não havia `pg_dump` agendado, nem restauração jamais provada em
 ambiente real (a exportação de tenant existe, mas é seletiva e só foi testada). No modelo

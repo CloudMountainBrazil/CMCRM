@@ -120,7 +120,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // ATRIBUI, e a API recusa os outros perfis. Sem `requiresPresales`: toda oportunidade aberta
       // sem responsável entra nela, tenha vindo do Pre-Sales ou não.
       {
-        label: "Sem dono",
+        label: "Sem responsável",
         path: "/app/opportunities/sem-dono",
         icon: PeopleIcon,
         requiresAtribuirSemDono: true,

@@ -1,19 +1,16 @@
 export { createDb, createPool, registrarErroDoPool } from "./db.js";
+export {
+  migrateWithLimits,
+  MIGRATION_LOCK_TIMEOUT_MS,
+  MIGRATION_RETRIES,
+  MIGRATION_STATEMENT_TIMEOUT_MS,
+} from "./migrate-limits.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
 export {
-  garantirParIacache,
-  receberOfflineConfig,
-  revogarConfigOffline,
-  versaoOfflineAplicada,
-  lerConfigOfflineAtiva,
-  registrarUsoOffline,
-  reservarTetoOffline,
-  liberarTetoOffline,
-  construirOfflineFallback,
   somaPendenteDoOutbox,
   proximoLote,
   montarCorpoDoLote,
@@ -24,16 +21,7 @@ export {
   USAGE_BATCH_MAX_ITENS,
   USAGE_BATCH_MAX_BYTES,
 } from "./iacache.js";
-export type {
-  ParDaInstalacao,
-  ResultadoDaRecepcao,
-  EntradaDaRecepcao,
-  ConfigOfflineEmUso,
-  UsoParaOutbox,
-  LinhaDoOutbox,
-  LoteCongelado,
-  DesfechoDoLote,
-} from "./iacache.js";
+export type { LinhaDoOutbox, LoteCongelado, DesfechoDoLote } from "./iacache.js";
 export {
   resolveBudgetPeriod,
   reconcileWithBilled,
@@ -61,6 +49,8 @@ export {
   avaliarEstadoDoPar,
 } from "./presales-pair.js";
 export type { PresalesPairState, AvaliacaoDoPar } from "./presales-pair.js";
+export { aplicarChaveCmpexDaLicenca, resolveCmpexPairKey } from "./cmpex-pair.js";
+export { chaveDoNome } from "./vertical-catalog.js";
 export type { RetentionDataType } from "./retention-catalog.js";
 export type {
   Database,
@@ -132,3 +122,47 @@ export type {
 
 // D18 — keyset da chave de licença aplicado (migration 0143).
 export { lerKeysetGuardado, gravarKeysetGuardado, type KeysetGuardado } from "./license-keyset.js";
+export {
+  PECAS_DA_TAREFA,
+  temPeca,
+  textoDeTarefaValido,
+  montarTextoDaTarefa,
+  resolveTaskAssignee,
+  lerPecasDaTarefa,
+} from "./automation-task.js";
+export {
+  AUTOMATION_CONDITION_OPS,
+  CUSTOM_FIELD_CONDITION_FIELD_PATTERN,
+  MAXIMO_DE_DIAS,
+  avaliarPorNo,
+  collectCustomFieldConditionIds,
+  condicaoBemFormada,
+  diaNoFuso,
+  evaluateAutomationCondition,
+  isCustomFieldConditionField,
+  somarDias,
+} from "./automation-condition.js";
+export type {
+  AutomationCondition,
+  AutomationConditionAll,
+  AutomationConditionAny,
+  AutomationConditionClause,
+  AutomationConditionOp,
+  ResultadoDaCondicao,
+} from "./automation-condition.js";
+export {
+  AUTOMATION_NATIVE_FIELDS,
+  CAMPOS_DE_DATA_NATIVOS,
+  buildAutomationSnapshot,
+  diffNativeFields,
+  readNativeFields,
+} from "./automation-snapshot.js";
+export {
+  DIAS_RECUPERADOS,
+  LIMITE_POR_REGRA_NA_VARREDURA,
+  contarQuePegariaHoje,
+  enfileirarPorData,
+  registrosComData,
+} from "./automation-date.js";
+export type { AlvoDeData, RegraDeData } from "./automation-date.js";
+export type { EntidadeDaTarefa, Peca } from "./automation-task.js";

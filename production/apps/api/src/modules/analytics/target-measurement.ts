@@ -52,8 +52,21 @@ export interface ActivityLike {
   at: Date | string | null;
 }
 
+/**
+ * CMPEX F7 (L7): o delta ASSINADO de um aditivo (livro `opportunity_addendum_ledger`), com moeda e
+ * sinal. Entra só em `receita_ganha`; fora de `negocios_ganhos` e `ticket_medio` (R5 l.123).
+ */
+export interface AddendumDeltaLike {
+  ownerUserId: string | null;
+  value: number | string;
+  currency?: string | null;
+  occurredAt: Date | string;
+}
+
 export interface MeasurementData {
   closed: ClosedOpportunityLike[];
+  /** Ausente = organização sem aditivo; o resultado é o de antes. */
+  addendumDeltas?: AddendumDeltaLike[];
   open: OpenOpportunityLike[];
   meetings: ActivityLike[];
   tasksCompleted: ActivityLike[];
@@ -114,7 +127,16 @@ export function measureMetric(
 
   switch (metricKey) {
     case "receita_ganha":
-      return somaNaMoedaBase(wonInPeriod);
+      return (
+        somaNaMoedaBase(wonInPeriod) +
+        somaNaMoedaBase(
+          (data.addendumDeltas ?? []).filter(
+            (d) =>
+              inScope(input.ownerIds, d.ownerUserId) &&
+              inPeriod(d.occurredAt, input.periodStart, input.periodEnd),
+          ),
+        )
+      );
     case "negocios_ganhos":
       return wonInPeriod.length;
     case "ticket_medio":
