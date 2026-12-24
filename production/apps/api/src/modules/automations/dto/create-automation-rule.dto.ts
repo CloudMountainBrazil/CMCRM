@@ -2,9 +2,12 @@ import { ApiProperty } from "@nestjs/swagger";
 import {
   IsBoolean,
   IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
+  Max,
+  Min,
   MinLength,
   ValidateIf,
 } from "class-validator";
@@ -32,12 +35,25 @@ export class CreateAutomationRuleDto {
   @ApiProperty({
     required: false,
     description:
-      "Obrigatório quando triggerType = 'mudanca_campo': nome do campo nativo ou 'custom:<id>'.",
+      "Obrigatório em 'mudanca_campo' e 'chegar_data': nome do campo nativo ou 'custom:<id>'.",
   })
-  @ValidateIf((dto: CreateAutomationRuleDto) => dto.triggerType === "mudanca_campo")
+  @ValidateIf(
+    (dto: CreateAutomationRuleDto) =>
+      dto.triggerType === "mudanca_campo" || dto.triggerType === "chegar_data",
+  )
   @IsString()
   @MinLength(1)
   triggerField?: string;
+
+  @ApiProperty({
+    required: false,
+    description: "Só em 'chegar_data': dias em relação à data (negativo = antes, 0 = no dia).",
+  })
+  @ValidateIf((dto: CreateAutomationRuleDto) => dto.triggerType === "chegar_data")
+  @IsInt()
+  @Min(-3650)
+  @Max(3650)
+  triggerDays?: number;
 
   @ApiProperty({ required: false, description: "Árvore all/any/cláusula; ausente = sem condição." })
   @IsOptional()

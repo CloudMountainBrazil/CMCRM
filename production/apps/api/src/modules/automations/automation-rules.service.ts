@@ -1,6 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import {
+  CAMPOS_DE_DATA_NATIVOS,
+  contarQuePegariaHoje,
   lerPecasDaTarefa,
   montarTextoDaTarefa,
   resolveTaskAssignee,
@@ -41,6 +43,7 @@ export interface AutomationRuleDto {
   entityType: AutomationEntityType;
   triggerType: AutomationTriggerType;
   triggerField: string | null;
+  triggerDays: number | null;
   condition: AutomationCondition | null;
   actionType: AutomationActionType;
   actionPayload: Record<string, unknown>;
@@ -79,6 +82,7 @@ export class AutomationRulesService {
     entity_type: string;
     trigger_type: string;
     trigger_field: string | null;
+    trigger_days: string | null;
     condition: unknown;
     action_type: string;
     action_payload: unknown;
@@ -102,6 +106,7 @@ export class AutomationRulesService {
       entityType: row.entity_type as AutomationEntityType,
       triggerType: row.trigger_type as AutomationTriggerType,
       triggerField: row.trigger_field,
+      triggerDays: row.trigger_days === null ? null : Number(row.trigger_days),
       condition: (row.condition as AutomationCondition | null) ?? null,
       actionType,
       actionPayload,
@@ -150,6 +155,8 @@ export class AutomationRulesService {
   ): Promise<{
     passou: boolean;
     condicao: ResultadoDaCondicao | null;
+    /** Só em 'chegar_data': quantos registros vencem hoje e passam no SE. */
+    pegariaHoje?: number;
     tarefa?: { titulo: string; descricao: string; responsavel: string | null };
   }> {
     const condition = dto.condition ?? null;
@@ -161,28 +168,47 @@ export class AutomationRulesService {
         dto.entityType,
         collectCustomFieldConditionIds(condition),
       );
-      const nativos = await readNativeFields(trx, dto.entityType, dto.entityId);
-      if (!nativos) throw new NotFoundException("registro não encontrado");
-      if (dto.entityType === "opportunity" && dto.triggerType === "mudanca_etapa") {
-        const etapa = await trx
-          .selectFrom("opportunities")
-          .select(["stage_id", "status"])
-          .where("id", "=", dto.entityId)
-          .executeTakeFirstOrThrow();
-        Object.assign(nativos, etapa);
-      }
-      const snapshot = await buildAutomationSnapshot(trx, dto.entityType, dto.entityId, nativos);
       const org = await trx
         .selectFrom("organizations")
         .select("timezone")
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
+      let pegariaHoje: number | undefined;
+      if (dto.triggerType === "chegar_data") {
+        await this.assertCampoDeData(trx, dto.entityType, dto.triggerField);
+        pegariaHoje = await contarQuePegariaHoje(
+          trx,
+          {
+            entityType: dto.entityType,
+            field: dto.triggerField!,
+            offsetDays: dto.triggerDays!,
+            condition,
+          },
+          org.timezone,
+        );
+        if (!dto.entityId) return { passou: true, condicao: null, pegariaHoje };
+      }
+      const nativos = await readNativeFields(trx, dto.entityType, dto.entityId!);
+      if (!nativos) throw new NotFoundException("registro não encontrado");
+      if (
+        dto.entityType === "opportunity" &&
+        (dto.triggerType === "mudanca_etapa" || dto.triggerType === "chegar_data")
+      ) {
+        const etapa = await trx
+          .selectFrom("opportunities")
+          .select(["stage_id", "status"])
+          .where("id", "=", dto.entityId!)
+          .executeTakeFirstOrThrow();
+        Object.assign(nativos, etapa);
+      }
+      const snapshot = await buildAutomationSnapshot(trx, dto.entityType, dto.entityId!, nativos);
       const resultado = condition
         ? avaliarPorNo(condition, snapshot, diaNoFuso(new Date(), org.timezone))
         : null;
       return {
         passou: resultado?.passou ?? true,
         condicao: resultado,
+        ...(pegariaHoje === undefined ? {} : { pegariaHoje }),
         ...(dto.taskTitle === undefined
           ? {}
           : { tarefa: await this.previaDaTarefa(trx, tenantContext.organizationId, dto) }),
@@ -196,8 +222,9 @@ export class AutomationRulesService {
     organizationId: string,
     dto: SimulateAutomationRuleDto,
   ): Promise<{ titulo: string; descricao: string; responsavel: string | null }> {
-    const quem = await resolveTaskAssignee(trx, organizationId, dto.entityType, dto.entityId);
-    const pecas = await lerPecasDaTarefa(trx, dto.entityType, dto.entityId, quem);
+    const id = dto.entityId!;
+    const quem = await resolveTaskAssignee(trx, organizationId, dto.entityType, id);
+    const pecas = await lerPecasDaTarefa(trx, dto.entityType, id, quem);
     const usuario = quem
       ? await trx.selectFrom("users").select("name").where("id", "=", quem).executeTakeFirst()
       : undefined;
@@ -206,6 +233,27 @@ export class AutomationRulesService {
       descricao: montarTextoDaTarefa(dto.taskDescription ?? "", pecas),
       responsavel: usuario?.name ?? null,
     };
+  }
+
+  /** O "chegar a data" só aceita data: nativa do tipo ou campo personalizado de data vivo. */
+  private async assertCampoDeData(
+    trx: Transaction<Database>,
+    entityType: AutomationEntityType,
+    field: string | null | undefined,
+  ): Promise<void> {
+    if (field && CAMPOS_DE_DATA_NATIVOS[entityType].includes(field)) return;
+    const id = /^custom:([0-9a-fA-F-]{36})$/.exec(field ?? "")?.[1];
+    const campo = id
+      ? await trx
+          .selectFrom("custom_field_definitions")
+          .select("id")
+          .where("id", "=", id)
+          .where("entity_type", "=", entityType)
+          .where("field_type", "=", "date")
+          .where("deleted_at", "is", null)
+          .executeTakeFirst()
+      : undefined;
+    if (!campo) throw new BadRequestException("Escolha um campo de data para este registro.");
   }
 
   private async validateTrigger(
@@ -465,6 +513,7 @@ export class AutomationRulesService {
           "entity_type",
           "trigger_type",
           "trigger_field",
+          "trigger_days",
           "condition",
           "action_type",
           "action_payload",
@@ -487,6 +536,7 @@ export class AutomationRulesService {
           "entity_type",
           "trigger_type",
           "trigger_field",
+          "trigger_days",
           "condition",
           "action_type",
           "action_payload",
@@ -514,6 +564,8 @@ export class AutomationRulesService {
         dto.entityType,
         collectCustomFieldConditionIds(condition),
       );
+      const porData = dto.triggerType === "chegar_data";
+      if (porData) await this.assertCampoDeData(trx, dto.entityType, dto.triggerField);
       const actionPayload = await this.validateAndNormalizeActionPayload(
         trx,
         tenantContext.organizationId,
@@ -530,6 +582,8 @@ export class AutomationRulesService {
           entity_type: dto.entityType,
           trigger_type: dto.triggerType,
           trigger_field: dto.triggerField ?? null,
+          trigger_days: porData ? dto.triggerDays! : null,
+          trigger_activated_at: porData ? new Date() : null,
           condition: condition ? JSON.stringify(condition) : null,
           action_type: dto.actionType,
           action_payload: JSON.stringify(actionPayload),
@@ -541,6 +595,7 @@ export class AutomationRulesService {
           "entity_type",
           "trigger_type",
           "trigger_field",
+          "trigger_days",
           "condition",
           "action_type",
           "action_payload",
@@ -559,7 +614,16 @@ export class AutomationRulesService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const current = await trx
         .selectFrom("automation_rules")
-        .select(["id", "entity_type", "trigger_type", "action_type", "action_payload"])
+        .select([
+          "id",
+          "entity_type",
+          "trigger_type",
+          "trigger_field",
+          "trigger_days",
+          "enabled",
+          "action_type",
+          "action_payload",
+        ])
         .where("id", "=", id)
         .where("deleted_at", "is", null)
         .executeTakeFirst();
@@ -596,6 +660,25 @@ export class AutomationRulesService {
         );
       }
 
+      if (current.trigger_type === "chegar_data") {
+        const campoMudou =
+          dto.triggerField !== undefined && dto.triggerField !== current.trigger_field;
+        const diasMudaram =
+          dto.triggerDays !== undefined && dto.triggerDays !== Number(current.trigger_days);
+        if (campoMudou) {
+          await this.assertCampoDeData(
+            trx,
+            current.entity_type as AutomationEntityType,
+            dto.triggerField,
+          );
+        }
+        if (dto.triggerDays !== undefined) patch.trigger_days = dto.triggerDays;
+        // religar, ou trocar data ou prazo, não alcança o que venceu antes de agora
+        if (campoMudou || diasMudaram || (dto.enabled === true && !current.enabled)) {
+          patch.trigger_activated_at = new Date();
+        }
+      }
+
       const updated =
         Object.keys(patch).length > 0
           ? await trx
@@ -608,6 +691,7 @@ export class AutomationRulesService {
                 "entity_type",
                 "trigger_type",
                 "trigger_field",
+                "trigger_days",
                 "condition",
                 "action_type",
                 "action_payload",
@@ -622,6 +706,7 @@ export class AutomationRulesService {
                 "entity_type",
                 "trigger_type",
                 "trigger_field",
+                "trigger_days",
                 "condition",
                 "action_type",
                 "action_payload",

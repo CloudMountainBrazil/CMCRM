@@ -62,7 +62,7 @@ O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montad
 ## Dumps manuais e agendadores de automação (CRM-J)
 
 - **Dumps manuais, no máximo 7 dias (EXT-CRM-03).** `production/infra/dedicated/sweep-manual-dumps.sh [--apply] [diretório...]` (cron diário, `--apply`) apaga `pre-*`, `aud*-bkp*`, `*.dump`, `*.sql(.gz)` e `*.tar.gz` com mais de 7 dias (`CMCRM_MANUAL_DUMP_RETENCAO_DIAS`), nunca o `pre-*` mais novo de cada diretório (rollback vigente) e nada fora desses nomes. Sem `--apply` só lista. Diretórios em `CMCRM_MANUAL_DUMP_DIRS` (separados por `:`). O `--apply` fecha o diretório em 0700 (o `backups-cm2` estava 755). Prova: `test-sweep-manual-dumps.sh`.
-- **Agendador de automações (A-C-03).** São 15 agendadores (`pnpm run ensure-*` em `infra/temporal`). `cmcrm-automation-sweep` e `cmcrm-ai-run-expiration` faltavam no roteiro. Em instalação em uso, rode antes `discard-automation-backlog` (conta) e `discard-automation-backlog -- --apply` (marca o acúmulo de `automation_runs` pendentes como expirado, sem executar), depois `ensure-automation-sweep-schedule`. Roteiro em `INSTALACAO.md` §7.
+- **Agendador de automações (A-C-03).** São 16 agendadores (`pnpm run ensure-*` em `infra/temporal`). `cmcrm-automation-sweep` e `cmcrm-ai-run-expiration` faltavam no roteiro. Em instalação em uso, rode antes `discard-automation-backlog` (conta) e `discard-automation-backlog -- --apply` (marca o acúmulo de `automation_runs` pendentes como expirado, sem executar), depois `ensure-automation-sweep-schedule`. Roteiro em `INSTALACAO.md` §7.
 - **Verificar o livro das eliminações:** `pnpm run verify-erasure-ledger` no worker.
 - **Restart (C-CRM-OPS-02).** Todo serviço de longa duração dos compose do repositório declara `restart: unless-stopped` (teste `compose-restart-policy.spec.ts`), inclusive o `proxy`. Um contêiner parado à mão com `docker stop` não volta no reinício do host (é o desenho do `unless-stopped`): suba com `docker compose up -d`, não com `docker stop`/`docker start` avulsos.
 
@@ -98,3 +98,7 @@ log {
     }
 }
 ```
+
+## Automação "chegar a data" (23/12/2026)
+
+`cmcrm-automation-date-sweep` roda de hora em hora (`AUTOMATION_DATE_SWEEP_INTERVAL_SECONDS`, padrão 3600) e só enfileira em `automation_runs`; a ação sai pelo `cmcrm-automation-sweep`. "Hoje" é o dia no fuso da organização. Uma regra ou organização que falhar registra `[automation-date-sweep] ...: <erro>` no log do worker, não interrompe as outras e é tentada de novo na hora seguinte. Recupera até 3 dias parados. Teto de 50 disparos por regra a cada varredura.

@@ -102,7 +102,9 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 
 `POST /api/automation-rules/simulate` (JWT + Administrador da Organização; só leitura, na transação da própria organização). Corpo: `entityType`, `triggerType`, `entityId` (UUID) e `condition` (opcional). Resposta: `{ passou, condicao }`, em que `condicao` repete a árvore enviada com `passou` em cada nó, `valor` (o que o registro tem) nas cláusulas e `filhos` nos grupos. Registro inexistente ou de outra organização: 404. Não enfileira nem executa. Criar, editar e testar recusam com 400 condição com grupo sem lista, campo vazio ou operador desconhecido.
 
-Os campos nativos que a condição enxerga têm uma fonte só: `AUTOMATION_NATIVE_FIELDS` (`automation-snapshot.ts`). `stage_id` e `status` da oportunidade só entram no gatilho `mudanca_etapa`.
+Os campos nativos que a condição enxerga têm uma fonte só: `AUTOMATION_NATIVE_FIELDS` (`automation-snapshot.ts`). `stage_id` e `status` da oportunidade só entram nos gatilhos `mudanca_etapa` e `chegar_data`. As datas `expected_close_date`, `next_action_date` e `deadline` entram no retrato como `AAAA-MM-DD`.
+
+**Gatilho `chegar_data`.** `triggerField` é uma dessas datas (só oportunidade) ou `custom:<id>` de um campo de data do mesmo tipo de registro; `triggerDays` é um inteiro de -3650 a 3650 (negativo = antes, 0 = no dia). Vence no dia `data + triggerDays`, no fuso da organização. Uma execução por regra, registro, campo e valor da data. Nada vence antes do dia em que a regra foi ligada pela última vez (criar, religar ou trocar data ou prazo renova essa marca). Arquivado ou excluído não entra; ganho e perdido entram, salvo condição sobre a situação. Em `simulate`, envie `triggerField` e `triggerDays`; `entityId` passa a ser opcional e a resposta traz `pegariaHoje`.
 
 ### Datas que andam
 

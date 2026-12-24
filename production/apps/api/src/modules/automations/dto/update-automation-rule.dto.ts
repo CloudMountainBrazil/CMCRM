@@ -1,5 +1,14 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsBoolean, IsObject, IsOptional, IsString, MinLength } from "class-validator";
+import {
+  IsBoolean,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from "class-validator";
 import type { AutomationCondition } from "../automation-condition.js";
 
 /**
@@ -19,6 +28,13 @@ export class UpdateAutomationRuleDto {
   @IsString()
   @MinLength(1)
   triggerField?: string;
+
+  @ApiProperty({ required: false, description: "Só em 'chegar_data'." })
+  @IsOptional()
+  @IsInt()
+  @Min(-3650)
+  @Max(3650)
+  triggerDays?: number;
 
   @ApiProperty({ required: false })
   @IsOptional()

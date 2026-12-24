@@ -31,6 +31,7 @@ vi.mock("../../../api/opportunities.js", async (original) => ({
 vi.mock("../../../shared/CustomFieldsSection.js", () => {
   const definicoes = [
     { id: "d1", label: "Porte", fieldType: "number", required: false, options: [] },
+    { id: "d2", label: "Renovação do contrato", fieldType: "date", required: false, options: [] },
   ];
   return { useCustomFieldDefinitions: () => definicoes };
 });
@@ -105,8 +106,18 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
   it.each(
     AUTOMATION_TRIGGER_TYPES.flatMap((t) => AUTOMATION_ACTION_TYPES.map((a) => [t, a] as const)),
   )("reabrir e salvar mantém %s → %s", async (triggerType, actionType) => {
-    const triggerField = triggerType === "mudanca_campo" ? "custom:d1" : null;
-    montar(regra({ triggerType, triggerField, actionType, actionPayload: ACOES[actionType]! }));
+    const triggerField =
+      { mudanca_campo: "custom:d1", chegar_data: "custom:d2" }[triggerType as string] ?? null;
+    const triggerDays = triggerType === "chegar_data" ? -7 : null;
+    montar(
+      regra({
+        triggerType,
+        triggerField,
+        triggerDays,
+        actionType,
+        actionPayload: ACOES[actionType]!,
+      }),
+    );
     await screen.findByTestId("auto-frase");
     // troca "e" por "ou" e volta: a condição é reenviada pelos blocos, não copiada
     fireEvent.click(screen.getByRole("button", { name: /Ligação "e"/ }));
@@ -116,6 +127,7 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
     expect(atualizar.mock.calls[0]![1]).toEqual({
       name: "Regra",
       triggerField: triggerField ?? undefined,
+      triggerDays: triggerDays ?? undefined,
       condition: CONDICAO,
       actionPayload: ENVIADO[actionType],
       enabled: true,
@@ -211,5 +223,52 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Remover peça Empresa" }));
     expect(titulo.textContent).toBe("Ligar para ");
+  });
+
+  it("'chegar a data': o modelo acha o campo, a frase diz o prazo e grava dias negativos", async () => {
+    montar(null);
+    fireEvent.click(await screen.findByRole("button", { name: "Renovação chegando" }));
+    const frase = await screen.findByTestId("auto-frase");
+    expect(frase.textContent).toContain(
+      "Quando faltarem 30 dias para a Renovação do contrato, criar a tarefa Tratar a renovação",
+    );
+    fireEvent.change(screen.getByLabelText("Quantos dias"), { target: { value: "1" } });
+    expect(frase.textContent).toContain("Quando faltar 1 dia para a Renovação do contrato");
+    salvar();
+    await waitFor(() => expect(criar).toHaveBeenCalled());
+    expect(criar.mock.calls[0]![0]).toMatchObject({
+      triggerType: "chegar_data",
+      triggerField: "custom:d2",
+      triggerDays: -1,
+    });
+  });
+
+  it("'chegar a data' gravada: no dia e depois; sem número não salva", async () => {
+    montar(
+      regra({
+        triggerType: "chegar_data",
+        triggerField: "expected_close_date",
+        triggerDays: 0,
+        condition: null,
+      }),
+    );
+    const frase = await screen.findByTestId("auto-frase");
+    expect(frase.textContent).toContain("Quando chegar o dia do fechamento previsto");
+    cleanup();
+    montar(
+      regra({
+        triggerType: "chegar_data",
+        triggerField: "deadline",
+        triggerDays: 3,
+        condition: null,
+      }),
+    );
+    expect((await screen.findByTestId("auto-frase")).textContent).toContain(
+      "Quando passarem 3 dias do prazo final",
+    );
+    fireEvent.change(screen.getByLabelText("Quantos dias"), { target: { value: "" } });
+    salvar();
+    expect(screen.getByText(/Para salvar, falta:/).textContent).toContain("Informe quantos dias.");
+    expect(atualizar).not.toHaveBeenCalled();
   });
 });

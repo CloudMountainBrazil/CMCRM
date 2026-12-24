@@ -77,11 +77,23 @@ async function dispatchAction(
 ): Promise<Record<string, unknown>> {
   switch (actionType) {
     case "criar_tarefa":
-      return executeCriarTarefa(trx, organizationId, entityType, entityId, actionPayload as CriarTarefaPayload);
+      return executeCriarTarefa(
+        trx,
+        organizationId,
+        entityType,
+        entityId,
+        actionPayload as CriarTarefaPayload,
+      );
     case "notificar":
       return executeNotificar(trx, organizationId, actionPayload as NotificarPayload);
     case "preencher_campo":
-      return executePreencherCampo(trx, organizationId, entityType, entityId, actionPayload as PreencherCampoPayload);
+      return executePreencherCampo(
+        trx,
+        organizationId,
+        entityType,
+        entityId,
+        actionPayload as PreencherCampoPayload,
+      );
     case "enviar_email":
       return executeEnviarEmail(trx, actionPayload as EnviarEmailPayload);
     case "chamar_webhook":
@@ -93,9 +105,15 @@ async function dispatchAction(
         actionPayload as ChamarWebhookPayload,
       );
     default:
-      throw new Error(`action_type desconhecido ou ainda não implementado nesta onda: ${actionType}`);
+      throw new Error(
+        `action_type desconhecido ou ainda não implementado nesta onda: ${actionType}`,
+      );
   }
 }
+
+/** Única leitura entre organizações das automações: só `organizations.id` (também da de data). */
+export const listarOrganizacoes = (db: Kysely<Database>) =>
+  withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
 
 /**
  * U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026). Outbox do motor de automação —
@@ -120,7 +138,7 @@ async function dispatchAction(
  * notificação/ação nunca mais era tentada (sem retry automático de 'falhou').
  */
 export async function runAutomationSweep(db: Kysely<Database>): Promise<AutomationSweepResult> {
-  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
+  const organizations = await listarOrganizacoes(db);
 
   let processed = 0;
   let succeeded = 0;
@@ -209,7 +227,8 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
         }
       } catch (err) {
         failed += 1;
-        const message = err instanceof Error ? err.message : "falha desconhecida na execução da automação";
+        const message =
+          err instanceof Error ? err.message : "falha desconhecida na execução da automação";
         await withTenant(db, { organizationId: org.id }, (trx) =>
           trx
             .updateTable("automation_runs")

@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Automação "chegar a data" (23/12/2026, regra-quando-data-2312, não publicado)
+- O "Quando" ganha "chegar a data": campo de data personalizado ou, no negócio, fechamento previsto, próxima ação e prazo final; N dias antes, no dia ou N dias depois. A frase diz isso em português.
+- Varredura de hora em hora no fuso da empresa; uma ação por regra, registro e data; recupera até 3 dias; no máximo 50 por regra a cada hora; nada anterior à ativação da regra.
+- As três datas do negócio entram também nas condições. "Testar" diz quantos registros a regra pegaria hoje.
+- Modelo pronto "Renovação chegando". A lista de regras vira cartões no celular.
+- Exige as migrações 0176 e 0177 e o agendador `ensure-automation-date-sweep-schedule`.
+
 ### Automação: data que anda e dado do registro na tarefa (23/12/2026, sobras-2312)
 - A condição de data passa a aceitar "nos próximos N dias", "há mais de N dias", "hoje", "esta semana" e "este mês", calculados quando a regra dispara, no fuso da empresa. A data fixa continua valendo.
 - No título e na descrição da tarefa, um botão insere empresa, negócio, valor, vertical ou responsável. O dado só aparece se quem recebe a tarefa puder ler o registro; campo vazio sai como "sem valor", "sem vertical" etc.

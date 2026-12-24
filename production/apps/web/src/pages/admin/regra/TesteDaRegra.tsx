@@ -38,12 +38,70 @@ const NOME: Record<CustomFieldEntityType, string> = {
   opportunity: "Negócio",
 };
 
+function pegariaHojeNaFrase(n: number): string {
+  if (n === 0) return "Hoje a regra não pegaria nenhum registro.";
+  const base = `Hoje a regra pegaria ${n} ${n === 1 ? "registro" : "registros"}.`;
+  return n > 50 ? `${base} São 50 por hora; o restante entra nas horas seguintes.` : base;
+}
+
+const PEDIDO = {
+  data: "Complete a data e as condições para testar.",
+  geral: "Complete as condições para testar.",
+};
+
+function ResultadoDoTeste({
+  resultado,
+  comRegistro,
+}: {
+  resultado: AutomationSimulationDto;
+  comRegistro: boolean;
+}) {
+  const { pegariaHoje, tarefa } = resultado;
+  // sem registro escolhido, o teste de data só conta
+  const avaliouRegistro = comRegistro || pegariaHoje === undefined;
+  return (
+    <>
+      {pegariaHoje === undefined ? null : (
+        <p
+          role="status"
+          data-testid="auto-pegaria-hoje"
+          className="type-aux font-semibold text-text"
+        >
+          {pegariaHojeNaFrase(pegariaHoje)}
+        </p>
+      )}
+      {avaliouRegistro ? (
+        <p
+          role="status"
+          className={`type-aux font-semibold ${resultado.passou ? "text-success" : "text-danger"}`}
+        >
+          {resultado.passou
+            ? "Passa nas condições: quando o gatilho acontecer, a ação é feita."
+            : "Não passa nas condições: a ação não seria feita."}
+        </p>
+      ) : null}
+      {tarefa?.titulo ? (
+        <div data-testid="auto-previa" className="rounded-lg bg-surface p-2 type-aux text-text">
+          <p className="text-text-muted">
+            Tarefa neste registro, para {tarefa.responsavel ?? "ninguém (sem responsável)"}:
+          </p>
+          <p className="font-semibold break-words">{legivel(tarefa.titulo)}</p>
+          {tarefa.descricao ? (
+            <p className="whitespace-pre-wrap break-words">{tarefa.descricao}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Avalia o SE contra um registro existente. Nada é executado nem gravado. */
 export function TesteDaRegra({
   entidade,
   gatilho,
   condicao,
   impedido,
+  prazo,
   tarefa,
   resultado,
   onResultado,
@@ -52,6 +110,8 @@ export function TesteDaRegra({
   gatilho: AutomationTriggerType;
   condicao: Record<string, unknown> | null;
   impedido: boolean;
+  /** Só em "chegar a data": sem registro, o teste conta quantos a regra pegaria hoje. */
+  prazo: { triggerField: string; triggerDays: number } | null;
   /** Modelos da tarefa, quando a ação é criar tarefa: o teste devolve o texto preenchido. */
   tarefa: { taskTitle: string; taskDescription: string } | null;
   resultado: AutomationSimulationDto | null;
@@ -63,6 +123,7 @@ export function TesteDaRegra({
   const { data: itens } = useAsyncData(() => registros(entidade), [entidade]);
   const id = escolhido?.entidade === entidade ? escolhido.id : "";
 
+  const porData = gatilho === "chegar_data";
   async function testar() {
     setErro(null);
     setTestando(true);
@@ -71,7 +132,8 @@ export function TesteDaRegra({
         await simulateAutomationRule({
           entityType: entidade,
           triggerType: gatilho,
-          entityId: id,
+          entityId: id || undefined,
+          ...prazo,
           condition: condicao ?? undefined,
           ...tarefa,
         }),
@@ -100,7 +162,7 @@ export function TesteDaRegra({
         </div>
         <Button
           variant="secondary"
-          disabled={!id || impedido || testando}
+          disabled={(!id && !porData) || impedido || testando}
           onClick={() => void testar()}
         >
           {testando ? "Testando…" : "Testar"}
@@ -108,31 +170,10 @@ export function TesteDaRegra({
         <span className="type-aux text-text-muted">Não executa a ação.</span>
       </div>
       {impedido ? (
-        <p className="type-aux text-text-muted">Complete as condições para testar.</p>
+        <p className="type-aux text-text-muted">{PEDIDO[porData ? "data" : "geral"]}</p>
       ) : null}
       {erro ? <p className="type-aux font-semibold text-danger">{erro}</p> : null}
-      {resultado ? (
-        <p
-          role="status"
-          className={`type-aux font-semibold ${resultado.passou ? "text-success" : "text-danger"}`}
-        >
-          {resultado.passou
-            ? "Passa nas condições: quando o gatilho acontecer, a ação é feita."
-            : "Não passa nas condições: a ação não seria feita."}
-        </p>
-      ) : null}
-      {resultado?.tarefa?.titulo ? (
-        <div data-testid="auto-previa" className="rounded-lg bg-surface p-2 type-aux text-text">
-          <p className="text-text-muted">
-            Tarefa neste registro, para{" "}
-            {resultado.tarefa.responsavel ?? "ninguém (sem responsável)"}:
-          </p>
-          <p className="font-semibold break-words">{legivel(resultado.tarefa.titulo)}</p>
-          {resultado.tarefa.descricao ? (
-            <p className="whitespace-pre-wrap break-words">{resultado.tarefa.descricao}</p>
-          ) : null}
-        </div>
-      ) : null}
+      {resultado ? <ResultadoDoTeste resultado={resultado} comRegistro={Boolean(id)} /> : null}
     </div>
   );
 }

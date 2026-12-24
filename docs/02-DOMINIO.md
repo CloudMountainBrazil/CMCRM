@@ -193,3 +193,10 @@ Mais em `07-PROVA.md`.
 Para a tela de cadastro, `GET /verticals/usage` devolve quantas oportunidades usam cada item e `POST /verticals/link` com `{text, verticalId}` liga um texto antigo ao item escolhido (sem corpo, liga todos os de nome igual); ambos só do administrador.
 
 Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL_CATALOG_EMPTY` sem nenhuma cadastrada, `VERTICAL_REQUIRED` sem escolha válida). O aditivo do CMPEX herda as duas da venda de origem.
+
+## Automação por data (migrations `0176`/`0177`, 23/12/2026)
+
+- `automation_rules.trigger_type` aceita `chegar_data`; `trigger_field` guarda o campo de data e é obrigatório nesse tipo.
+- `trigger_days` (`bigint`, de -3650 a 3650): dias em relação à data; negativo é antes.
+- `trigger_activated_at`: desde quando a regra vale; nada que venceu antes disso dispara.
+- Uma ação por regra, registro, campo e valor da data (índice único de `automation_runs`).

@@ -130,4 +130,39 @@ export {
   resolveTaskAssignee,
   lerPecasDaTarefa,
 } from "./automation-task.js";
+export {
+  AUTOMATION_CONDITION_OPS,
+  CUSTOM_FIELD_CONDITION_FIELD_PATTERN,
+  MAXIMO_DE_DIAS,
+  avaliarPorNo,
+  collectCustomFieldConditionIds,
+  condicaoBemFormada,
+  diaNoFuso,
+  evaluateAutomationCondition,
+  isCustomFieldConditionField,
+  somarDias,
+} from "./automation-condition.js";
+export type {
+  AutomationCondition,
+  AutomationConditionAll,
+  AutomationConditionAny,
+  AutomationConditionClause,
+  AutomationConditionOp,
+  ResultadoDaCondicao,
+} from "./automation-condition.js";
+export {
+  AUTOMATION_NATIVE_FIELDS,
+  CAMPOS_DE_DATA_NATIVOS,
+  buildAutomationSnapshot,
+  diffNativeFields,
+  readNativeFields,
+} from "./automation-snapshot.js";
+export {
+  DIAS_RECUPERADOS,
+  LIMITE_POR_REGRA_NA_VARREDURA,
+  contarQuePegariaHoje,
+  enfileirarPorData,
+  registrosComData,
+} from "./automation-date.js";
+export type { AlvoDeData, RegraDeData } from "./automation-date.js";
 export type { EntidadeDaTarefa, Peca } from "./automation-task.js";

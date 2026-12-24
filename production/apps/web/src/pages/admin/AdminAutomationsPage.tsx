@@ -5,6 +5,7 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 import { ApiError } from "../../api/client.js";
 import { CUSTOM_FIELD_ENTITY_TYPES, type CustomFieldEntityType } from "../../api/custom-fields.js";
 import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
+import { cartoes } from "../../shared/cartoes.js";
 import { ACAO_LABEL, camposDaRegra, ENTIDADE_LABEL } from "../../shared/regra.js";
 import {
   listAutomationRules,
@@ -23,12 +24,21 @@ const TRIGGER_LABEL: Record<AutomationTriggerType, string> = {
   registro_criado: "Registro criado",
   mudanca_etapa: "Mudança de etapa",
   mudanca_campo: "Mudança de campo",
+  chegar_data: "Chegar a data",
 };
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
 /** Só os rótulos: a tabela não precisa das listas de pessoas, funis e verticais. */
 const SEM_LISTAS = { pessoas: [], funis: [], verticais: [] };
+
+/** "30 dias antes de ", "no dia de ", só nas regras de data. */
+function prazoCurto(dias: number | null | undefined): string {
+  if (dias === null || dias === undefined) return "";
+  if (dias === 0) return "no dia de ";
+  const n = Math.abs(dias);
+  return `${n} ${n === 1 ? "dia" : "dias"} ${dias < 0 ? "antes" : "depois"} de `;
+}
 
 function runStatusBadge(status: AutomationRunDto["status"]) {
   if (status === "concluido") return <Badge variant="success">concluído</Badge>;
@@ -64,8 +74,10 @@ function RulesTable({
   }
   return (
     <div className="min-w-0 overflow-x-auto">
-      <table className="w-full min-w-[44rem] border-collapse font-sans text-xs">
-        <thead>
+      <table
+        className={`w-full min-w-[44rem] border-collapse font-sans text-xs max-md:min-w-0 ${cartoes.bloco}`}
+      >
+        <thead className={cartoes.cabecalho}>
           <tr className="text-left text-text-muted">
             <th className="py-1.5 pr-3 type-th text-text-muted">Nome</th>
             <th className="py-1.5 pr-3 type-th text-text-muted">Gatilho</th>
@@ -74,24 +86,28 @@ function RulesTable({
             <th className="py-1.5 type-th text-text-muted" />
           </tr>
         </thead>
-        <tbody>
+        <tbody className={cartoes.bloco}>
           {rules.map((rule) => (
-            <tr key={rule.id} className="border-t border-border text-text">
-              <td className="py-1.5 pr-3">{rule.name}</td>
-              <td className="py-1.5 pr-3">
+            <tr key={rule.id} className={`border-t border-border text-text ${cartoes.linha}`}>
+              <td className={`py-1.5 pr-3 font-semibold ${cartoes.celula}`}>{rule.name}</td>
+              <td data-rotulo="Gatilho: " className={`py-1.5 pr-3 ${cartoes.celula}`}>
                 {TRIGGER_LABEL[rule.triggerType]}
-                {rule.triggerField ? ` (${nomeDoCampo(rule.triggerField)})` : ""}
+                {rule.triggerField
+                  ? ` (${prazoCurto(rule.triggerDays)}${nomeDoCampo(rule.triggerField)})`
+                  : ""}
               </td>
-              <td className="py-1.5 pr-3">{ACAO_LABEL[rule.actionType]}</td>
-              <td className="py-1.5 pr-3">
+              <td data-rotulo="Ação: " className={`py-1.5 pr-3 ${cartoes.celula}`}>
+                {ACAO_LABEL[rule.actionType]}
+              </td>
+              <td data-rotulo="Status: " className={`py-1.5 pr-3 ${cartoes.celula}`}>
                 {rule.enabled ? (
                   <Badge variant="success">ativa</Badge>
                 ) : (
                   <Badge variant="inactive">desligada</Badge>
                 )}
               </td>
-              <td className="py-1.5 text-right">
-                <div className="flex justify-end gap-2">
+              <td className={`py-1.5 text-right ${cartoes.celula}`}>
+                <div className="flex justify-end gap-2 max-md:justify-start">
                   <Button variant="ghost" onClick={() => onHistory(rule)}>
                     Histórico
                   </Button>
