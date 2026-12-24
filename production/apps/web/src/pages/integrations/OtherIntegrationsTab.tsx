@@ -182,28 +182,45 @@ function IntegrationCard({
       ) : null}
 
       {hasFields
-        ? (entry.fields ?? []).map((field) => (
-            <label key={field.key} className="flex flex-col gap-1.5">
-              <span className="type-eyebrow text-text">
-                {field.label}
-                {field.required ? <span className="text-danger"> *</span> : null}
-              </span>
-              <Input
-                id={`integration-${entry.key}-${field.key}`}
-                type={field.secret ? "password" : "text"}
-                placeholder={field.placeholder}
-                value={values[field.key] ?? ""}
-                disabled={!canConfigure}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                }
-                className="disabled:opacity-60"
-              />
-              {field.help ? (
-                <span className="font-sans type-aux text-text-muted">{field.help}</span>
-              ) : null}
-            </label>
-          ))
+        ? (entry.fields ?? []).map((field) =>
+            field.type === "sim_nao" ? (
+              <label key={field.key} className="flex items-start gap-2.5">
+                <Checkbox
+                  id={`integration-${entry.key}-${field.key}`}
+                  checked={values[field.key] === "true"}
+                  disabled={!canConfigure}
+                  onChange={(event) =>
+                    setValues((current) => ({
+                      ...current,
+                      [field.key]: event.target.checked ? "true" : "",
+                    }))
+                  }
+                />
+                <span className="font-sans type-aux text-text">{field.label}</span>
+              </label>
+            ) : (
+              <label key={field.key} className="flex flex-col gap-1.5">
+                <span className="type-eyebrow text-text">
+                  {field.label}
+                  {field.required ? <span className="text-danger"> *</span> : null}
+                </span>
+                <Input
+                  id={`integration-${entry.key}-${field.key}`}
+                  type={field.secret ? "password" : "text"}
+                  placeholder={field.placeholder}
+                  value={values[field.key] ?? ""}
+                  disabled={!canConfigure}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [field.key]: event.target.value }))
+                  }
+                  className="disabled:opacity-60"
+                />
+                {field.help ? (
+                  <span className="font-sans type-aux text-text-muted">{field.help}</span>
+                ) : null}
+              </label>
+            ),
+          )
         : null}
 
       {/*

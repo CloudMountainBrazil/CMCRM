@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import {
   findRetentionDataType,
   RETENTION_DATA_TYPES,
@@ -257,6 +257,7 @@ export class PrivacyService {
         .set({ subject_label: ERASED_SUBJECT_LABEL })
         .where("subject_id", "=", request.subject_id as string)
         .execute();
+      await this.tirarRespostas(trx, request.subject_id as string);
 
       return { result, requestId, request };
     }).then(async ({ result, request }) => {
@@ -374,6 +375,7 @@ export class PrivacyService {
         .set({ subject_label: ERASED_SUBJECT_LABEL })
         .where("subject_id", "=", subjectId)
         .execute();
+      await this.tirarRespostas(trx, subjectId);
       const inserido = await trx
         .insertInto("data_subject_requests")
         .values({
@@ -416,6 +418,16 @@ export class PrivacyService {
       );
       return { subjectType, subjectId, subjectLabel, ...completo };
     });
+  }
+
+  /** A resposta dada em pedidos anteriores é texto livre e pode citar o titular eliminado. */
+  private async tirarRespostas(trx: Transaction<Database>, subjectId: string) {
+    await trx
+      .updateTable("data_subject_requests")
+      .set({ result: sql`result #- '{entrega,resposta}'` })
+      .where("subject_id", "=", subjectId)
+      .where("kind", "<>", "esquecimento")
+      .execute();
   }
 
   private async resolveSubjectLabel(

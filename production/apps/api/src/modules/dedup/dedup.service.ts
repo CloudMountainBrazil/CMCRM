@@ -701,6 +701,41 @@ export class DedupService {
     });
   }
 
+  /** As últimas mesclagens ainda não desfeitas: o "Desfazer" não depende de ficar na tela. */
+  async recentes(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<
+    Array<{ mergeId: string; entityTable: string; vencedora: string; perdedora: string; em: Date }>
+  > {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const soOsMeus = await this.ownRowsUserId(trx, viewerEmail);
+      const linhas = await sql<{
+        mergeId: string;
+        entityTable: string;
+        vencedora: string | null;
+        perdedora: string | null;
+        em: Date;
+      }>`
+        select m.id as "mergeId", m.entity_table as "entityTable",
+               coalesce(c.name, p.name) as vencedora,
+               m.loser_snapshot->>'name' as perdedora, m.created_at as em
+          from entity_merges m
+          left join companies c on m.entity_table = 'companies' and c.id = m.winner_id
+          left join people p on m.entity_table = 'people' and p.id = m.winner_id
+         where m.undone_at is null
+           and (${soOsMeus}::uuid is null or m.performed_by_user_id = ${soOsMeus}::uuid)
+         order by m.created_at desc
+         limit 20
+      `.execute(trx);
+      return linhas.rows.map((l) => ({
+        ...l,
+        vencedora: l.vencedora ?? "Registro removido",
+        perdedora: l.perdedora ?? "Registro sem nome",
+      }));
+    });
+  }
+
   // =============================================================================================
   // Undo
   // =============================================================================================

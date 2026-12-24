@@ -119,3 +119,17 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 - `POST /ai/autonomy/internal/ping`: só o worker (segredo do canal); 204, sem efeito.
 - `GET /auth/cmiam/contingency/grants`: só o administrador; diz se a contingência está aberta e quais liberações aguardam o segundo administrador. Não devolve código.
 - `GET /integrations` e as leituras de calendário passam a trazer `appConfigured`.
+
+## Ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026)
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /privacy/confirmacao` | Como confirmar a identidade nesta sessão: `senha` ou CMIaM recente (10 min). |
+| `GET /privacy/retention/preview` | Quantos registros o expurgo apagaria, por tipo. |
+| `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
+| `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |
+| `POST /privacy/data-subject-requests/:id/deliver` | Registra forma e resposta da entrega e conclui o pedido. |
+| `POST /integrations/cmpex/outbox/:id/discard` | Desiste do envio, com motivo (10 a 500 letras). |
+| `GET /entity-merges` | Mesclagens recentes. |
+
+Expurgo, esquecimento e `POST /privacy/anonymize` recebem `senha` no corpo (conta local) e recusam com 403 e `code` `REAUTH_REQUIRED`, `WRONG_PASSWORD` ou `IDENTITY_UNCONFIRMED`. Sessão de contingência é recusada.

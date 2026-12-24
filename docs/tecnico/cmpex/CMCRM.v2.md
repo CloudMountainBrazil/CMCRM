@@ -63,6 +63,7 @@ Sempre presentes: `oportunidade` (UUID), `revisao`, `cliente`, `moeda`, `valor`,
 - Cabeçalhos: `Idempotency-Key` = `evento`, `X-Pair-Key` = o campo `pair_key_cmpex` da licença assinada do CMSaaS (só existe com par CMPEX ativo; cifrado em `platform_cmpex_pair`; a licença sem o campo apaga a chave e a fila espera), `X-Content-Sha256` = sha256 dos bytes.
 - 2xx = entregue. 401, 403, 408, 429, 5xx, redirecionamento (não é seguido) e falha de rede = repete com espera crescente (30 s até 1 h). Outro 4xx = **rejeitado**: trava só aquela oportunidade (as revisões seguintes esperam, por contiguidade); a retomada é de um administrador e fica em `audit_log` (`cmpex.outbox.resumed`).
 - A revisão N só sai quando todas as anteriores da mesma oportunidade estão entregues.
+- **Desistência (24/12/2026):** um administrador pode desistir de um envio travado, com motivo (`cmpex.outbox.discarded` na trilha). O aviso não é enviado, sai da fila, as revisões seguintes seguem e o replay o mostra com `delivery_state = "discarded"`. O receptor verá a revisão pulada; se ele aceita a lacuna ainda não foi conferido com o CMPEX.
 
 ## Porta de máquina `external/cmpex/v1` (CMPEX → CMCRM)
 

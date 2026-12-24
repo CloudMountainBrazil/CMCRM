@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Database } from "db";
-import type { Kysely } from "kysely";
 import type { GatewayOptions } from "ai-gateway";
 import { runAgentToolLoop, USER_LANGUAGE_INSTRUCTION, type AgentLoopOptions } from "../src/ai/agent-runtime.js";
+import { bancoVazio } from "./helpers/banco-vazio.js";
 
 /**
  * CMCRM-P3-008 / AB-2 (Fase 4, modelo de ameacas — artifacts/security/fase-04/
@@ -90,7 +89,7 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
         prompt: null,
       },
       null,
-      {} as unknown as Kysely<Database>,
+      bancoVazio,
     );
 
     // Sem a correcao: outcome.output conteria sowEstimate=999999 direto, status "concluido",
@@ -148,7 +147,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
         prompt: null,
       },
       null,
-      {} as unknown as Kysely<Database>,
+      bancoVazio,
       { modelOverrides: { extracao: { provider: "anthropic", model: "claude-haiku-4-5" } } } as unknown as AgentLoopOptions,
     );
 
@@ -178,7 +177,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
         prompt: null,
       },
       null,
-      {} as unknown as Kysely<Database>,
+      bancoVazio,
     );
 
     const corpo = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);

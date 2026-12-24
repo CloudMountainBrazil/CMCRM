@@ -44,6 +44,8 @@ export interface IntegrationFieldDef {
   required?: boolean;
   placeholder?: string;
   help?: string;
+  /** `sim_nao`: caixa de marcar; grava "true" ou vazio. */
+  type?: "sim_nao";
 }
 
 export interface IntegrationDef {
@@ -263,7 +265,8 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       },
       {
         key: "wonRequiresAcceptedProposal",
-        label: "Ganha exige proposta aceita (true/false)",
+        label: "Só marcar venda como ganha com proposta aceita",
+        type: "sim_nao",
         required: false,
         help: "Padrão false. Só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
       },

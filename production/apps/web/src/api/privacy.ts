@@ -46,8 +46,8 @@ export function upsertRetentionPolicy(
   return apiPatch(`/privacy/retention-policies/${dataType}`, payload);
 }
 
-export function runRetentionSweep(): Promise<RetentionSweepResultDto> {
-  return apiPost("/privacy/retention/run", {});
+export function runRetentionSweep(senha?: string): Promise<RetentionSweepResultDto> {
+  return apiPost("/privacy/retention/run", senha ? { senha } : {});
 }
 
 export function listDataSubjectRequests(): Promise<DataSubjectRequestDto[]> {
@@ -63,8 +63,11 @@ export function createDataSubjectRequest(payload: {
   return apiPost("/privacy/data-subject-requests", payload);
 }
 
-export function executeDataSubjectRequest(id: string): Promise<DataSubjectRequestDto> {
-  return apiPost(`/privacy/data-subject-requests/${id}/execute`, {});
+export function executeDataSubjectRequest(
+  id: string,
+  senha?: string,
+): Promise<DataSubjectRequestDto> {
+  return apiPost(`/privacy/data-subject-requests/${id}/execute`, senha ? { senha } : {});
 }
 
 export function rejectDataSubjectRequest(id: string, notes?: string): Promise<unknown> {
@@ -74,4 +77,62 @@ export function rejectDataSubjectRequest(id: string, notes?: string): Promise<un
 /** Baixa o arquivo completo (JSON com manifesto e checksum) — pode ter dezenas de MB. */
 export function downloadTenantExport(): Promise<{ blob: Blob; fileName: string }> {
   return apiDownload("/privacy/export");
+}
+
+/** Como a pessoa confirma a identidade: a própria senha, ou ter entrado há pouco pelo CMIaM. */
+export interface ConfirmacaoDto {
+  modo: "senha" | "entrada";
+  confirmada: boolean;
+}
+
+export interface ItemDaPreviaDto {
+  item: string;
+  quantidade: number | null;
+  motivo?: string;
+}
+
+export interface PreviaDoEsquecimentoDto {
+  titular: string;
+  contato: string;
+  elimina: ItemDaPreviaDto[];
+  anonimiza: ItemDaPreviaDto[];
+  guarda: ItemDaPreviaDto[];
+}
+
+export interface PreviaDoExpurgoDto {
+  tipos: Array<{ tipo: string; rotulo: string; prazoDias: number; quantidade: number }>;
+  total: number;
+}
+
+export interface ArquivoDoTitularDto {
+  nome: string;
+  tipo: string;
+  conteudo: string;
+  sha256: string;
+  secoes: Array<{ titulo: string; registros: Array<Array<{ campo: string; valor: string }>> }>;
+}
+
+export type FormaDeEntrega = "email" | "pessoalmente" | "correio" | "outro";
+
+export function getConfirmacao(): Promise<ConfirmacaoDto> {
+  return apiGet("/privacy/confirmacao");
+}
+
+export function previaDoExpurgo(): Promise<PreviaDoExpurgoDto> {
+  return apiGet("/privacy/retention/preview");
+}
+
+export function previaDoEsquecimento(id: string): Promise<PreviaDoEsquecimentoDto> {
+  return apiGet(`/privacy/data-subject-requests/${id}/preview`);
+}
+
+export function prepararArquivoDoTitular(id: string): Promise<ArquivoDoTitularDto> {
+  return apiPost(`/privacy/data-subject-requests/${id}/file`, {});
+}
+
+export function registrarEntrega(
+  id: string,
+  payload: { forma: FormaDeEntrega; resposta: string },
+): Promise<unknown> {
+  return apiPost(`/privacy/data-subject-requests/${id}/deliver`, payload);
 }

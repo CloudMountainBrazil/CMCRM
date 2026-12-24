@@ -4815,3 +4815,9 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
 - **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
 
+## Ações sem volta e envios ao CMPEX (24/12/2026, defeitos-admin-2412)
+
+- Confirmação de identidade: conta local digita a senha; sessão do CMIaM precisa ter começado há menos de 10 minutos; contingência não confirma.
+- Sem migração nova: a desistência de envio é `state = 'sent'` com recibo `{"status":"discarded", motivo, por, em}` (no replay, `delivery_state = "discarded"`); o arquivo e a entrega do pedido de titular ficam em `data_subject_requests.result`.
+- Prazo do pedido de acesso e portabilidade: 15 dias do registro (LGPD, art. 19, II).
+- **Não conferido:** se o CMPEX aceita a revisão que falta depois de uma desistência (contiguidade). Conferir com o CMPEX antes de usar em produção.

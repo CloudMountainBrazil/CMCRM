@@ -12,6 +12,16 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Administração: ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026, defeitos-admin-2412, não publicado)
+- Corrigido: **Executar expurgo agora** e o esquecimento agiam no primeiro clique. Agora mostram de quem e quanto será apagado ou anonimizado, o que fica guardado e por quê, e exigem confirmar quem é (senha, ou entrada pelo CMIaM há menos de 10 minutos). A trilha de auditoria não é apagada.
+- Corrigido: pedido de acesso ou portabilidade não tinha como ser concluído. Agora há preparar o arquivo, conferir, entregar e registrar a resposta, com prazo de 15 dias.
+- Corrigido: a Administração mostrava "área restrita" ou botões que sumiam enquanto carregava.
+- Novo: envio travado ao CMPEX mostra o motivo, com **Tentar de novo** e **Desistir** (com motivo).
+- Corrigido: nomes de campo em inglês na comparação de duplicatas; mesclagens recentes podem ser desfeitas depois de sair da tela.
+- Corrigido: os agentes de IA não liam a base de conhecimento.
+- Confirmação antes de definir o e-mail mestre, reativar usuário e descartar reunião.
+- Publicação: trocar `api`, `web` e `worker` juntos. Sem migração própria.
+
 ### O que não funcionava e os botões que faltavam (24/12/2026, funcional-2412, não publicado)
 - Corrigido: na instalação dedicada faltava o canal entre o processamento em segundo plano e o sistema; telas não se atualizavam sozinhas e ação promovida para automático continuava pedindo aprovação. `gerar-segredo-interno.sh` cria o segredo, o compose traz o endereço, e Saúde do Sistema e Autonomia avisam quando o canal não responde.
 - Corrigido: sem o aplicativo do Google ou da Microsoft cadastrado, "Conectar" fica desabilitado e a tela diz o motivo, sem nome de variável.

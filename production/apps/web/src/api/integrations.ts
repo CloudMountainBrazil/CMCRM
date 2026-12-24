@@ -107,6 +107,7 @@ export interface IntegrationFieldDto {
   required?: boolean;
   placeholder?: string;
   help?: string;
+  type?: "sim_nao";
 }
 
 export interface IntegrationStatusDto {

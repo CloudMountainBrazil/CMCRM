@@ -29,6 +29,7 @@ vi.mock("../../api/dedup.js", () => ({
   mergeCompanies: mergeCompaniesMock,
   mergePeople: mergePeopleMock,
   undoEntityMerge: undoEntityMergeMock,
+  listRecentMerges: vi.fn().mockResolvedValue([]),
 }));
 
 const { DedupSection } = await import("./AdminDuplicatesPage.js");
@@ -100,7 +101,7 @@ describe("DedupSection", () => {
     );
     expect(screen.getByText("Vencedora (fica com este registro)")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
-    expect(screen.getByText(/email/)).toBeInTheDocument();
+    expect(screen.getByText("E-mail")).toBeInTheDocument();
   });
 
   it("usar a perdedora como vencedora troca o par e busca um novo preview", async () => {
@@ -127,7 +128,7 @@ describe("DedupSection", () => {
     await user.click(screen.getByRole("button", { name: "Comparar" }));
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "Confirmar merge" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar mesclagem" }));
 
     await waitFor(() => expect(mergeCompaniesMock).toHaveBeenCalledWith("company-1", "company-2"));
     await waitFor(() => expect(screen.getByText(/foi mesclada em/)).toBeInTheDocument());
@@ -142,7 +143,7 @@ describe("DedupSection", () => {
     await waitFor(() => expect(screen.getByText("Empresa Azul Ltda")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Comparar" }));
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Confirmar merge" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar mesclagem" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument(),
     );
@@ -150,6 +151,6 @@ describe("DedupSection", () => {
     await user.click(screen.getByRole("button", { name: "Desfazer" }));
 
     await waitFor(() => expect(undoEntityMergeMock).toHaveBeenCalledWith("merge-1"));
-    await waitFor(() => expect(screen.getByText(/Merge desfeito/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Mesclagem desfeita/)).toBeInTheDocument());
   });
 });

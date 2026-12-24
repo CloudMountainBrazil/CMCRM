@@ -7,6 +7,9 @@ import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { PrivacyController } from "./privacy.controller.js";
 import { PrivacyService } from "./privacy.service.js";
+import { ConfirmacaoDeIdentidadeService } from "./confirmacao-de-identidade.service.js";
+import { PreviaService } from "./previa.service.js";
+import { AtendimentoTitularService } from "./atendimento-titular.service.js";
 
 /** Fase 1 do doc 14: retenção, direito do titular, anonimização e exportação do tenant. */
 @Module({
@@ -18,6 +21,9 @@ import { PrivacyService } from "./privacy.service.js";
     PrivacyService,
     DataExportService,
     PrivacyTemporalClientService,
+    ConfirmacaoDeIdentidadeService,
+    PreviaService,
+    AtendimentoTitularService,
   ],
   exports: [PrivacyService, DataExportService],
 })
