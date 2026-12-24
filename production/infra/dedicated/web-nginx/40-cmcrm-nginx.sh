@@ -149,6 +149,7 @@ server {
         image/webp webp;
         image/x-icon ico;
         video/mp4 mp4;
+        text/vtt vtt;
         font/woff woff;
         font/woff2 woff2;
         text/plain txt;
@@ -180,6 +181,19 @@ server {
         if (\$request_method = OPTIONS) { return 204; }
         if (\$request_method !~ ^(GET|HEAD)\$) { return 404; }
         try_files \$uri @spa;
+    }
+
+    # Manual do produto: arquivo de verdade ou 404, nunca a página do aplicativo com 200.
+    location = /manuais {
+        return 301 /manuais/;
+    }
+    location = /manuais/ {
+        if (\$request_method !~ ^(GET|HEAD)\$) { return 404; }
+        try_files /manuais/manual-usuario.html =404;
+    }
+    location ^~ /manuais/ {
+        if (\$request_method !~ ^(GET|HEAD)\$) { return 404; }
+        try_files \$uri =404;
     }
 
     location @spa {

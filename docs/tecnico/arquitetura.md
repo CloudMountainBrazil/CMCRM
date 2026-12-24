@@ -185,3 +185,6 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 ## Falha do sinal de vida (migration 0179)
 
 `runCmsaasHeartbeat` grava a falha (inclusive de rede ou TLS) antes de propagar a exceção para o Temporal. `platform_installation_status.heartbeat_failures` conta execuções seguidas sem sucesso (as novas tentativas da mesma execução não contam) e `heartbeat_failing_since` guarda a primeira. Na terceira, `notifyOrgAdmins` cria um aviso por administrador. Sucesso zera as duas colunas.
+## Manual do produto (24/12/2026)
+
+Fonte e regras em `production/manuais/` (ver o README de lá). O build do web roda `build-manual.mjs`, que grava `apps/web/public/manuais/` (fora do git) e falha com link, âncora ou arquivo quebrado. O nginx da imagem serve `/manuais/` sem o fallback da aplicação: o que não existe é 404. As páginas são arquivos estáticos, abertos sem login; o rodapé só esconde o link de administração. "Ajuda desta tela" usa o mapa `apps/web/src/shell/manual.ts`.

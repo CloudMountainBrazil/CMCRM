@@ -4820,3 +4820,7 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - A leitura de número é uma só (`web/src/shared/numero.ts`); campo de número é texto com aviso (`InputNumero`, `InputDeNumero`, `InputDeReais`), nunca `type="number"`, que descarta `1.234,56` calado.
 - Campo inteiro recusa casas decimais; não arredonda.
 - O aviso de falha de licença sai na terceira execução seguida (escolha de quem implementou, ajustável em `FALHAS_PARA_AVISAR`).
+
+## Manual dentro do produto (dono, 24/12/2026)
+
+Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.

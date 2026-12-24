@@ -67,3 +67,7 @@ e2e/                 Playwright contra API/web reais
 ```
 
 `packages/design-system` mora dentro de `production/packages/design-system` (promovido na doc 19 Fase 0, D07).
+
+## Manual do produto
+
+O manual (usuário e administração) mora em `manuais/` e vai dentro da imagem do web, em `/manuais/`. Como manter: `manuais/README.md`.

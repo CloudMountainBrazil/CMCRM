@@ -21,6 +21,13 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
 - O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
 - "Abrir 360" mostra na hora nome, empresa, valor e responsável.
+## Não publicado — manual do usuário e de administração
+
+- Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- Cobertura medida no código: acrescentadas as tarefas que faltavam (dados públicos e campos personalizados, produtos e organograma da empresa, análise da conta, grupo econômico, ficha e sugestões do negócio, instalação e atualização de versão).
+- 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
+- Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
+- Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
 
 ## Não publicado — valor com ponto de milhar
 
