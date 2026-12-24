@@ -1360,3 +1360,6 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - `POST /ai/autonomy/automatic-executions`: caminho de ensaio do contrato de ação automática; o gatilho real é a rota interna do worker.
 - `POST /privacy/anonymize`: a tela faz o mesmo em dois passos registrados (pedido e execução).
 - Moeda e idioma em `PATCH /organizations/me/operational-settings`: nada no produto lê essas colunas, por isso a tela não as oferece.
+## Motivo da perda é texto livre onde o servidor exige a lista (24/12/2026)
+
+Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceita um deles, mas o Kanban e a ficha pedem texto livre: a pessoa só descobre a lista pela recusa. Falta rota que liste os motivos e o campo virar lista nas duas telas.

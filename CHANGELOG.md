@@ -14,6 +14,13 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Licença: falha de rede no sinal de vida aparece em Assinatura com a hora, o motivo e quantas verificações falharam seguidas; na terceira, os administradores recebem um aviso no sino. Migração 0179.
 - A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
 - Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
+## Não publicado — funil de oportunidades
+
+- A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".
+- Mover para etapa que pede dados abre uma janela sobre o quadro. A recusa do sistema aparece dentro dela.
+- Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
+- O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
+- "Abrir 360" mostra na hora nome, empresa, valor e responsável.
 
 ## Não publicado — valor com ponto de milhar
 

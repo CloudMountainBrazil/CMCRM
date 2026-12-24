@@ -159,6 +159,7 @@ vi.mock("../../shell/useSession.js", async (importOriginal) => {
 });
 
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
+const { guardarPrevia } = await import("./previa.js");
 
 function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): OpportunityListItemDto {
   return {
@@ -342,6 +343,15 @@ describe("OpportunityDetailPage", () => {
       expect(screen.getByText("Expansão Empresa Azul · Empresa Azul")).toBeInTheDocument(),
     );
     expect(screen.getByText(/Qualificação · R\$ 50 mil · Fechamento/)).toBeInTheDocument();
+  });
+
+  it("vindo do cartão, mostra nome e responsável antes de a carga terminar", () => {
+    getOpportunityMock.mockReset().mockReturnValue(new Promise(() => undefined));
+    guardarPrevia(buildOpportunity());
+    render(<OpportunityDetailPage />);
+
+    expect(screen.getByText("Expansão Empresa Azul")).toBeInTheDocument();
+    expect(screen.getByText(/Responsável: /)).toBeInTheDocument();
   });
 
   it("oportunidade não encontrada mostra estado vazio com botão de voltar", async () => {
@@ -710,6 +720,7 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() =>
       expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", {
         stageId: "stage-perdida",
+        expectedCloseDate: expect.stringMatching(/T00:00:00\.000Z$/),
         outcomeReason: "Perdeu para concorrente",
       }),
     );
