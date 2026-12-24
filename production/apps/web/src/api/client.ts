@@ -124,7 +124,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
       return await responder<T>(path, rest, headers);
     } finally {
       gravando -= 1;
-      getsEmAndamento.clear();
+      gravacaoTerminou();
     }
   }
   // Sessão diferente não divide resposta: o token entra na chave.
@@ -169,6 +169,18 @@ async function responder<T>(path: string, rest: RequestInit, headers: Headers): 
  */
 const getsEmAndamento = new Map<string, Promise<unknown>>();
 let gravando = 0;
+const ouvintesDeGravacao = new Set<() => void>();
+
+/** Avisa depois de cada gravação (com sucesso ou não). Devolve como parar de ouvir. */
+export function aoGravar(ouvinte: () => void): () => void {
+  ouvintesDeGravacao.add(ouvinte);
+  return () => ouvintesDeGravacao.delete(ouvinte);
+}
+
+function gravacaoTerminou(): void {
+  getsEmAndamento.clear();
+  ouvintesDeGravacao.forEach((ouvinte) => ouvinte());
+}
 
 export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path);

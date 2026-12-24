@@ -176,3 +176,8 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 - `GET /today/overview` monta a fila uma vez e a entrega a indicadores, recomendações e pendências.
 - A alçada dos itens pendentes lê autor e desconto por `ProposalsService.decisionData`, sem abrir o detalhe da proposta.
 - `withTenant` grava as seis variáveis transaction-local num `select` só.
+- A casca (`AppShellLayout`) entrega `useShellData` à barra e às páginas por `ShellDataContext`; relê depois de cada gravação (`aoGravar`, em `api/client.ts`). Tela nova não busca esses dados por conta própria.
+- GETs iguais em andamento são um pedido só (mesmo token e caminho); com gravação em curso ninguém pega carona. Não é cache.
+- No retorno do login único, `pages/today/preCarga.ts` baixa o código do Meu Dia e antecipa o `GET /today/overview`; a tela de retorno não carrega o vídeo.
+- Transação única no overview foi medida e descartada (783569b5): uma conexão só perde o paralelismo (600 → 1312 ms).
+- Estatísticas do banco: o autovacuum está ligado no padrão. Tabela com menos de 50 linhas alteradas nunca é analisada sozinha, e isso é o esperado.
