@@ -13,6 +13,7 @@ import {
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -362,8 +363,8 @@ function ItemDialog({
   }
 
   async function onSubmit() {
-    const quantity = Number(form.quantity.replace(",", "."));
-    const estimatedPrice = Number(form.estimatedPrice.replace(",", "."));
+    const quantity = lerNumero(form.quantity);
+    const estimatedPrice = lerNumero(form.estimatedPrice);
     if (!isEdit && !form.productId) {
       setError("Selecione um produto do catálogo.");
       return;

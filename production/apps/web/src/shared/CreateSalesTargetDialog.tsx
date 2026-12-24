@@ -22,6 +22,7 @@ import {
   Input,
   Selecao,
 } from "./Formulario.js";
+import { lerNumero } from "./numero.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -247,7 +248,7 @@ function CreateSalesTargetForm({
         metricKey: values.metricKey,
         periodStart: dateInputValueToIso(values.periodStart)!,
         periodEnd: dateInputValueToIso(values.periodEnd)!,
-        targetValue: Number(values.targetValue),
+        targetValue: lerNumero(values.targetValue),
         parentTargetId: values.parentTargetId || undefined,
         source: personal ? "pessoal" : "lider",
       });

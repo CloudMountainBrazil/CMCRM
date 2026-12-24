@@ -35,6 +35,7 @@ import {
 } from "../../shared/CustomFieldsSection.js";
 import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { lerNumero } from "../../shared/numero.js";
 
 const createOpportunitySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -143,10 +144,14 @@ function CreateOpportunityDialogInterno({
       setError("Selecione uma empresa.");
       return;
     }
+    if (values.value && Number.isNaN(lerNumero(values.value))) {
+      setError("Valor inválido. Use o formato 1.234,56.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      const parsedValue = values.value?.trim() ? Number(values.value.replace(",", ".")) : undefined;
+      const parsedValue = values.value?.trim() ? lerNumero(values.value) : undefined;
       const opportunity = await createOpportunity({
         name: values.name,
         companyId,

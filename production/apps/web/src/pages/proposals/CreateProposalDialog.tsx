@@ -17,6 +17,7 @@ import { createProposal, type CreateProposalItemPayload } from "../../api/propos
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Button`/`Dialog`/`Field`/
@@ -231,8 +232,8 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
     const product = products.find((p) => p.id === item.productId);
     if (!product) return 0;
     const price = Number(product.referencePrice);
-    const quantity = Number(item.quantity.replace(",", "."));
-    const discount = Number(item.discountPercent.replace(",", "."));
+    const quantity = lerNumero(item.quantity);
+    const discount = lerNumero(item.discountPercent);
     if (!Number.isFinite(price) || !Number.isFinite(quantity) || !Number.isFinite(discount))
       return 0;
     return Math.round(price * quantity * (1 - discount / 100) * 100) / 100;
@@ -245,14 +246,12 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
     const validItems: CreateProposalItemPayload[] = [];
     for (const item of items) {
       if (!item.productId) continue;
-      const quantity = Number(item.quantity.replace(",", "."));
+      const quantity = lerNumero(item.quantity);
       if (!Number.isFinite(quantity) || quantity <= 0) {
         setError("Quantidade inválida em um dos itens.");
         return;
       }
-      const discountPercent = item.discountPercent.trim()
-        ? Number(item.discountPercent.replace(",", "."))
-        : 0;
+      const discountPercent = item.discountPercent.trim() ? lerNumero(item.discountPercent) : 0;
       if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
         setError("Desconto inválido (0 a 100) em um dos itens.");
         return;

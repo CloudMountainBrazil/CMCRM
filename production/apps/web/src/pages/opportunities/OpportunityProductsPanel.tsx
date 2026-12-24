@@ -17,6 +17,7 @@ import { formatCurrencyBRL } from "./format.js";
 import { ProposalItemsTable } from "../proposals/ProposalItemsTable.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 interface ItemFormState {
   productId: string;
@@ -423,8 +424,8 @@ function ItemDialog({
   }
 
   async function onSubmit() {
-    const quantity = Number(form.quantity.replace(",", "."));
-    const estimatedPrice = Number(form.estimatedPrice.replace(",", "."));
+    const quantity = lerNumero(form.quantity);
+    const estimatedPrice = lerNumero(form.estimatedPrice);
     if (!isEdit && !form.productId) {
       setError("Selecione um produto do catálogo.");
       return;

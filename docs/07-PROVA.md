@@ -1097,3 +1097,7 @@ Não provado: a entrega da demanda e da lista a um CMPCP de verdade (o worker n�
 Na .110, em memória: API, web e banco reais, dados fictícios. Suíte do web 679/679, tipos sem erro. Os e2e `phase1-profiles-and-user-lifecycle` e `phase1-visual` passam, cada um em banco vazio, depois de atualizados (troca da senha provisória, filtro "Mostrar inativos", lista mínima de usuários sem e-mail). Nas telas capturadas não há texto com `text-transform: uppercase` nem rolagem lateral da página. Capturas em `cmcrm-ci/entrega-2312/`.
 
 Não provado: a suíte completa (fica para o CI). Em 390 px a tabela de Empresas ainda rola de lado; o pedido cobria oportunidades e verticais.
+
+## 24/12/2026 — menu Criar com login real (df3fcbb7, DEV e demonstração)
+
+Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas, arquivadas e conferidas na trilha. Visualizador não vê o botão Criar e a gravação forçada volta 403; vendedora no cadastro de verticais (DEV) volta 403. Defeito achado: valor `1.234,56` gravava R$ 0,00 (conserto em `crm-prova-2412`, não publicado). Não provado na demonstração: vertical e subvertical (nenhuma cadastrada; sem conta de administrador). Capturas no dossiê `cmcrm-ci/prova-real-2412/`.
