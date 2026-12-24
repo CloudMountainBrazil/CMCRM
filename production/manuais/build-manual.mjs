@@ -78,7 +78,8 @@ function lerTitulo(linha) {
 function renderizar(linhas, { modo, nome }) {
   const html = [];
   const indice = []; // {id, titulo, nivel, texto}
-  const ids = new Set(["conteudo"]);
+  // ids da própria página: capítulo com o mesmo nome roubaria o link do índice.
+  const ids = new Set(["conteudo", "busca", "resultados", "imprimir"]);
   const links = []; // {href, pagina}
   let atual = null;
   let paragrafo = [];

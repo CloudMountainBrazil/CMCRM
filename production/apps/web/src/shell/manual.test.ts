@@ -87,6 +87,7 @@ describe("o build do manual", () => {
     ["imagem", "**[PRINT: falta.png | tela]**", "arquivo ausente"],
     ["modo", "<!-- modo:com-cmpcp -->\ntexto", "nunca foi fechado"],
     ["repetida", "## A {#a}\n\n## B {#a}", "âncora repetida"],
+    ["reservada", "## A {#busca}", "âncora repetida"],
   ])("falha com %s quebrado e não grava nada", (nome, texto, mensagem) => {
     const r = gerar(nome, `# U\n\n${texto}\n`);
     expect(r.codigo).toBe(1);

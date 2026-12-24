@@ -31,6 +31,7 @@ Neste manual, "quem altera dados" quer dizer todos os perfis menos o Visualizado
 ## Como faço para entrar? {#entrar}
 
 **Para que serve:** abrir o CMCRM com a sua conta.
+
 **Quem pode:** quem tem acesso liberado.
 
 Há dois jeitos, conforme a tela que aparece.
@@ -48,7 +49,7 @@ Se a tela pede e-mail e senha:
 
 **Depois:** abre o **Meu Dia**. No primeiro acesso com senha provisória, o CMCRM pede uma senha nova antes de continuar.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *Errei a senha várias vezes.* Depois de 5 erros, o acesso à conta pausa por até 15 minutos. Espere e tente de novo.
 - *"Não foi possível entrar pelo CMIaM. Tente de novo."* Confira se abriu o endereço certo, o mesmo que a empresa informou. Se continuar, avise o administrador.
@@ -61,36 +62,37 @@ Se a tela pede e-mail e senha:
 ## Como faço para trocar minha senha? {#senha}
 
 **Para que serve:** escolher uma senha nova. Com o CMIaM, a sua senha é a do CMIaM: troque por lá.
+
 **Quem pode:** todos.
 
-1. Clique no seu nome, no alto à direita.
+1. Clique no botão de três pontos (**Menu do usuário**), ao lado do seu nome, no alto à direita.
 2. Clique em **Trocar senha**.
 3. Preencha **Senha atual**, **Senha nova** e **Repita a senha nova**.
 4. Clique em **Salvar senha**.
 
 **Depois:** as outras sessões abertas na sua conta são encerradas.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"As duas senhas não são iguais."* Digite de novo.
 - *A senha é recusada.* A tela mostra o que falta. De fábrica, são pelo menos 12 caracteres, com número e caractere especial. Sua empresa pode ter mudado a regra.
 
 ## Como faço para sair? {#sair}
 
-1. Clique no seu nome, no alto à direita.
+1. Clique no botão de três pontos (**Menu do usuário**), ao lado do seu nome, no alto à direita.
 2. Clique em **Sair**.
 
 > **Atenção:** em computador que outra pessoa usa, sempre saia.
 
 ## Como faço para me localizar na tela? {#menu}
 
-O menu fica no alto: **Meu Dia**, **Calendário**, **E-mail** e os grupos **Trabalho**, **Relacionamentos**, **Vendas** e **Inteligência**. Quem administra vê também **Administração**.
+O menu fica no alto: **Meu Dia**, **Calendário**, **E-mail** e os grupos **Trabalho**, **Relacionamentos**, **Vendas** e **Inteligência**. Quem administra vê também **Administração**. Em telas menores, o menu fica no botão **Abrir menu**, no alto à esquerda.
 
 No alto, à direita, ficam: **Criar**, a lupa de busca, o Copiloto, o sino de avisos, o tema claro ou escuro, a **Ajuda** e o seu menu.
 
 No rodapé ficam a versão do sistema e o botão **Reportar problema**.
 
-<!-- IMAGEM: **[PRINT: barra.png | Barra do alto com o botão Criar aberto]** -->
+**[PRINT: barra.png | Barra do alto com o botão Criar aberto]**
 
 ## Como faço para usar no celular? {#celular}
 
@@ -105,6 +107,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 ## Como faço para começar o dia no Meu Dia? {#meu-dia}
 
 **Para que serve:** ver o que espera por você.
+
 **Quem pode:** todos.
 
 1. Clique em **Meu Dia**.
@@ -116,18 +119,19 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** quando você resolve o item, ele sai da contagem.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Nada exige sua decisão agora."* Você está em dia.
 - *Não vejo o trabalho de um colega.* Seu perfil mostra só o que é seu. Quem gerencia equipe vê o quadro **Equipe**.
 - *O texto de um risco tem palavras estranhas, em inglês.* É um defeito conhecido em avisos gerados pela IA. Use a data e o valor do negócio para decidir.
 
-<!-- IMAGEM: **[PRINT: meu-dia.png | Meu Dia com a central de pendências e o foco do dia]** -->
+**[PRINT: meu-dia.png | Meu Dia com a central de pendências e o foco do dia]**
 <!-- VIDEO: **[VIDEO: meu-dia.mp4 | O seu dia no Meu Dia | capa: meu-dia.png | legenda: meu-dia.vtt]** -->
 
 ## Como faço para pedir o resumo do dia? {#briefing}
 
 **Para que serve:** ler um resumo escrito pela IA sobre o seu dia.
+
 **Quem pode:** todos.
 
 1. Abra o **Meu Dia**.
@@ -136,7 +140,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** o resumo aparece na própria tela. Ele só é feito quando você pede.
 
-**Se der errado:** a IA pode estar fora do ar ou sem limite de uso. O resto do CMCRM continua funcionando.
+**O que pode dar errado:** a IA pode estar fora do ar ou sem limite de uso. O resto do CMCRM continua funcionando.
 
 ## Como faço para escolher o que aparece no Meu Dia? {#personalizar}
 
@@ -147,22 +151,24 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** a escolha fica salva para a sua conta.
 
-**Se der errado:** o resumo por e-mail só liga se o administrador já configurou o e-mail da empresa.
+**O que pode dar errado:** o resumo por e-mail só liga se o administrador já configurou o e-mail da empresa.
 
 ## Como faço para criar algo rápido? {#criar}
 
 **Para que serve:** registrar sem sair da tela.
+
 **Quem pode:** quem altera dados.
 
 1. Clique em **Criar**, no alto.
 2. Escolha **Empresa**, **Oportunidade**, **Tarefa** ou **Nota**.
 3. Preencha e confirme.
 
-**Se der errado:** o menu não aparece ou o botão não responde? Seu perfil só consulta, ou a licença está em modo de leitura.
+**O que pode dar errado:** o menu não aparece ou o botão não responde? Seu perfil só consulta, ou a licença está em modo de leitura.
 
-## Como faço para achar um registro? {#busca}
+## Como faço para achar um registro? {#achar}
 
 **Para que serve:** ir direto a uma empresa, pessoa, negócio, lead ou tela.
+
 **Quem pode:** todos.
 
 1. Clique na lupa, no alto. Ou aperte **Ctrl** e **K** (no Mac, **⌘** e **K**).
@@ -171,11 +177,12 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** o registro abre. Pela busca você também cria uma tarefa já ligada ao resultado.
 
-**Se der errado:** *"Nenhum resultado para a busca."* Digite menos letras. Lembre que a busca mostra só o que seu perfil alcança.
+**O que pode dar errado:** *"Nenhum resultado para a busca."* Digite menos letras. Lembre que a busca mostra só o que seu perfil alcança.
 
 ## Como faço para cadastrar uma empresa? {#empresa}
 
 **Para que serve:** abrir a ficha de uma empresa cliente ou prospecto.
+
 **Quem pode:** quem altera dados.
 
 1. Clique em **Criar** e depois em **Empresa**. Ou abra **Empresas** e clique em **+ Empresa**.
@@ -188,17 +195,18 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** a ficha da empresa abre. Se você é Executivo e deixa o responsável em branco, a empresa fica com você.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *CNPJ inválido.* Há um número trocado. Confira no documento.
 - *Já existe uma empresa com este CNPJ.* Não crie outra. Procure na busca. Se não achar, ela é de outra pessoa: fale com o administrador.
 - *Os dados não se preencheram.* A fonte pública pode estar fora. Salve e use **Enriquecer agora** na ficha, depois.
 
-<!-- IMAGEM: **[PRINT: nova-empresa.png | Janela Nova empresa]** -->
+**[PRINT: nova-empresa.png | Janela Nova empresa]**
 
 ## Como faço para importar várias empresas? {#importar}
 
 **Para que serve:** cadastrar uma lista de uma vez.
+
 **Quem pode:** quem altera dados.
 
 1. Prepare um arquivo CSV (planilha salva como texto separado). A primeira linha tem os títulos. **nome** é obrigatório. Podem vir também **segmento**, **cnpj**, **setor** e **dominio**.
@@ -208,11 +216,12 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** as empresas aparecem na lista.
 
-**Se der errado:** *o CSV precisa de uma coluna "nome".* Confira o título da primeira linha. *Arquivo vazio:* salve de novo.
+**O que pode dar errado:** *o CSV precisa de uma coluna "nome".* Confira o título da primeira linha. *Arquivo vazio:* salve de novo.
 
 ## Como faço para ver e atualizar a ficha de uma empresa? {#ficha-empresa}
 
 **Para que serve:** ter tudo sobre o cliente num lugar.
+
 **Quem pode:** todos veem o que o perfil alcança. Altera quem altera dados.
 
 1. Abra **Empresas** e clique no nome.
@@ -225,7 +234,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 - **Pessoas-chave:** clique em **+ Adicionar**.
 - Na janela **Editar**, a opção **Conta estratégica** faz o CMCRM buscar contatos e analisar a conta com IA.
 
-**Se der errado:** *a ficha não abre.* A empresa é de outra pessoa, ou seu perfil não a alcança.
+**O que pode dar errado:** *a ficha não abre.* A empresa é de outra pessoa, ou seu perfil não a alcança.
 
 ## Como faço para pedir a análise de uma conta à IA? {#analise-conta}
 
@@ -240,6 +249,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 ## Como faço para arquivar uma empresa ou pessoa? {#arquivar}
 
 **Para que serve:** tirar da lista o que não se usa mais, sem apagar.
+
 **Quem pode:** quem altera dados. Só o Administrador desarquiva.
 
 1. Na lista, clique em **Arquivar** na linha.
@@ -247,11 +257,12 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** o registro some das listas e relatórios. O histórico e a auditoria ficam. Para ver os arquivados, marque **Mostrar arquivados**.
 
-**Se der errado:** *"empresa tem oportunidade aberta — arquive ou feche antes de arquivar".* Feche os negócios abertos dela primeiro.
+**O que pode dar errado:** *"empresa tem oportunidade aberta — arquive ou feche antes de arquivar".* Feche os negócios abertos dela primeiro.
 
 ## Como faço para cadastrar um contato? {#contato}
 
 **Para que serve:** registrar uma pessoa da empresa cliente.
+
 **Quem pode:** quem altera dados.
 
 1. Abra a ficha da empresa.
@@ -273,6 +284,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 ## Como faço para montar um grupo econômico? {#grupo}
 
 **Para que serve:** ver juntas as empresas de um mesmo grupo.
+
 **Quem pode:** quem altera dados.
 
 1. Abra **Grupos econômicos** e clique em **+ Grupo econômico**.
@@ -285,6 +297,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 ## Como faço para registrar um lead? {#lead}
 
 **Para que serve:** guardar um contato que mostrou interesse e ainda não é um negócio.
+
 **Quem pode:** quem altera dados.
 
 1. Abra **Leads** e clique em **+ Lead**.
@@ -294,7 +307,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** o lead entra como **Novo**. A **Pontuação** mostra se é quente, morno ou frio. Na ficha, **Por que esta pontuação? (usa IA)** explica a nota.
 
-**Se der errado:** *o lead não serve mais.* Clique em **Arquivar** na linha.
+**O que pode dar errado:** *o lead não serve mais.* Clique em **Arquivar** na linha.
 
 > **Limitação:** a tela ainda não deixa marcar um lead como Qualificado ou Descartado.
 
@@ -311,7 +324,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** o negócio é criado e o lead fica como **Convertido**.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Selecione uma empresa."* Clique no nome na lista.
 - *"Valor inválido. Use o formato 1.234,56."* Apague letras e símbolos.
@@ -322,6 +335,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 ## Como faço para criar uma oportunidade? {#oportunidade}
 
 **Para que serve:** registrar um negócio em andamento.
+
 **Quem pode:** quem altera dados.
 
 1. Clique em **Criar** e depois em **Oportunidade**. Ou abra **Oportunidades** e clique em **+ Oportunidade**.
@@ -334,17 +348,18 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** a ficha do negócio abre na primeira etapa. A tela avisa antes em qual funil ele entra. Sem responsável escolhido, o negócio fica com você.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *A empresa não aparece.* Cadastre a empresa primeiro.
 - *Não há vertical para escolher.* Só o Administrador cadastra. Peça a ele.
 
-<!-- IMAGEM: **[PRINT: nova-oportunidade.png | Janela Nova oportunidade]** -->
+**[PRINT: nova-oportunidade.png | Janela Nova oportunidade]**
 <!-- VIDEO: **[VIDEO: criar-oportunidade.mp4 | Criar uma oportunidade | capa: nova-oportunidade.png | legenda: criar-oportunidade.vtt]** -->
 
 ## Como faço para acompanhar meus negócios? {#funil}
 
 **Para que serve:** ver em que etapa está cada negócio.
+
 **Quem pode:** todos, dentro do que o perfil alcança.
 
 1. Abra **Oportunidades**.
@@ -354,11 +369,12 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** os quadros do alto mostram negócios abertos, valor aberto, negócios em risco e sem próxima ação.
 
-<!-- IMAGEM: **[PRINT: kanban.png | Oportunidades em Kanban]** -->
+**[PRINT: kanban.png | Oportunidades em Kanban]**
 
 ## Como faço para mover um negócio no funil? {#mover}
 
 **Para que serve:** registrar que o negócio avançou.
+
 **Quem pode:** quem altera dados.
 
 Pela ficha:
@@ -377,7 +393,7 @@ Pelo teclado, no Kanban: chegue ao cartão com a tecla **Tab** e use as setas pa
 
 **Depois:** o **Histórico** guarda quem mudou, quando e de qual etapa. Negócio enviado ao pré-vendas avisa a equipe de lá.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *A tela pede um campo e não move.* Preencha o campo pedido.
 - *Aparece o botão **Mover para** com o nome de outro funil.* O negócio está num funil que não combina com o tipo dele. Clique se for o caso.
@@ -396,13 +412,13 @@ Pelo teclado, no Kanban: chegue ao cartão com a tecla **Tab** e use as setas pa
 
 **Depois:** o negócio vai para a etapa de ganho e entra nos resultados e nas metas.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"O valor da oportunidade deve ser maior que zero para marcar como ganha."* Edite o valor.
 - *"A data de fechamento é obrigatória para marcar como ganha."* Informe a data.
 - *"Esta organização exige uma proposta aceita para marcar a oportunidade como ganha."* Registre o aceite na aba **Propostas** antes.
 
-<!-- IMAGEM: **[PRINT: ganhar.png | Janela Confirmar mudança para Ganha]** -->
+**[PRINT: ganhar.png | Janela Confirmar mudança para Ganha]**
 
 ## Como faço para marcar um negócio como perdido? {#perder}
 
@@ -414,7 +430,7 @@ Pelo teclado, no Kanban: chegue ao cartão com a tecla **Tab** e use as setas pa
 
 **Depois:** o negócio sai do pipeline aberto. O motivo entra nos relatórios.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Motivo da perda deve ser um dos cadastrados."* Sua empresa usa uma lista. A mensagem mostra os motivos aceitos. Copie um deles, igual.
 - *Motivo curto demais.* Escreva pelo menos 3 letras.
@@ -444,6 +460,7 @@ Para excluir, só o Administrador, e só negócio aberto: clique em **Excluir** 
 ## Como faço para registrar o ramo do negócio (vertical)? {#vertical}
 
 **Para que serve:** separar os negócios por ramo nos filtros e relatórios.
+
 **Quem pode:** quem altera dados escolhe. Só o Administrador cadastra.
 
 1. Abra o negócio e clique em **Editar**.
@@ -457,6 +474,7 @@ Para excluir, só o Administrador, e só negócio aberto: clique em **Excluir** 
 ## Como faço para mapear quem decide a compra? {#decisores}
 
 **Para que serve:** saber quem aprova, quem usa e quem é contra.
+
 **Quem pode:** quem altera dados.
 
 1. Abra o negócio e a aba **Stakeholders** (as pessoas envolvidas na decisão).
@@ -466,11 +484,12 @@ Para excluir, só o Administrador, e só negócio aberto: clique em **Excluir** 
 
 **Depois:** o contato aparece em **Stakeholders confirmados**. Para tirar, clique em **Desconfirmar**.
 
-**Se der errado:** *"Nenhum candidato".* A empresa não tem contato cadastrado. Cadastre pela ficha dela.
+**O que pode dar errado:** *"Nenhum candidato".* A empresa não tem contato cadastrado. Cadastre pela ficha dela.
 
 ## Como faço para registrar uma ligação, reunião ou nota? {#nota}
 
 **Para que serve:** guardar o que foi conversado.
+
 **Quem pode:** quem altera dados.
 
 No negócio ou na empresa:
@@ -488,7 +507,7 @@ De qualquer tela:
 
 **Depois:** a atividade aparece na linha do tempo com seu nome, o dia e a hora.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Selecione uma empresa."* Toda nota criada pelo botão **Criar** pede uma empresa.
 - *"Escreva o assunto da nota."* Preencha o assunto.
@@ -496,6 +515,7 @@ De qualquer tela:
 ## Como faço para criar uma tarefa? {#tela-tarefas}
 
 **Para que serve:** lembrar algo a fazer, com responsável e prazo.
+
 **Quem pode:** quem altera dados.
 
 1. Abra **Trabalho** e clique em **Tarefas**. Depois clique em **+ Tarefa**. Ou use **Criar** e **Tarefa**.
@@ -506,7 +526,7 @@ De qualquer tela:
 
 **Depois:** aparece "Tarefa criada." e a tarefa entra no Meu Dia de quem é responsável.
 
-<!-- IMAGEM: **[PRINT: nova-tarefa.png | Janela Nova tarefa]** -->
+**[PRINT: nova-tarefa.png | Janela Nova tarefa]**
 
 ## Como faço para concluir ou mudar uma tarefa? {#concluir-tarefa}
 
@@ -519,7 +539,7 @@ De qualquer tela:
 
 **Depois:** aparece "Tarefa concluída.".
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *Não acho a tarefa.* Clique em **Limpar filtros**. Veja também **Mostrar arquivados**.
 - *Preciso mudar o prazo.* A tela não muda o prazo. Arquive a tarefa e crie outra.
@@ -527,6 +547,7 @@ De qualquer tela:
 ## Como faço para marcar um compromisso no calendário? {#calendario}
 
 **Para que serve:** ver e organizar seus horários.
+
 **Quem pode:** quem altera dados.
 
 1. Clique em **Calendário** e em **Novo evento**.
@@ -538,22 +559,23 @@ Para mudar, clique no evento, altere e clique em **Salvar**. Você também pode 
 
 Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Você é participante deste evento: só o responsável pode alterá-lo ou excluí-lo."* Peça a quem criou.
 - *A janela não fecha ao criar.* Falta o início ou o fim.
 
 ## Como faço para ligar minha agenda do Google? {#agenda-google}
 
-1. Clique no seu nome e em **Minha conta**.
+1. Abra o **Menu do usuário** (os três pontos ao lado do seu nome) e clique em **Minha conta**.
 2. Em **Meu Google Calendar**, clique em **Conectar**.
 3. Autorize na tela do Google.
 
-**Se der errado:** *"Não foi possível iniciar a conexão com o Google Calendar."* A empresa pode não ter configurado a integração. Fale com o administrador.
+**O que pode dar errado:** *"Não foi possível iniciar a conexão com o Google Calendar."* A empresa pode não ter configurado a integração. Fale com o administrador.
 
 ## Como faço para registrar uma reunião? {#reunioes}
 
 **Para que serve:** guardar data, participantes, gravação e resumo.
+
 **Quem pode:** quem altera dados.
 
 1. Abra **Trabalho** e **Reuniões**. Clique em **+ Reunião**.
@@ -566,11 +588,12 @@ Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 
 **Nota de voz:** na aba **Reuniões** do negócio, **Gravar nota de voz** registra o que você falar.
 
-**Se der errado:** *"Não foi possível enviar a gravação."* ou *"Falha no processamento."* Tente de novo. Se continuar, avise o administrador.
+**O que pode dar errado:** *"Não foi possível enviar a gravação."* ou *"Falha no processamento."* Tente de novo. Se continuar, avise o administrador.
 
 ## Como faço para enviar um e-mail? {#email}
 
 **Para que serve:** escrever ao cliente sem sair do CMCRM.
+
 **Quem pode:** quem altera dados, com e-mail conectado.
 
 1. Clique em **E-mail** e em **+ Novo e-mail**.
@@ -584,26 +607,27 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 > **Limitação:** o CMCRM não lê caixas de e-mail. As respostas do cliente **não aparecem** aqui. Acompanhe na sua caixa. As conversas antigas continuam guardadas.
 
-**Se der errado:** *"Não foi possível enviar o e-mail."* Confira a conexão em **Minha conta**.
+**O que pode dar errado:** *"Não foi possível enviar o e-mail."* Confira a conexão em **Minha conta**.
 
 <!-- IMAGEM: **[PRINT: email.png | Tela de E-mail]** -->
 
 ## Como faço para conectar meu e-mail? {#conectar-email}
 
-1. Clique no seu nome e em **Minha conta**.
+1. Abra o **Menu do usuário** (os três pontos ao lado do seu nome) e clique em **Minha conta**.
 2. Em **Meu e-mail (IMAP/SMTP)**, clique em **Conectar**.
 3. Informe os dados do servidor, o usuário e a senha. Peça os dados à sua área de TI.
 4. Clique em **Testar e salvar**.
 
 **Depois:** seus e-mails saem pela sua caixa.
 
-**Se der errado:** se o usuário ou a senha não forem aceitos, nada é gravado. Confira e tente de novo.
+**O que pode dar errado:** se o usuário ou a senha não forem aceitos, nada é gravado. Confira e tente de novo.
 
 **Assinatura:** em **Minha conta**, preencha **Telefone** e **Cargo** e clique em **Salvar**. Eles entram na assinatura, se a empresa tiver um modelo.
 
 ## Como faço para guardar um documento? {#documentos}
 
 **Para que serve:** juntar editais, contratos e anexos ao cliente ou ao negócio.
+
 **Quem pode:** quem altera dados.
 
 1. Abra a empresa ou o negócio e a aba **Documentos**.
@@ -612,7 +636,7 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 **Depois:** o documento fica **Processado** e o Copiloto passa a consultá-lo.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *Arquivo recusado.* Aceita PDF, Word, Excel, PowerPoint, texto, CSV, imagem e ZIP, até 25 MB e 300 páginas.
 - *"Não foi possível preparar o documento."* Envie de novo. Se repetir, fale com o suporte.
@@ -620,6 +644,7 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 ## Como faço para incluir produtos em um negócio? {#produtos-negocio}
 
 **Para que serve:** montar um rascunho do que será vendido.
+
 **Quem pode:** quem altera dados.
 
 1. Abra o negócio e a aba **Produtos**.
@@ -633,6 +658,7 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 ## Como faço para criar uma proposta? {#proposta}
 
 **Para que serve:** registrar preço, desconto e condições.
+
 **Quem pode:** quem altera dados.
 
 1. Abra o negócio e a aba **Propostas**.
@@ -643,12 +669,12 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 **Depois:** a proposta nasce como **Rascunho**. Cada nova proposta é uma nova versão.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Selecione ao menos um produto do catálogo."* Escolha o produto.
 - *"Desconto inválido (0 a 100)."* Corrija o número.
 
-<!-- IMAGEM: **[PRINT: nova-proposta.png | Janela Nova proposta]** -->
+**[PRINT: nova-proposta.png | Janela Nova proposta]**
 <!-- VIDEO: **[VIDEO: proposta-desconto.mp4 | Fazer uma proposta com desconto | capa: nova-proposta.png | legenda: proposta-desconto.vtt]** -->
 
 ## Como faço para registrar o envio e a resposta do cliente? {#envio-proposta}
@@ -665,7 +691,7 @@ Para desistir de um rascunho, clique em **Descartar esta versão** e em **Confir
 
 > **Limitação:** o CMCRM não envia a proposta ao cliente e não gera o PDF das propostas criadas nele.
 
-**Se der errado:** *o desconto está acima da última faixa.* Ninguém pode aprovar. Reduza o desconto ou peça ao administrador para rever as regras.
+**O que pode dar errado:** *o desconto está acima da última faixa.* Ninguém pode aprovar. Reduza o desconto ou peça ao administrador para rever as regras.
 
 ## Como faço para saber se o desconto precisa de aprovação? {#alcada}
 
@@ -683,6 +709,7 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 ## Como faço para aprovar ou rejeitar um pedido? {#aprovar}
 
 **Para que serve:** decidir descontos e sugestões que esperam uma pessoa.
+
 **Quem pode:** quem tem permissão de aprovar. De fábrica: Gestor, Diretor e Administrador.
 
 1. Clique no aviso do sino, ou abra **Trabalho** e **Aprovações**.
@@ -693,7 +720,7 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 
 **Depois:** quem pediu é avisado. Em desconto, cada item é decidido separado. Item rejeitado volta ao limite automático. Se todos forem rejeitados, a proposta volta a **Rascunho**. Se algum for aprovado, ela segue como enviada depois que todos tiverem decisão.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"Quem solicitou esta aprovação não pode decidir o próprio desconto."* Outra pessoa precisa decidir.
 - *"Seu perfil de acesso não decide aprovações."* Peça ao seu gestor.
@@ -707,6 +734,7 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 ## Como faço para enviar um negócio ao pré-vendas? {#enviar-presales}
 
 **Para que serve:** pedir à equipe de pré-vendas a análise e a proposta.
+
 **Quem pode:** quem altera dados.
 
 1. Antes, anexe o edital ou o pedido do cliente na aba **Documentos**.
@@ -719,7 +747,7 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 
 **Depois:** a demanda aparece na mesma aba, com o andamento de cada passo.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *A tela lista o que falta* na linha que começa com "Faltam:". Preencha cada item.
 - *Não há vertical.* Peça ao administrador para cadastrar.
@@ -769,7 +797,7 @@ Para cancelar:
 
 No menu **Mensagens** você vê as conversas de todos os seus negócios, marcadas como **Aguardando sua resposta** ou **Respondida**.
 
-**Se der errado:** *"Não foi possível enviar a mensagem."* Tente de novo. Se continuar, avise o administrador.
+**O que pode dar errado:** *"Não foi possível enviar a mensagem."* Tente de novo. Se continuar, avise o administrador.
 
 ## Como faço para confirmar um ganho quando o cliente aceita? {#aceite}
 
@@ -786,12 +814,13 @@ No menu **Mensagens** você vê as conversas de todos os seus negócios, marcada
 1. Abra **Vendas** e **Propostas**.
 2. Clique em **Arquivar** na linha e confirme.
 
-**Se der errado:** *arquivar proposta é restrito à gestão.* Peça ao seu gestor.
+**O que pode dar errado:** *arquivar proposta é restrito à gestão.* Peça ao seu gestor.
 <!-- /modo -->
 
 ## Como faço para dar responsável a um negócio? {#sem-responsavel}
 
 **Para que serve:** não deixar negócio sem dono.
+
 **Quem pode:** Administrador, Executivo, Gestor e Diretor.
 
 1. Abra **Vendas** e **Sem responsável**.
@@ -800,7 +829,7 @@ No menu **Mensagens** você vê as conversas de todos os seus negócios, marcada
 
 **Depois:** o negócio sai da fila e a pessoa passa a vê-lo. A fila mostra negócios abertos sem responsável. Para a liderança, mostra também os de quem foi desativado.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
 - *"O responsável precisa ter perfil comercial."* Escolha um Executivo, Gestor ou Diretor.
 - *"Esta oportunidade já é deste responsável."* Nada a fazer.
@@ -819,7 +848,7 @@ No menu **Mensagens** você vê as conversas de todos os seus negócios, marcada
 
 Para uma só empresa: abra a ficha, clique em **Editar**, mude o **Responsável** e clique em **Salvar alterações**.
 
-**Se der errado:** *"Esta empresa já tem responsável."* Seu perfil não pode trocar. Peça ao gestor.
+**O que pode dar errado:** *"Esta empresa já tem responsável."* Seu perfil não pode trocar. Peça ao gestor.
 
 ## Como faço para criar uma meta? {#metas}
 
@@ -827,7 +856,7 @@ Para uma só empresa: abra a ficha, clique em **Editar**, mude o **Responsável*
 
 **Quem pode**
 
-- **Meta pessoal** (só você vê no seu painel; a liderança também pode ver): quem altera dados.
+- **Meta pessoal**, para o seu próprio acompanhamento: quem altera dados. O Gestor, o Diretor e o Administrador também veem. Só você altera ou remove.
 - **Meta oficial** para a empresa, equipe ou vendedor: Administrador e Diretor. O Executivo cria meta oficial só para si.
 
 Meta pessoal:
@@ -846,8 +875,9 @@ Meta oficial:
 
 **Depois:** a tabela mostra meta, realizado e quanto foi atingido.
 
-**O que pode dar errado**
+**O que pode dar errado:**
 
+- *A meta superior é recusada.* Ela precisa usar a mesma métrica.
 - *"Já existe uma meta para este escopo e período."* Remova a antiga com **Remover** ou mude o período.
 - *"Perfil sem permissão para cadastrar metas da organização."* Peça ao Diretor ou ao Administrador.
 
@@ -872,7 +902,7 @@ Meta oficial:
 | Estimativa × realidade | Quanto o valor previsto acertou |
 | Relatório manual | Um relatório montado por você |
 
-**Se der errado:** a aba está vazia? Confira o período em **De** e **Até**.
+**O que pode dar errado:** a aba está vazia? Confira o período em **De** e **Até**.
 
 ## Como faço para cobrar ação de um vendedor? {#acao-vendedor}
 
@@ -924,11 +954,12 @@ A tela mostra a previsão de fechamento por mês, o tempo em cada etapa, a conve
 
 **Depois:** a resposta vem com texto, gráficos ou tabelas. **Rodar de novo** atualiza.
 
-**Se der errado:** *"Descreva o que você quer analisar."* Escreva a pergunta. Se não houver resposta, a IA pode estar fora ou sem limite.
+**O que pode dar errado:** *"Descreva o que você quer analisar."* Escreva a pergunta. Se não houver resposta, a IA pode estar fora ou sem limite.
 
 ## Como faço para pedir ajuda ao Copiloto? {#copiloto}
 
 **Para que serve:** perguntar em português sobre seus negócios, tarefas, reuniões, conversas, propostas e documentos, e sobre como usar o CMCRM.
+
 **Quem pode:** todos. Ele só responde sobre o que o seu perfil vê.
 
 1. Clique no ícone do Copiloto, no alto.
@@ -937,7 +968,7 @@ A tela mostra a previsão de fechamento por mês, o tempo em cada etapa, a conve
 
 **Depois:** a resposta aparece no painel. O Copiloto só consulta: ele não cria, não altera e não envia nada.
 
-**Se der errado:** *"Não foi possível enviar a mensagem."* Espere um minuto e tente de novo.
+**O que pode dar errado:** *"Não foi possível enviar a mensagem."* Espere um minuto e tente de novo.
 
 ## Como faço para saber o que a IA faz? {#ia}
 
@@ -976,35 +1007,6 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 
 **Depois:** o relato vai ao suporte, com a página em que você estava.
 
-## Referência por tela {#telas}
-
-| Tela | Onde fica | Para que serve |
-| --- | --- | --- |
-| Meu Dia | menu | Pendências, riscos, metas e agenda do dia |
-| Calendário | menu | Compromissos por mês, semana, dia ou lista |
-| E-mail | menu | Envio e conversas guardadas |
-| Tarefas | Trabalho | Lista de tarefas |
-| Reuniões | Trabalho | Reuniões, gravações e resumos |
-| Aprovações | Trabalho | Pedidos que esperam decisão |
-| Grupos econômicos | Relacionamentos | Empresas do mesmo grupo |
-| Empresas | Relacionamentos | Cadastro e ficha das empresas |
-| Pessoas | Relacionamentos | Contatos |
-| Leads | Vendas | Interessados que ainda não são negócio |
-| Oportunidades | Vendas | Negócios em tabela ou Kanban |
-| Sem responsável | Vendas | Negócios sem dono |
-| Pipeline | Vendas | Previsão e gargalos |
-| Produtos | Vendas | Catálogo usado nas propostas |
-| Relatórios | Inteligência | Painéis, metas e relatórios |
-| Análise de IA | Inteligência | Perguntas em texto |
-| Minha conta | seu nome | Telefone, cargo, e-mail e agenda |
-
-<!-- modo:com-cmpcp -->
-| Tela | Onde fica | Para que serve |
-| --- | --- | --- |
-| Mensagens | menu | Conversas com o pré-vendas |
-| Propostas | Vendas | Todas as propostas |
-<!-- /modo -->
-
 ## Como faço para cuidar do catálogo de produtos? {#catalogo}
 
 **Quem pode:** quem altera dados.
@@ -1012,6 +1014,32 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 1. Abra **Vendas** e **Produtos**.
 2. Para incluir, clique em **+ Produto**. Informe **Código**, **Nome**, **Unidade** e **Preço de referência**. Clique em **Criar produto**.
 3. Para mudar, clique em **Editar**. Para parar de vender sem apagar, mude a **Situação** para **Inativo** e clique em **Salvar**.
+
+## Referência por tela {#telas}
+
+| Tela | Onde fica | Para que serve | Como usar |
+| --- | --- | --- | --- |
+| Meu Dia | menu | Pendências, riscos, metas e agenda do dia | [Ver](#meu-dia) |
+| Calendário | menu | Compromissos por mês, semana, dia ou lista | [Ver](#calendario) |
+| E-mail | menu | Envio e conversas guardadas | [Ver](#email) |
+| Tarefas | Trabalho | Lista de tarefas | [Ver](#tela-tarefas) |
+| Reuniões | Trabalho | Reuniões, gravações e resumos | [Ver](#reunioes) |
+| Aprovações | Trabalho | Pedidos que esperam decisão | [Ver](#aprovar) |
+| Grupos econômicos | Relacionamentos | Empresas do mesmo grupo | [Ver](#grupo) |
+| Empresas | Relacionamentos | Cadastro e ficha das empresas | [Ver](#ficha-empresa) |
+| Pessoas | Relacionamentos | Contatos | [Ver](#contato) |
+| Leads | Vendas | Interessados que ainda não são negócio | [Ver](#lead) |
+| Oportunidades | Vendas | Negócios em tabela ou Kanban | [Ver](#funil) |
+| Sem responsável | Vendas | Negócios sem dono | [Ver](#sem-responsavel) |
+| Pipeline | Vendas | Previsão e gargalos | [Ver](#pipeline) |
+| Produtos | Vendas | Catálogo usado nas propostas | [Ver](#catalogo) |
+| Relatórios | Inteligência | Painéis, metas e relatórios | [Ver](#relatorios) |
+| Análise de IA | Inteligência | Perguntas em texto | [Ver](#analise-ia) |
+| Minha conta | Menu do usuário | Telefone, cargo, e-mail e agenda | [Ver](#conectar-email) |
+<!-- modo:com-cmpcp -->
+| Mensagens | menu | Conversas com o pré-vendas | [Ver](#mensagens) |
+| Propostas | Vendas | Todas as propostas | [Ver](#receber-proposta) |
+<!-- /modo -->
 
 ## Dúvidas comuns {#duvidas}
 

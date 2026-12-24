@@ -33,6 +33,22 @@ código e a tela confirmam. Dados fictícios.
 O build falha, sem gravar nada, com link ou âncora quebrados, âncora repetida, arquivo ausente,
 imagem sem descrição ou marcação de modo malformada.
 
+## Capturas de tela
+
+As imagens de `imagens/` saem de uma pilha descartável: banco novo, semente fictícia do produto
+(`seed-demo --criar-org-local`), API e web a partir de imagens prontas. Nenhum dado real entra.
+Precisa de Docker e do Playwright de `e2e/` instalado.
+
+```bash
+cd production/manuais/capturas
+D=$(mktemp -d); chmod 711 "$D"; trap './pilha.sh descer "$D"; rm -rf "$D"' EXIT
+API_IMG=cmcrm-api:<commit> WEB_IMG=cmcrm-web:<commit> ./pilha.sh subir "$D"
+SENHAS="$D/saida/senhas" node capturar.mjs            # ou só algumas: capturar.mjs kanban
+```
+
+Tela que mudou: rode de novo com a imagem nova. Imagem ainda sem captura fica em comentário
+(`<!-- IMAGEM: ... -->`) e não aparece na página.
+
 ## "Ajuda desta tela"
 
 Seção que explica uma tela recebe âncora `tela-<nome>` e uma linha em

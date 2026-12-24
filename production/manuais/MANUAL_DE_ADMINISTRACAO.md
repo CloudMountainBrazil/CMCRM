@@ -39,10 +39,10 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 8. Copie a senha temporária e entregue à pessoa por um meio seguro.
 9. Clique em **Concluir**.
 
-<!-- IMAGEM: admin-convidar.png | janela Convidar usuário preenchida com dados fictícios -->
+**[PRINT: admin-convidar.png | Janela Convidar usuário]**
 <!-- VIDEO: admin-convidar.mp4 | convidar uma pessoa, sem mostrar a senha -->
 
-**Efeito:** a pessoa entra com a senha temporária e cria a própria senha no primeiro acesso.
+**Depois:** a pessoa entra com a senha temporária e cria a própria senha no primeiro acesso.
 
 **Como desfazer:** desative ou remova o usuário (veja abaixo).
 
@@ -62,7 +62,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Escolha o **Perfil de acesso** e a **Equipe**.
 4. Clique em **Salvar**.
 
-**Efeito:** a pessoa passa a ter as permissões do novo perfil.
+**Depois:** a pessoa passa a ter as permissões do novo perfil.
 
 **Como desfazer:** repita os passos com o perfil e a equipe anteriores.
 
@@ -76,7 +76,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 2. Clique em **Promover a Administrador**, ou em **Rebaixar a membro**.
 3. Leia o aviso e confirme.
 
-**Efeito:** o administrador passa a ter acesso total, sem limite de perfil. Ao ser rebaixado, volta a valer o perfil dele.
+**Depois:** o administrador passa a ter acesso total, sem limite de perfil. Ao ser rebaixado, volta a valer o perfil dele.
 
 **Como desfazer:** faça a ação contrária.
 
@@ -108,7 +108,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Copie a senha e entregue por um meio seguro. Ela aparece uma única vez.
 4. Clique em **Fechar**.
 
-**Efeito:** a senha antiga deixa de valer e as sessões abertas caem. A pessoa escolhe outra senha ao entrar.
+**Depois:** a senha antiga deixa de valer e as sessões abertas caem. A pessoa escolhe outra senha ao entrar.
 
 **Como desfazer:** não há. Gere outra, se precisar.
 
@@ -125,10 +125,10 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Se quiser, escreva o **Motivo (opcional)**.
 4. Clique em **Desativar usuário**.
 
-<!-- IMAGEM: admin-desativar.png | janela Desativar com a transferência da carteira -->
+**[PRINT: admin-desativar.png | Janela para desativar um usuário e transferir a carteira]**
 <!-- VIDEO: admin-desativar.mp4 | desligar uma pessoa e passar a carteira -->
 
-**Efeito:** o acesso é bloqueado na hora. A carteira vai para a pessoa escolhida. O motivo fica na trilha de auditoria.
+**Depois:** o acesso é bloqueado na hora. A carteira vai para a pessoa escolhida. O motivo fica na trilha de auditoria.
 
 **Como desfazer:** marque **Mostrar inativos**, ache a pessoa, clique em **⋯** e em **Reativar**. A carteira transferida não volta sozinha.
 
@@ -151,7 +151,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Digite **REMOVER** para confirmar.
 4. Clique em **Remover em definitivo**.
 
-**Efeito:** a conta é apagada e os dados pessoais são trocados por marcadores. O histórico de quem fez o quê continua.
+**Depois:** a conta é apagada e os dados pessoais são trocados por marcadores. O histórico de quem fez o quê continua.
 
 **Como desfazer:** não há. Para a pessoa voltar, convide de novo.
 
@@ -169,7 +169,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 4. Na aba **Dados**, escolha o **Gestor** e clique em **Salvar equipe**.
 5. Na aba **Membros**, escolha a pessoa e clique em **Adicionar**. Para tirar, use **Remover da equipe**.
 
-**Efeito:** o gestor decide os descontos da equipe e os pedidos de cancelamento ao pré-vendas.
+**Depois:** o gestor decide os descontos da equipe e os pedidos de cancelamento ao pré-vendas.
 
 **Como desfazer:** troque o gestor ou os membros. A equipe pode ser desativada e reativada. **Remover** apaga a equipe e só funciona sem membros ativos.
 
@@ -197,7 +197,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 | Decidir aprovações de exceção | Aprovar as faixas de desconto mais altas |
 | Governar a IA | Ver e ajustar as telas de IA |
 
-**Efeito:** vale para todas as pessoas com o perfil.
+**Depois:** vale para todas as pessoas com o perfil.
 
 **Como desfazer:** edite de novo. Um perfil criado por você pode ser excluído em **Remover perfil**. Os perfis que vêm prontos não podem ser excluídos.
 
@@ -212,7 +212,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Em **Exigir na composição**, marque o que a senha precisa ter.
 4. Clique em **Salvar política**.
 
-**Efeito:** vale para toda senha nova, inclusive a temporária.
+**Depois:** vale para toda senha nova, inclusive a temporária.
 
 **Como desfazer:** volte os valores e salve.
 
@@ -245,7 +245,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 <!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
 
-**Efeito:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
+**Depois:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
 
 **Como desfazer:** escreva o texto anterior e salve.
 
@@ -269,7 +269,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 <!-- IMAGEM: admin-etapas.png | funil com as etapas abertas -->
 <!-- VIDEO: admin-funil.mp4 | criar um funil e suas etapas -->
 
-**Efeito:** o funil marcado **Padrão** aparece no quadro de Oportunidades e recebe as oportunidades novas. A mudança vale para todos.
+**Depois:** o funil marcado **Padrão** aparece no quadro de Oportunidades e recebe as oportunidades novas. A mudança vale para todos.
 
 **Como desfazer:** renomeie, reordene ou clique em **Ativar** na etapa desativada. Marque outro funil como padrão.
 
@@ -289,9 +289,9 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 3. Clique na vertical e adicione as subverticais.
 4. Use **↑** e **↓** para a ordem.
 
-<!-- IMAGEM: admin-verticais.png | lista de verticais e subverticais -->
+**[PRINT: admin-verticais.png | Tela de verticais e subverticais]**
 
-**Efeito:** as opções aparecem nos campos **Vertical** e **Subvertical** da oportunidade.
+**Depois:** as opções aparecem nos campos **Vertical** e **Subvertical** da oportunidade.
 
 **Como desfazer:** **Renomear**, **Desativar** e **Reativar** valem a qualquer tempo. O **×** exclui só o item nunca usado.
 
@@ -315,7 +315,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 <!-- IMAGEM: admin-regras.png | limite de desconto e escada de alçadas -->
 
-**Efeito:** desconto acima do limite vai para **Aprovações**. Quem decide é o gestor direto do vendedor, ou o administrador. A **Escada de alçadas** mostra as faixas e os prazos.
+**Depois:** desconto acima do limite vai para **Aprovações**. Quem decide é o gestor direto do vendedor, ou o administrador. A **Escada de alçadas** mostra as faixas e os prazos.
 
 **Como desfazer:** volte o valor e salve.
 
@@ -342,9 +342,9 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 9. Em **Onde aparece**, escolha formulário, detalhe, coluna ou filtro.
 10. Clique em **Salvar**.
 
-<!-- IMAGEM: admin-campo.png | janela de novo campo -->
+**[PRINT: admin-campo.png | Janela de novo campo]**
 
-**Efeito:** o campo aparece para todos nos lugares marcados. Campo obrigatório precisa ser preenchido para salvar o cadastro.
+**Depois:** o campo aparece para todos nos lugares marcados. Campo obrigatório precisa ser preenchido para salvar o cadastro.
 
 **Como desfazer:** **Editar** ou **Excluir**. Ao excluir, o valor já gravado é preservado.
 
@@ -377,7 +377,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 <!-- IMAGEM: admin-automacao.png | regra montada com Quando, Se e Então -->
 <!-- VIDEO: admin-automacao.mp4 | montar a regra Renovação chegando -->
 
-**Efeito:** a regra passa a valer para toda a empresa.
+**Depois:** a regra passa a valer para toda a empresa.
 
 **Como desfazer:** **Editar**, desmarque **Regra ativa**, ou **Excluir**. Excluir guarda o histórico. O que a regra já criou continua existindo.
 
@@ -402,10 +402,10 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 5. Leia o que vai mudar e o que vai ser transferido.
 6. Clique em **Confirmar merge**.
 
-<!-- IMAGEM: admin-duplicatas.png | comparação de duas empresas fictícias -->
+**[PRINT: admin-duplicatas.png | Comparação de duas empresas fictícias]**
 <!-- VIDEO: admin-duplicatas.mp4 | juntar e desfazer -->
 
-**Efeito:** os vínculos passam para o registro que fica. O outro é apagado.
+**Depois:** os vínculos passam para o registro que fica. O outro é apagado.
 
 **Como desfazer:** clique em **Desfazer** logo depois.
 
@@ -413,76 +413,25 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 **O que pode dar errado:** nomes parecidos podem ser empresas diferentes. Confira o CNPJ. A comparação mostra alguns nomes de campo em inglês, como "name" (nome) e "tax_id" (CNPJ).
 
-## Como faço para cadastrar os produtos? {#produtos}
+## Como faço para cadastrar produtos, criar metas e importar empresas? {#cadastros}
 
-**Quem pode:** quem tem a permissão de criar e editar dados comerciais.
+São tarefas do dia a dia. O passo a passo está no manual do usuário:
 
-1. No menu, abra **Produtos**.
-2. Clique em **+ Produto**.
-3. Preencha **Código**, **Nome**, **Unidade** e **Preço de referência**. Categoria e descrição são opcionais.
-4. Clique em **Criar produto**.
-
-**Efeito:** o produto pode ser usado nos negócios e propostas.
-
-**Como desfazer:** use **Editar**.
-
-## Como faço para criar metas? {#metas}
-
-**Quem pode:** quem tem a permissão **Definir metas de venda** ou é administrador.
-
-1. Abra **Relatórios** e a aba **Metas e forecast**.
-2. Clique em **+ Meta**.
-3. Escolha o **Alvo**: **Organização inteira**, **Equipe** ou **Vendedor**.
-4. Escolha a **Métrica**.
-5. Informe o **Início do período**, o **Fim do período** e o **Valor da meta**.
-6. Se quiser, escolha a **Meta superior (cascata)**, para ver quanto já foi distribuído.
-7. Clique em **Cadastrar meta**.
-
-<!-- IMAGEM: admin-metas.png | lista de metas com atingimento -->
-<!-- VIDEO: admin-metas.mp4 | criar meta da equipe -->
-
-**Efeito:** a meta aparece com o realizado e o quanto foi atingido.
-
-**Como desfazer:** clique em **Remover** e crie de novo.
-
-**O que pode dar errado:**
-
-- Já existe uma meta para o mesmo alvo e período.
-- A meta superior precisa ser da mesma métrica.
-- **Meta pessoal** só o dono vê e remove.
-
-## Como faço para importar empresas? {#importar}
-
-**Para que serve:** cadastrar muitas empresas de uma vez.
-
-**Quem pode:** quem tem a permissão de criar e editar dados comerciais.
-
-1. Monte uma planilha e salve como CSV. A primeira linha tem os nomes das colunas. **nome** é obrigatória. Pode ter também **segmento**, **cnpj**, **setor** e **dominio**.
-2. Abra **Empresas** e clique em **Importar**.
-3. Arraste o arquivo, ou clique para escolher. O limite é de 25 MB.
-4. Leia a **Prévia**: quantas entram e quais linhas ficam de fora. Nada foi gravado ainda.
-5. Clique em **Confirmar importação**.
-6. Clique em **Concluir**.
-
-<!-- IMAGEM: admin-importar.png | prévia da importação -->
-
-**Efeito:** as empresas passam a existir para a equipe.
-
-**Como desfazer:** não há desfazer em bloco. Arquive as empresas uma a uma.
-
-**O que pode dar errado:** linha sem nome, CNPJ inválido, CNPJ repetido no arquivo ou já cadastrado. A importação não atualiza empresa existente.
+- [Cuidar do catálogo de produtos](MANUAL_DO_USUARIO.md#catalogo)
+- [Criar uma meta](MANUAL_DO_USUARIO.md#metas)
+- [Importar várias empresas](MANUAL_DO_USUARIO.md#importar)
 
 ## Como faço para exportar os dados? {#exportar}
 
-**Pessoas ou leads:** abra a lista, aplique os filtros e clique em **Exportar CSV**. O arquivo segue o que a lista mostra para você.
+**Só pessoas ou leads:** veja [Exportar contatos ou leads](MANUAL_DO_USUARIO.md#exportar). Para ter **tudo da empresa**, siga os passos abaixo.
 
-**Tudo da empresa** (só o Administrador da Organização):
+**Quem pode:** o Administrador da Organização.
 
 1. Abra **Privacidade e Retenção** e a aba **Dados e retenção**.
 2. Abra **Exportação**.
 3. Clique em **Exportar dados da organização**.
 
-**Efeito:** baixa um arquivo com os dados, a contagem por tabela e um código para conferir se o arquivo está íntegro. Senhas e acessos de e-mail e agenda ficam de fora.
+**Depois:** baixa um arquivo com os dados, a contagem por tabela e um código para conferir se o arquivo está íntegro. Senhas e acessos de e-mail e agenda ficam de fora.
 
 > **Atenção:** o arquivo tem dados pessoais. Guarde em lugar seguro e apague quando não precisar.
 
@@ -502,7 +451,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 <!-- IMAGEM: admin-email.png | janela de conexão de e-mail, sem senha -->
 
-**Efeito:** os envios saem por essa conta. Se o usuário ou a senha forem recusados, nada é gravado.
+**Depois:** os envios saem por essa conta. Se o usuário ou a senha forem recusados, nada é gravado.
 
 **Como desfazer:** **Desconectar**. Isso interrompe o envio. **Editar** troca os dados.
 
@@ -534,7 +483,7 @@ Cada pessoa liga a própria agenda em **Minha conta**.
 
 <!-- IMAGEM: admin-presales.png | estado da integração -->
 
-**Efeito:** com a ligação ativa, o negócio pode ser enviado ao pré-vendas. **Habilitar** libera o menu **Propostas**.
+**Depois:** com a ligação ativa, o negócio pode ser enviado ao pré-vendas. **Habilitar** libera o menu **Propostas**.
 
 **Como desfazer:** desmarque e salve. A ligação entre os dois sistemas é feita no CMSaaS, o painel da CloudMountain. Não se desfaz aqui.
 
@@ -542,7 +491,7 @@ Cada pessoa liga a própria agenda em **Minha conta**.
 <!-- /modo -->
 
 <!-- modo:sem-cmpcp -->
-## E o pré-vendas (CMPCP)? {#presales}
+## Como faço para saber se o pré-vendas (CMPCP) está ligado? {#presales}
 
 Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra envio ao pré-vendas. A ligação é contratada e feita no CMSaaS, o painel da CloudMountain. A aba **PreSales** em **Integrações** mostra o estado.
 <!-- /modo -->
@@ -559,7 +508,7 @@ Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra
 4. Em **Ganha exige proposta aceita**, escreva "true" para exigir, ou deixe vazio.
 5. Marque **Habilitar esta integração** e clique em **Salvar**.
 
-**Efeito:** ganho, perda, reabertura, mudança de etapa, valor, responsável e proposta aceita seguem para o CMPEX.
+**Depois:** ganho, perda, reabertura, mudança de etapa, valor, responsável e proposta aceita seguem para o CMPEX.
 
 **Como desfazer:** desmarque e salve.
 
@@ -579,7 +528,7 @@ Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra
 3. Marque **Habilitar esta integração** e clique em **Salvar**.
 4. Copie o endereço que a tela mostrar e cole no painel do Read.ai.
 
-**Efeito:** o resumo e a transcrição das reuniões chegam e são ligados à empresa e ao negócio.
+**Depois:** o resumo e a transcrição das reuniões chegam e são ligados à empresa e ao negócio.
 
 **Reuniões que ficaram sem ligação:**
 
@@ -602,7 +551,7 @@ Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra
 3. Leia o aviso e marque **Li o aviso e confirmo que o fornecedor foi validado**.
 4. Clique em **Ligar decisores**.
 
-**Efeito:** passam a chegar nome, cargo, área e e-mail profissional. São dados pessoais. Fotos e redes sociais não vêm. A Econodata cobra por dado entregue.
+**Depois:** passam a chegar nome, cargo, área e e-mail profissional. São dados pessoais. Fotos e redes sociais não vêm. A Econodata cobra por dado entregue.
 
 **Como desfazer:** **Desligar decisores**. O que já foi importado continua.
 
@@ -625,7 +574,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 **Quanto a IA faz sozinha:** em **Aceitação por tipo de ação**, veja quantas sugestões foram aprovadas. Um tipo só é proposto para rodar sozinho com mais de 95% de aceite, em pelo menos 30 decisões de 2 pessoas, e se puder ser desfeito. Você escolhe **Promover para automático** ou **Manter com aprovação**. Para voltar atrás, **Voltar para aprovação**.
 
-**Efeito:** vale para toda a empresa.
+**Depois:** vale para toda a empresa.
 
 **Base de conhecimento:** na aba **Conhecimento** você pode **Adicionar entrada** e **Arquivar**.
 
@@ -642,7 +591,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 <!-- IMAGEM: admin-consumo.png | consumo do ciclo e limites -->
 
-**Efeito:** ao chegar no limite de análises, a empresa é criada do mesmo jeito. A análise sai pelo botão da própria empresa.
+**Depois:** ao chegar no limite de análises, a empresa é criada do mesmo jeito. A análise sai pelo botão da própria empresa.
 
 **Como desfazer:** volte o valor anterior.
 
@@ -656,7 +605,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 <!-- IMAGEM: admin-acoes-ia.png | lista de ações com o botão Desfazer -->
 
-**Efeito:** o registro volta ao estado anterior.
+**Depois:** o registro volta ao estado anterior.
 
 **O que pode dar errado:** só desfaz se ninguém mais mexeu no registro. Algumas ações não podem ser desfeitas.
 
@@ -673,7 +622,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 <!-- IMAGEM: admin-lgpd.png | lista de pedidos com dados fictícios -->
 
-**Efeito do esquecimento:** o dado pessoal é apagado ou ocultado. As vendas, valores e etapas continuam, sem ligação com a pessoa. Na trilha, o dado aparece como oculto.
+**Depois do esquecimento:** o dado pessoal é apagado ou ocultado. As vendas, valores e etapas continuam, sem ligação com a pessoa. Na trilha, o dado aparece como oculto.
 
 **Como desfazer:** o esquecimento não se desfaz. Um pedido ainda pendente pode ser recusado em **Recusar**.
 
@@ -691,7 +640,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 <!-- IMAGEM: admin-retencao.png | tipos de dado e prazos -->
 
-**Efeito:** uma vez por dia, o que passou do prazo é apagado em definitivo. Nenhum prazo vem ligado. A trilha de auditoria não é apagada.
+**Depois:** uma vez por dia, o que passou do prazo é apagado em definitivo. Nenhum prazo vem ligado. A trilha de auditoria não é apagada.
 
 **Como desfazer:** **Desligar** para o apagamento futuro. O que já foi apagado não volta.
 
@@ -718,7 +667,7 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 Todas ficam em **Auditoria e Diagnóstico**. A trilha de auditoria não se edita nem se apaga.
 
-<!-- IMAGEM: admin-trilha.png | trilha de auditoria com dados fictícios -->
+**[PRINT: admin-trilha.png | Trilha de auditoria]**
 
 **Cuidado em Execuções passo a passo:** escolha **Simulação (não chama a IA)** para testar. **Teste real** chama a IA e é cobrado. **Real (produção)** segue o fluxo normal.
 
