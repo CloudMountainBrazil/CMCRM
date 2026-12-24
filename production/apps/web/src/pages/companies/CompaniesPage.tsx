@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -719,7 +720,7 @@ function CompanyTable({
                         data-rotulo={rotuloDoCartao(cell.column, "empresa")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

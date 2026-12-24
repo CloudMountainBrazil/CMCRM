@@ -1,3 +1,5 @@
+import { celula } from "../../shared/celula.js";
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
 import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -786,7 +788,7 @@ export function OpportunitiesPage() {
             <InfoPopoverField
               label="Risco"
               text={
-                (row.original.opportunity.risks ?? []).join(" · ") ||
+                textoDaIA((row.original.opportunity.risks ?? []).join(" · ")) ||
                 "Nenhum risco detalhado registrado."
               }
             />
@@ -1441,7 +1443,7 @@ function OpportunityTable({
                         data-rotulo={rotuloNoCartao[cell.column.id]}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

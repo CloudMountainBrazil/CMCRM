@@ -68,4 +68,25 @@ describe("nenhuma tela cita peça interna", () => {
     }
     expect(achados).toEqual([]);
   });
+
+  it("risco e motivo de risco também passam pela tradução", () => {
+    // O risco gravado pela IA chega à tela por estes campos.
+    const RISCO = /\.why\.join\(|risks[^;\n]*\.join\(|factor\.label\b|f\.label\)\.join/;
+    const achados: string[] = [];
+    for (const [arquivo, texto] of Object.entries(fontes)) {
+      texto.split("\n").forEach((linha, i) => {
+        if (arquivo.endsWith(".tsx") && RISCO.test(linha) && !linha.includes("textoDaIA(")) {
+          achados.push(`${arquivo}:${i + 1}`);
+        }
+      });
+    }
+    expect(achados).toEqual([]);
+  });
+
+  it("nenhum texto promete que a meta pessoal é vista só pelo dono", () => {
+    const achados = Object.entries(fontes)
+      .filter(([, texto]) => /(visíve(l|is) só para você|só você (vê|enxerga))/i.test(texto))
+      .map(([arquivo]) => arquivo);
+    expect(achados).toEqual([]);
+  });
 });

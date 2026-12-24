@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { EditarMetaDialog } from "./EditarMetaDialog.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -570,7 +571,7 @@ function ReportsPageConteudo() {
     {
       id: "motivos",
       header: "Fatores",
-      accessorFn: (o) => o.factors.map((f) => f.label).join(", "),
+      accessorFn: (o) => textoDaIA(o.factors.map((f) => f.label).join(", ")),
       cell: ({ getValue }) => <span className="text-text-muted">{getValue<string>()}</span>,
     },
     {
@@ -1222,8 +1223,8 @@ function ReportsPageConteudo() {
 
       <SectionCard title="Minhas metas pessoais">
         <p className="mb-2 font-sans type-aux text-text-soft">
-          Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
-          Dia.
+          A liderança também vê, só você altera, e ficam fora do forecast oficial. Aparecem também
+          como indicadores no Meu Dia.
         </p>
         {personalTargets.length === 0 ? (
           <p className="font-sans type-aux text-text-muted">

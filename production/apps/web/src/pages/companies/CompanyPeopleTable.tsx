@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import { ExternalLink, Mail, Phone } from "lucide-react";
 import type { ColumnDef, RowSelectionState, SortingState } from "@tanstack/react-table";
@@ -178,7 +179,7 @@ function DataTable<TData>({
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="h-9 px-2.5 text-text">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {celula(cell)}
                     </td>
                   ))}
                 </tr>

@@ -355,7 +355,7 @@ export function HealthScoreCard({
         <ul className="flex flex-col gap-1.5">
           {facts.health.factors.map((factor) => (
             <li key={factor.key} className="flex items-start justify-between gap-3">
-              <span className="type-aux text-text-soft">{factor.label}</span>
+              <span className="type-aux text-text-soft">{textoDaIA(factor.label)}</span>
               <span className="shrink-0 type-body font-medium text-danger">−{factor.impact}</span>
             </li>
           ))}
@@ -381,7 +381,7 @@ function RisksCard({ facts }: { facts: AccountFacts }) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={RISK_TONE[risk.severity]}>{RISK_LABEL[risk.severity]}</Badge>
-                <span className="type-body font-medium text-text">{risk.label}</span>
+                <span className="type-body font-medium text-text">{textoDaIA(risk.label)}</span>
               </div>
               <p className="font-sans type-aux text-text-muted">{risk.detail}</p>
             </li>

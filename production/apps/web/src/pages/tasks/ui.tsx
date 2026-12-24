@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import {
   forwardRef,
   useState,
@@ -580,7 +581,7 @@ export function DataTable<TData>({
                         data-rotulo={rotuloDoCartao(cell.column, "titulo")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

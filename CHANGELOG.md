@@ -12,6 +12,19 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Defeitos achados ao escrever o manual (24/12/2026, defeitos-uso-2412)
+- Janela aberta numa linha de tabela (como "Editar tarefa") não fecha mais sozinha quando a tela se atualiza.
+- O motivo de risco em "Foco do dia", Relatórios, Oportunidades e na ficha da empresa sai em português.
+- "Minhas metas" deixa de dizer que só você vê: a liderança também vê.
+- Nomes internos fora da tela: textos da IA, falhas de processamento e mensagens de erro passam a falar português de negócio.
+- Trocar o responsável de um negócio pela ficha e, em massa, pela tabela de Oportunidades; quem passa a cuidar e quem deixa de cuidar recebem aviso no sino.
+- Prazo de tarefa pode mudar ou sair, em Editar.
+- Lead: Qualificar e Descartar, com motivo (obrigatório no descarte). Migration 0180.
+- Meta pessoal: o texto diz que a liderança vê e só o dono altera.
+- Nova pessoa: escolha da empresa no próprio formulário.
+- Negócio fechado: botão Reabrir na ficha.
+- Publicação: aplicar a migration 0180; trocar `api`, `worker` e `web`.
+
 ### O que não funcionava e os botões que faltavam (24/12/2026, funcional-2412, não publicado)
 - Corrigido: na instalação dedicada faltava o canal entre o processamento em segundo plano e o sistema; telas não se atualizavam sozinhas e ação promovida para automático continuava pedindo aprovação. `gerar-segredo-interno.sh` cria o segredo, o compose traz o endereço, e Saúde do Sistema e Autonomia avisam quando o canal não responde.
 - Corrigido: sem o aplicativo do Google ou da Microsoft cadastrado, "Conectar" fica desabilitado e a tela diz o motivo, sem nome de variável.

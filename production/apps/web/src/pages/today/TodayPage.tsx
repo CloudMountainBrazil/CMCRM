@@ -987,7 +987,7 @@ function FocusSection({
                   <p
                     className={`line-clamp-2 font-sans type-aux ${SEVERITY_TEXT_CLASS[SEVERITY_BADGE[opportunity.severity] ?? "inactive"]}`}
                   >
-                    {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
+                    {textoDaIA(opportunity.why.join(" · ")) || "Sem fator de risco registrado."}
                   </p>
                 </li>
               ))}
@@ -1067,7 +1067,7 @@ function FocusSection({
   );
 }
 
-/** Bloco "metas pessoais" — visível só para o próprio usuário, inclusive administrador. */
+/** Bloco "metas pessoais" do próprio usuário; a liderança também as lê. */
 function PersonalTargetsSection({
   personalTargets,
   blockErrors,
@@ -1093,7 +1093,7 @@ function PersonalTargetsSection({
       // fileira, mais estreito que o Briefing), e empurrava o conteudo 18px abaixo dos outros
       // tres. Vira tooltip do titulo + texto sr-only (ver `descriptionSrOnly` em `ui.tsx`).
       descriptionSrOnly
-      description="Metas pessoais — visíveis só para você, inclusive para o administrador."
+      description="Metas pessoais: a liderança (Administrador, Diretor e Gestor) vê; só você altera."
       actions={
         personalTargets.length > 0 ? (
           <CreateSalesTargetDialog personalOnly triggerLabel="+ Meta" onCreated={onCreated} />

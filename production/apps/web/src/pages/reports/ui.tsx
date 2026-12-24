@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import {
   useId,
   useState,
@@ -573,7 +574,7 @@ export function DataTable<TData>({
                         key={cell.id}
                         className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}
