@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 
 export interface CompanySearchFieldProps {
@@ -23,6 +23,14 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
   const [results, setResults] = useState<CompanyListItemDto[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  // A lista fecha com atraso depois que o campo perde o foco; se o foco volta, o fechamento
+  // agendado tem de cair, senão ela some com a pessoa ainda no campo.
+  const fechamento = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function abrir() {
+    clearTimeout(fechamento.current);
+    setOpen(true);
+  }
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
@@ -64,10 +72,12 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
-          setOpen(true);
+          abrir();
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={abrir}
+        onBlur={() => {
+          fechamento.current = setTimeout(() => setOpen(false), 150);
+        }}
         placeholder={placeholder ?? "Buscar empresa…"}
         autoComplete="off"
         className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"

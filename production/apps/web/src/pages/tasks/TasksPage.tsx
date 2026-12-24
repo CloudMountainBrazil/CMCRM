@@ -33,6 +33,7 @@ import {
 } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
+import { useAoCriarRegistro } from "../../shared/registroCriado.js";
 import { EditTaskDialog } from "./EditTaskDialog.js";
 import {
   ArchiveConfirmDialog,
@@ -203,6 +204,7 @@ export function TasksPage() {
     setLoading(true);
     setGeneration((g) => g + 1);
   }
+  useAoCriarRegistro("tarefa", refetch);
 
   async function handleComplete(taskId: string) {
     try {

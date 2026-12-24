@@ -33,6 +33,8 @@ import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import logo from "../assets/logo-lockup-dark.png";
 import logoIcon from "../assets/logo-icon.png";
 import { NavDrawer } from "./NavDrawer.js";
+import { CREATE_ITEMS, CriarPelaBarra, type ItemDeCriacao } from "./CriarPelaBarra.js";
+import { useEscritaBloqueada } from "../shared/licenca.js";
 
 export interface AppBarProps {
   navCounts: NavCounts;
@@ -47,8 +49,6 @@ export interface AppBarProps {
   copilotPending: boolean;
   user: ShellUser | null;
 }
-
-const CREATE_ITEMS = ["Empresa", "Oportunidade", "Tarefa", "Nota"];
 
 const NOTIFICATION_POLL_INTERVAL_MS = 20_000;
 
@@ -200,6 +200,8 @@ export function AppBar({
   copilotPending,
   user,
 }: AppBarProps) {
+  const [criando, setCriando] = useState<ItemDeCriacao | null>(null);
+  const escrita = useEscritaBloqueada();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const searchTab = useRouterState({
@@ -460,7 +462,10 @@ export function AppBar({
                 {CREATE_ITEMS.map((label) => (
                   <DropdownMenu.Item
                     key={label}
-                    className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                    disabled={escrita.desabilitado}
+                    title={escrita.dica}
+                    onSelect={() => setCriando(label)}
+                    className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                   >
                     {label}
                   </DropdownMenu.Item>
@@ -469,6 +474,7 @@ export function AppBar({
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         ) : null}
+        <CriarPelaBarra item={criando} onFechar={() => setCriando(null)} />
 
         {/*
          * Busca (decisão do dono, 11/10): o campo de 360px com texto e ⌘K vira só o ícone
