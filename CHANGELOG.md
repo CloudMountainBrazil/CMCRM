@@ -11,6 +11,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Modelo pronto "Renovação chegando". A lista de regras vira cartões no celular.
 - Exige as migrações 0176 e 0177 e o agendador `ensure-automation-date-sweep-schedule`.
 
+### O endereço do sistema volta sozinho depois de reiniciar o servidor (23/12/2026)
+- Corrigido: após a rotação diária do log, o proxy ficava parado na partida seguinte do servidor. A rotação agora reabre o log sem mexer no contêiner. Instalação existente: copiar `logrotate-cmcrm-proxy` de novo e rodar `docker restart cmcrm-dedicated-proxy` uma vez.
+
 ### Automação: data que anda e dado do registro na tarefa (23/12/2026, sobras-2312)
 - A condição de data passa a aceitar "nos próximos N dias", "há mais de N dias", "hoje", "esta semana" e "este mês", calculados quando a regra dispara, no fuso da empresa. A data fixa continua valendo.
 - No título e na descrição da tarefa, um botão insere empresa, negócio, valor, vertical ou responsável. O dado só aparece se quem recebe a tarefa puder ler o registro; campo vazio sai como "sem valor", "sem vertical" etc.
