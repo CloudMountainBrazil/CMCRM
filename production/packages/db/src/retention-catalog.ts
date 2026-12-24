@@ -40,7 +40,7 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     key: "communications",
     label: "Comunicações (e-mail e WhatsApp)",
     description:
-      "Threads, mensagens e anexos trocados com contatos. Contém dado pessoal de terceiros.",
+      "Conversas, mensagens e anexos trocados com contatos. Contém dado pessoal de terceiros.",
     defaultDays: 1095,
   },
   {
@@ -66,9 +66,9 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
   },
   {
     key: "ai_runs",
-    label: "Execuções de IA (trace e custo)",
+    label: "Execuções de IA (passo a passo e custo)",
     description:
-      "Entrada, saída e trace de cada execução de agente — costuma conter trechos de dados de clientes.",
+      "Entrada, saída e passo a passo de cada execução de agente — costuma conter trechos de dados de clientes.",
     defaultDays: 365,
   },
   {
@@ -122,7 +122,7 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     key: "readai_meetings",
     label: "Reuniões do Read.ai",
     description:
-      "Resumo, transcrição, capítulos e participantes recebidos via webhook do Read.ai — antes ou depois de casados com empresa/oportunidade.",
+      "Resumo, transcrição, capítulos e participantes recebidos do Read.ai — antes ou depois de casados com empresa/oportunidade.",
     defaultDays: 1095,
   },
 ] as const;

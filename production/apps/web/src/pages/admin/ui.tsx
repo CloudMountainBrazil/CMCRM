@@ -795,7 +795,7 @@ export function DataPanel({
   testId,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   tone?: DataPanelTone;
   testId?: string;
 }) {

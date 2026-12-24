@@ -16,6 +16,7 @@ import {
 import { useShellData } from "../../shell/useSession.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { rotuloDe } from "../../shared/rotulos.js";
+import { nomeDoVinculo } from "./VincularEmpresaDialog.js";
 
 const STATUS_PESSOA_LABEL: Record<string, string> = { ativo: "Ativo", inativo: "Inativo" };
 
@@ -157,7 +158,9 @@ export function PersonDetailPage() {
                 onClick={() => void navigate({ to: `/app/companies/${link.companyId}` })}
               >
                 <span className="font-semibold text-text">{link.companyName}</span>
-                <span className="type-aux text-text-muted">{link.title ?? link.linkType}</span>
+                <span className="type-aux text-text-muted">
+                  {link.title ?? nomeDoVinculo(link.linkType)}
+                </span>
               </button>
             ))
           )}

@@ -64,7 +64,7 @@ export const CAPABILITY_CATALOG = [
     label: "Governar a IA",
     category: "Inteligência artificial",
     description:
-      "Configurar agentes, autonomia e memória da IA, e ver o trace de execução e o custo das execuções.",
+      "Configurar agentes, autonomia e memória da IA, e ver o passo a passo e o custo das execuções.",
   },
   {
     /**

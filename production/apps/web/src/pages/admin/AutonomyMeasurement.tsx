@@ -299,9 +299,8 @@ export function AutonomyMeasurement() {
 
         {ready.length === 0 && automatic.length === 0 ? (
           <p id="promotion-empty" className="type-aux text-text-muted">
-            Nenhum tipo de ação atingiu o limiar ainda. Isso é o resultado esperado enquanto as
-            decisões vierem de execução de suíte e não de uso humano — a medição é por organização,
-            e o número que promove é o desta aqui.
+            Nenhum tipo de ação atingiu o mínimo para ser proposto. Cada organização é medida pelas
+            próprias decisões.
           </p>
         ) : null}
 
