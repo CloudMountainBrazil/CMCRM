@@ -67,7 +67,9 @@ export interface CreateTaskPayload {
   clientRequestId?: string;
 }
 
-export type UpdateTaskPayload = Partial<Omit<CreateTaskPayload, "clientRequestId">> & {
+export type UpdateTaskPayload = Partial<Omit<CreateTaskPayload, "clientRequestId" | "dueAt">> & {
+  /** `null` tira o prazo. */
+  dueAt?: string | null;
   status?: TaskStatus;
   /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para tarefa. */
   archived?: boolean;

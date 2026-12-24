@@ -92,6 +92,24 @@ describe("TasksPage — editar título e descrição (CRM-L5)", () => {
     expect(screen.getByText("Tarefa atualizada.")).toBeTruthy();
   });
 
+  it("o prazo muda pela tela e vai ao servidor no meio-dia do negócio", async () => {
+    definirUsuarioDaSessao({ role: "member", capabilities: ["business.write"] } as never);
+    updateTask.mockResolvedValue({ ...tarefa, dueAt: "2027-01-15T15:00:00.000Z" });
+    render(<TasksPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Prazo (opcional)"), {
+      target: { value: "2027-01-15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(updateTask).toHaveBeenCalledWith("t1", {
+        title: "Ligar para a Acme",
+        description: "Confirmar o orçamento",
+        dueAt: "2027-01-15T15:00:00.000Z",
+      }),
+    );
+  });
+
   it("título vazio não envia; Visualizador não vê Editar", async () => {
     definirUsuarioDaSessao({ role: "member", capabilities: ["business.write"] } as never);
     const { unmount } = render(<TasksPage />);

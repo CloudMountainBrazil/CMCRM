@@ -481,8 +481,7 @@ export class TasksService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
 
       if (dto.action === "reassign") {
-        if (!dto.assigneeUserId)
-          throw new BadRequestException("informe assigneeUserId para reatribuir");
+        if (!dto.assigneeUserId) throw new BadRequestException("informe o novo responsável");
         await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
       }
       if (dto.action === "set-priority" && !dto.priority) {

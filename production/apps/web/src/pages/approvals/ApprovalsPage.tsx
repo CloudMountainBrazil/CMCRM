@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
@@ -260,7 +261,7 @@ export function ApprovalsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="type-card-title text-text">{approval.subject}</div>
+                <div className="type-card-title text-text">{textoDaIA(approval.subject)}</div>
                 <div className="font-sans type-aux text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>
@@ -272,7 +273,7 @@ export function ApprovalsPage() {
 
             {approval.evidence ? (
               <p className="rounded-lg bg-neutral-50 px-3 py-2 font-sans type-aux italic text-text-soft">
-                {approval.evidence}
+                {textoDaIA(approval.evidence)}
               </p>
             ) : null}
 
@@ -368,7 +369,7 @@ export function ApprovalsPage() {
                         Ao aprovar: marca a oportunidade em risco com este motivo
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
-                        {item.payload.actionArgs.reason}
+                        {textoDaIA(String(item.payload.actionArgs.reason))}
                       </p>
                     </div>
                   ) : null}

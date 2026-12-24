@@ -314,7 +314,7 @@ export class CompaniesService {
       }
       if (filters?.customFieldId) {
         if (!filters.customFieldValue) {
-          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+          throw new BadRequestException("informe o valor do campo personalizado escolhido");
         }
         const ids = await resolveCustomFieldListFilterIds(
           trx,

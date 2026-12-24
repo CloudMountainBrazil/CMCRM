@@ -202,7 +202,7 @@ export class PeopleService {
       let customFieldIds: string[] | null = null;
       if (customFieldId) {
         if (!customFieldValue) {
-          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+          throw new BadRequestException("informe o valor do campo personalizado escolhido");
         }
         customFieldIds = await resolveCustomFieldListFilterIds(
           trx,

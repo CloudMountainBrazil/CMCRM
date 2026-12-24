@@ -22,6 +22,8 @@ const MOLDES: ReadonlyArray<readonly [string, string]> = [
     tituloDaPropostaEntregue(MARCA),
     `Oportunidade reatribuída: ${MARCA}`,
     `Alerta de SLA: ${MARCA}`,
+    `Você é o novo responsável: ${MARCA}`,
+    `Responsável trocado: ${MARCA}`,
   ]),
 ].map((t) => {
   const [antes = "", depois = ""] = t.split(MARCA);

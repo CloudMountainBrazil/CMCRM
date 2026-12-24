@@ -177,6 +177,18 @@ describe("CRM-L13: troca de dono pela gestão", () => {
     expect(Number(r.rows[0]!.n)).toBeGreaterThan(0);
   });
 
+  it("a troca avisa no sino quem passa a cuidar e quem deixa de cuidar", async () => {
+    const id = await oportunidade("Com aviso", donoAtivo.id);
+    expect((await trocar(diretor, id, destino)).status).toBe(200);
+    const avisos = await getMigratorDb()
+      .selectFrom("notifications")
+      .select(["user_id", "title"])
+      .where("source_id", "=", id)
+      .execute();
+    expect(avisos.map((a) => a.user_id).sort()).toEqual([destino.id, donoAtivo.id].sort());
+    expect(avisos.every((a) => a.title.includes("Com aviso"))).toBe(true);
+  });
+
   it("Gestor não troca oportunidade de outra equipe (404, o dono não muda)", async () => {
     const id = await oportunidade("Outra equipe", donoDeOutraEquipe.id);
     const res = await trocar(gestor, id, destino);

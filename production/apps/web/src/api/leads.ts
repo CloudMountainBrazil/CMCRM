@@ -24,6 +24,7 @@ export interface LeadDto {
   contactName: string | null;
   origin: LeadOrigin;
   status: LeadStatus;
+  statusReason?: string | null;
   channelHandle: string;
   message: string | null;
   ownerUserId: string | null;
@@ -57,6 +58,8 @@ export interface CreateLeadPayload {
 }
 
 export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  /** Motivo de qualificar ou descartar. */
+  statusReason?: string;
   status?: LeadStatus;
   /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para lead. */
   archived?: boolean;

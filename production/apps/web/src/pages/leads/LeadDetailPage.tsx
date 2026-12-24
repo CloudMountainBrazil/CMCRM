@@ -1,3 +1,5 @@
+import { SituacaoDoLeadDialog } from "./SituacaoDoLeadDialog.js";
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -280,7 +282,7 @@ export function LeadDetailPage() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="font-sans type-aux text-text-muted">
             <button
@@ -301,7 +303,7 @@ export function LeadDetailPage() {
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {lead.aiSuggestionPending ? (
             <button
               type="button"
@@ -338,9 +340,40 @@ export function LeadDetailPage() {
               {aiRunning ? "Analisando…" : "Analisar com IA"}
             </button>
           ) : null}
+          {!isConverted && !lead.archivedAt && podeEscrever ? (
+            <>
+              {lead.status !== "qualificado" ? (
+                <SituacaoDoLeadDialog
+                  lead={lead}
+                  situacao="qualificado"
+                  desabilitado={escrita.desabilitado}
+                  dica={escrita.dica}
+                  onSalvo={setLead}
+                />
+              ) : null}
+              {lead.status !== "descartado" ? (
+                <SituacaoDoLeadDialog
+                  lead={lead}
+                  situacao="descartado"
+                  desabilitado={escrita.desabilitado}
+                  dica={escrita.dica}
+                  onSalvo={setLead}
+                />
+              ) : null}
+            </>
+          ) : null}
           {!isConverted ? <ConvertLeadDialog lead={lead} onConverted={handleConverted} /> : null}
         </div>
       </div>
+
+      {(lead.status === "qualificado" || lead.status === "descartado") && lead.statusReason ? (
+        <p className="rounded-lg border border-border bg-surface px-3.5 py-2.5 font-sans type-aux text-text">
+          <span className="text-text-muted">
+            {lead.status === "descartado" ? "Motivo do descarte: " : "Motivo da qualificação: "}
+          </span>
+          {lead.statusReason}
+        </p>
+      ) : null}
 
       {aiError ? <InlineError message={aiError} /> : null}
       {aiRun && aiRun.status !== "em_execucao" ? (
@@ -350,7 +383,9 @@ export function LeadDetailPage() {
         >
           <h4 className="type-eyebrow text-text-muted">Análise de IA (Qualidade do CRM)</h4>
           {aiRun.output?.summary ? (
-            <p className="font-sans type-aux text-text">{String(aiRun.output.summary)}</p>
+            <p className="font-sans type-aux text-text">
+              {textoDaIA(String(aiRun.output.summary))}
+            </p>
           ) : null}
           {aiRun.status === "aguardando_aprovacao" ? (
             <p className="font-sans type-aux text-warning">

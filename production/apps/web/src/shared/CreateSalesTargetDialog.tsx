@@ -272,7 +272,7 @@ function CreateSalesTargetForm({
       title={modoPessoal ? "Nova meta pessoal" : "Nova meta"}
       description={
         modoPessoal
-          ? "Meta sua, de qualquer métrica do catálogo: fica fora do forecast oficial e só você vê."
+          ? "Meta sua, de qualquer métrica: fica fora do forecast oficial. A liderança também vê; só você altera."
           : "Meta de qualquer métrica do catálogo, para a organização, uma equipe, um vendedor — ou para você."
       }
       open={open}
@@ -287,7 +287,7 @@ function CreateSalesTargetForm({
                 checked={personal}
                 onChange={(event) => setValue("personal", event.target.checked)}
               />
-              Meta pessoal (só você vê, fora do forecast oficial)
+              Meta pessoal (só você altera, a liderança vê; fora do forecast oficial)
             </label>
           ) : null}
 

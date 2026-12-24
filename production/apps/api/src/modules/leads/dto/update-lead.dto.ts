@@ -1,5 +1,13 @@
 import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, ValidateIf } from "class-validator";
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+} from "class-validator";
 import { CreateLeadDto, LEAD_STATUSES } from "./create-lead.dto.js";
 
 export class UpdateLeadDto extends PartialType(
@@ -9,6 +17,13 @@ export class UpdateLeadDto extends PartialType(
   @IsOptional()
   @IsIn(LEAD_STATUSES)
   status?: (typeof LEAD_STATUSES)[number];
+
+  /** Motivo de qualificar ou descartar. Obrigatório para descartar. */
+  @ApiProperty({ required: false, maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  statusReason?: string;
 
   /**
    * Fase 1 do doc 20, entregável 3(b) — achado A09 do §5.0, e o mais contraintuitivo do

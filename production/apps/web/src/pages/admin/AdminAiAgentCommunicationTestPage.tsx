@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { getAiRun, runAgent, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
@@ -121,10 +122,10 @@ export function AdminAiAgentCommunicationTestPage() {
             </Badge>
           </div>
           {run.output?.summary ? (
-            <p className="font-sans type-aux text-text">{String(run.output.summary)}</p>
+            <p className="font-sans type-aux text-text">{textoDaIA(String(run.output.summary))}</p>
           ) : null}
           {run.errorMessage ? (
-            <InlineError message={run.errorMessage} className="type-aux" />
+            <InlineError message={textoDaIA(run.errorMessage)} className="type-aux" />
           ) : null}
         </div>
       ) : null}
