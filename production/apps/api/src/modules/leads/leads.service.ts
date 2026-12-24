@@ -301,6 +301,22 @@ export class LeadsService {
       .where("leads.id", "=", id);
   }
 
+  /** Dos `ids`, os que `findById` entregaria a este viewer — mesmo recorte, numa transação só. */
+  async visibleIds(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    ids: string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx.selectFrom("leads").select("leads.id").where("leads.id", "in", ids);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      return new Set((await builder.execute()).map((row) => row.id));
+    });
+  }
+
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);

@@ -416,6 +416,29 @@ export class ProposalsService {
     });
   }
 
+  /**
+   * Dos `ids`, as propostas que `findById` entregaria a este viewer: a proposta existe e a
+   * oportunidade dona está no escopo dele. Duas consultas, qualquer que seja o número de ids.
+   */
+  async visibleIds(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    ids: string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("proposals")
+        .select(["id", "opportunity_id as opportunityId"])
+        .where("id", "in", ids)
+        .execute(),
+    );
+    const opportunities = await this.opportunities.visibleIds(tenantContext, viewerEmail, [
+      ...new Set(rows.map((row) => row.opportunityId)),
+    ]);
+    return new Set(rows.filter((row) => opportunities.has(row.opportunityId)).map((row) => row.id));
+  }
+
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const proposal = await withTenant(this.db, tenantContext, (trx) =>
       this.selectListBuilder(trx).where("proposals.id", "=", id).executeTakeFirst(),

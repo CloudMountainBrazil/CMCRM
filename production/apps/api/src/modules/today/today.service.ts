@@ -136,7 +136,15 @@ export class TodayService {
     });
   }
 
-  async getMetrics(tenantContext: TenantContext, viewerEmail: string): Promise<TodayMetricsDto> {
+  /**
+   * `approvalsList`: a fila já pedida pelo agregador, para a mesma requisição não a montar de
+   * novo. Ausente = busca aqui.
+   */
+  async getMetrics(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    approvalsList?: ReturnType<ApprovalsService["list"]>,
+  ): Promise<TodayMetricsDto> {
     const userId = await this.resolveViewerId(tenantContext, viewerEmail);
     const { dayKeys, cutoffStart, previousWindowStart } = buildTrendWindow();
 
@@ -150,7 +158,7 @@ export class TodayService {
     ] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
-      this.approvals.list(tenantContext, viewerEmail),
+      approvalsList ?? this.approvals.list(tenantContext, viewerEmail),
       this.people.listCompanyIdsWithDecisionMaker(tenantContext),
       this.pipelines.list(tenantContext),
       this.stakeholders.listOpportunityIdsWithConfirmedDecisionMaker(tenantContext),
@@ -406,8 +414,9 @@ export class TodayService {
   async getRecommendations(
     tenantContext: TenantContext,
     viewerEmail: string,
+    approvalsList?: ReturnType<ApprovalsService["list"]>,
   ): Promise<TodayRecommendationDto[]> {
-    const allApprovals = await this.approvals.list(tenantContext, viewerEmail);
+    const allApprovals = await (approvalsList ?? this.approvals.list(tenantContext, viewerEmail));
     const pending = allApprovals
       .filter((a) => a.category === "ia")
       .flatMap((a) =>

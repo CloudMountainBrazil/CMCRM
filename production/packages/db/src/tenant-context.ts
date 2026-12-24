@@ -51,37 +51,25 @@ export async function withTenant<T>(
   fn: (trx: Transaction<Database>) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.current_org_id', ${context.organizationId}, true)`.execute(
-      trx,
-    );
-    await sql`select set_config('app.current_user_id', ${context.userId ?? null}, true)`.execute(
-      trx,
-    );
-    // Fase 11 (doc 10 §3): GUC separada para `audit_log_capture()` (migration 0013) — nunca
-    // reaproveitar `app.current_user_id` acima para isso (esse carrega o sub do Keycloak, um
-    // espaço de UUID diferente de `users.id`, a FK real de `audit_log.actor_user_id`).
-    await sql`select set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true)`.execute(
-      trx,
-    );
-    // Fase 6, item 4 (doc 10 §3): GUCs próprias (nunca reaproveitar
-    // `app.current_actor_user_id`, mesmo raciocínio do comentário acima) — lidas por
-    // `audit_log_capture()`/`audit_log_capture_company_people()` (migration 0014) para
-    // gravar `audit_log.request_id`/`trace_id`, tornando uma linha de auditoria
-    // rastreável até o log estruturado/trace daquela requisição e vice-versa.
-    await sql`select set_config('app.current_request_id', ${context.requestId ?? null}, true)`.execute(
-      trx,
-    );
-    await sql`select set_config('app.current_trace_id', ${context.traceId ?? null}, true)`.execute(
-      trx,
-    );
-    // Migration 0123 (CMIaM, F3): mesmas GUCs transaction-local; nulas quando ausentes, então
-    // `audit_log.actor_service` fica nulo e `changes` não ganha chave de ator.
-    await sql`select set_config('app.current_actor_service', ${context.actorService ?? null}, true)`.execute(
-      trx,
-    );
-    await sql`select set_config('app.current_actor_context', ${context.actorContext ? JSON.stringify(context.actorContext) : null}, true)`.execute(
-      trx,
-    );
+    // As seis variáveis vão num SELECT só: cada `set_config` separado era uma ida ao banco, e
+    // toda transação do produto pagava as seis. Continuam transaction-local (`true`).
+    //
+    // - `app.current_user_id` carrega o sub do Keycloak;
+    // - `app.current_actor_user_id` (Fase 11, doc 10 §3) é o `users.id` que
+    //   `audit_log_capture()` (migration 0013) grava em `audit_log.actor_user_id`;
+    // - `app.current_request_id`/`app.current_trace_id` (Fase 6, item 4; migration 0014) tornam
+    //   a linha de auditoria rastreável até o log/trace da requisição;
+    // - `app.current_actor_service`/`app.current_actor_context` (migration 0123, CMIaM F3):
+    //   nulas quando ausentes, então `audit_log.actor_service` fica nulo.
+    const actorContext = context.actorContext ? JSON.stringify(context.actorContext) : null;
+    await sql`select
+      set_config('app.current_org_id', ${context.organizationId}, true),
+      set_config('app.current_user_id', ${context.userId ?? null}, true),
+      set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true),
+      set_config('app.current_request_id', ${context.requestId ?? null}, true),
+      set_config('app.current_trace_id', ${context.traceId ?? null}, true),
+      set_config('app.current_actor_service', ${context.actorService ?? null}, true),
+      set_config('app.current_actor_context', ${actorContext}, true)`.execute(trx);
     return fn(trx);
   });
 }

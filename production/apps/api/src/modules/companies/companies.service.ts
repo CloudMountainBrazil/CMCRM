@@ -630,6 +630,27 @@ export class CompaniesService {
    * recorte é o estrito de dono, que é o que os guardas de ESCRITA e de vínculo de outros módulos
    * (tarefa, reunião, documento, grupo econômico...) precisam: só o dono.
    */
+  /**
+   * Dos `ids`, os que `findById` (sem `read`) entregaria a este viewer — mesmo recorte de dono,
+   * numa transação só.
+   */
+  async visibleIds(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    ids: string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    return withTenant(this.db, tenantContext, async (trx) => {
+      let builder = trx
+        .selectFrom("companies")
+        .select("companies.id")
+        .where("companies.id", "in", ids);
+      const ownerScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+      if (ownerScope) builder = builder.where(ownerScope);
+      return new Set((await builder.execute()).map((row) => row.id));
+    });
+  }
+
   async findById(
     tenantContext: TenantContext,
     id: string,

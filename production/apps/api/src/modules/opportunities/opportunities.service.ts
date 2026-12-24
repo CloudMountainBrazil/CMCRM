@@ -386,16 +386,37 @@ export class OpportunitiesService {
     );
   }
 
-  private selectDetail(trx: Transaction<Database>, id: string) {
+  /** Junções e filtro que definem "a oportunidade existe" — base do detalhe e de `visibleIds`. */
+  private detailSource(trx: Transaction<Database>) {
     return trx
       .selectFrom("opportunities")
       .innerJoin("companies", "companies.id", "opportunities.company_id")
       .innerJoin("stages", "stages.id", "opportunities.stage_id")
       .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
       .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
-      .select(DETAIL_COLUMNS)
-      .where("opportunities.id", "=", id)
       .where("opportunities.deleted_at", "is", null);
+  }
+
+  private selectDetail(trx: Transaction<Database>, id: string) {
+    return this.detailSource(trx).select(DETAIL_COLUMNS).where("opportunities.id", "=", id);
+  }
+
+  /** Dos `ids`, os que `findById` entregaria a este viewer — mesmo recorte, numa transação só. */
+  async visibleIds(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    ids: string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.detailSource(trx)
+        .select("opportunities.id")
+        .where("opportunities.id", "in", ids);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      return new Set((await builder.execute()).map((row) => row.id));
+    });
   }
 
   /**

@@ -8,6 +8,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### "Meu Dia" mais rápido (24/12/2026, não publicado)
+- Corrigido: a tela demorava porque a fila de aprovações era conferida item a item no banco e montada quatro vezes por abertura. Agora o recorte de cada perfil é resolvido em lote, o agregador do Meu Dia monta a fila uma vez e as seis variáveis de contexto do banco vão numa consulta só. Quem vê o quê não mudou.
+- Medido no DEV, com carga na máquina: de 8,2–10,5 s para 3,1–4,6 s da senha enviada até a tela; já logado, de 6,9–10,8 s para 2,4–3,2 s. Sem migração.
+
 ### Temporal 1.28.0 e dependências (24/12/2026, não publicado)
 - Corrigido: 5 vulnerabilidades altas ou críticas do núcleo em Rust do SDK do Temporal (`quinn-proto`, `zip`), com o SDK de 1.21.1 para 1.28.0, e as médias do `pnpm audit` (`sanitize-html`, `protobufjs`, `semver`, `terser`, `minimatch`).
 - Publicação: trocar API e worker juntos. Sem migração; o servidor Temporal continua 1.28.1. Agendamentos e execuções em andamento continuam.

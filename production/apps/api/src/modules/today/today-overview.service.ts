@@ -398,6 +398,9 @@ export class TodayOverviewService {
       }
     };
 
+    // A fila de aprovações alimenta indicadores, recomendações e pendências: montada uma vez.
+    const approvalsList = this.approvals.list(tenantContext, viewerEmail);
+
     const [
       preferences,
       briefing,
@@ -445,19 +448,19 @@ export class TodayOverviewService {
       guard(
         ["painel_comercial"],
         "os indicadores comerciais",
-        () => this.today.getMetrics(tenantContext, viewerEmail),
+        () => this.today.getMetrics(tenantContext, viewerEmail, approvalsList),
         EMPTY_METRICS,
       ),
       guard(
         ["pendencias"],
         "as recomendações de IA",
-        () => this.today.getRecommendations(tenantContext, viewerEmail),
+        () => this.today.getRecommendations(tenantContext, viewerEmail, approvalsList),
         [] as TodayRecommendationDto[],
       ),
       guard(
         ["pendencias"],
         "as aprovações",
-        () => this.approvals.list(tenantContext, viewerEmail),
+        () => approvalsList,
         [] as Awaited<ReturnType<ApprovalsService["list"]>>,
       ),
       guard(
