@@ -174,14 +174,14 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
      * que os dois divergissem ninguém saberia qual vale.
      */
     key: "presales",
-    name: "Pre-Sales Compliance Platform",
+    name: "CMPCP",
     tab: "outras",
     description:
-      "As propostas montadas no Pre-Sales chegam prontas ao CRM, com itens, valor, condições e documento. Habilitar isto libera o item de menu Propostas.",
+      "As propostas montadas no CMPCP chegam prontas ao CRM, com itens, valor, condições e documento. Habilitar isto libera o item de menu Propostas.",
     storage: "generic",
     unlocks: "proposals",
     unavailableReason:
-      "Este campo não liga a integração: o par entre esta instalação e a do Pre-Sales é declarado no CMSaaS, e a chave chega sozinha no envelope assinado da licença. Aqui você apenas libera a tela de Propostas. O catálogo de produtos é do CRM e não é sincronizado com o Pre-Sales — por isso Produtos deixou de depender desta integração.",
+      "Aqui você só libera a tela de Propostas. A ligação entre o CRM e o CMPCP é feita no CMSaaS. O catálogo de produtos é do CRM e não é enviado ao CMPCP.",
     fields: [],
   },
   {
@@ -211,7 +211,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     fields: [
       {
         key: "webhookSecret",
-        label: "Segredo do webhook",
+        label: "Senha combinada com o Read.ai",
         secret: true,
         required: true,
         help: "Configurado também no painel do Read.ai para assinar as notificações (HMAC-SHA256, header X-Readai-Signature). Sem ele, todo webhook recebido é rejeitado com 401.",

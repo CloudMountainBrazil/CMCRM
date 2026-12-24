@@ -34,7 +34,7 @@ export function PresalesIntegrationTab() {
         if (!cancelado) setStatus(s);
       })
       .catch((e: unknown) => {
-        if (!cancelado) setErro(mensagemDeCarregamento(e, "o estado da integração com o PreSales"));
+        if (!cancelado) setErro(mensagemDeCarregamento(e, "o estado da integração com o CMPCP"));
       })
       .finally(() => {
         if (!cancelado) setCarregando(false);
@@ -50,7 +50,7 @@ export function PresalesIntegrationTab() {
       setStatus(await verifyPresalesPair());
       setErro(null);
     } catch (e) {
-      setErro(mensagemDeAcao(e, "verificar o par com o PreSales"));
+      setErro(mensagemDeAcao(e, "verificar a ligação com o CMPCP"));
     } finally {
       setVerificando(false);
     }
@@ -63,7 +63,7 @@ export function PresalesIntegrationTab() {
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-2xl font-sans type-aux text-text-soft">
-        O par com o PreSales é declarado na tela da instalação, no CMSaaS — aqui o CMCRM só reflete
+        A ligação com o CMPCP é declarada na tela da instalação, no CMSaaS — aqui o CMCRM só reflete
         o estado atual. Nenhum campo abaixo é editável.
       </p>
       {/* U-INT-09-cmcrm (QA F2, 08/11/2026, contexto INT-021): a tela não dizia o que acontece
@@ -71,7 +71,7 @@ export function PresalesIntegrationTab() {
           (dono, 08/11/2026) já garante isso no guard (`license-enforcement.guard.ts`,
           `/api/presales` em READ_ONLY_EXEMPT); o texto só deixa de ser implícito. */}
       <p className="max-w-2xl font-sans type-aux text-text-soft">
-        Em Somente Leitura a integração com o PreSales continua; em Bloqueio Total ela é derrubada.
+        Em Somente Leitura a integração com o CMPCP continua; em Bloqueio Total ela é derrubada.
       </p>
 
       {erro ? <InlineError message={erro} variant="banner" /> : null}
@@ -86,7 +86,7 @@ export function PresalesIntegrationTab() {
                 que impede dado de teste de entrar no CRM de produção sem ninguém perceber. */}
             {status.crossEnvironment ? (
               <Badge variant="warning">
-                Ambientes cruzados: este CRM em {status.environment}, o PreSales em{" "}
+                Ambientes cruzados: este CRM em {status.environment}, o CMPCP em{" "}
                 {status.presalesEnvironment}
               </Badge>
             ) : null}
@@ -102,7 +102,7 @@ export function PresalesIntegrationTab() {
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <dt className="font-sans type-aux text-text-soft">Chave do par</dt>
+            <dt className="font-sans type-aux text-text-soft">Chave da ligação</dt>
             <dd className="font-mono text-xs text-text">
               {status.hasKey
                 ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
@@ -110,11 +110,13 @@ export function PresalesIntegrationTab() {
             </dd>
           </div>
           <div>
-            <dt className="font-sans type-aux text-text-soft">Instalação do PreSales</dt>
-            <dd className="font-mono text-xs text-text">{status.presalesInstallationId ?? "—"}</dd>
+            <dt className="font-sans type-aux text-text-soft">Instalação do CMPCP</dt>
+            <dd className="font-mono text-xs text-text">
+              {status.presalesInstallationId ? "Reconhecida" : "—"}
+            </dd>
           </div>
           <div>
-            <dt className="font-sans type-aux text-text-soft">Endereço do PreSales</dt>
+            <dt className="font-sans type-aux text-text-soft">Endereço do CMPCP</dt>
             <dd className="font-mono text-xs text-text">
               {status.baseUrlHost ?? "não configurado"}
             </dd>
