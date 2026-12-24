@@ -130,7 +130,7 @@ export function ProductsPage() {
       </div>
 
       {!loading && products.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="barra-de-filtros flex flex-wrap items-center gap-2">
           <Select
             aria-label="Filtrar por categoria"
             value={categoryFilter}

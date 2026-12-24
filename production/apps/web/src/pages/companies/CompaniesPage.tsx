@@ -1420,7 +1420,7 @@ export function CompaniesPage() {
         </SectionCard>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="barra-de-filtros flex flex-wrap items-center gap-2">
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <input

@@ -227,7 +227,7 @@ export function AdminDataRetentionPage() {
                   </div>
                 ) : null}
 
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="retencao-cartoes prazos overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
                       <tr className="border-b border-border text-left type-eyebrow text-text-muted">
@@ -312,7 +312,7 @@ export function AdminDataRetentionPage() {
                     description="Pedidos de acesso, esquecimento ou portabilidade aparecem aqui assim que forem registrados."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-lg border border-border">
+                  <div className="retencao-cartoes pedidos overflow-x-auto rounded-lg border border-border">
                     <table className="w-full border-collapse font-sans text-xs">
                       <thead>
                         <tr className="border-b border-border text-left type-eyebrow text-text-muted">
