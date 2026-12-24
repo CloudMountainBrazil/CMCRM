@@ -1,0 +1,795 @@
+# Manual de administração do CMCRM
+
+Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e configurações. Para o uso do dia a dia, veja o [Manual do usuário](MANUAL_DO_USUARIO.md).
+
+## Antes de começar {#antes-de-comecar}
+
+**Onde fica.** No menu, clique em **Administração**. Em telas menores, clique primeiro no botão do menu, no alto à esquerda. Dentro dela há grupos à esquerda e abas no alto.
+
+**Quem vê.** O **Administrador da Organização** vê tudo. Quem tem a permissão **Governar a IA** no perfil vê só as telas de inteligência artificial (IA). Os demais não veem o item **Administração**.
+
+**CMIaM.** O CMIaM é o sistema que cuida das contas e senhas de toda a empresa. Se a sua empresa usa o CMIaM para isso, várias ações de pessoas são feitas lá. Este manual avisa em cada caso.
+
+**Espere a tela terminar de carregar.** Nos primeiros segundos, algumas telas podem mostrar "área restrita", botões apagados ou botões que depois somem. Aguarde antes de clicar. Se o aviso continuar, atualize a página.
+
+> **Atenção:** algumas ações não pedem confirmação. Entre elas: **Executar expurgo agora**, **Executar (irreversível)**, **Definir como e-mail mestre**, **Reativar** e **Descartar**. Confira antes de clicar.
+
+## O primeiro dia {#primeiro-dia}
+
+1. Entre no CMCRM e troque a senha provisória, se a tela pedir.
+2. Confira o nome da empresa e a assinatura de e-mail.
+3. Cadastre um segundo administrador. Sem ele, se você perder o acesso, ninguém consegue resolver pela tela.
+4. Crie as equipes e escolha o gestor de cada uma. O desconto acima do limite é aprovado por esse gestor.
+5. Convide as pessoas.
+6. Confira o funil, as verticais e o limite de desconto.
+
+## Como faço para cadastrar um usuário? {#tela-usuarios}
+
+**Para que serve:** dar acesso a uma pessoa nova.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Clique em **Administração**.
+2. Abra **Usuários e Acessos**. A tela se chama **Usuários e equipes**.
+3. Clique em **Convidar usuário**.
+4. Preencha o **Nome** e o **E-mail**. Exemplo: "Maria Exemplo" e "maria@exemplo.com.br".
+5. Escolha o **Perfil de acesso**. Ele define o que a pessoa pode ver e fazer.
+6. Se quiser, escolha a **Equipe**.
+7. Clique em **Convidar**.
+8. Copie a senha temporária e entregue à pessoa por um meio seguro.
+9. Clique em **Concluir**.
+
+<!-- IMAGEM: admin-convidar.png | janela Convidar usuário preenchida com dados fictícios -->
+<!-- VIDEO: admin-convidar.mp4 | convidar uma pessoa, sem mostrar a senha -->
+
+**Efeito:** a pessoa entra com a senha temporária e cria a própria senha no primeiro acesso.
+
+**Como desfazer:** desative ou remova o usuário (veja abaixo).
+
+**O que pode dar errado:**
+
+- A senha temporária vale 24 horas e uma única entrada. O CMCRM não a envia por e-mail. Se vencer, use **Redefinir senha**.
+- A tela diz que usuários são geridos no CMIaM. O botão **Convidar usuário** não aparece. Cadastre a pessoa no CMIaM, pelo botão **Abrir o CMIaM**.
+
+## Como faço para mudar o perfil ou a equipe de alguém? {#mudar-acesso}
+
+**Para que serve:** mudar o que a pessoa vê e faz.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Usuários e Acessos**, ache a pessoa.
+2. Clique em **Editar acesso**.
+3. Escolha o **Perfil de acesso** e a **Equipe**.
+4. Clique em **Salvar**.
+
+**Efeito:** a pessoa passa a ter as permissões do novo perfil.
+
+**Como desfazer:** repita os passos com o perfil e a equipe anteriores.
+
+**O que pode dar errado:** com o CMIaM, o botão não aparece. Mude no CMIaM.
+
+## Como faço para tornar alguém administrador? {#promover}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Na linha da pessoa, clique em **⋯**.
+2. Clique em **Promover a Administrador**, ou em **Rebaixar a membro**.
+3. Leia o aviso e confirme.
+
+**Efeito:** o administrador passa a ter acesso total, sem limite de perfil. Ao ser rebaixado, volta a valer o perfil dele.
+
+**Como desfazer:** faça a ação contrária.
+
+**O que pode dar errado:**
+
+- Você não rebaixa a si mesmo. Peça a outro administrador.
+- A empresa não pode ficar sem nenhum administrador ativo.
+- A conta marcada como **E-mail mestre** não pode ser rebaixada antes de outra ser escolhida.
+
+## Como faço para escolher o e-mail mestre? {#email-mestre}
+
+**Para que serve:** marcar a conta principal da empresa. Com o CMIaM fora do ar, a tela de entrada pede o e-mail e a senha dessa conta.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Na linha da pessoa, clique em **⋯**.
+2. Clique em **Definir como e-mail mestre**. A troca é imediata.
+
+**Como desfazer:** defina a conta anterior como mestre de novo.
+
+**O que pode dar errado:** a conta precisa estar ativa.
+
+## Como faço para redefinir a senha de alguém? {#redefinir-senha}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Na linha da pessoa, clique em **⋯** e em **Redefinir senha**.
+2. Clique em **Gerar senha temporária**.
+3. Copie a senha e entregue por um meio seguro. Ela aparece uma única vez.
+4. Clique em **Fechar**.
+
+**Efeito:** a senha antiga deixa de valer e as sessões abertas caem. A pessoa escolhe outra senha ao entrar.
+
+**Como desfazer:** não há. Gere outra, se precisar.
+
+**O que pode dar errado:** a senha temporária vale 24 horas e uma única entrada.
+
+## Como faço para desligar uma pessoa e passar a carteira dela? {#desativar}
+
+**Para que serve:** bloquear o acesso de quem saiu, sem perder o histórico.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Na linha da pessoa, clique em **⋯** e em **Desativar**.
+2. Em **Transferir a carteira para**, escolha quem assume. Ou deixe **Manter como está (transferir depois)**.
+3. Se quiser, escreva o **Motivo (opcional)**.
+4. Clique em **Desativar usuário**.
+
+<!-- IMAGEM: admin-desativar.png | janela Desativar com a transferência da carteira -->
+<!-- VIDEO: admin-desativar.mp4 | desligar uma pessoa e passar a carteira -->
+
+**Efeito:** o acesso é bloqueado na hora. A carteira vai para a pessoa escolhida. O motivo fica na trilha de auditoria.
+
+**Como desfazer:** marque **Mostrar inativos**, ache a pessoa, clique em **⋯** e em **Reativar**. A carteira transferida não volta sozinha.
+
+**O que pode dar errado:**
+
+- Você não desativa a si mesmo.
+- A empresa não pode ficar sem administrador ativo.
+- A conta ligada ao CMIaM não se desativa aqui. Use **Abrir o CMIaM**.
+
+## Como faço para remover um usuário de vez? {#remover}
+
+**Para que serve:** apagar os dados pessoais de quem saiu.
+
+**Quem pode:** o Administrador da Organização.
+
+> **Atenção:** não tem volta. Se a pessoa pode voltar, use **Desativar**.
+
+1. Na linha da pessoa, clique em **⋯** e em **Remover**.
+2. Escolha em **Transferir a carteira para** quem assume.
+3. Digite **REMOVER** para confirmar.
+4. Clique em **Remover em definitivo**.
+
+**Efeito:** a conta é apagada e os dados pessoais são trocados por marcadores. O histórico de quem fez o quê continua.
+
+**Como desfazer:** não há. Para a pessoa voltar, convide de novo.
+
+**O que pode dar errado:** você não remove a si mesmo, nem o último administrador.
+
+## Como faço para criar e organizar equipes? {#equipes}
+
+**Para que serve:** agrupar vendedores e dizer quem é o gestor deles.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Usuários e Acessos**, abra a aba **Equipes**.
+2. Clique em **Nova equipe**, escreva o **Nome** e clique em **Criar equipe**.
+3. Na equipe, clique em **Editar**.
+4. Na aba **Dados**, escolha o **Gestor** e clique em **Salvar equipe**.
+5. Na aba **Membros**, escolha a pessoa e clique em **Adicionar**. Para tirar, use **Remover da equipe**.
+
+**Efeito:** o gestor decide os descontos da equipe e os pedidos de cancelamento ao pré-vendas.
+
+**Como desfazer:** troque o gestor ou os membros. A equipe pode ser desativada e reativada. **Remover** apaga a equipe e só funciona sem membros ativos.
+
+**O que pode dar errado:** equipe sem gestor não tem quem aprove o desconto. O administrador ainda consegue decidir. Com o CMIaM, esta aba é só consulta.
+
+## Como faço para ajustar um perfil de acesso? {#perfis}
+
+**Para que serve:** definir o que cada tipo de usuário pode fazer.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Usuários e Acessos**, abra a aba **Perfis de acesso**.
+2. Clique no perfil, ou em **+ Novo perfil**.
+3. Para mudar, clique em **Editar permissões**, marque o que o perfil pode fazer e clique em **Salvar permissões**.
+4. Para criar, preencha o **Nome**, marque as permissões e clique em **Criar perfil**.
+
+| Permissão | O que libera |
+| --- | --- |
+| Criar e editar dados comerciais | Cadastrar e mudar empresas, pessoas, leads e oportunidades |
+| Atender a fila de contas sem responsável | Dar responsável a quem não tem |
+| Trocar o responsável de uma conta | Mudar quem cuida da conta |
+| Ver relatórios e analytics | Abrir os relatórios |
+| Definir metas de venda | Criar e remover metas da empresa, equipes e vendedores |
+| Decidir aprovações | Aprovar ou rejeitar pedidos |
+| Decidir aprovações de exceção | Aprovar as faixas de desconto mais altas |
+| Governar a IA | Ver e ajustar as telas de IA |
+
+**Efeito:** vale para todas as pessoas com o perfil.
+
+**Como desfazer:** edite de novo. Um perfil criado por você pode ser excluído em **Remover perfil**. Os perfis que vêm prontos não podem ser excluídos.
+
+**O que pode dar errado:** um perfil novo não nasce com as permissões de dar ou trocar responsável. Marque-as se precisar. **Executivo Comercial** e **Visualizador** veem só os próprios registros.
+
+## Como faço para definir a regra de senha? {#politica-de-senha}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Usuários e Acessos**, abra a aba **Política de senha**.
+2. Ajuste o **Comprimento mínimo**, o **Histórico de reuso** e a **Validade (dias)**. O número 0 desliga.
+3. Em **Exigir na composição**, marque o que a senha precisa ter.
+4. Clique em **Salvar política**.
+
+**Efeito:** vale para toda senha nova, inclusive a temporária.
+
+**Como desfazer:** volte os valores e salve.
+
+**O que pode dar errado:** com o CMIaM, a aba é só de leitura. Vale a regra de lá. As contas sem vínculo seguem os valores mostrados.
+
+## Como faço para trabalhar com o CMIaM? {#cmiam}
+
+**O que passa para o CMIaM:** contas, senhas, equipes e perfis. Para abrir, clique em **Usuários e Acessos (CMIaM)**, em **Abrir o CMIaM** ou em **Abrir a ficha** da pessoa.
+
+**O que continua aqui:** todas as configurações de vendas deste manual.
+
+**Como a pessoa entra:** pelo botão **Entrar pelo CMIaM**.
+
+**Como acompanhar:** a lista de usuários mostra o último acesso, o segundo fator e a origem da conta. **Sem vínculo com o CMIaM** marca a conta que só existe aqui. Ela ainda pode ser promovida, desativada ou removida aqui.
+
+**Desligamento:** desligue a pessoa no CMIaM. O acesso ao CMCRM cai e a conta fica inativa. Se ela for reativada lá, volta a ficar ativa aqui.
+
+**CMIaM fora do ar:** a tela de entrada avisa e muda o que pede. Siga o que ela mostrar: conta mestre, código de contingência ou janela de emergência. A janela de emergência é aberta por quem cuida do servidor.
+
+**O que pode dar errado:** aparece "Não foi possível entrar pelo CMIaM. Tente de novo." Confira se você abriu o CMCRM pelo endereço oficial da empresa e tente outra vez. Se continuar, chame o suporte.
+
+## Como faço para mudar o nome da empresa e a assinatura de e-mail? {#dados-e-branding}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Visão Geral** e a aba **Dados e branding**.
+2. Mude o **Nome da organização** e clique em **Salvar nome**.
+3. Em **Assinatura de e-mail padrão**, escreva o modelo. Os campos entre chaves, como {{nome}} e {{telefone}}, são trocados pelos dados de cada pessoa.
+4. Confira a **Pré-visualização** e clique em **Salvar modelo**.
+
+<!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
+
+**Efeito:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
+
+**Como desfazer:** escreva o texto anterior e salve.
+
+**O que pode dar errado:** se o cargo ou o telefone saírem vazios, a pessoa precisa preenchê-los em **Minha conta**. Logo, plano e contrato não se mudam aqui: ficam em **Subscrição**.
+
+## Como faço para criar e ajustar o funil de vendas? {#funil}
+
+**Para que serve:** definir as etapas por onde a venda passa.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Pipelines e etapas**.
+2. Para um funil novo, clique em **+ Pipeline**, escreva o **Nome** e clique em **Criar pipeline**.
+3. Clique em **Editar etapas**.
+4. Para uma etapa nova, clique em **+ Etapa**. Preencha o **Nome**, o **Tipo** (**Aberta**, **Ganha** ou **Perdida**) e a **Probabilidade sugerida (%)**. Clique em **Criar etapa**.
+5. Use **↑** e **↓** para mudar a ordem.
+6. Use **Editar** para mudar uma etapa e **Desativar** para tirá-la de uso.
+7. Na lista de funis, escolha o tipo de negócio que o funil recebe (**Recebe: ...**).
+8. Para o funil principal, clique em **Tornar padrão**.
+
+<!-- IMAGEM: admin-etapas.png | funil com as etapas abertas -->
+<!-- VIDEO: admin-funil.mp4 | criar um funil e suas etapas -->
+
+**Efeito:** o funil marcado **Padrão** aparece no quadro de Oportunidades e recebe as oportunidades novas. A mudança vale para todos.
+
+**Como desfazer:** renomeie, reordene ou clique em **Ativar** na etapa desativada. Marque outro funil como padrão.
+
+**O que pode dar errado:**
+
+- Dois funis não podem receber o mesmo tipo de negócio. Tire o tipo do outro primeiro.
+- Duas etapas do mesmo funil não podem ter o mesmo nome.
+
+## Como faço para cadastrar verticais e subverticais? {#verticais}
+
+**Para que serve:** classificar os negócios pelo ramo.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Verticais**.
+2. Escreva o nome da vertical e clique em **Adicionar**.
+3. Clique na vertical e adicione as subverticais.
+4. Use **↑** e **↓** para a ordem.
+
+<!-- IMAGEM: admin-verticais.png | lista de verticais e subverticais -->
+
+**Efeito:** as opções aparecem nos campos **Vertical** e **Subvertical** da oportunidade.
+
+**Como desfazer:** **Renomear**, **Desativar** e **Reativar** valem a qualquer tempo. O **×** exclui só o item nunca usado.
+
+**O que pode dar errado:** em **Textos antigos sem ligação**, escolha a vertical de cada texto e clique em **Ligar**. O que você não ligar fica como "Sem vertical".
+
+<!-- modo:com-cmpcp -->
+> **Atenção:** sem pelo menos uma vertical ativa, nada é enviado ao pré-vendas. A lista segue para o pré-vendas sozinha.
+<!-- /modo -->
+
+## Como faço para definir o limite de desconto? {#desconto}
+
+**Para que serve:** dizer até quanto o vendedor dá de desconto sem pedir aprovação.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Regras comerciais**.
+2. Preencha **Limite de desconto sem aprovação (%)**.
+3. Marque ou não **Permitir aprovação de desconto acima do teto**. Desligado, a fila só permite rejeitar.
+4. Marque ou não **Permitir que quem solicitou a aprovação decida a própria**. Desligado é o padrão.
+5. Clique em **Salvar**.
+
+<!-- IMAGEM: admin-regras.png | limite de desconto e escada de alçadas -->
+
+**Efeito:** desconto acima do limite vai para **Aprovações**. Quem decide é o gestor direto do vendedor, ou o administrador. A **Escada de alçadas** mostra as faixas e os prazos.
+
+**Como desfazer:** volte o valor e salve.
+
+**O que pode dar errado:**
+
+- As faixas acima do limite são só para consulta nesta tela.
+- Um desconto acima da última faixa é recusado no envio da proposta.
+- Vendedor sem equipe ou equipe sem gestor: só o administrador decide.
+
+## Como faço para criar um campo novo nos cadastros? {#campos}
+
+**Para que serve:** guardar uma informação que o cadastro não tem.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Campos personalizados**.
+2. Em **Entidade**, escolha **Empresa**, **Pessoa**, **Lead** ou **Oportunidade**.
+3. Clique em **Novo campo**.
+4. Escolha o **Tipo**: **Texto**, **Número**, **Data**, **Sim/Não** ou **Seleção única**.
+5. Escreva o **Rótulo**, que aparece na tela.
+6. Escreva a **Chave**: só letras minúsculas, números e sublinhado, começando por letra. Exemplo: "data_renovacao".
+7. Em **Seleção única**, escreva uma opção por linha.
+8. Marque **Obrigatório**, se for o caso.
+9. Em **Onde aparece**, escolha formulário, detalhe, coluna ou filtro.
+10. Clique em **Salvar**.
+
+<!-- IMAGEM: admin-campo.png | janela de novo campo -->
+
+**Efeito:** o campo aparece para todos nos lugares marcados. Campo obrigatório precisa ser preenchido para salvar o cadastro.
+
+**Como desfazer:** **Editar** ou **Excluir**. Ao excluir, o valor já gravado é preservado.
+
+**O que pode dar errado:** "campo obrigatório" ao salvar um cadastro: preencha o campo ou desmarque **Obrigatório**.
+
+## Como faço para criar uma automação? {#automacoes}
+
+**Para que serve:** o CMCRM agir sozinho. A regra se lê assim: **Quando** algo acontece, **Se** for o caso, **Então** faça.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Automações**.
+2. Escolha a **Entidade** e clique em **Nova regra**.
+3. Se quiser, escolha um modelo pronto. Ele substitui o que já estava montado.
+4. Escreva o **Nome da regra**.
+5. Em **Quando**, escolha o **Registro** e o **Acontecimento**: **for cadastrado**, **mudar de etapa**, **tiver um campo alterado** ou **chegar a data**.
+6. Em **Se**, use **Condição** e **Grupo**. Sem condição, a regra vale sempre.
+7. Em **Então**, escolha **O que fazer** (tabela abaixo).
+8. Clique em **Testar** para experimentar com um registro. O teste não executa nada.
+9. Confira **Regra ativa** e clique em **Salvar**.
+
+| Ação | O que faz |
+| --- | --- |
+| Criar tarefa | Cria uma tarefa para o responsável pelo registro |
+| Avisar no sistema | Manda um aviso ao sino dos administradores ou de uma pessoa |
+| Preencher campo personalizado | Grava um valor num campo seu. Sem valor, limpa o campo |
+| Enviar e-mail | Envia pela conexão de e-mail da empresa |
+| Chamar webhook | Avisa outro sistema por um endereço de internet |
+
+<!-- IMAGEM: admin-automacao.png | regra montada com Quando, Se e Então -->
+<!-- VIDEO: admin-automacao.mp4 | montar a regra Renovação chegando -->
+
+**Efeito:** a regra passa a valer para toda a empresa.
+
+**Como desfazer:** **Editar**, desmarque **Regra ativa**, ou **Excluir**. Excluir guarda o histórico. O que a regra já criou continua existindo.
+
+**O que pode dar errado:**
+
+- Abra **Histórico** na regra para ver o que rodou e o erro de cada vez.
+- Tarefa sem responsável: o registro não tem dono e não há administrador para receber. Abra a tarefa e escolha alguém.
+- **chegar a data** é conferido de hora em hora, com no máximo 50 registros por regra por hora. Uma regra nova não alcança o que venceu antes de hoje.
+- **Enviar e-mail** precisa do e-mail da empresa conectado.
+- **Chamar webhook** recusa endereço de rede interna.
+
+## Como faço para juntar cadastros repetidos? {#duplicatas}
+
+**Para que serve:** unir duas empresas ou pessoas cadastradas duas vezes.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Comercial e Cadastros** e a aba **Duplicatas**.
+2. Escolha **Empresas** ou **Pessoas**.
+3. Clique em **Comparar**.
+4. Escolha quem fica. Para inverter, use **Usar esta como vencedora**.
+5. Leia o que vai mudar e o que vai ser transferido.
+6. Clique em **Confirmar merge**.
+
+<!-- IMAGEM: admin-duplicatas.png | comparação de duas empresas fictícias -->
+<!-- VIDEO: admin-duplicatas.mp4 | juntar e desfazer -->
+
+**Efeito:** os vínculos passam para o registro que fica. O outro é apagado.
+
+**Como desfazer:** clique em **Desfazer** logo depois.
+
+> **Atenção:** o botão **Desfazer** some quando você sai da tela ou a atualiza. Confira o resultado antes de sair.
+
+**O que pode dar errado:** nomes parecidos podem ser empresas diferentes. Confira o CNPJ. A comparação mostra alguns nomes de campo em inglês, como "name" (nome) e "tax_id" (CNPJ).
+
+## Como faço para cadastrar os produtos? {#produtos}
+
+**Quem pode:** quem tem a permissão de criar e editar dados comerciais.
+
+1. No menu, abra **Produtos**.
+2. Clique em **+ Produto**.
+3. Preencha **Código**, **Nome**, **Unidade** e **Preço de referência**. Categoria e descrição são opcionais.
+4. Clique em **Criar produto**.
+
+**Efeito:** o produto pode ser usado nos negócios e propostas.
+
+**Como desfazer:** use **Editar**.
+
+## Como faço para criar metas? {#metas}
+
+**Quem pode:** quem tem a permissão **Definir metas de venda** ou é administrador.
+
+1. Abra **Relatórios** e a aba **Metas e forecast**.
+2. Clique em **+ Meta**.
+3. Escolha o **Alvo**: **Organização inteira**, **Equipe** ou **Vendedor**.
+4. Escolha a **Métrica**.
+5. Informe o **Início do período**, o **Fim do período** e o **Valor da meta**.
+6. Se quiser, escolha a **Meta superior (cascata)**, para ver quanto já foi distribuído.
+7. Clique em **Cadastrar meta**.
+
+<!-- IMAGEM: admin-metas.png | lista de metas com atingimento -->
+<!-- VIDEO: admin-metas.mp4 | criar meta da equipe -->
+
+**Efeito:** a meta aparece com o realizado e o quanto foi atingido.
+
+**Como desfazer:** clique em **Remover** e crie de novo.
+
+**O que pode dar errado:**
+
+- Já existe uma meta para o mesmo alvo e período.
+- A meta superior precisa ser da mesma métrica.
+- **Meta pessoal** só o dono vê e remove.
+
+## Como faço para importar empresas? {#importar}
+
+**Para que serve:** cadastrar muitas empresas de uma vez.
+
+**Quem pode:** quem tem a permissão de criar e editar dados comerciais.
+
+1. Monte uma planilha e salve como CSV. A primeira linha tem os nomes das colunas. **nome** é obrigatória. Pode ter também **segmento**, **cnpj**, **setor** e **dominio**.
+2. Abra **Empresas** e clique em **Importar**.
+3. Arraste o arquivo, ou clique para escolher. O limite é de 25 MB.
+4. Leia a **Prévia**: quantas entram e quais linhas ficam de fora. Nada foi gravado ainda.
+5. Clique em **Confirmar importação**.
+6. Clique em **Concluir**.
+
+<!-- IMAGEM: admin-importar.png | prévia da importação -->
+
+**Efeito:** as empresas passam a existir para a equipe.
+
+**Como desfazer:** não há desfazer em bloco. Arquive as empresas uma a uma.
+
+**O que pode dar errado:** linha sem nome, CNPJ inválido, CNPJ repetido no arquivo ou já cadastrado. A importação não atualiza empresa existente.
+
+## Como faço para exportar os dados? {#exportar}
+
+**Pessoas ou leads:** abra a lista, aplique os filtros e clique em **Exportar CSV**. O arquivo segue o que a lista mostra para você.
+
+**Tudo da empresa** (só o Administrador da Organização):
+
+1. Abra **Privacidade e Retenção** e a aba **Dados e retenção**.
+2. Abra **Exportação**.
+3. Clique em **Exportar dados da organização**.
+
+**Efeito:** baixa um arquivo com os dados, a contagem por tabela e um código para conferir se o arquivo está íntegro. Senhas e acessos de e-mail e agenda ficam de fora.
+
+> **Atenção:** o arquivo tem dados pessoais. Guarde em lugar seguro e apague quando não precisar.
+
+## Como faço para conectar o e-mail da empresa? {#email}
+
+**Para que serve:** o CMCRM enviar e-mails.
+
+**Quem pode:** o Administrador da Organização.
+
+> **Limitação:** o CMCRM não lê caixas de e-mail. E-mail recebido não aparece. O envio funciona e as conversas antigas continuam.
+
+1. Abra **Integrações e APIs**, aba **Integrações**, e escolha **E-mail**.
+2. Em **E-mail personalizado (IMAP/SMTP)**, clique em **Conectar**.
+3. Preencha **Host** e **Porta** de entrada (IMAP) e de envio (SMTP), com **Usa TLS/SSL**.
+4. Informe o **Usuário** e a **Senha**.
+5. Clique em **Testar e salvar**.
+
+<!-- IMAGEM: admin-email.png | janela de conexão de e-mail, sem senha -->
+
+**Efeito:** os envios saem por essa conta. Se o usuário ou a senha forem recusados, nada é gravado.
+
+**Como desfazer:** **Desconectar**. Isso interrompe o envio. **Editar** troca os dados.
+
+**O que pode dar errado:** **Erro** no cartão: confira servidor, porta e senha e clique em **Tentar novamente**. Para Google Workspace ou Microsoft 365, o botão é **Conectar** no cartão do serviço. A instalação precisa estar preparada para isso.
+
+## Como faço para ligar a agenda? {#agenda}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Integrações**, abra **Calendário**.
+2. Se a empresa conectou Google Workspace ou Microsoft 365, a agenda já vem junto.
+3. Com conta Google comum, clique em **Conectar** em **Google Calendar** e autorize.
+
+**Como desfazer:** **Desconectar**.
+
+Cada pessoa liga a própria agenda em **Minha conta**.
+
+<!-- modo:com-cmpcp -->
+## Como faço para conferir a ligação com o pré-vendas (CMPCP)? {#presales}
+
+**Para que serve:** ver se o CMCRM e o sistema de pré-vendas (PreSales) estão ligados.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Integrações**, abra **PreSales**.
+2. Veja se está **Integrado** e a **Última verificação**.
+3. Clique em **Verificar agora**.
+4. Em **Outras integrações**, no cartão **Pre-Sales Compliance Platform**, marque **Habilitar (libera o item de menu Propostas)** e clique em **Salvar**.
+
+<!-- IMAGEM: admin-presales.png | estado da integração -->
+
+**Efeito:** com a ligação ativa, o negócio pode ser enviado ao pré-vendas. **Habilitar** libera o menu **Propostas**.
+
+**Como desfazer:** desmarque e salve. A ligação entre os dois sistemas é feita no CMSaaS, o painel da CloudMountain. Não se desfaz aqui.
+
+**O que pode dar errado:** **Não integrado**: peça a ligação à CloudMountain. O aviso de ambientes cruzados mostra que um sistema de teste foi ligado a um de uso real. Em **Somente Leitura** a ligação continua. Em **Bloqueio Total** ela cai.
+<!-- /modo -->
+
+<!-- modo:sem-cmpcp -->
+## E o pré-vendas (CMPCP)? {#presales}
+
+Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra envio ao pré-vendas. A ligação é contratada e feita no CMSaaS, o painel da CloudMountain. A aba **PreSales** em **Integrações** mostra o estado.
+<!-- /modo -->
+
+## Como faço para ligar o CMPEX? {#cmpex}
+
+**Para que serve:** avisar o CMPEX, o sistema de execução de obras, sobre as vendas. Os aditivos de contrato voltam para o CMCRM.
+
+**Quem pode:** o Administrador da Organização. Precisa da ligação entre os dois sistemas no CMSaaS.
+
+1. Em **Integrações**, abra **Outras integrações**.
+2. No cartão **CMPEX**, preencha o **Identificador do par (CMSaaS)**, informado pela CloudMountain.
+3. Preencha o **Endereço do CMPEX (par)**. Use o nome completo, começando por https. Não use número de IP.
+4. Em **Ganha exige proposta aceita**, escreva "true" para exigir, ou deixe vazio.
+5. Marque **Habilitar esta integração** e clique em **Salvar**.
+
+**Efeito:** ganho, perda, reabertura, mudança de etapa, valor, responsável e proposta aceita seguem para o CMPEX.
+
+**Como desfazer:** desmarque e salve.
+
+**O que pode dar errado:**
+
+- Sem o par, nada é enviado.
+- Com o CMPEX fora do ar, os envios esperam e o CRM segue normal.
+- Se o CMPEX recusar um envio, os próximos daquele negócio ficam parados. Não há botão para retomar. Chame o suporte.
+- A exigência de proposta aceita só liga com o pré-vendas ativo.
+
+## Como faço para receber reuniões do Read.ai? {#readai}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Integrações**, abra **Outras integrações**.
+2. No cartão **Read.ai**, informe o **Segredo do webhook**, o mesmo cadastrado no painel do Read.ai.
+3. Marque **Habilitar esta integração** e clique em **Salvar**.
+4. Copie o endereço que a tela mostrar e cole no painel do Read.ai.
+
+**Efeito:** o resumo e a transcrição das reuniões chegam e são ligados à empresa e ao negócio.
+
+**Reuniões que ficaram sem ligação:**
+
+1. Abra a aba **Reuniões pendentes (Read.ai)**.
+2. Clique em **Associar**, busque a empresa e clique em **Confirmar associação**.
+3. Para uma reunião que não interessa, clique em **Descartar**.
+
+**Como desfazer:** desmarque a integração. A associação e o descarte não têm botão de volta.
+
+**O que pode dar errado:** sem o segredo, o que o Read.ai envia é recusado. Empresa com mais de um negócio aberto: a escolha automática do negócio é recusada.
+
+## Como faço para buscar decisores na Econodata? {#econodata}
+
+**Para que serve:** completar os dados das empresas e, se você ligar, trazer os contatos de quem decide.
+
+**Quem pode:** o Administrador da Organização.
+
+1. Em **Outras integrações**, no cartão **Econodata**, informe a **Chave de API** e salve.
+2. Para trazer pessoas, vá em **Decisores (Econodata)**.
+3. Leia o aviso e marque **Li o aviso e confirmo que o fornecedor foi validado**.
+4. Clique em **Ligar decisores**.
+
+**Efeito:** passam a chegar nome, cargo, área e e-mail profissional. São dados pessoais. Fotos e redes sociais não vêm. A Econodata cobra por dado entregue.
+
+**Como desfazer:** **Desligar decisores**. O que já foi importado continua.
+
+**O que pode dar errado:** sem chave, a busca usa só a fonte pública.
+
+## Como faço para ligar, desligar ou ajustar a IA? {#ia}
+
+**Quem pode:** o Administrador, ou quem tem **Governar a IA**.
+
+A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções de IA param até voltar, e o resto do CRM segue normal.
+
+**Ligar ou desligar tudo:**
+
+1. Abra **Agentes de IA** e a aba **Autonomia**.
+2. Use a chave **IA habilitada para esta organização**.
+
+**Um agente só:** em **Autonomia**, clique em **Desabilitar** ou **Habilitar**. Em **Agentes e skills**, veja o que cada um faz e use **Testar**.
+
+<!-- IMAGEM: admin-ia-autonomia.png | chave geral e agentes -->
+
+**Quanto a IA faz sozinha:** em **Aceitação por tipo de ação**, veja quantas sugestões foram aprovadas. Um tipo só é proposto para rodar sozinho com mais de 95% de aceite, em pelo menos 30 decisões de 2 pessoas, e se puder ser desfeito. Você escolhe **Promover para automático** ou **Manter com aprovação**. Para voltar atrás, **Voltar para aprovação**.
+
+**Efeito:** vale para toda a empresa.
+
+**Base de conhecimento:** na aba **Conhecimento** você pode **Adicionar entrada** e **Arquivar**.
+
+> **Limitação:** hoje nenhum agente consulta essa base. O texto fica guardado, sem efeito nas respostas.
+
+## Como faço para acompanhar e limitar o consumo de IA? {#consumo-ia}
+
+**Quem pode:** ver, o Administrador ou quem tem **Governar a IA**. Mudar, só o Administrador.
+
+1. Abra **Consumo de IA**.
+2. Veja o ciclo, o valor faturado e o consumo **Por usuário**, **Por agente**, **Por tarefa** e **Por gatilho**.
+3. Para o teto, clique em **Editar orçamento**, informe o valor em dólares e clique em **Salvar orçamento**.
+4. Para as análises automáticas, clique em **Editar limite**, informe de 0 a 1000 e clique em **Salvar limite**. O padrão é 20 por usuário a cada 24 horas. O 0 desliga.
+
+<!-- IMAGEM: admin-consumo.png | consumo do ciclo e limites -->
+
+**Efeito:** ao chegar no limite de análises, a empresa é criada do mesmo jeito. A análise sai pelo botão da própria empresa.
+
+**Como desfazer:** volte o valor anterior.
+
+## Como faço para desfazer o que a IA fez? {#desfazer-ia}
+
+**Quem pode:** o Administrador ou quem tem **Governar a IA**.
+
+1. Abra **Auditoria e Diagnóstico** e a aba **Ações da IA**.
+2. Ache a ação.
+3. Clique em **Desfazer**.
+
+<!-- IMAGEM: admin-acoes-ia.png | lista de ações com o botão Desfazer -->
+
+**Efeito:** o registro volta ao estado anterior.
+
+**O que pode dar errado:** só desfaz se ninguém mais mexeu no registro. Algumas ações não podem ser desfeitas.
+
+## Como faço para atender um pedido sobre dados pessoais (LGPD)? {#lgpd}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Privacidade e Retenção**, aba **Dados e retenção**, e escolha **Pedidos de titular**.
+2. Clique em **Registrar pedido de titular**.
+3. Escolha o **Tipo de pedido**: **Esquecimento (anonimizar)**, **Acesso aos dados** ou **Portabilidade**.
+4. Busque a pessoa e escolha.
+5. Escreva as **Observações**, se quiser, e clique em **Registrar pedido**.
+6. Para esquecimento, confira o nome na lista e clique em **Executar (irreversível)**.
+
+<!-- IMAGEM: admin-lgpd.png | lista de pedidos com dados fictícios -->
+
+**Efeito do esquecimento:** o dado pessoal é apagado ou ocultado. As vendas, valores e etapas continuam, sem ligação com a pessoa. Na trilha, o dado aparece como oculto.
+
+**Como desfazer:** o esquecimento não se desfaz. Um pedido ainda pendente pode ser recusado em **Recusar**.
+
+> **Atenção:** **Executar (irreversível)** age no primeiro clique, sem perguntar de novo.
+
+> **Limitação:** pedidos de acesso e portabilidade não têm botão para concluir. Eles ficam como pendentes. Para entregar os dados, use a exportação e separe só o que é da pessoa antes de enviar.
+
+## Como faço para definir por quanto tempo os dados ficam? {#retencao}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Privacidade e Retenção**, aba **Dados e retenção**, e escolha **Retenção**.
+2. No tipo de dado, preencha o **Prazo (dias)** e clique em **Salvar prazo**.
+3. Clique em **Ativar**.
+
+<!-- IMAGEM: admin-retencao.png | tipos de dado e prazos -->
+
+**Efeito:** uma vez por dia, o que passou do prazo é apagado em definitivo. Nenhum prazo vem ligado. A trilha de auditoria não é apagada.
+
+**Como desfazer:** **Desligar** para o apagamento futuro. O que já foi apagado não volta.
+
+> **Atenção:** **Executar expurgo agora** apaga na hora, sem perguntar.
+
+**O que pode dar errado:** se a varredura diária não acontecer, peça a quem cuida do servidor para conferir.
+
+## Como faço para ver o que a IA guardou? {#memoria-ia}
+
+**Quem pode:** o Administrador ou quem tem **Governar a IA**.
+
+1. Abra **Privacidade e Retenção** e a aba **Privacidade da IA**.
+2. Leia as regras e as memórias.
+3. Clique em **Arquivar** na que não deve mais valer.
+
+## Como faço para saber quem fez o quê? {#registros}
+
+| Onde | O que mostra | Quem vê |
+| --- | --- | --- |
+| Trilha de auditoria | Criações, mudanças, exclusões e entradas. Filtre por tabela e por ação | Administrador |
+| Auditoria de IA | O que a IA analisou e propôs, com confiança e valor | Administrador e Governar a IA |
+| Execuções passo a passo | Cada execução de um agente. **Nova execução** permite simular | Administrador e Governar a IA |
+| Ações da IA | O que foi aplicado, com **Desfazer** | Administrador e Governar a IA |
+
+Todas ficam em **Auditoria e Diagnóstico**. A trilha de auditoria não se edita nem se apaga.
+
+<!-- IMAGEM: admin-trilha.png | trilha de auditoria com dados fictícios -->
+
+**Cuidado em Execuções passo a passo:** escolha **Simulação (não chama a IA)** para testar. **Teste real** chama a IA e é cobrado. **Real (produção)** segue o fluxo normal.
+
+## Como faço para ver a licença e atualizar a versão? {#licenca}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Subscrição e Licença**, aba **Licença**.
+2. Confira o **Plano**, a **Vigência do contrato**, o **Status da licença** e o **Modo de bloqueio**.
+3. Se algo parecer errado, clique em **Testar conexão** e depois em **Enviar sinal de vida agora**.
+4. Para trocar a chave, cole em **Nova chave** e clique em **Gravar chave**. A chave vem da CloudMountain.
+5. Teste a conexão outra vez.
+
+<!-- IMAGEM: admin-licenca.png | contrato e licença, sem a chave -->
+
+**Como desfazer:** grave a chave anterior de novo.
+
+**Versão:** a aba **Atualizações** mostra a versão em uso e a oferecida. Atualizar exige o papel de operador da plataforma. O administrador da empresa só consulta. Para atualizar, fale com quem cuida da instalação.
+
+## Como faço quando aparece um aviso de falha? {#avisos}
+
+| O que aparece | O que significa | O que fazer |
+| --- | --- | --- |
+| Assinatura em Somente Leitura | Dá para consultar, não para gravar | Abra **Subscrição** e regularize com a CloudMountain |
+| Assinatura em Bloqueio Total | O acesso está suspenso | Regularize com a CloudMountain |
+| Não foi possível verificar a licença desta instalação agora | Falha passageira. Nada se perde | Clique em **Tentar de novo**. Se continuar, chame o suporte |
+| Aviso do CMSaaS | Recado da CloudMountain | Leia e clique em **Dispensar**, se houver o botão |
+| Aviso de que a IA está indisponível | A plataforma de IA não respondeu | Trabalhe sem a IA e tente mais tarde |
+| Sem acesso a esta área, ou área restrita | Falta permissão | Aguarde a tela carregar. Depois, confira o perfil |
+| Erro em um cartão de integração | A conexão falhou | Confira os dados e clique em **Tentar novamente** |
+| Não foi possível entrar pelo CMIaM | A entrada não se completou | Use o endereço oficial e tente de novo |
+| Falha no histórico de uma automação | A regra não conseguiu agir | Abra **Histórico**, leia o erro e corrija a regra |
+
+Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o que aconteceu. Anexe a captura de tela só se ela não mostrar dado que não deva sair. Clique em **Enviar relato** e guarde o código.
+
+## Como faço para ver a saúde do sistema? {#saude}
+
+**Quem pode:** o Administrador da Organização.
+
+1. Abra **Visão Geral**, aba **Saúde do Sistema**.
+2. Veja **CPU**, **Memória**, **Disco** e **Serviços**.
+3. Clique em um cartão para ver o histórico.
+
+<!-- IMAGEM: admin-saude.png | cartões da saúde do sistema -->
+
+**Os serviços mostram:** **No ar**, **Degradado**, **Fora** ou **Sem resposta**. Se um serviço ficar **Fora** ou o **Disco** estiver quase cheio, chame quem cuida do servidor.
+
+## Referência por tela {#referencia}
+
+| Grupo e aba | Para que serve | Veja |
+| --- | --- | --- |
+| Visão Geral, Saúde do Sistema | Serviços e uso do servidor | [Saúde](#saude) |
+| Visão Geral, Dados e branding | Nome e assinatura | [Nome e assinatura](#dados-e-branding) |
+| Usuários e Acessos | Pessoas, perfis, equipes e senha | [Usuários](#tela-usuarios) |
+| Comercial, Regras comerciais | Limite de desconto | [Desconto](#desconto) |
+| Comercial, Pipelines e etapas | Funil | [Funil](#funil) |
+| Comercial, Duplicatas | Cadastros repetidos | [Duplicatas](#duplicatas) |
+| Comercial, Campos personalizados | Campos novos | [Campos](#campos) |
+| Comercial, Automações | Regras automáticas | [Automações](#automacoes) |
+| Comercial, Verticais | Ramos de negócio | [Verticais](#verticais) |
+| Agentes de IA, Agentes e skills | O que cada agente faz | [IA](#ia) |
+| Agentes de IA, Conhecimento | Textos guardados | [IA](#ia) |
+| Agentes de IA, Autonomia | Quanto a IA faz sozinha | [IA](#ia) |
+| Consumo de IA | Uso e limites | [Consumo](#consumo-ia) |
+| Subscrição, Licença | Contrato e chave | [Licença](#licenca) |
+| Subscrição, Atualizações | Versão | [Licença](#licenca) |
+| Integrações | E-mail, agenda, CMPEX, Read.ai, Econodata, PreSales | [E-mail](#email) |
+| Reuniões pendentes (Read.ai) | Reuniões sem ligação | [Read.ai](#readai) |
+| Auditoria, Trilha de auditoria | Quem fez o quê | [Registros](#registros) |
+| Auditoria, Auditoria de IA | O que a IA propôs | [Registros](#registros) |
+| Auditoria, Execuções passo a passo | Execuções dos agentes | [Registros](#registros) |
+| Auditoria, Ações da IA | Desfazer ações | [Desfazer](#desfazer-ia) |
+| Privacidade, Dados e retenção | Prazos, pedidos e exportação | [LGPD](#lgpd) |
+| Privacidade, Privacidade da IA | Memória da IA | [Memória](#memoria-ia) |
