@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Temporal 1.28.0 e dependências (24/12/2026, não publicado)
+- Corrigido: 5 vulnerabilidades altas ou críticas do núcleo em Rust do SDK do Temporal (`quinn-proto`, `zip`), com o SDK de 1.21.1 para 1.28.0, e as médias do `pnpm audit` (`sanitize-html`, `protobufjs`, `semver`, `terser`, `minimatch`).
+- Publicação: trocar API e worker juntos. Sem migração; o servidor Temporal continua 1.28.1. Agendamentos e execuções em andamento continuam.
+
 ### Menu "Criar" da barra (24/12/2026, não publicado)
 - Corrigido: Empresa, Oportunidade, Tarefa e Nota do menu "Criar" não abriam nada, em nenhuma tela. Cada item abre o formulário e, depois de salvar, leva ao registro. A nota pede a empresa e entra nas atividades da ficha.
 - Corrigido: a busca de empresa dos formulários podia ficar sem lista quando o foco saía e voltava ao campo.

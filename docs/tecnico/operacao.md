@@ -107,3 +107,9 @@ log {
 
 - O login pelo CMIaM fecha só na origem de `CMIAM_REDIRECT_URI` (o cookie `__Host-cmiam_tx` é do nome que o gravou). `GET /api/auth/cmiam/modo` devolve essa `origem`, e a tela aberta por outro nome vai para lá. Com janela de emergência aberta, fica onde está.
 - `RETENTION_DATABASE_URL` vive no `worker.env` e é usada pela ocultação de titular. Depois de publicar, o `bootstrap-roles` com esse valor precisa terminar sem erro.
+
+## Troca do SDK do Temporal 1.21.1 para 1.28.0 (24/12/2026)
+
+Ensaiado contra o servidor `temporalio/auto-setup:1.28.1` descartável: agendamentos criados e disparados com o SDK antigo, dois temporizadores e uma atividade interrompidos, worker trocado. No SDK novo os 16 agendamentos concluem, as três execuções seguem e os históricos antigos passam no replay. O SDK 1.21.1 também lê os históricos gravados pelo novo (56 de 56), então a volta é pela imagem anterior. O ensaio usou atividades simuladas nas três execuções interrompidas e banco sem dado de integração.
+
+O SDK 1.28.0 exige `protobufjs` 8 e `long` como dependências pares (o pnpm instala sozinho; estão no lockfile).

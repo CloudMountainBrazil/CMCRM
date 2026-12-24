@@ -207,6 +207,18 @@ overrides:
   # source-map-js`). 1.2.2 publicada em 30/09/2026, barrada pelo minimumReleaseAge
   # de 7 dias até 07/10/2026; hoje ja entra sem tocar na politica.
   "source-map-js": ">=1.2.2"
+  # 24/12/2026: médias do `pnpm audit`, cada uma no patch corrigido e sem trocar de major.
+  # GHSA-vr58-973w-rrxh (protobufjs 7, via @grpc/proto-loader; o Temporal usa a 8).
+  "protobufjs@7": ">=7.6.6 <8.0.0"
+  # GHSA-rfgr-cjwv-66j6 (semver, ferramentas de lint).
+  "semver@7": ">=7.8.6 <8.0.0"
+  "semver@6": ">=6.3.2 <7.0.0"
+  # GHSA-6jpm-p5cq-9q44 (terser, via vite, só teste e build).
+  "terser": ">=5.51.3"
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 e GHSA-3924-r96c-gp9w (minimatch 11, lint).
+  "minimatch@11": ">=11.0.10 <12.0.0"
+  # o plugin pede ^10, que não tem patch; a 11 mantém a mesma API (`pnpm run lint` conferido).
+  "eslint-plugin-sonarjs>minimatch": ">=11.0.10 <12.0.0"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
 # repositorio e 12.25.1, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em
