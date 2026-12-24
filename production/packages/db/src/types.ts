@@ -2086,6 +2086,9 @@ export interface PlatformInstallationStatusTable {
   ia_kb_billing: ColumnType<unknown, string, string> | null;
   last_heartbeat_at: ColumnType<Date, string | undefined | null, string | null> | null;
   last_heartbeat_ok: boolean | null;
+  /** Verificações seguidas sem sucesso (0179); nulo é zero. */
+  heartbeat_failures: number | null;
+  heartbeat_failing_since: ColumnType<Date | null, string | null | undefined, string | null>;
   last_heartbeat_error: string | null;
   /**
    * Fase 3 (migration 0071) — cursor da coleta de log: até onde o último heartbeat ACEITO já

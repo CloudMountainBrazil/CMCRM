@@ -16,7 +16,9 @@ import {
   type Grupo,
   type No,
   type Opcao,
+  tipoGravado,
 } from "./condicaoCampos.js";
+import { avisoDoNumero, escreverNumero, lerNumero } from "./numero.js";
 import { textoLegivel, TIPO_DE_EMPRESA_LABEL } from "./rotulos.js";
 
 export const ENTIDADE_LABEL: Record<CustomFieldEntityType, string> = {
@@ -252,19 +254,9 @@ export function camposDaRegra(
 /* ---- valores e frase ---- */
 
 export function formatarDinheiro(valor: string): string {
-  if (valor === "" || !Number.isFinite(Number(valor))) return "";
-  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-/** Máscara de dinheiro: o que se digita são centavos. Devolve o número em texto ("1850.5"). */
-export function lerDinheiro(digitado: string): string {
-  const digitos = digitado.replace(/\D/g, "").slice(0, 15);
-  return digitos ? String(Number(digitos) / 100) : "";
-}
-
-export function lerPercentual(digitado: string): string {
-  const digitos = digitado.replace(/\D/g, "");
-  return digitos ? String(Math.min(100, Number(digitos))) : "";
+  const numero = lerNumero(valor);
+  if (valor === "" || !Number.isFinite(numero)) return valor;
+  return numero.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 export function valorPorExtenso(campoDaCondicao: CampoDeCondicao, valor: string): string {
@@ -445,7 +437,7 @@ export function lerAcao(
       const gravado = VALORES_GRAVADOS.map((chave) => payload[chave]).find(
         (v) => v !== null && v !== undefined,
       );
-      const valor = gravado === undefined ? "" : String(gravado);
+      const valor = typeof gravado === "number" ? escreverNumero(gravado) : String(gravado ?? "");
       return {
         ...base,
         fieldDefinitionId: texto(payload.fieldDefinitionId),
@@ -487,7 +479,8 @@ export function gravarAcao(
     case "preencher_campo": {
       let value: string | number | boolean | null = acao.fieldValue;
       if (value === "") value = null;
-      else if (campoAlvo?.tipo === "numero") value = Number(acao.fieldValue.replace(",", "."));
+      else if (campoAlvo && tipoGravado(campoAlvo.tipo, "eq") === "number")
+        value = lerNumero(acao.fieldValue);
       else if (campoAlvo?.tipo === "logico") value = acao.fieldValue === "true";
       return { fieldDefinitionId: acao.fieldDefinitionId, value };
     }
@@ -516,7 +509,11 @@ function pareceEmail(valor: string): boolean {
 }
 
 /** O que falta na ação, cada item preso ao campo da tela (o aviso aparece ao sair dele). */
-export function faltasDaAcao(acao: AcaoForm, segredoDefinido: boolean): Pendencia[] {
+export function faltasDaAcao(
+  acao: AcaoForm,
+  segredoDefinido: boolean,
+  campoAlvo?: CampoDeCondicao,
+): Pendencia[] {
   const falta = (campo: string, vazio: boolean, texto: string): Pendencia[] =>
     vazio ? [{ campo, texto }] : [];
   const vazio = (v: string) => v.trim() === "";
@@ -534,7 +531,14 @@ export function faltasDaAcao(acao: AcaoForm, segredoDefinido: boolean): Pendenci
         ...falta("auto-notify-route", vazio(acao.notifyRoute), "Escolha a tela que o aviso abre."),
       ];
     case "preencher_campo":
-      return falta("auto-field-id", !acao.fieldDefinitionId, "Escolha o campo a preencher.");
+      return [
+        ...falta("auto-field-id", !acao.fieldDefinitionId, "Escolha o campo a preencher."),
+        ...falta(
+          "auto-field-value",
+          campoAlvo?.tipo === "numero" && avisoDoNumero(acao.fieldValue) !== null,
+          "O valor a gravar precisa ser um número, como 1.234,56.",
+        ),
+      ];
     case "enviar_email":
       return [
         ...falta("auto-email-to", !pareceEmail(acao.emailTo), "Informe um e-mail válido."),

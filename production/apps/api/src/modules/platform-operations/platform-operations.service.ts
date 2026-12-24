@@ -19,6 +19,8 @@ export interface PlatformInstallationStatusDto {
   license_verified: boolean;
   last_heartbeat_at: string | null;
   last_heartbeat_ok: boolean | null;
+  heartbeat_failures: number;
+  heartbeat_failing_since: string | null;
   last_heartbeat_error: string | null;
 }
 
@@ -124,6 +126,10 @@ export class PlatformOperationsService {
         ? new Date(row.last_heartbeat_at).toISOString()
         : null,
       last_heartbeat_ok: row.last_heartbeat_ok,
+      heartbeat_failures: row.heartbeat_failures ?? 0,
+      heartbeat_failing_since: row.heartbeat_failing_since
+        ? new Date(row.heartbeat_failing_since).toISOString()
+        : null,
       last_heartbeat_error: row.last_heartbeat_error,
     };
   }

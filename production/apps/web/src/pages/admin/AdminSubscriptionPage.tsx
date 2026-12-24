@@ -461,6 +461,16 @@ function CartaoConexao({
         ) : null}
       </DataPanelGrid>
 
+      {(platform?.heartbeat_failures ?? 0) > 0 ? (
+        <p role="alert" className="type-aux text-danger">
+          {platform?.heartbeat_failures === 1
+            ? "A última verificação falhou"
+            : `As últimas ${platform?.heartbeat_failures} verificações falharam`}
+          , a primeira em {formatDateTimeBR(platform?.heartbeat_failing_since ?? null)}. O sistema
+          tenta de novo sozinho.
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <Button
           variant="secondary"

@@ -3,6 +3,7 @@
  * `{all|any:[...]}`, aninhável (API, `automation-condition.ts`). O avaliador compara com igualdade
  * estrita, então o tipo do valor gravado precisa ser o do campo (número, sim/não ou texto).
  */
+import { escreverNumero, lerInteiro, lerNumero } from "./numero.js";
 export type TipoDeCampo =
   "texto" | "numero" | "dinheiro" | "percentual" | "data" | "logico" | "lista";
 
@@ -95,7 +96,7 @@ const TIPO_GRAVADO: Partial<Record<TipoDeCampo, "number" | "boolean">> = {
 
 export const pedeValor = (op: string): boolean => !SEM_VALOR.includes(op);
 
-const tipoGravado = (tipo: TipoDeCampo, op: string) =>
+export const tipoGravado = (tipo: TipoDeCampo, op: string) =>
   pedeDias(op) ? "number" : TIPO_GRAVADO[tipo];
 
 /** Troca a comparação; data e quantidade de dias não se aproveitam uma da outra. */
@@ -141,7 +142,7 @@ function lerNo(gravado: unknown, campos: CampoDeCondicao[]): No | null {
   const base = { ...novaCondicao(campo), op };
   if (!pedeValor(op)) return base;
   if (typeof value !== (tipoGravado(campo.tipo, op) ?? "string") || value === "") return null;
-  return { ...base, value: String(value) };
+  return { ...base, value: typeof value === "number" ? escreverNumero(value) : String(value) };
 }
 
 /**
@@ -155,6 +156,22 @@ export function lerCondicao(gravado: unknown, campos: CampoDeCondicao[]): Grupo 
   return no.tipo === "grupo" ? no : novoGrupo("all", [no]);
 }
 
+/** O que há de errado no valor digitado; `null` quando serve. */
+function faltaNoValor(texto: string, campo: CampoDeCondicao, no: Condicao): string | null {
+  if (pedeDias(no.op)) {
+    const dias = lerInteiro(texto);
+    return dias >= 0 && dias <= MAXIMO_DE_DIAS ? null : `Informe de 0 a ${MAXIMO_DE_DIAS} dias.`;
+  }
+  if (TIPO_GRAVADO[campo.tipo] === "number") {
+    const numero = lerNumero(texto);
+    if (Number.isNaN(numero)) return "O valor precisa ser um número.";
+    if (campo.tipo === "percentual" && (numero < 0 || numero > 100)) {
+      return "O percentual vai de 0 a 100.";
+    }
+  }
+  return null;
+}
+
 /** O que falta no bloco; `null` quando está completo. */
 export function faltaNoBloco(no: No, campos: CampoDeCondicao[]): string | null {
   if (no.tipo === "grupo") return no.filhos.length === 0 ? "Ponha uma condição no grupo." : null;
@@ -163,15 +180,7 @@ export function faltaNoBloco(no: No, campos: CampoDeCondicao[]): string | null {
   if (!pedeValor(no.op)) return null;
   const texto = no.value.trim();
   if (!texto) return campo.tipo === "lista" ? "Escolha o valor." : "Preencha o valor.";
-  if (pedeDias(no.op)) {
-    return /^\d+$/.test(texto) && Number(texto) <= MAXIMO_DE_DIAS
-      ? null
-      : `Informe de 0 a ${MAXIMO_DE_DIAS} dias.`;
-  }
-  if (TIPO_GRAVADO[campo.tipo] === "number" && !Number.isFinite(Number(texto.replace(",", ".")))) {
-    return "O valor precisa ser um número.";
-  }
-  return null;
+  return faltaNoValor(texto, campo, no);
 }
 
 function gravarNo(no: No, campos: CampoDeCondicao[]): Record<string, unknown> {
@@ -179,7 +188,7 @@ function gravarNo(no: No, campos: CampoDeCondicao[]): Record<string, unknown> {
   if (!pedeValor(no.op)) return { field: no.field, op: no.op };
   const tipo = campos.find((c) => c.field === no.field)?.tipo ?? "texto";
   let value: string | number | boolean = no.value;
-  if (tipoGravado(tipo, no.op) === "number") value = Number(no.value.trim().replace(",", "."));
+  if (tipoGravado(tipo, no.op) === "number") value = lerNumero(no.value);
   else if (tipo === "logico") value = no.value === "true";
   return { field: no.field, op: no.op, value };
 }

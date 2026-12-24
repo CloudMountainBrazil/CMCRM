@@ -1,4 +1,5 @@
-import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { InputDeNumero } from "./Formulario.js";
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode, useRef } from "react";
 import { usePodeEscrever } from "./permissao.js";
 import { ApiError } from "../api/client.js";
 import {
@@ -138,7 +139,20 @@ export function CustomFieldInput({
       </Field>
     );
   }
-  const inputTypeByFieldType: Record<string, string> = { number: "number", date: "date" };
+  if (definition.fieldType === "number") {
+    return (
+      <Field label={definition.label} htmlFor={htmlId} required={definition.required} error={error}>
+        <InputDeNumero
+          id={htmlId}
+          disabled={disabled}
+          error={Boolean(error)}
+          valor={typeof value === "boolean" ? null : value}
+          aoMudar={onChange}
+        />
+      </Field>
+    );
+  }
+  const inputTypeByFieldType: Record<string, string> = { date: "date" };
   const inputType = inputTypeByFieldType[definition.fieldType] ?? "text";
   return (
     <Field label={definition.label} htmlFor={htmlId} required={definition.required} error={error}>
@@ -152,8 +166,6 @@ export function CustomFieldInput({
           const raw = event.target.value;
           if (raw === "") {
             onChange(null);
-          } else if (definition.fieldType === "number") {
-            onChange(Number(raw));
           } else {
             onChange(raw);
           }
@@ -184,7 +196,7 @@ export function CustomFieldFilterValueInput({
   const scalarValue: CustomFieldScalarValue =
     value === ""
       ? null
-      : definition.fieldType === "number"
+      : definition.fieldType === "number" && Number.isFinite(Number(value))
         ? Number(value)
         : definition.fieldType === "boolean"
           ? value === "true"
@@ -261,7 +273,9 @@ export function CustomFieldsCreateFields({
  * Caminho de DETALHE/EDIÇÃO — auto-contido: busca os valores atuais, grava campo a campo
  * via `PUT /custom-field-values/:entityType/:entityId/:fieldDefinitionId` ao mudar (mesmo
  * endpoint que a tela de administração usa para outros fins), sem botão "Salvar" próprio —
- * cada campo confirma por si, erro de um não trava os outros.
+ * cada campo confirma por si, erro de um não trava os outros. Texto, número e data gravam ao
+ * SAIR do campo (ou Enter): gravar a cada tecla desativava o campo no meio da digitação e o
+ * resto do valor se perdia sem aviso. Caixa de marcar e lista gravam na escolha.
  */
 export function CustomFieldsDetailSection({
   entityType,
@@ -298,8 +312,24 @@ export function CustomFieldsDetailSection({
     };
   }, [entityType, entityId]);
 
-  async function handleChange(definitionId: string, value: CustomFieldScalarValue) {
-    setValuesByDefinitionId((prev) => ({ ...prev, [definitionId]: value }));
+  const porGravar = useRef(new Map<string, CustomFieldScalarValue>());
+
+  function mudar(definition: CustomFieldDefinitionDto, value: CustomFieldScalarValue) {
+    setValuesByDefinitionId((prev) => ({ ...prev, [definition.id]: value }));
+    porGravar.current.set(definition.id, value);
+    if (definition.fieldType === "boolean" || definition.fieldType === "select") {
+      gravarPendente(definition.id);
+    }
+  }
+
+  function gravarPendente(definitionId: string) {
+    if (!porGravar.current.has(definitionId)) return;
+    const value = porGravar.current.get(definitionId) ?? null;
+    porGravar.current.delete(definitionId);
+    void gravar(definitionId, value);
+  }
+
+  async function gravar(definitionId: string, value: CustomFieldScalarValue) {
     setSavingId(definitionId);
     setErrorByDefinitionId((prev) => ({ ...prev, [definitionId]: "" }));
     try {
@@ -323,14 +353,21 @@ export function CustomFieldsDetailSection({
   return (
     <div className="flex flex-col gap-3">
       {visible.map((definition) => (
-        <CustomFieldInput
+        <div
           key={definition.id}
-          definition={definition}
-          value={valuesByDefinitionId[definition.id] ?? null}
-          onChange={(value) => void handleChange(definition.id, value)}
-          disabled={!podeEscrever || savingId === definition.id}
-          error={errorByDefinitionId[definition.id] || undefined}
-        />
+          onBlur={() => gravarPendente(definition.id)}
+          onKeyDown={(evento) => {
+            if (evento.key === "Enter") gravarPendente(definition.id);
+          }}
+        >
+          <CustomFieldInput
+            definition={definition}
+            value={valuesByDefinitionId[definition.id] ?? null}
+            onChange={(value) => mudar(definition, value)}
+            disabled={!podeEscrever || savingId === definition.id}
+            error={errorByDefinitionId[definition.id] || undefined}
+          />
+        </div>
       ))}
     </div>
   );

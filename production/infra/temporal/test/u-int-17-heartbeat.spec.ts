@@ -42,7 +42,10 @@ const submitHeartbeatMock = vi.fn(async () => ({
 }));
 vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/platform/cmsaas-client.js")>();
-  return { ...original, submitHeartbeat: (...args: unknown[]) => submitHeartbeatMock(...(args as [])) };
+  return {
+    ...original,
+    submitHeartbeat: (...args: unknown[]) => submitHeartbeatMock(...(args as [])),
+  };
 });
 
 const verificarParMock = vi.fn(async () => ({
@@ -93,7 +96,10 @@ afterEach(async () => {
   submitHeartbeatMock.mockClear();
   verificarParMock.mockClear();
   await db.deleteFrom("platform_presales_pair").where("id", "=", "singleton").execute();
-  await migratorDb.deleteFrom("platform_installation_status").where("id", "=", "singleton").execute();
+  await migratorDb
+    .deleteFrom("platform_installation_status")
+    .where("id", "=", "singleton")
+    .execute();
 });
 
 afterAll(async () => {
@@ -122,6 +128,43 @@ describe("runCmsaasHeartbeat reverifica o par com o PreSales a cada rodada (U-IN
     // "recebida" do pareamento inicial.
     expect(verificarParMock).toHaveBeenCalledTimes(2);
     const segundo = await lerEstadoDoPar(db);
-    expect(new Date(segundo.verifiedAt!).getTime()).toBeGreaterThan(new Date(primeiro.verifiedAt!).getTime());
+    expect(new Date(segundo.verifiedAt!).getTime()).toBeGreaterThan(
+      new Date(primeiro.verifiedAt!).getTime(),
+    );
+  });
+});
+
+describe("falha de rede no sinal de vida não fica muda", () => {
+  const estado = () =>
+    db
+      .selectFrom("platform_installation_status")
+      .select([
+        "last_heartbeat_ok",
+        "last_heartbeat_error",
+        "last_heartbeat_at",
+        "heartbeat_failures",
+        "heartbeat_failing_since",
+      ])
+      .where("id", "=", "singleton")
+      .executeTakeFirstOrThrow();
+
+  it("grava a falha com a hora, conta as seguidas e zera no sucesso", async () => {
+    const semRede = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    for (let i = 0; i < 3; i += 1) {
+      submitHeartbeatMock.mockRejectedValueOnce(semRede);
+      await expect(runCmsaasHeartbeat()).rejects.toThrow("fetch failed");
+    }
+    const falhando = await estado();
+    expect(falhando.last_heartbeat_ok).toBe(false);
+    expect(falhando.last_heartbeat_error).toContain("ENOTFOUND");
+    expect(falhando.last_heartbeat_at).toBeTruthy();
+    expect(falhando.heartbeat_failures).toBe(3);
+    expect(falhando.heartbeat_failing_since).toBeTruthy();
+
+    await runCmsaasHeartbeat();
+    const depois = await estado();
+    expect(depois.last_heartbeat_ok).toBe(true);
+    expect(depois.heartbeat_failures).toBe(0);
+    expect(depois.heartbeat_failing_since).toBeNull();
   });
 });

@@ -12,3 +12,23 @@ export function lerNumero(texto: string): number {
   if (/^-?\d+([.,]\d+)?$/.test(limpo)) return Number(limpo.replace(",", "."));
   return Number.NaN;
 }
+
+/** Campo de quantidade inteira: "1.000" é mil; "0,5" é recusado, nunca arredondado. */
+export function lerInteiro(texto: string): number {
+  const numero = lerNumero(texto);
+  return Number.isInteger(numero) ? numero : Number.NaN;
+}
+
+/** Número guardado → texto do campo, com vírgula: sem ela, 2.375 seria relido como milhar. */
+export function escreverNumero(valor: number | string | null | undefined): string {
+  if (valor === null || valor === undefined || valor === "") return "";
+  return typeof valor === "number" ? String(valor).replace(".", ",") : valor;
+}
+
+/** O aviso que o campo mostra quando o que foi digitado não pode ser gravado como está. */
+export function avisoDoNumero(texto: string, inteiro = false): string | null {
+  const numero = lerNumero(texto);
+  if (Number.isNaN(numero)) return "Número inválido. Use o formato 1.234,56.";
+  if (inteiro && !Number.isInteger(numero)) return "Use um número inteiro, sem casas decimais.";
+  return null;
+}

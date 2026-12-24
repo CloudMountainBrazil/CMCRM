@@ -34,7 +34,8 @@ import {
 import { AdminLayout } from "./AdminLayout.js";
 import { temCapacidade } from "../../shell/useSession.js";
 import { UsuarioDaAdministracao } from "./acesso.js";
-import { Acoes, Grade } from "../../shared/Formulario.js";
+import { Acoes, Grade, InputNumero } from "../../shared/Formulario.js";
+import { avisoDoNumero, lerInteiro } from "../../shared/numero.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -180,8 +181,10 @@ export function AdminPipelinesPage() {
 
   async function submitCreateStage() {
     if (!creatingStageForPipeline || !stageDraft.name.trim()) return;
+    // o aviso fica no próprio campo; sem isto o valor errado viraria `null` no envio
+    if (avisoDoNumero(stageDraft.suggestedProbability, true)) return;
     const suggestedProbability = stageDraft.suggestedProbability.trim()
-      ? Number(stageDraft.suggestedProbability)
+      ? lerInteiro(stageDraft.suggestedProbability)
       : undefined;
     const ok = await runAction(() =>
       createStage(creatingStageForPipeline, {
@@ -209,8 +212,10 @@ export function AdminPipelinesPage() {
 
   async function submitEditStage() {
     if (!editingStage || !stageDraft.name.trim()) return;
+    // o aviso fica no próprio campo; sem isto o valor errado viraria `null` no envio
+    if (avisoDoNumero(stageDraft.suggestedProbability, true)) return;
     const suggestedProbability = stageDraft.suggestedProbability.trim()
-      ? Number(stageDraft.suggestedProbability)
+      ? lerInteiro(stageDraft.suggestedProbability)
       : undefined;
     const ok = await runAction(() =>
       updateStage(editingStage.id, {
@@ -613,9 +618,9 @@ function StageForm({
         />
       </Field>
       <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability" largura="curto">
-        <Input
+        <InputNumero
+          inteiro
           id="stage-probability"
-          inputMode="numeric"
           value={draft.suggestedProbability}
           onChange={(event) =>
             onChange((current) => ({ ...current, suggestedProbability: event.target.value }))

@@ -1,9 +1,10 @@
+import { avisoDoNumero, lerInteiro } from "../../shared/numero.js";
 import { useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { updateOperationalSettings, type OrganizationDto } from "../../api/organizations.js";
-import { Grade } from "../../shared/Formulario.js";
+import { Grade, InputNumero } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { Button, Checkbox, Field, Input, SectionCard, Select } from "./ui.js";
+import { Button, Checkbox, Field, SectionCard, Select } from "./ui.js";
 
 const MEGA = 1024 * 1024;
 
@@ -49,11 +50,11 @@ function Operacao({
     setSalvo(false);
     try {
       await updateOperationalSettings({
-        slaAlertThresholdDays: Number(aviso),
-        slaReassignThresholdDays: Number(redistribuir),
+        slaAlertThresholdDays: lerInteiro(aviso),
+        slaReassignThresholdDays: lerInteiro(redistribuir),
         businessDaysOnly: uteis,
         timezone: fuso,
-        ...(arquivo ? { uploadMaxBytes: Number(arquivo) * MEGA } : {}),
+        ...(arquivo ? { uploadMaxBytes: lerInteiro(arquivo) * MEGA } : {}),
       });
       setSalvo(true);
     } catch (err) {
@@ -63,29 +64,31 @@ function Operacao({
     }
   }
 
+  const prazosValidos = [aviso, redistribuir].every((dias) => lerInteiro(dias) > 0);
+
   return (
     <SectionCard title="Operação" headingLevel={3} bodyClassName="formulario flex flex-col gap-3">
       <Grade>
         <Field label="Avisar oportunidade parada após (dias)" htmlFor="op-aviso" largura="medio">
-          <Input
+          <InputNumero
+            inteiro
             id="op-aviso"
-            inputMode="numeric"
             value={aviso}
             onChange={(e) => setAviso(e.target.value)}
           />
         </Field>
         <Field label="Redistribuir após (dias)" htmlFor="op-redistribuir" largura="medio">
-          <Input
+          <InputNumero
+            inteiro
             id="op-redistribuir"
-            inputMode="numeric"
             value={redistribuir}
             onChange={(e) => setRedistribuir(e.target.value)}
           />
         </Field>
         <Field label="Tamanho máximo de arquivo (MB)" htmlFor="op-arquivo" largura="medio">
-          <Input
+          <InputNumero
+            inteiro
             id="op-arquivo"
-            inputMode="numeric"
             placeholder="padrão da instalação"
             value={arquivo}
             onChange={(e) => setArquivo(e.target.value)}
@@ -113,7 +116,9 @@ function Operacao({
       <Button
         variant="primary"
         className="self-start"
-        disabled={!podeAdministrar || salvando || !Number(aviso) || !Number(redistribuir)}
+        disabled={
+          !podeAdministrar || salvando || !prazosValidos || avisoDoNumero(arquivo, true) !== null
+        }
         onClick={() => void salvar()}
       >
         {salvando ? "Salvando…" : "Salvar operação"}

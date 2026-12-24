@@ -36,7 +36,7 @@ import {
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
-import { ApiError } from "../../api/client.js";
+import { ApiError, apiGet } from "../../api/client.js";
 import { getPipelineRisk } from "../../api/analytics.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -343,7 +343,20 @@ function KanbanCardView({
 export function OpportunitiesPage() {
   const podeEscrever = usePodeEscrever();
   /** `GET /analytics/pipeline-risk` exige `reports.view`: sem ela a faixa nem pede (sem 403 no console). */
-  const podeVerRelatorios = useTemCapacidade("reports.view");
+  const podeVerPelaCasca = useTemCapacidade("reports.view");
+  // A casca só entrega a permissão depois de TODAS as chamadas da barra e do desenho da lista, e a
+  // análise de risco saía segundos atrasada. `/session` em andamento é o mesmo pedido da casca.
+  const [podeVerPelaSessao, setPodeVerPelaSessao] = useState(false);
+  useEffect(() => {
+    apiGet<{ user?: { capabilities?: string[] } | null }>("/session").then(
+      (sessao) =>
+        setPodeVerPelaSessao(Boolean(sessao?.user?.capabilities?.includes("reports.view"))),
+      () => {
+        /* sem sessão legível vale o que a casca disser */
+      },
+    );
+  }, []);
+  const podeVerRelatorios = podeVerPelaCasca || podeVerPelaSessao;
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);

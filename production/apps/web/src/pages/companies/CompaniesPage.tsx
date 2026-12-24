@@ -1,3 +1,5 @@
+import { InputNumero } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -888,8 +890,10 @@ export function CompaniesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      const sowMin = sowFilter === "faixa" && sowMinInput.trim() ? Number(sowMinInput) : undefined;
-      const sowMax = sowFilter === "faixa" && sowMaxInput.trim() ? Number(sowMaxInput) : undefined;
+      const sowMin =
+        sowFilter === "faixa" && sowMinInput.trim() ? lerNumero(sowMinInput) : undefined;
+      const sowMax =
+        sowFilter === "faixa" && sowMaxInput.trim() ? lerNumero(sowMaxInput) : undefined;
       const [sortBy, sortDir] =
         sortOption === ALL_FILTER ? [undefined, undefined] : sortOption.split(":");
       listCompanies(
@@ -1483,20 +1487,14 @@ export function CompaniesPage() {
         />
         {sowFilter === "faixa" ? (
           <>
-            <input
-              type="number"
-              min={0}
-              max={100}
+            <InputNumero
               aria-label="SOW mínimo"
               placeholder="SOW mín. %"
               value={sowMinInput}
               onChange={(event) => setSowMinInput(event.target.value)}
               className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             />
-            <input
-              type="number"
-              min={0}
-              max={100}
+            <InputNumero
               aria-label="SOW máximo"
               placeholder="SOW máx. %"
               value={sowMaxInput}

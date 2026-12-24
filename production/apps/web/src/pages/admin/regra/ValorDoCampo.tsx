@@ -1,5 +1,6 @@
+import type { ChangeEvent } from "react";
 import { pedeDias, type CampoDeCondicao } from "../../../shared/condicaoCampos.js";
-import { formatarDinheiro, lerDinheiro, lerPercentual } from "../../../shared/regra.js";
+import { InputDeReais, InputNumero } from "../../../shared/Formulario.js";
 import { Input, Select } from "../ui.js";
 
 /** O controle do valor conforme o tipo do campo: escolhe-se o que dá para escolher. */
@@ -36,15 +37,15 @@ export function ValorDoCampo({
     );
   }
   const comum = { id, "aria-label": rotulo, className: "w-full" };
+  const digitado = {
+    ...comum,
+    value: valor,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value),
+  };
   if (pedeDias(operador)) {
     return (
-      <span className="flex items-center gap-1.5">
-        <Input
-          {...comum}
-          inputMode="numeric"
-          value={valor}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
-        />
+      <span className="flex flex-wrap items-center gap-1.5">
+        <InputNumero {...digitado} inteiro />
         <span aria-hidden="true" className="type-aux text-text-muted">
           {valor === "1" ? "dia" : "dias"}
         </span>
@@ -52,44 +53,21 @@ export function ValorDoCampo({
     );
   }
   if (campo.tipo === "data") {
-    return (
-      <Input {...comum} type="date" value={valor} onChange={(e) => onChange(e.target.value)} />
-    );
+    return <Input {...digitado} type="date" />;
   }
   if (campo.tipo === "dinheiro") {
-    return (
-      <Input
-        {...comum}
-        inputMode="numeric"
-        placeholder="R$ 0,00"
-        value={formatarDinheiro(valor)}
-        onChange={(e) => onChange(lerDinheiro(e.target.value))}
-      />
-    );
+    return <InputDeReais {...digitado} placeholder="R$ 0,00" />;
   }
   if (campo.tipo === "percentual") {
     return (
-      <span className="flex items-center gap-1">
-        <Input
-          {...comum}
-          inputMode="numeric"
-          value={valor}
-          onChange={(e) => onChange(lerPercentual(e.target.value))}
-        />
+      <span className="flex flex-wrap items-center gap-1">
+        <InputNumero {...digitado} />
         <span aria-hidden="true" className="type-aux text-text-muted">
           %
         </span>
       </span>
     );
   }
-  return (
-    <Input
-      {...comum}
-      inputMode={campo.tipo === "numero" ? "decimal" : undefined}
-      value={valor}
-      onChange={(e) =>
-        onChange(campo.tipo === "numero" ? e.target.value.replace(/[^\d.,-]/g, "") : e.target.value)
-      }
-    />
-  );
+  if (campo.tipo === "numero") return <InputNumero {...digitado} />;
+  return <Input {...digitado} />;
 }

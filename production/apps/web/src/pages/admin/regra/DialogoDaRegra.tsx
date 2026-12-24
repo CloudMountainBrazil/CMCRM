@@ -28,7 +28,8 @@ import {
   type Grupo,
 } from "../../../shared/condicaoCampos.js";
 import { useCustomFieldDefinitions } from "../../../shared/CustomFieldsSection.js";
-import { Acoes } from "../../../shared/Formulario.js";
+import { Acoes, InputNumero } from "../../../shared/Formulario.js";
+import { lerInteiro } from "../../../shared/numero.js";
 import { InlineError } from "../../../shared/InlineError.js";
 import {
   ACAO_VAZIA,
@@ -75,8 +76,9 @@ function prazoDe(triggerDays: number | null | undefined): Pick<Rascunho, "moment
 /** `null` enquanto o número não foi digitado. */
 function diasDoRascunho(r: Rascunho): number | null {
   if (r.momento === "no_dia") return 0;
-  const n = Number(r.dias);
-  if (!r.dias || n < 1 || n > 3650) return null;
+  const n = lerInteiro(r.dias);
+  const noIntervalo = n >= 1 && n <= 3650;
+  if (!noIntervalo) return null;
   return r.momento === "antes" ? -n : n;
 }
 
@@ -322,11 +324,11 @@ function PrazoDaData({
       </Field>
       {r.momento === "no_dia" ? null : (
         <Field label="Quantos dias" htmlFor="auto-trigger-days" largura="metade">
-          <Input
+          <InputNumero
+            inteiro
             id="auto-trigger-days"
-            inputMode="numeric"
             value={r.dias}
-            onChange={(e) => onMudar({ dias: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+            onChange={(e) => onMudar({ dias: e.target.value })}
           />
         </Field>
       )}
@@ -520,7 +522,7 @@ function Formulario({
   const definicaoAlvo = personalizados.find((d) => d.id === r.acao.fieldDefinitionId);
   const alvo = definicaoAlvo ? campoPersonalizado(definicaoAlvo) : undefined;
   const segredoDefinido = Boolean(editando?.actionPayload.secretConfigured);
-  const daAcao = faltasDaAcao(r.acao, segredoDefinido);
+  const daAcao = faltasDaAcao(r.acao, segredoDefinido, alvo);
   const faltas = faltasDaRegra(r, faltasSe, daAcao);
   const mostrar = (id: string) => tentou || saidos.has(id);
 

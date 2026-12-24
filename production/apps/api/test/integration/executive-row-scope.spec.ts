@@ -708,6 +708,15 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
       const ctx = tenantOf(org, gestor);
       expect((await approvals.findById(ctx, gestor.email, approval.id)).id).toBe(approval.id);
       expect((await approvals.list(ctx, gestor.email)).map((a) => a.id)).toContain(approval.id);
+      // O contador da barra usa o mesmo recorte da fila, em todos os perfis.
+      for (const viewer of [execA, execB, visA, gestor, preVendas, diretor, admin]) {
+        const c = tenantOf(org, viewer);
+        const fila = await approvals.list(c, viewer.email);
+        expect((await approvals.pendingCount(c, viewer.email)).count).toBe(
+          fila.filter((a) => a.status === "pendente").length,
+        );
+      }
+      expect((await approvals.pendingCount(ctx, gestor.email)).count).toBeGreaterThan(0);
       // Quem não é gestor do solicitante continua sem ver (Executivo B).
       await expect(
         approvals.findById(tenantOf(org, execB), execB.email, approval.id),

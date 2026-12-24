@@ -16,6 +16,8 @@ export interface PlatformInstallationStatusDto {
   license_verified: boolean;
   last_heartbeat_at: string | null;
   last_heartbeat_ok: boolean | null;
+  heartbeat_failures?: number;
+  heartbeat_failing_since?: string | null;
   last_heartbeat_error: string | null;
 }
 

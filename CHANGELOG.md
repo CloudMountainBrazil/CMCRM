@@ -2,6 +2,19 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
+
+Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
+
+- Campos de dinheiro e quantidade: o que não pode ser gravado como foi digitado aparece recusado, com o aviso no próprio campo. Antes, alçadas, meta editada, probabilidade de etapa, campo personalizado, margem da pré-venda, prazos e a automação perdiam ou trocavam o valor sem avisar.
+- Campo de dinheiro já preenchido: o valor novo substitui o antigo. Antes podia ser acrescentado a ele ("10" seguido de "0,5" virava 100,5).
+- Campo personalizado na ficha: grava ao sair do campo (ou Enter). Antes gravava a cada tecla, desativava o campo no meio da digitação e perdia o resto do valor.
+- Automação: condição e "preencher campo" aceitam `1.234,56`.
+- Orçamento de IA e limite de desconto em branco deixaram de gravar 0.
+- Licença: falha de rede no sinal de vida aparece em Assinatura com a hora, o motivo e quantas verificações falharam seguidas; na terceira, os administradores recebem um aviso no sino. Migração 0179.
+- A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
+- Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
+
 ## Não publicado — valor com ponto de milhar
 
 - Valor digitado como `1.234,56` era descartado sem aviso e a oportunidade gravava R$ 0,00 (criar, editar e converter lead). Os formulários de valor, quantidade, preço, desconto e meta leem agora o formato pt-BR; texto que não é número mostra "Valor inválido" nas três telas de oportunidade.

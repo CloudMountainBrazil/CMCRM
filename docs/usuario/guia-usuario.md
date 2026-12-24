@@ -105,6 +105,12 @@ Ao criar uma empresa com CNPJ (ou trocar o CNPJ), a ficha já mostra os dados da
 **Cliente aceitou a proposta.** O aviso "O cliente aceitou a proposta de …" traz o item **Marcar como ganha** (alcançável pelas setas do teclado e acionado com Enter) (para quem pode editar). Ele abre a oportunidade já com o diálogo de ganho: confira valor e data de fechamento e clique em **Confirmar**. A oportunidade só vira ganha quando você confirma; fechar o diálogo (Esc ou Cancelar) deixa tudo como estava, inclusive o aviso, que continua não lido com o botão **Marcar como ganha** (ele só sai da lista de não lidos quando você confirma o ganho, ou se você usar **Marcar como lido**), e devolve o foco a quem o abriu. O foco entra no diálogo ao abrir e fica preso nele enquanto aberto; leitores de tela o anunciam como diálogo "Confirmar mudança para Ganha?".
 
 
+## Digitar valores e quantidades
+
+Escreva como se escreve no Brasil: `1.234,56`, `1234,56` ou `0,5`. `1234.56` também é aceito. Quando o campo não puder gravar o que foi digitado (texto que não é número, ou casas decimais onde só cabe número inteiro), o aviso aparece logo abaixo dele e nada é salvo.
+
+O campo personalizado da ficha é salvo quando você sai dele ou aperta Enter.
+
 ## Formulários
 
 Cadastros e edições abrem em popup, inclusive **Editar** oportunidade. Em telas largas os campos ficam em até quatro colunas; no celular, um por linha. CNPJ e valores em reais aparecem formatados quando o campo não está em edição.

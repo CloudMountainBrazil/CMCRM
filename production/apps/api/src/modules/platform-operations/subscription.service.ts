@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Connection, WorkflowClient } from "@temporalio/client";
+import { Connection, WorkflowClient, WorkflowFailedError } from "@temporalio/client";
 import type { Kysely } from "kysely";
 import {
   maskedHintOf,
@@ -408,11 +408,23 @@ export class SubscriptionService {
    */
   async forceHeartbeat(): Promise<ForcedHeartbeatDto> {
     const client = await this.getClient();
-    return client.execute("cmsaasHeartbeatWorkflow", {
-      taskQueue: this.config.get<string>("TEMPORAL_TASK_QUEUE") ?? "cmcrm-prod-crm",
-      workflowId: `cmsaas-heartbeat-manual-${randomUUID()}`,
-      args: [],
-    });
+    try {
+      return await client.execute("cmsaasHeartbeatWorkflow", {
+        taskQueue: this.config.get<string>("TEMPORAL_TASK_QUEUE") ?? "cmcrm-prod-crm",
+        workflowId: `cmsaas-heartbeat-manual-${randomUUID()}`,
+        args: [],
+      });
+    } catch (erro) {
+      // Rede fora: o workflow esgota as tentativas. A Activity já gravou a falha; o
+      // administrador recebe a frase, não um "erro interno".
+      if (!(erro instanceof WorkflowFailedError)) throw erro;
+      return {
+        ok: false,
+        httpStatus: 0,
+        licenseVerified: false,
+        error: "Não foi possível falar com o CMSaaS: a conexão não respondeu.",
+      };
+    }
   }
 
   private async getClient(): Promise<WorkflowClient> {

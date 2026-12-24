@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { updateSalesTarget } from "../../api/sales-targets.js";
-import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { Acoes, Campo, FormDialog, Grade, Input, InputNumero } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { escreverNumero, lerNumero } from "../../shared/numero.js";
 
 export function EditarMetaDialog({
   meta,
@@ -13,11 +14,11 @@ export function EditarMetaDialog({
   onFechar: () => void;
   onSalvo: () => void;
 }) {
-  const [valor, setValor] = useState(String(meta.targetValue));
+  const [valor, setValor] = useState(() => escreverNumero(Number(meta.targetValue)));
   const [rotulo, setRotulo] = useState(meta.label);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const numero = Number(valor.replace(",", "."));
+  const numero = lerNumero(valor);
 
   async function salvar() {
     setSalvando(true);
@@ -44,12 +45,7 @@ export function EditarMetaDialog({
           <Input id="meta-rotulo" value={rotulo} onChange={(e) => setRotulo(e.target.value)} />
         </Campo>
         <Campo label="Valor da meta" htmlFor="meta-valor" largura="medio">
-          <Input
-            id="meta-valor"
-            inputMode="decimal"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
-          />
+          <InputNumero id="meta-valor" value={valor} onChange={(e) => setValor(e.target.value)} />
         </Campo>
       </Grade>
       {erro ? <InlineError message={erro} /> : null}

@@ -1,5 +1,6 @@
+import { InputDeNumero } from "../../shared/Formulario.js";
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import { Button, Checkbox, Field, SectionCard, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -116,7 +117,18 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
             ) : alterada ? (
               <span className="type-aux text-text-muted">Alterações não salvas.</span>
             ) : null}
-            <Button onClick={salvar} disabled={!alterada || salvando}>
+            <Button
+              onClick={salvar}
+              disabled={
+                !alterada ||
+                salvando ||
+                [
+                  politica.comprimento_minimo,
+                  politica.historico_de_reuso,
+                  politica.validade_em_dias,
+                ].some((valor) => !Number.isInteger(valor))
+              }
+            >
               {salvando ? "Salvando…" : "Salvar política"}
             </Button>
           </div>
@@ -132,14 +144,12 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
           help={`Entre ${limites.comprimento_minimo.minimo} e ${limites.comprimento_minimo.maximo} caracteres.`}
           className="max-w-none"
         >
-          <Input
+          <InputDeNumero
+            inteiro
             id="politica-comprimento"
             readOnly={gerido}
-            type="number"
-            min={limites.comprimento_minimo.minimo}
-            max={limites.comprimento_minimo.maximo}
-            value={politica.comprimento_minimo}
-            onChange={(e) => mudar("comprimento_minimo", Number(e.target.value))}
+            valor={politica.comprimento_minimo}
+            aoMudar={(valor) => mudar("comprimento_minimo", valor as number)}
           />
         </Field>
 
@@ -149,14 +159,12 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
           help="Quantas senhas anteriores não podem ser repetidas. 0 desliga."
           className="max-w-none"
         >
-          <Input
+          <InputDeNumero
+            inteiro
             id="politica-historico"
             readOnly={gerido}
-            type="number"
-            min={limites.historico_de_reuso.minimo}
-            max={limites.historico_de_reuso.maximo}
-            value={politica.historico_de_reuso}
-            onChange={(e) => mudar("historico_de_reuso", Number(e.target.value))}
+            valor={politica.historico_de_reuso}
+            aoMudar={(valor) => mudar("historico_de_reuso", valor as number)}
           />
         </Field>
 
@@ -166,14 +174,12 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
           help="0 = sem validade. Vencida, a senha passa a exigir troca no próximo acesso."
           className="max-w-none"
         >
-          <Input
+          <InputDeNumero
+            inteiro
             id="politica-validade"
             readOnly={gerido}
-            type="number"
-            min={limites.validade_em_dias.minimo}
-            max={limites.validade_em_dias.maximo}
-            value={politica.validade_em_dias}
-            onChange={(e) => mudar("validade_em_dias", Number(e.target.value))}
+            valor={politica.validade_em_dias}
+            aoMudar={(valor) => mudar("validade_em_dias", valor as number)}
           />
         </Field>
       </div>

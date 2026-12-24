@@ -15,6 +15,7 @@ import { temCapacidade, useUsuarioDaSessao } from "../shell/useSession.js";
 import {
   type Largura,
   InputDeReais,
+  InputNumero,
   Acoes,
   Campo,
   FormDialog,
@@ -22,7 +23,7 @@ import {
   Input,
   Selecao,
 } from "./Formulario.js";
-import { lerNumero } from "./numero.js";
+import { avisoDoNumero, lerNumero } from "./numero.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -239,6 +240,10 @@ function CreateSalesTargetForm({
   }
 
   async function onSubmit(values: CreateTargetFormValues) {
+    if (avisoDoNumero(values.targetValue)) {
+      setError("Valor da meta inválido. Use o formato 1.234,56.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -413,13 +418,10 @@ function campoDoValor(
   const comum = {
     id: "target-amount",
     name: "targetValue",
-    type: "number",
-    min: "0",
-    step: "0.01",
     value,
     onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
   };
-  return unit === "BRL" ? <InputDeReais {...comum} /> : <Input {...comum} />;
+  return unit === "BRL" ? <InputDeReais {...comum} /> : <InputNumero {...comum} />;
 }
 
 const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {

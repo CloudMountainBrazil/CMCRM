@@ -2,7 +2,7 @@ import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { useContext, useEffect, useState } from "react";
 import { ShellDataContext } from "./ShellDataContext.js";
 import { aoGravar, apiGet } from "../api/client.js";
-import { listApprovals } from "../api/approvals.js";
+import { countPendingApprovals } from "../api/approvals.js";
 import { listCommunications } from "../api/communications.js";
 import { listLeads } from "../api/leads.js";
 import { getMyOrganization } from "../api/organizations.js";
@@ -256,7 +256,7 @@ export function useShellData(): ShellData {
       apiGet<SessionResponse>("/session"),
       getMyOrganization(),
       listCommunications({ status: "aguardando_humano" }),
-      listApprovals(),
+      countPendingApprovals(),
       listLeads(),
       /**
        * Fase 3 do doc 14 (escopo 3/4): o catálogo de integrações é a fonte única dos gates de
@@ -298,7 +298,7 @@ export function useShellData(): ShellData {
           ),
           navCounts: {
             communications: communications.length,
-            approvals: approvals.filter((item) => item.status === "pendente").length,
+            approvals: approvals.count,
             leads: leads.length,
             messages: threads.filter((thread) => thread.awaitingComercialResponse).length,
           },

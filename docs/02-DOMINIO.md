@@ -204,3 +204,7 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 ## Vínculo pessoa-empresa (24/12/2026)
 
 `company_people`: o papel da API atualiza `title`, `department` (0157), `is_current` e `link_type` (0178). Vincular de novo a mesma empresa atualiza o vínculo.
+
+## Sinal de vida da instalação (migration `0179`, 24/12/2026)
+
+`platform_installation_status.heartbeat_failures` e `heartbeat_failing_since`: verificações seguidas sem sucesso e desde quando. Nulo é zero.

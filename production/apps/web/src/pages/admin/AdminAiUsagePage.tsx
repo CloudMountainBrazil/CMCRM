@@ -7,7 +7,6 @@ import {
   Dialog,
   EmptyState,
   Field,
-  Input,
   KpiCard,
   KpiRow,
   SectionCard,
@@ -32,8 +31,8 @@ import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.j
 import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { Acoes } from "../../shared/Formulario.js";
-import { lerNumero } from "../../shared/numero.js";
+import { Acoes, InputNumero } from "../../shared/Formulario.js";
+import { escreverNumero, lerInteiro, lerNumero } from "../../shared/numero.js";
 
 /**
  * `/app/admin/ai/usage` — **Consumo de IA**, no lugar da antiga "Credenciais de IA".
@@ -479,11 +478,12 @@ function DialogDeOrcamento({
   const [salvando, setSalvando] = useState(false);
 
   const settings = useAsyncData(() => getOrgAiSettings(), [open]);
-  const valorAtual = valor ?? (settings.data ? String(settings.data.monthlyBudgetUsd) : "");
+  const valorAtual =
+    valor ?? (settings.data ? escreverNumero(Number(settings.data.monthlyBudgetUsd)) : "");
 
   async function salvar() {
     const parsed = lerNumero(valorAtual);
-    if (!Number.isFinite(parsed) || parsed < 0) {
+    if (!valorAtual.trim() || !Number.isFinite(parsed) || parsed < 0) {
       setErro("Informe um valor em dólares maior ou igual a zero.");
       return;
     }
@@ -513,9 +513,9 @@ function DialogDeOrcamento({
           htmlFor="orcamento-mensal-ia"
           help="Use ponto ou vírgula para os centavos."
         >
-          <Input
+          <InputNumero
             id="orcamento-mensal-ia"
-            inputMode="decimal"
+
             value={valorAtual}
             onChange={(event) => setValor(event.target.value)}
           />
@@ -557,7 +557,7 @@ function DialogDeLimiteAutomatico({
 
   async function salvar() {
     const texto = valorAtual.trim();
-    const parsed = Number(texto);
+    const parsed = lerInteiro(texto);
     if (texto === "" || !Number.isInteger(parsed) || parsed < 0 || parsed > 1000) {
       setErro("Informe um número inteiro de 0 a 1000.");
       return;
@@ -588,9 +588,9 @@ function DialogDeLimiteAutomatico({
           htmlFor="limite-analise-automatica"
           help={`Use 0 para desligar a análise automática. Padrão: ${padrao ?? "—"}. Máximo: 1000.`}
         >
-          <Input
+          <InputNumero
             id="limite-analise-automatica"
-            inputMode="numeric"
+            inteiro
             value={valorAtual}
             onChange={(event) => setValor(event.target.value)}
           />

@@ -285,6 +285,22 @@ export class ApprovalsService {
   }
 
   /**
+   * O contador da barra. Mesmo recorte de `list` (`scopeKeysInView`), sem itens nem alçada por
+   * linha: a barra pedia a fila inteira só para contar.
+   */
+  async pendingCount(tenantContext: TenantContext, viewerEmail: string) {
+    const rows = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectListBuilder(trx).where("approvals.status", "=", "pendente").execute(),
+    );
+    const inView = await this.scopeKeysInView(tenantContext, viewerEmail, rows);
+    const count = rows.filter((row) => {
+      const key = this.scopeKey(row);
+      return key !== null && inView.has(key);
+    }).length;
+    return { count };
+  }
+
+  /**
    * Fila real de aprovações (doc 10 §3, "fila de aprovações real"). Escopo e itens vêm em lote;
    * uma proposta/lead fora do escopo do viewer (outra equipe) é OMITIDO da lista, nunca lança
    * erro (é uma listagem, não uma busca por id).

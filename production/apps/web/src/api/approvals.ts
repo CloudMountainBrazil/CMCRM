@@ -90,6 +90,11 @@ export interface SubmitProposalResult {
  * 'comerciais' (desconto de proposta acima do limite da organização) tem dado real nesta
  * fase; 'dados'/'comunicacao'/'ia' aguardam `ai-agents` (Fase 10).
  */
+/** O contador da barra, sem trazer a fila. */
+export function countPendingApprovals(): Promise<{ count: number }> {
+  return apiGet("/approvals/pending-count");
+}
+
 export function listApprovals(): Promise<ApprovalDto[]> {
   return apiGet("/approvals");
 }

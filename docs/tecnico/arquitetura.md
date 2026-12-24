@@ -181,3 +181,7 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 - No retorno do login único, `pages/today/preCarga.ts` baixa o código do Meu Dia e antecipa o `GET /today/overview`; a tela de retorno não carrega o vídeo.
 - Transação única no overview foi medida e descartada (783569b5): uma conexão só perde o paralelismo (600 → 1312 ms).
 - Estatísticas do banco: o autovacuum está ligado no padrão. Tabela com menos de 50 linhas alteradas nunca é analisada sozinha, e isso é o esperado.
+
+## Falha do sinal de vida (migration 0179)
+
+`runCmsaasHeartbeat` grava a falha (inclusive de rede ou TLS) antes de propagar a exceção para o Temporal. `platform_installation_status.heartbeat_failures` conta execuções seguidas sem sucesso (as novas tentativas da mesma execução não contam) e `heartbeat_failing_since` guarda a primeira. Na terceira, `notifyOrgAdmins` cria um aviso por administrador. Sucesso zera as duas colunas.

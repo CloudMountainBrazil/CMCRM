@@ -119,3 +119,9 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 - `POST /ai/autonomy/internal/ping`: só o worker (segredo do canal); 204, sem efeito.
 - `GET /auth/cmiam/contingency/grants`: só o administrador; diz se a contingência está aberta e quais liberações aguardam o segundo administrador. Não devolve código.
 - `GET /integrations` e as leituras de calendário passam a trazer `appConfigured`.
+
+## Acréscimos de 24/12/2026 (crm-completo-2412)
+
+- `GET /api/approvals/pending-count` → `{ count }`: pendentes que o usuário enxerga, pelo mesmo recorte de `GET /api/approvals`. Só exige sessão.
+- `GET /api/platform-operations/status` traz `heartbeat_failures` e `heartbeat_failing_since`.
+- `POST /api/platform-operations/force-heartbeat` sem rede responde `ok: false` com a mensagem, em vez de erro 500.

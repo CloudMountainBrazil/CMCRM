@@ -9,6 +9,7 @@ import {
   cloneElement,
   isValidElement,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type InputHTMLAttributes,
@@ -18,6 +19,7 @@ import {
 import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
 import { Check, ChevronDown, X } from "lucide-react";
 import { formatCnpj } from "./cnpj-format.js";
+import { avisoDoNumero, escreverNumero, lerInteiro, lerNumero } from "./numero.js";
 
 /**
  * Colunas que o conteúdo pede, na grade de 4: `curto`/`medio` = 1 (CNPJ, tipo, valor, data),
@@ -200,6 +202,12 @@ function InputFormatado({
   ...props
 }: ExibicaoProps & { formatar: (cru: string) => string }) {
   const [emEdicao, setEmEdicao] = useState(false);
+  const focado = useRef<HTMLInputElement | null>(null);
+  // Trocar a máscara pelo texto cru desfaz a seleção e o cursor vai para o fim: quem digitava o
+  // valor novo o ACRESCENTAVA ao antigo ("10" + "0,5" = 100,5, gravado sem aviso).
+  useLayoutEffect(() => {
+    if (emEdicao && focado.current === document.activeElement) focado.current?.select();
+  }, [emEdicao]);
   const cru = value === undefined || value === null ? "" : String(value);
   return (
     <Input
@@ -207,6 +215,7 @@ function InputFormatado({
       type={emEdicao ? type : "text"}
       value={emEdicao ? cru : formatar(cru)}
       onFocus={(evento) => {
+        focado.current = evento.target;
         setEmEdicao(true);
         onFocus?.(evento);
       }}
@@ -227,8 +236,91 @@ export function formatarReais(cru: string): string {
   });
 }
 
-export function InputDeReais(props: ExibicaoProps) {
-  return <InputFormatado inputMode="decimal" {...props} formatar={formatarReais} />;
+/**
+ * Campo de número: sempre texto (`type="number"` descarta `1.234,56` sem avisar) e com o aviso
+ * logo abaixo quando o digitado não pode ser gravado. A leitura é de `lerNumero`/`lerInteiro`.
+ */
+export function InputNumero({
+  inteiro = false,
+  value,
+  error,
+  type: _type,
+  ...props
+}: ExibicaoProps & { inteiro?: boolean }) {
+  const aviso = avisoDoNumero(String(value ?? ""), inteiro);
+  return (
+    <>
+      <Input
+        inputMode={inteiro ? "numeric" : "decimal"}
+        {...props}
+        type="text"
+        value={value ?? ""}
+        error={error || aviso !== null}
+        aria-invalid={aviso ? true : undefined}
+      />
+      {aviso ? <AvisoDoCampo texto={aviso} /> : null}
+    </>
+  );
+}
+
+function AvisoDoCampo({ texto }: { texto: string }) {
+  return (
+    <span role="alert" className="font-sans text-xs text-danger">
+      {texto}
+    </span>
+  );
+}
+
+/**
+ * O mesmo campo para estado que guarda número: entrega `null` em branco, o número quando dá para
+ * ler e o texto cru quando não dá (para a tela ou o servidor recusarem, nunca gravar zero).
+ */
+export function InputDeNumero({
+  valor,
+  aoMudar,
+  inteiro = false,
+  ...props
+}: Omit<ExibicaoProps, "value" | "onChange"> & {
+  valor: number | string | null | undefined;
+  aoMudar: (valor: number | string | null) => void;
+  inteiro?: boolean;
+}) {
+  const [texto, setTexto] = useState(() => escreverNumero(valor));
+  const ler = (cru: string) => {
+    if (!cru.trim()) return null;
+    const numero = inteiro ? lerInteiro(cru) : lerNumero(cru);
+    return Number.isNaN(numero) ? cru : numero;
+  };
+  // valor trocado por fora (recarga, limpar filtro) vence o texto digitado
+  const mostrado = ler(texto) === (valor ?? null) ? texto : escreverNumero(valor);
+  return (
+    <InputNumero
+      {...props}
+      inteiro={inteiro}
+      value={mostrado}
+      onChange={(evento) => {
+        setTexto(evento.target.value);
+        aoMudar(ler(evento.target.value));
+      }}
+    />
+  );
+}
+
+export function InputDeReais({ type: _type, value, ...props }: ExibicaoProps) {
+  const aviso = avisoDoNumero(String(value ?? ""));
+  return (
+    <>
+      <InputFormatado
+        inputMode="decimal"
+        {...props}
+        type="text"
+        value={value}
+        error={aviso !== null}
+        formatar={formatarReais}
+      />
+      {aviso ? <AvisoDoCampo texto={aviso} /> : null}
+    </>
+  );
 }
 
 export function InputDeCnpj(props: ExibicaoProps) {

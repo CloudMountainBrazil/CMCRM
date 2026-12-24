@@ -27,6 +27,16 @@ export class ApprovalsController {
     return this.approvals.list(tenantContext, viewerEmail);
   }
 
+  @Get("pending-count")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Quantas aprovações pendentes o viewer enxerga (mesmo recorte da fila), sem itens",
+  })
+  pendingCount(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.approvals.pendingCount(tenantContext, viewerEmail);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

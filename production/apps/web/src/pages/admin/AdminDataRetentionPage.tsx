@@ -1,7 +1,8 @@
+import { InputDeNumero } from "../../shared/Formulario.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "./ui.js";
+import { Badge, Button, EmptyState, SectionCard, SkeletonStack, Tabs } from "./ui.js";
 import { Archive, FileDown, FileUser } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
@@ -61,7 +62,7 @@ export function AdminDataRetentionPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const [drafts, setDrafts] = useState<Record<string, number | string | null>>({});
   const [busyType, setBusyType] = useState<string | null>(null);
   const [sweepResult, setSweepResult] = useState<RetentionSweepResultDto | null>(null);
   const [sweeping, setSweeping] = useState(false);
@@ -90,11 +91,17 @@ export function AdminDataRetentionPage() {
   const refetch = () => setGeneration((g) => g + 1);
 
   async function savePolicy(policy: RetentionPolicyDto, enabled: boolean) {
+    const digitado = drafts[policy.dataType];
+    const retentionDays = digitado === undefined ? policy.retentionDays : digitado;
+    if (typeof retentionDays !== "number" || retentionDays < 1) {
+      setError(`Informe o prazo de ${policy.label} em dias inteiros.`);
+      return;
+    }
     setBusyType(policy.dataType);
     setError(null);
     try {
       await upsertRetentionPolicy(policy.dataType, {
-        retentionDays: drafts[policy.dataType] ?? policy.retentionDays,
+        retentionDays,
         enabled,
       });
       refetch();
@@ -243,18 +250,17 @@ export function AdminDataRetentionPage() {
                             </span>
                           </td>
                           <td className="px-3 py-2 align-top">
-                            <Input
+                            <InputDeNumero
+                              inteiro
                               aria-label={`Prazo de retenção de ${policy.label}`}
-                              type="number"
-                              min={1}
-                              max={36500}
                               className="w-24"
-                              value={String(drafts[policy.dataType] ?? policy.retentionDays)}
-                              onChange={(event) =>
-                                setDrafts((current) => ({
-                                  ...current,
-                                  [policy.dataType]: Number(event.target.value),
-                                }))
+                              valor={
+                                drafts[policy.dataType] === undefined
+                                  ? policy.retentionDays
+                                  : drafts[policy.dataType]
+                              }
+                              aoMudar={(valor) =>
+                                setDrafts((current) => ({ ...current, [policy.dataType]: valor }))
                               }
                             />
                           </td>

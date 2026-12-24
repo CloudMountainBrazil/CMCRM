@@ -4815,3 +4815,8 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
 - **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
 
+## 24/12/2026 · números digitados (crm-completo-2412)
+
+- A leitura de número é uma só (`web/src/shared/numero.ts`); campo de número é texto com aviso (`InputNumero`, `InputDeNumero`, `InputDeReais`), nunca `type="number"`, que descarta `1.234,56` calado.
+- Campo inteiro recusa casas decimais; não arredonda.
+- O aviso de falha de licença sai na terceira execução seguida (escolha de quem implementou, ajustável em `FALHAS_PARA_AVISAR`).

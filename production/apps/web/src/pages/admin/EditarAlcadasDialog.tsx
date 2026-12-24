@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { replaceApprovalTiers, type ApprovalTierDto } from "../../api/organizations.js";
-import { Acoes } from "../../shared/Formulario.js";
+import { Acoes, InputNumero } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { Button, Checkbox, Dialog, Input, Select } from "./ui.js";
+import { avisoDoNumero, escreverNumero, lerNumero } from "../../shared/numero.js";
+import { Button, Checkbox, Dialog, Select } from "./ui.js";
 
 interface Faixa {
   minPercent: string;
@@ -19,14 +20,12 @@ const CAPACIDADES = [
 ];
 
 const paraFaixa = (t: ApprovalTierDto): Faixa => ({
-  minPercent: String(t.minPercent),
-  maxPercent: String(t.maxPercent),
+  minPercent: escreverNumero(Number(t.minPercent)),
+  maxPercent: escreverNumero(Number(t.maxPercent)),
   autoApprove: t.autoApprove,
   requiredCapability: t.requiredCapability ?? "approvals.decide",
   deadlineHours: t.deadlineHours === null ? "" : String(t.deadlineHours),
 });
-
-const numero = (texto: string) => Number(texto.replace(",", "."));
 
 /** A escada é salva inteira: o servidor recusa vão, sobreposição e faixa sem quem decida. */
 export function EditarAlcadasDialog({
@@ -46,16 +45,28 @@ export function EditarAlcadasDialog({
     setLinhas((atual) => atual.map((l, i) => (i === indice ? { ...l, ...mudanca } : l)));
 
   async function salvar() {
+    const errada = linhas.some(
+      (l) =>
+        !l.minPercent.trim() ||
+        !l.maxPercent.trim() ||
+        avisoDoNumero(l.minPercent) ||
+        avisoDoNumero(l.maxPercent) ||
+        (!l.autoApprove && avisoDoNumero(l.deadlineHours, true)),
+    );
+    if (errada) {
+      setErro("Preencha “de” e “até” de cada faixa com números; o prazo é em horas inteiras.");
+      return;
+    }
     setSalvando(true);
     setErro(null);
     try {
       await replaceApprovalTiers(
         linhas.map((l) => ({
-          minPercent: numero(l.minPercent),
-          maxPercent: numero(l.maxPercent),
+          minPercent: lerNumero(l.minPercent),
+          maxPercent: lerNumero(l.maxPercent),
           autoApprove: l.autoApprove,
           requiredCapability: l.autoApprove ? null : l.requiredCapability,
-          deadlineHours: l.autoApprove || !l.deadlineHours ? null : numero(l.deadlineHours),
+          deadlineHours: l.autoApprove || !l.deadlineHours ? null : lerNumero(l.deadlineHours),
         })),
       );
       await onSalvo();
@@ -78,18 +89,16 @@ export function EditarAlcadasDialog({
         {linhas.map((linha, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 type-aux text-text">
             <span>De</span>
-            <Input
+            <InputNumero
               aria-label={`Faixa ${i + 1}: de (%)`}
               className="w-16"
-              inputMode="decimal"
               value={linha.minPercent}
               onChange={(e) => mudar(i, { minPercent: e.target.value })}
             />
             <span>até</span>
-            <Input
+            <InputNumero
               aria-label={`Faixa ${i + 1}: até (%)`}
               className="w-16"
-              inputMode="decimal"
               value={linha.maxPercent}
               onChange={(e) => mudar(i, { maxPercent: e.target.value })}
             />
@@ -111,10 +120,10 @@ export function EditarAlcadasDialog({
                   onValueChange={(v) => mudar(i, { requiredCapability: v })}
                   options={CAPACIDADES}
                 />
-                <Input
+                <InputNumero
+                  inteiro
                   aria-label={`Faixa ${i + 1}: prazo em horas`}
                   className="w-20"
-                  inputMode="numeric"
                   placeholder="prazo (h)"
                   value={linha.deadlineHours}
                   onChange={(e) => mudar(i, { deadlineHours: e.target.value })}

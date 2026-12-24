@@ -1105,3 +1105,7 @@ Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas,
 ## funcional-2412 (24/12/2026)
 
 `e2e/tests/botoes-2412.spec.ts` clica cada ação nova numa pilha descartável (precisa de `CMCRM_E2E_PG_CONTAINER`). Não provado pela tela: a liberação temporária (exige instalação integrada com o CMIaM fora), coberta por teste de componente e pela suíte de contingência da API.
+
+## 24/12/2026 · crm-completo-2412
+
+Prova pela tela no DEV, com login real e API, web e worker temporários. Roteiro e saídas no dossiê `cmcrm-ci/completo-2412/PASSO-A-PASSO.md`.

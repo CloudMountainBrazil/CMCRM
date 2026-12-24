@@ -2,7 +2,7 @@ import { EditarAlcadasDialog } from "./EditarAlcadasDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import { Button, Checkbox, Field, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   getMyOrganization,
@@ -12,7 +12,8 @@ import {
 } from "../../api/organizations.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
-import { lerNumero } from "../../shared/numero.js";
+import { InputNumero } from "../../shared/Formulario.js";
+import { escreverNumero, lerNumero } from "../../shared/numero.js";
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
@@ -69,7 +70,7 @@ export function AdminCommercialRulesPage() {
         if (cancelled) return;
         setTiers(loadedTiers);
         const auto = loadedTiers.find((tier) => tier.autoApprove);
-        setThresholdInput(auto ? String(auto.maxPercent) : "0");
+        setThresholdInput(auto ? escreverNumero(Number(auto.maxPercent)) : "0");
         setEscalationEnabled(org.discountEscalationEnabled);
         setSelfDecisionAllowed(org.discountSelfDecisionAllowed);
       })
@@ -90,6 +91,11 @@ export function AdminCommercialRulesPage() {
     setSaved(false);
     try {
       const parsed = lerNumero(thresholdInput);
+      if (!thresholdInput.trim() || Number.isNaN(parsed)) {
+        setError("Informe o limite de desconto em número, de 0 a 100.");
+        setSaving(false);
+        return;
+      }
       const updated = await updateApprovalSettings({
         discountApprovalThresholdPercent: parsed,
         discountEscalationEnabled: escalationEnabled,
@@ -102,7 +108,7 @@ export function AdminCommercialRulesPage() {
       const reloaded = await listApprovalTiers();
       setTiers(reloaded);
       const auto = reloaded.find((tier) => tier.autoApprove);
-      setThresholdInput(auto ? String(auto.maxPercent) : "0");
+      setThresholdInput(auto ? escreverNumero(Number(auto.maxPercent)) : "0");
       setSaved(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível salvar.");
@@ -139,10 +145,8 @@ export function AdminCommercialRulesPage() {
     >
       <SectionCard bodyClassName="formulario flex max-w-3xl flex-col gap-3">
         <Field label="Limite de desconto sem aprovação (%)" htmlFor="discount-approval-threshold">
-          <Input
+          <InputNumero
             id="discount-approval-threshold"
-            type="text"
-            inputMode="decimal"
             value={thresholdInput}
             onChange={(event) => setThresholdInput(event.target.value)}
           />
@@ -233,7 +237,7 @@ export function AdminCommercialRulesPage() {
               const lidas = await listApprovalTiers();
               setTiers(lidas);
               const auto = lidas.find((tier) => tier.autoApprove);
-              setThresholdInput(auto ? String(auto.maxPercent) : "0");
+              setThresholdInput(auto ? escreverNumero(Number(auto.maxPercent)) : "0");
             }}
           />
         ) : null}

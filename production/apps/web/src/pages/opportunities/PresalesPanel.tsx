@@ -1,3 +1,5 @@
+import { InputNumero } from "../../shared/Formulario.js";
+import { avisoDoNumero, lerNumero } from "../../shared/numero.js";
 import {
   useCallback,
   useEffect,
@@ -1112,13 +1114,17 @@ function FormularioDeEnvio({
   const { fichaParaEnviar, semCadastro, campos } = useVerticalDaFicha(ficha, setFicha);
 
   async function enviar() {
+    if (avisoDoNumero(margem)) {
+      setErro("Margem inválida. Use o formato 12,5.");
+      return;
+    }
     setEnviando(true);
     try {
       await createPresalesDemand(opportunityId, {
         sheet: fichaParaEnviar as ProjectSheetDto,
         objective: objetivo || undefined,
         documentIds: selecionados,
-        marginPercent: margem.trim() === "" ? undefined : Number(margem),
+        marginPercent: margem.trim() === "" ? undefined : lerNumero(margem),
       });
       onEnviado();
     } catch (e) {
@@ -1310,9 +1316,8 @@ function FormularioDeEnvio({
                 help="Opcional. Viaja no envelope para quem assumir a demanda e não é gravada na oportunidade."
                 className="max-w-[220px]"
               >
-                <Input
+                <InputNumero
                   id="ficha-margem"
-                  type="number"
                   value={margem}
                   onChange={(e) => setMargem(e.target.value)}
                 />

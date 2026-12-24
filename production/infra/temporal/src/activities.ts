@@ -1,5 +1,6 @@
 import { redactData, redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
+import { Context as activityContext } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -3287,7 +3288,19 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   payload.body.applied_keyset_version = versaoDoKeysetAplicado();
 
   const enviadoEm = new Date();
-  const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
+  let result: Awaited<ReturnType<typeof submitHeartbeat>>;
+  try {
+    result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
+  } catch (erro) {
+    // Falha de rede/TLS sai como exceção (o Temporal tenta de novo), mas a tela não pode
+    // continuar dizendo "sucesso": grava a falha e a hora ANTES de propagar.
+    await upsertPlatformInstallationStatus(db, {
+      last_heartbeat_ok: false,
+      last_heartbeat_error: redactText(falhaDeRedeEmPortugues(erro)),
+    });
+    await contarFalhasSeguidas(db, false);
+    throw erro;
+  }
 
   const httpOk = result.status === 200 && result.data.success === true;
   // D18: o keyset desta resposta é aplicado ANTES de verificar qualquer coisa assinada nela — a
@@ -3409,6 +3422,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
             : redactText(result.data.message ?? `HTTP ${result.status}`),
         },
   );
+
+  await contarFalhasSeguidas(db, httpOk);
 
   if (httpOk && result.data.ia_kb_billing)
     await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
@@ -3763,6 +3778,71 @@ interface PlatformInstallationStatusPatch {
   ia_kb_billing?: string;
   last_heartbeat_ok: boolean;
   last_heartbeat_error: string | null;
+}
+
+/** Quantas verificações seguidas falham antes de o administrador ser avisado. */
+export const FALHAS_PARA_AVISAR = 3;
+
+function falhaDeRedeEmPortugues(erro: unknown): string {
+  const causa = (erro as { cause?: { code?: unknown } } | null)?.cause?.code;
+  const detalhe = typeof causa === "string" ? ` (código ${causa})` : "";
+  return `Não foi possível falar com o CMSaaS: a conexão não respondeu${detalhe}.`;
+}
+
+/** As novas tentativas do Temporal são a MESMA verificação: só a primeira conta. */
+function primeiraTentativa(): boolean {
+  try {
+    return activityContext.current().info.attempt === 1;
+  } catch {
+    return true; // chamada fora de uma Activity (teste)
+  }
+}
+
+/**
+ * Sucesso zera a contagem. Na falha número `FALHAS_PARA_AVISAR` os administradores de cada
+ * organização recebem um aviso no sistema — um só por sequência de falhas.
+ */
+async function contarFalhasSeguidas(db: Kysely<Database>, ok: boolean): Promise<void> {
+  if (ok) {
+    await db
+      .updateTable("platform_installation_status")
+      .set({ heartbeat_failures: 0, heartbeat_failing_since: null })
+      .where("id", "=", "singleton")
+      .execute();
+    return;
+  }
+  if (!primeiraTentativa()) return;
+  const estado = await db
+    .updateTable("platform_installation_status")
+    .set({
+      heartbeat_failures: sql<number>`coalesce(heartbeat_failures, 0) + 1`,
+      heartbeat_failing_since: sql<string>`coalesce(heartbeat_failing_since, now())`,
+    })
+    .where("id", "=", "singleton")
+    .returning(["heartbeat_failures", "heartbeat_failing_since"])
+    .executeTakeFirst();
+  if (estado?.heartbeat_failures !== FALHAS_PARA_AVISAR) return;
+
+  const organizations = await withScheduler(db, (trx) =>
+    trx.selectFrom("organizations").select(["id", "timezone"]).execute(),
+  );
+  for (const org of organizations) {
+    const desde = new Date(estado.heartbeat_failing_since ?? Date.now()).toLocaleString("pt-BR", {
+      timeZone: org.timezone,
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    await withTenant(db, { organizationId: org.id }, (trx) =>
+      notifyOrgAdmins(trx, org.id, {
+        kind: "licenca",
+        title: "A verificação da licença está falhando",
+        body: `As últimas ${FALHAS_PARA_AVISAR} verificações não deram certo, a primeira em ${desde}. Abra Assinatura para ver o motivo.`,
+        route: "/app/admin/subscription",
+      }),
+    );
+  }
 }
 
 async function upsertPlatformInstallationStatus(
