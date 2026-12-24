@@ -95,6 +95,21 @@ for arq in "${ARQUIVOS[@]}"; do
   echo "  · $(basename "$arq") verificado"
 done
 
+# Canal interno worker→API: só quando a conferência recebe os dois arquivos da instalação.
+api_env=""; worker_env=""
+for arq in "${ARQUIVOS[@]}"; do
+  case "$(basename "$arq")" in api.env) api_env="$arq" ;; worker.env) worker_env="$arq" ;; esac
+done
+if [ -r "$api_env" ] && [ -r "$worker_env" ]; then
+  a="$(sed -n 's/^CMCRM_WORKER_API_SECRET=//p' "$api_env" | tail -n 1)"
+  w="$(sed -n 's/^CMCRM_WORKER_API_SECRET=//p' "$worker_env" | tail -n 1)"
+  if [ -z "$a" ] || [ "$a" != "$w" ]; then
+    echo "  ✗ canal interno: CMCRM_WORKER_API_SECRET ausente ou diferente entre api.env e worker.env; rode ./gerar-segredo-interno.sh" >&2
+    problemas=$((problemas + 1))
+  fi
+  unset a w
+fi
+
 if [ "$problemas" -gt 0 ]; then
   echo >&2
   echo "REPROVADO: $problemas problema(s). Remova as chaves acima antes do deploy." >&2

@@ -7,6 +7,7 @@ export interface CalendarConnectionSummaryDto {
   accountEmail: string | null;
   errorMessage: string | null;
   lastSyncedAt: string | null;
+  appConfigured?: boolean;
 }
 
 /**

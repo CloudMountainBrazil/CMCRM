@@ -190,3 +190,10 @@ export function setReportsTo(
 ): Promise<PersonListItemDto> {
   return apiPut(`/people/${personId}/reports-to`, { managerId, fromSuggestion });
 }
+
+export function linkPersonCompany(
+  personId: string,
+  link: { companyId: string; title?: string; linkType: string },
+): Promise<unknown> {
+  return apiPost(`/people/${personId}/companies`, link);
+}

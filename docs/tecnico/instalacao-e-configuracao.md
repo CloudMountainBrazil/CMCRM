@@ -58,3 +58,7 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 ## Recuperação de acesso do administrador
 
 Não existe "esqueci minha senha" por e-mail. Outro administrador redefine a senha pela tela. Se o único administrador perde a senha, o script `apps/api/scripts/f4-senha-do-master.ts` redefine a senha de um usuário existente, de dentro da imagem `cmcrm-api` (ver o roteiro de instalação, passo 11).
+
+## Canal do processamento em segundo plano para a API
+
+`CMCRM_WORKER_API_SECRET` (igual em `api.env` e `worker.env`) e `CMCRM_INTERNAL_API_URL` (no `worker`; o compose dedicado usa `http://api:3000`). Na instalação dedicada, `sudo ./gerar-segredo-interno.sh` gera e grava o segredo sem imprimir; repetir não troca nada. `check-release-env.sh` reprova quando falta ou difere. A cada minuto o worker prova o canal (`POST /ai/autonomy/internal/ping`) e grava o resultado em `hardware_samples`, como o serviço "Avisos e ações automáticas". Esse serviço não vai no heartbeat do CMSaaS.

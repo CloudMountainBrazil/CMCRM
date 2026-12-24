@@ -133,9 +133,7 @@ export function MeetingDetailPage() {
       {podeEscrever && !meeting.recordingStorageKey ? (
         <SectionCard title="Gravação">
           <p className="font-sans type-aux text-text-soft">
-            Envie a gravação da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram
-            Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via
-            Temporal.
+            Envie a gravação da reunião para gerar a transcrição e o resumo.
           </p>
           <input
             ref={inputRef}
@@ -148,9 +146,7 @@ export function MeetingDetailPage() {
             className="mt-2 font-sans text-xs text-text"
           />
           {uploading ? (
-            <p className="mt-1 font-sans type-aux text-text-muted">
-              Enviando e iniciando o processamento real…
-            </p>
+            <p className="mt-1 font-sans type-aux text-text-muted">Enviando a gravação…</p>
           ) : null}
         </SectionCard>
       ) : null}
@@ -160,8 +156,8 @@ export function MeetingDetailPage() {
       {meeting.status === "processando" ? (
         <SectionCard>
           <p className="font-sans type-aux text-text-soft">
-            Processando de verdade no Temporal (transcrição + briefing) — esta página pode ser
-            fechada, o worker continua.
+            Gerando a transcrição e o resumo. Você pode fechar esta página; o processamento
+            continua.
           </p>
         </SectionCard>
       ) : null}
@@ -176,7 +172,7 @@ export function MeetingDetailPage() {
 
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
-          <SectionCard title="Briefing real">
+          <SectionCard title="Resumo da reunião">
             <p className="font-sans type-aux text-text">{meeting.briefingSummary}</p>
             {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
               <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
@@ -185,10 +181,6 @@ export function MeetingDetailPage() {
                 ))}
               </ul>
             ) : null}
-            <p className="mt-2 font-sans type-aux text-text-muted">
-              Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o
-              provider default Deepgram Nova-3, sem diarização).
-            </p>
           </SectionCard>
 
           {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}

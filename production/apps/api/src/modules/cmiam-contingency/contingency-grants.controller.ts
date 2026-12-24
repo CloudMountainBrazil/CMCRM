@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Inject,
   Param,
@@ -26,6 +27,16 @@ import { ContingencyGrants } from "./contingency-grants.js";
 @Controller("auth/cmiam/contingency/grants")
 export class ContingencyGrantsController {
   constructor(@Inject(ContingencyGrants) private readonly grants: ContingencyGrants) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Se a contingência está aberta e quais liberações aguardam o 2º administrador.",
+  })
+  situacao(@TenantCtx() tenant: TenantContext) {
+    return this.grants.situacao(tenant.organizationId);
+  }
 
   @Post()
   @HttpCode(201)

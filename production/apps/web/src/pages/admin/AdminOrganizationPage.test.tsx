@@ -51,6 +51,7 @@ describe("AdminOrganizationPage — nome da organização", () => {
       name: "CMCRM Demo",
       slug: "cmcrm-demo-1",
       emailSignatureTemplate: null,
+      timezone: "America/Sao_Paulo",
     });
   });
 

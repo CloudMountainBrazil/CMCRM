@@ -1,3 +1,4 @@
+import { EditarMetaDialog } from "./EditarMetaDialog.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao } from "../../shared/permissao.js";
@@ -253,6 +254,7 @@ function ReportsPageConteudo() {
   const [forecast, setForecast] = useState<ForecastDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [targetActionError, setTargetActionError] = useState<string | null>(null);
+  const [metaEmEdicao, setMetaEmEdicao] = useState<ForecastDto | null>(null);
 
   // Grupo 3 "Atividade por vendedor".
   const defaultSellerRange = currentMonthRange();
@@ -1133,22 +1135,32 @@ function ReportsPageConteudo() {
       accessorFn: () => "",
       cell: ({ row }) =>
         podeRemoverMeta(row.original) ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            onClick={() =>
-              void deleteSalesTarget(row.original.id)
-                .then(() => reloadForecast())
-                .catch((err) =>
-                  setTargetActionError(
-                    err instanceof ApiError ? err.message : "Não foi possível remover a meta.",
-                  ),
-                )
-            }
-          >
-            Remover
-          </Button>
+          <span className="flex justify-end gap-1.5">
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={() => setMetaEmEdicao(row.original)}
+            >
+              Editar
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={() =>
+                void deleteSalesTarget(row.original.id)
+                  .then(() => reloadForecast())
+                  .catch((err) =>
+                    setTargetActionError(
+                      err instanceof ApiError ? err.message : "Não foi possível remover a meta.",
+                    ),
+                  )
+              }
+            >
+              Remover
+            </Button>
+          </span>
         ) : null,
     },
   ];
@@ -1158,6 +1170,17 @@ function ReportsPageConteudo() {
 
   const forecastTab = (
     <div className="flex flex-col gap-3">
+      {metaEmEdicao ? (
+        <EditarMetaDialog
+          meta={{
+            id: metaEmEdicao.id,
+            targetValue: metaEmEdicao.targetValue,
+            label: metaEmEdicao.label ?? "",
+          }}
+          onFechar={() => setMetaEmEdicao(null)}
+          onSalvo={() => void reloadForecast()}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl font-sans type-aux text-text-muted">
           Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas nos

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
+import { VincularEmpresaDialog } from "./VincularEmpresaDialog.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { ApiError } from "../../api/client.js";
@@ -55,6 +58,8 @@ export function PersonDetailPage() {
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
   const archiveAction = useArchiveAction(updatePerson);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const podeEscrever = usePodeEscrever();
+  const [vinculando, setVinculando] = useState(false);
   const escrita = useEscritaBloqueada();
 
   if (loading) {
@@ -156,6 +161,24 @@ export function PersonDetailPage() {
               </button>
             ))
           )}
+          {podeEscrever ? (
+            <button
+              type="button"
+              className="self-start type-aux font-semibold text-accent hover:underline"
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+              onClick={() => setVinculando(true)}
+            >
+              + Vincular empresa
+            </button>
+          ) : null}
+          {vinculando ? (
+            <VincularEmpresaDialog
+              personId={person.id}
+              onFechar={() => setVinculando(false)}
+              onVinculado={() => personQuery.refetch()}
+            />
+          ) : null}
         </div>
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
           <h4 className="type-eyebrow text-text-muted">Campos personalizados</h4>

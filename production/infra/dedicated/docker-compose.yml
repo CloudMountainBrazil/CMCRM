@@ -34,7 +34,11 @@ services:
       - "-c"
       - "max_connections=100"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -164,6 +168,10 @@ services:
     env_file:
       - ./shared.env
       - ./worker.env
+    environment:
+      # Canal interno worker→API (avisos de tela e ação automática da IA). O segredo vem de
+      # api.env e worker.env: `./gerar-segredo-interno.sh` (INSTALACAO.md, 3.4).
+      CMCRM_INTERNAL_API_URL: ${CMCRM_INTERNAL_API_URL:-http://api:3000}
     # ADM4 (28/10/2026) — mesmo conserto do `api` acima, mesmo motivo (ver comentário lá).
     # Aqui o worker precisa resolver tanto CMSAAS_BASE_URL (CMSaaS, saasmanager-01) quanto o
     # novo PRESALES_BASE_URL (PreSales dev, comercial-01 — nome MagicDNS real do peer, ver

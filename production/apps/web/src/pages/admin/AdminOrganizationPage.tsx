@@ -1,3 +1,4 @@
+import { OperacaoCard } from "./OperacaoCard.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -183,6 +184,8 @@ export function AdminOrganizationPage() {
         onde eles sempre estiveram encontra o endereço novo, em vez de uma tela que emagreceu sem
         explicação.
       */}
+      <OperacaoCard organization={organization} podeAdministrar={shellUser?.role === "org_admin"} />
+
       <SectionCard bodyClassName="flex flex-col gap-2">
         <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
           Dados do cliente, plano e contrato

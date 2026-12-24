@@ -22,7 +22,7 @@ export function loadGoogleOAuthEnvConfig(): GoogleOAuthEnvConfig {
   const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
   if (!clientId || !clientSecret || !redirectUri) {
     throw new Error(
-      "Google Workspace não configurado: GOOGLE_OAUTH_CLIENT_ID/GOOGLE_OAUTH_CLIENT_SECRET/GOOGLE_OAUTH_REDIRECT_URI ausentes (ADR 0008 — credencial real ainda não provisionada).",
+      "O aplicativo de conexão com o Google não está configurado nesta instalação. Peça a quem instalou o sistema para fazer esse cadastro.",
     );
   }
   return { clientId, clientSecret, redirectUri };
@@ -74,4 +74,14 @@ export async function refreshGoogleAccessToken(
   client.setCredentials({ refresh_token: refreshToken });
   const { credentials } = await client.refreshAccessToken();
   return credentials;
+}
+
+/** A tela pergunta antes de oferecer "Conectar": sem o cadastro do aplicativo não há o que iniciar. */
+export function googleOAuthConfigurado(): boolean {
+  try {
+    loadGoogleOAuthEnvConfig();
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1101,3 +1101,7 @@ Não provado: a suíte completa (fica para o CI). Em 390 px a tabela de Empresas
 ## 24/12/2026 — menu Criar com login real (df3fcbb7, DEV e demonstração)
 
 Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas, arquivadas e conferidas na trilha. Visualizador não vê o botão Criar e a gravação forçada volta 403; vendedora no cadastro de verticais (DEV) volta 403. Defeito achado: valor `1.234,56` gravava R$ 0,00 (conserto em `crm-prova-2412`, não publicado). Não provado na demonstração: vertical e subvertical (nenhuma cadastrada; sem conta de administrador). Capturas no dossiê `cmcrm-ci/prova-real-2412/`.
+
+## funcional-2412 (24/12/2026)
+
+`e2e/tests/botoes-2412.spec.ts` clica cada ação nova numa pilha descartável (precisa de `CMCRM_E2E_PG_CONTAINER`). Não provado pela tela: a liberação temporária (exige instalação integrada com o CMIaM fora), coberta por teste de componente e pela suíte de contingência da API.

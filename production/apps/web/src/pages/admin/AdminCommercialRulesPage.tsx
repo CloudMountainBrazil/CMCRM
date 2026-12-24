@@ -1,3 +1,4 @@
+import { EditarAlcadasDialog } from "./EditarAlcadasDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -50,6 +51,7 @@ export function AdminCommercialRulesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [editandoAlcadas, setEditandoAlcadas] = useState(false);
 
   useEffect(() => {
     // `podeVer` já decide o retorno antecipado no render abaixo, antes de chequar `loading`
@@ -214,6 +216,27 @@ export function AdminCommercialRulesPage() {
         headingLevel={3}
         bodyClassName="mt-4 flex max-w-2xl flex-col gap-2"
       >
+        <Button
+          variant="secondary"
+          className="self-start"
+          disabled={!podeAdministrar}
+          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+          onClick={() => setEditandoAlcadas(true)}
+        >
+          Editar alçadas
+        </Button>
+        {editandoAlcadas ? (
+          <EditarAlcadasDialog
+            faixas={tiers}
+            onFechar={() => setEditandoAlcadas(false)}
+            onSalvo={async () => {
+              const lidas = await listApprovalTiers();
+              setTiers(lidas);
+              const auto = lidas.find((tier) => tier.autoApprove);
+              setThresholdInput(auto ? String(auto.maxPercent) : "0");
+            }}
+          />
+        ) : null}
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse font-sans text-xs">
             <thead>

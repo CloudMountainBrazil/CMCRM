@@ -17,6 +17,7 @@ import {
   buildGoogleAuthUrl,
   createGoogleOAuth2Client,
   exchangeGoogleCodeForTokens,
+  googleOAuthConfigurado,
   loadGoogleOAuthEnvConfig,
 } from "./google/oauth-client.js";
 import {
@@ -25,6 +26,7 @@ import {
   exchangeMicrosoftCodeForTokens,
   extractRefreshTokenFromCache,
   loadMicrosoftOAuthEnvConfig,
+  microsoftOAuthConfigurado,
 } from "./microsoft/oauth-client.js";
 import { encryptSecret } from "integrations-security";
 
@@ -173,10 +175,18 @@ export class IntegrationsService {
     };
   }
 
-  async list(tenantContext: TenantContext): Promise<ConnectionSummary[]> {
+  async list(
+    tenantContext: TenantContext,
+  ): Promise<Array<ConnectionSummary & { appConfigured: boolean }>> {
     return withTenant(this.db, tenantContext, async (trx) => [
-      await this.selectSummary(trx, "google"),
-      await this.selectSummary(trx, "microsoft"),
+      {
+        ...(await this.selectSummary(trx, "google")),
+        appConfigured: googleOAuthConfigurado(),
+      },
+      {
+        ...(await this.selectSummary(trx, "microsoft")),
+        appConfigured: microsoftOAuthConfigurado(),
+      },
     ]);
   }
 

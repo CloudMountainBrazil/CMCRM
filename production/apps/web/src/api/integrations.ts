@@ -17,6 +17,8 @@ export interface IntegrationConnectionDto {
   tokenExpiresAt: string | null;
   errorMessage: string | null;
   watches: IntegrationWatchDto[];
+  /** `false` = o aplicativo do fornecedor não foi cadastrado na instalação. */
+  appConfigured?: boolean;
 }
 
 export function listIntegrations(): Promise<IntegrationConnectionDto[]> {

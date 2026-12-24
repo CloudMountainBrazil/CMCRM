@@ -167,6 +167,35 @@ export class ContingencyGrants {
     return alvo;
   }
 
+  /** O que a tela de usuários precisa: a contingência está aberta e o que aguarda 2º aprovador. */
+  async situacao(organizationId: string) {
+    const aberta =
+      (await readIntegrationMode(this.db, organizationId)) === "managed" &&
+      (await this.gate.verifierOpen(organizationId));
+    if (!aberta) return { open: false, pending: [] };
+    const linhas = await withTenant(this.db, { organizationId }, (trx) =>
+      trx
+        .selectFrom("iam_temporary_access")
+        .select(["id", "local_user_id", "granted_by_local_user_id", "expires_at"])
+        .where("target_is_admin", "=", true)
+        .where("code_mac", "is", null)
+        .where("revoked_at", "is", null)
+        .where("used_at", "is", null)
+        .where("expires_at", ">", this.agora())
+        .orderBy("created_at", "desc")
+        .execute(),
+    );
+    return {
+      open: true,
+      pending: linhas.map((l) => ({
+        id: l.id,
+        localUserId: l.local_user_id,
+        grantedByUserId: l.granted_by_local_user_id,
+        expiresAt: new Date(l.expires_at).toISOString(),
+      })),
+    };
+  }
+
   async criar(ator: AtorDaLiberacao, corpo: unknown): Promise<RespostaDaLiberacao> {
     await this.exigirContingenciaEAdministrador(ator);
     const { organizationId } = ator;

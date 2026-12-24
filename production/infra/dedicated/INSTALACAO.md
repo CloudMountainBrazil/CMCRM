@@ -192,7 +192,20 @@ na tela.
 install -m 600 /dev/null worker.env
 ```
 
-### 3.4 Confira antes de subir
+### 3.4 Segredo do canal interno e conferência antes de subir
+
+O processamento em segundo plano (`worker`) avisa a API quando algo muda (tela que se atualiza
+sozinha, ação automática da IA). Os dois lados precisam do mesmo `CMCRM_WORKER_API_SECRET`; o script
+gera e grava nos dois arquivos sem imprimir o valor, e repetir não troca nada. O endereço
+(`CMCRM_INTERNAL_API_URL=http://api:3000`) já vem no compose.
+
+```bash
+sudo ./gerar-segredo-interno.sh
+```
+
+Instalação que já está no ar: rode o mesmo comando e depois `docker compose up -d api worker`.
+Se faltar, o administrador vê o aviso em Administração › Saúde do Sistema e em Autonomia da IA.
+
 
 ```bash
 ./check-release-env.sh .env api.env worker.env

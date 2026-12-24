@@ -9,10 +9,13 @@ import { appRoute } from "../shell.js";
  * Empresas e Oportunidades para o usuário final, e ainda mudaria a contagem de itens de
  * navegação que `navigation-and-responsiveness.spec.ts` verifica. Chega-se a ela pela URL.
  */
-const LazyPatternsCatalogPage = lazyRouteComponent(
-  () => import("../../../pages/patterns/PatternsCatalogPage.js"),
-  "PatternsCatalogPage",
-);
+// Os dados de exemplo não vão para a imagem de produção: fora do DEV nem o `import` existe.
+const LazyPatternsCatalogPage = import.meta.env.DEV
+  ? lazyRouteComponent(
+      () => import("../../../pages/patterns/PatternsCatalogPage.js"),
+      "PatternsCatalogPage",
+    )
+  : undefined;
 
 export const patternsCatalogRoute = createRoute({
   getParentRoute: () => appRoute,

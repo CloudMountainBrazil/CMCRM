@@ -105,3 +105,13 @@ A trilha de auditoria é encadeada: cada registro novo carrega a marca do anteri
 ## Recuperar o acesso
 
 Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se era o único, a equipe de operação usa o script de recuperação no servidor.
+
+## Onde ficam as ações novas (24/12/2026)
+
+- **Regras comerciais › Editar alçadas:** a escada de desconto inteira, salva de uma vez.
+- **Organização › Operação:** dias para avisar e redistribuir oportunidade parada, contagem em dias úteis, fuso horário e tamanho máximo de arquivo.
+- **Pipelines e etapas:** "Excluir" no pipeline e na etapa. Havendo oportunidade, o sistema recusa; o pipeline padrão não se exclui.
+- **Privacidade da IA › + Memória:** texto que os agentes passam a conhecer.
+- **Usuários › menu da linha › Liberar acesso temporário:** só com o CMIaM fora do ar. O código aparece uma vez. Para liberar um administrador, um segundo administrador abre o mesmo item e aprova.
+- **Integrações › Outras integrações:** vendas que o CMPEX recusou aparecem com "Retomar envio".
+- **Saúde do Sistema:** o aviso sobre o processamento em segundo plano é resolvido por quem instalou.

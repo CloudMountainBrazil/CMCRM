@@ -115,6 +115,13 @@ export class AiAutonomyController {
    * `@ApiExcludeEndpoint()`: não é endpoint de produto, mesmo padrão dos webhooks de
    * integração.
    */
+  /** O worker prova o canal interno (endereço, certificado e segredo) sem efeito nenhum. */
+  @Post("internal/ping")
+  @HttpCode(204)
+  @UseGuards(WorkerSecretGuard)
+  @ApiExcludeEndpoint()
+  pingDoWorker(): void {}
+
   @Post("internal/automatic-executions")
   // 200, e não o 201 padrão do Nest para POST: esta rota RESPONDE uma decisão
   // (`aprovacao`/`automatico`), e nem sempre cria alguma coisa.
