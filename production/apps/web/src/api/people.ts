@@ -69,6 +69,8 @@ export interface PersonCompanyLinkDto {
 
 export interface PersonDetailDto extends PersonListItemDto {
   updatedAt: string;
+  /** Titular anonimizado (LGPD): a ficha não se edita. */
+  anonymizedAt?: string | null;
   companyLinks: PersonCompanyLinkDto[];
   /** ⚠ Dado pessoal sensível (LGPD) — limpo pelo direito ao esquecimento. */
   birthDate: string | null;
@@ -126,7 +128,11 @@ export interface CreatePersonPayload {
   customFields?: Record<string, string | number | boolean | null>;
 }
 
-export type UpdatePersonPayload = Partial<CreatePersonPayload> & {
+export type UpdatePersonPayload = Partial<Omit<CreatePersonPayload, "title">> & {
+  /** `null` apaga o cargo. */
+  title?: string | null;
+  /** `updatedAt` lido pela tela: 409 se outra pessoa gravou depois. */
+  expectedUpdatedAt?: string;
   /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
   archived?: boolean;
 };

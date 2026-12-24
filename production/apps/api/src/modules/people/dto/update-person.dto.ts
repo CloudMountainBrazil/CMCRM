@@ -1,5 +1,5 @@
 import { ApiProperty, PartialType } from "@nestjs/swagger";
-import { IsBoolean, IsOptional, IsString, MinLength } from "class-validator";
+import { IsBoolean, IsISO8601, IsOptional, IsString, MinLength } from "class-validator";
 import { CreatePersonDto } from "./create-person.dto.js";
 
 export class UpdatePersonDto extends PartialType(CreatePersonDto) {
@@ -18,4 +18,10 @@ export class UpdatePersonDto extends PartialType(CreatePersonDto) {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+
+  /** Conflito de edição: o `updatedAt` que a tela leu. Divergiu = 409, nada é gravado. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsISO8601()
+  expectedUpdatedAt?: string;
 }

@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — editar pessoa e reunião
+
+- Ficha da pessoa: botão **Editar** (nome, e-mail, telefone e cargo). O cargo muda também no vínculo atual que mostrava o cargo antigo. Pessoa arquivada ou anonimizada não se edita.
+- Ficha da reunião: botão **Editar** (assunto, data e hora, participantes). É o mesmo registro, sem duplicar; o CMCRM não manda convite de reunião.
+- Se outra pessoa alterou o registro depois que você o abriu, salvar é recusado e nada é sobrescrito.
+
 ## Não publicado — manual do usuário e de administração
 
 - Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.

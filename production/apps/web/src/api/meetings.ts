@@ -50,8 +50,17 @@ export function listMeetings(
   return apiGet(`/meetings${query ? "?" + query : ""}`);
 }
 
-/** D-ARQUIVAR — único campo aceito é `archived` (`true` arquiva, `false` desarquiva, só org_admin). */
-export function updateMeeting(id: string, payload: { archived: boolean }): Promise<MeetingDto> {
+export interface UpdateMeetingPayload {
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin). */
+  archived?: boolean;
+  title?: string;
+  scheduledAt?: string;
+  attendeeNames?: string[];
+  /** `updatedAt` lido pela tela: 409 se outra pessoa gravou depois. */
+  expectedUpdatedAt?: string;
+}
+
+export function updateMeeting(id: string, payload: UpdateMeetingPayload): Promise<MeetingDto> {
   return apiPatch(`/meetings/${id}`, payload);
 }
 

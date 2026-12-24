@@ -13,6 +13,7 @@ import {
 import { useShellData } from "../../shell/useSession.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { rotuloDe } from "../../shared/rotulos.js";
+import { EditarPessoaDialog } from "./EditarPessoaDialog.js";
 
 const STATUS_PESSOA_LABEL: Record<string, string> = { ativo: "Ativo", inativo: "Inativo" };
 
@@ -116,6 +117,9 @@ export function PersonDetailPage() {
             {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
           </span>
         </div>
+        {!person.archivedAt && !person.anonymizedAt ? (
+          <EditarPessoaDialog person={person} onSaved={() => void personQuery.refetch()} />
+        ) : null}
         {person.archivedAt && isOrgAdmin ? (
           <button
             type="button"
