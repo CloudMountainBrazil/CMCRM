@@ -30,7 +30,7 @@ Neste manual, "quem altera dados" quer dizer todos os perfis menos o Visualizado
 
 ## O caso que este manual acompanha {#caso}
 
-Os três processos a seguir contam uma venda do começo ao fim. Os nomes, valores e datas são inventados. Você pode repetir cada passo numa instalação de teste.
+Os três primeiros processos contam uma venda do começo ao fim. Os dois seguintes mostram o dia do vendedor e o do gestor, com a mesma empresa. Os nomes, valores e datas são inventados. Você pode repetir cada passo numa instalação de teste.
 
 - **Cliente:** Colégio Horizonte Azul, que quer câmeras e controle de acesso nos dois prédios antes do ano letivo.
 - **Contato no cliente:** Renata Siqueira, diretora administrativa.
@@ -43,6 +43,8 @@ Os três processos a seguir contam uma venda do começo ao fim. Os nomes, valore
 | [1. Do interessado à oportunidade](#p-interessado) | alguém pede preço | negócio qualificado, com quem decide e próximo passo |
 | [2. Proposta, desconto e aprovação](#p-desconto) | é hora de dar preço | proposta enviada |
 | [3. Negociar, ganhar ou perder](#p-fechar) | o cliente tem a proposta | negócio ganho ou perdido |
+| [4. O dia do vendedor](#p-dia) | começa o expediente | nada vencido e o negócio do dia escolhido |
+| [5. O gestor](#p-gestor) | toda semana | aprovações, cobranças, contas e metas em dia |
 
 ## Processo 1: do interessado à oportunidade {#p-interessado}
 
@@ -406,6 +408,207 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 - A imagem mostra a janela preenchida. No caso ela foi cancelada, porque o colégio aceitou.
 
 **Voltou atrás?** Um negócio ganho ou perdido pode ser [reaberto](#reabrir). O sistema guarda o resultado e o motivo anteriores.
+
+## Processo 4: o dia do vendedor {#p-dia}
+
+**Quando acontece:** todo dia de trabalho.
+
+**Quem participa:** o vendedor (no caso, Diego).
+
+**Precisa estar pronto:** sua conta no CMCRM.
+
+**Resultado:** nada vencido esquecido, compromissos no calendário e você sabendo qual negócio atacar.
+
+**O caminho:**
+
+1. Abrir o **Meu Dia** e ler a **Central de pendências**.
+2. Resolver o que venceu.
+3. Marcar os compromissos.
+4. Olhar o **Foco do dia**.
+
+### Passo 1: ler as pendências {#p4-pendencias}
+
+1. Clique em **Meu Dia**.
+2. Na **Central de pendências**, cada quadro conta um tipo de coisa esperando. Quadro zerado fica apagado.
+
+No caso, Diego tem uma aprovação (1) e uma tarefa vencida (2).
+
+**[PRINT: p5-meu-dia.png | Meu Dia de Diego com Aprovações e Tarefas vencidas marcadas]** *(1: aprovações. 2: tarefas vencidas.)*
+
+3. Clique em **Tarefas vencidas**. A lista abre logo abaixo, com a data em que venceu.
+
+**[PRINT: p5-vencidas.png | Lista de tarefas vencidas aberta no Meu Dia]**
+
+### Passo 2: concluir o que venceu {#p4-concluir}
+
+Faça o combinado e só então dê a tarefa por concluída.
+
+1. Clique em **Trabalho** e **Tarefas**.
+2. Na linha **Cobrar retorno da diretoria da rede de supermercados sobre o aditivo**, clique em **Concluir**.
+
+**[PRINT: p5-concluir.png | Lista de tarefas com o botão Concluir marcado na tarefa vencida]**
+
+A tarefa é concluída no mesmo clique, sem janela de confirmação. Os quadros do alto mudam na hora: **Atrasadas** vai a zero.
+
+**[PRINT: p5-concluida.png | A mesma tarefa já concluída e o aviso Tarefa concluída]**
+
+### Passo 3: marcar o compromisso {#p4-agenda}
+
+A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a hora.
+
+1. Clique em **Calendário** e em **Novo evento**.
+2. Preencha:
+
+| Campo | Valor do caso | Por quê |
+| --- | --- | --- |
+| **Título** | Visita técnica no Colégio Horizonte Azul | quem olha o calendário entende sem abrir |
+| **Início** | 08/01/2027 09:00 | o mesmo dia do prazo da tarefa |
+| **Fim** | 08/01/2027 11:00 | duas horas para os dois prédios |
+| **Descrição** | Levantar pontos de câmera e as 3 portarias com Renata Siqueira. | o que levar pronto |
+
+3. Se outra pessoa da empresa vai junto, clique no nome dela em **Participantes**.
+4. Clique em **Criar**.
+
+**[PRINT: p5-evento.png | Janela Criar evento preenchida com a visita técnica]**
+
+Em **Lista**, o evento aparece na data.
+
+**[PRINT: p5-evento-na-lista.png | Calendário em lista com os compromissos]**
+
+### Passo 4: escolher o negócio do dia {#p4-foco}
+
+**Foco do dia** mostra três negócios seus que merecem atenção, com o valor.
+
+1. No **Meu Dia**, clique em **Definir ação** no primeiro.
+
+**[PRINT: p5-foco.png | Foco do dia com o botão Definir ação marcado]**
+
+2. A ficha do negócio abre. O quadro **Próxima ação** mostra o passo combinado.
+
+**[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação e o botão Avançar]** *(1: próxima ação. 2: avançar.)*
+
+> **Limitação:** a próxima ação só é escrita na janela que abre ao mudar o negócio de etapa (botão **Avançar**). Se o negócio vai continuar na mesma etapa, registre o passo como [tarefa](#tela-tarefas).
+
+### Decisões neste processo {#p4-decisoes}
+
+- **A tarefa não faz mais sentido?** Clique em **Arquivar** na linha. Ela sai da lista e não conta como concluída.
+- **O prazo mudou?** Clique em **Editar** e troque o **Prazo**.
+- **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Sete dias sem contato geram alerta; aos quatorze, o padrão da empresa passa o negócio ao gestor.
+
+## Processo 5: o gestor acompanha, distribui e cobra {#p-gestor}
+
+**Quando acontece:** toda semana, e sempre que chega um pedido de aprovação.
+
+**Quem participa:** a gestora (Mariana), a diretora (Helena) e o vendedor (Diego).
+
+**Precisa estar pronto:** as equipes montadas, com o gestor de cada uma.
+
+**Resultado:** pedidos decididos, negócios parados com dono cobrado, contas com responsável e metas lançadas.
+
+**O caminho:**
+
+1. Decidir as aprovações.
+2. Ler o funil.
+3. Cobrar os negócios em risco.
+4. Passar uma conta para outra pessoa.
+5. Lançar a meta (Diretor ou Administrador).
+6. Conferir o resultado.
+
+### Passo 1: o que espera por você {#p5-meu-dia}
+
+Para quem lidera, o **Meu Dia** diz **visão de gestor** e soma o que é da equipe. Clique em **Aprovações** e decida como no [processo 2](#p2-decidir).
+
+**[PRINT: p6-meu-dia.png | Meu Dia da gestora com o quadro Aprovações marcado]**
+
+### Passo 2: ler o funil {#p5-pipeline}
+
+1. Clique em **Vendas** e **Pipeline**.
+2. Na tabela **Etapas: tempo, espera e conversão**, compare:
+   - **Abertas agora** e **Valor parado:** onde está o dinheiro.
+   - **Permanência média:** quanto um negócio demora em cada etapa.
+   - **Conversão:** quantos passam adiante.
+
+O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra suficiente.
+
+**[PRINT: p6-pipeline.png | Tabela de etapas do pipeline com permanência e conversão]**
+
+### Passo 3: cobrar o negócio em risco {#p5-risco}
+
+1. Clique em **Inteligência**, **Relatórios**, aba **Pipeline em risco**.
+2. Leia a coluna **Fatores**: ela diz por que o negócio está ali.
+
+**[PRINT: p6-risco.png | Pipeline em risco com o primeiro negócio marcado]**
+
+**Como o risco é calculado.** Cada fator soma pontos:
+
+| Fator | Pontos |
+| --- | --- |
+| Data prevista de fechamento vencida | 3 |
+| Sem responsável | 3 |
+| Risco declarado no negócio | 2 cada |
+| Sem próxima ação | 2 |
+| Parado na mesma etapa há 21 dias ou mais | 2 |
+| Sem contato registrado há 14 dias ou mais | 2 |
+| Sem data prevista de fechamento | 1 |
+
+De 2 a 3 pontos é **Médio**; de 4 a 6, **Alto**; 7 ou mais, **Crítico**. Com menos de 2 o negócio não aparece.
+
+3. Clique em **Criar ação ao vendedor**.
+4. Preencha **O que o vendedor vai receber** ("Ligar para o cliente até segunda e registrar o próximo passo e a data prevista.") e o **Prazo** (04/01/2027).
+5. Clique em **Criar ação**.
+
+**[PRINT: p6-acao.png | Janela Nova ação para o vendedor preenchida]**
+
+Vira uma tarefa para o responsável pelo negócio. A linha passa a mostrar **Tarefa criada**.
+
+**[PRINT: p6-acao-criada.png | Linha do negócio marcada como Tarefa criada]**
+
+### Passo 4: passar uma conta para outra pessoa {#p5-trocar}
+
+No caso, o Hospital Santa Clara passa para Diego.
+
+1. Clique em **Empresas**.
+2. Marque a caixa da empresa (1).
+3. Escolha **Diego Matos Pereira** (2).
+4. Clique em **Atribuir responsável** (3).
+
+**[PRINT: p6-trocar-responsavel.png | Empresa marcada, novo responsável escolhido e botão Atribuir responsável]**
+
+**[PRINT: p6-responsavel-trocado.png | A empresa com o novo responsável]**
+
+> **Limitação:** isto troca o responsável da **empresa**. A tela não troca o responsável de um negócio que já tem dono ativo. Negócio sem dono, ou de quem foi desativado, se atribui em [Sem responsável](#sem-responsavel).
+
+### Passo 5: lançar a meta {#p5-meta}
+
+Meta oficial é do Diretor e do Administrador. No caso, Helena lança a de janeiro para Diego.
+
+1. Abra **Relatórios**, aba **Metas e forecast**, e clique em **+ Meta**.
+2. Preencha: **Alvo** Vendedor; **Vendedor** Diego Matos Pereira; **Início** 01/01/2027; **Fim** 31/01/2027; **Métrica** Receita ganha; **Valor da meta** 120.000,00.
+3. Clique em **Cadastrar meta**.
+
+**[PRINT: p6-meta.png | Janela Nova meta preenchida para Diego]**
+
+A meta nova (1) aparece ao lado da de dezembro (2), que mostra o atingimento de Diego.
+
+**[PRINT: p6-meta-na-lista.png | Lista de metas com a de janeiro e a de dezembro de Diego]**
+
+**Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
+
+### Passo 6: conferir o resultado {#p5-resultado}
+
+- **Atividade por vendedor:** reuniões, tarefas concluídas e comunicações no período.
+
+**[PRINT: p6-atividade.png | Atividade por vendedor com a linha de Diego]**
+
+- **Métricas de fechamento:** taxa de vitória, ganhas e perdidas, tempo até fechar, por vendedor e por origem.
+
+**[PRINT: p6-fechamento.png | Métricas de fechamento]**
+
+### Decisões neste processo {#p5-decisoes}
+
+- **O vendedor saiu da empresa?** Peça ao administrador para [desativar e transferir a carteira](MANUAL_DE_ADMINISTRACAO.md#desativar).
+- **O pedido de desconto é de um vendedor sem equipe?** Só o administrador decide.
+- **A meta já existe?** A tela responde **Já existe uma meta para este escopo e período**. Use **Editar** na linha que já está lá.
 
 ## Referência: como fazer cada tarefa {#referencia}
 
