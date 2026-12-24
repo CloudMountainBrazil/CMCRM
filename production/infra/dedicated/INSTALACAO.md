@@ -312,6 +312,8 @@ chamadas de `bootstrap-roles.ts`, uma linha por role confirmando criação, senh
 `pnpm exec tsx` por `node_modules/.bin/tsx` nos três comandos (e no `migrate.ts down` de uma volta).
 Para provar numa imagem recém-construída: `./test-offline-migrations.sh <imagem-api> <imagem-worker>`.
 
+**O bootstrap confere a senha mantida** (desde 24/12/2026): se a do `.env` não conecta, ele falha com o nome da role. Passe `RETENTION_DATABASE_URL` com o valor do `worker.env` do ambiente, nunca outro.
+
 **O bootstrap nunca troca a senha de role que já tem senha** (desde 06/12/2026). Numa reinstalação ou upgrade com `.env` diferente, as roles seguem com a senha que já valia e a API não cai. Para trocar a senha de propósito, rode o comando separado `pnpm exec tsx scripts/bootstrap-roles.ts --set-passwords` (no `packages/db`, ou `pnpm --filter db run roles:set-passwords`) e reinicie api e worker com a senha nova.
 
 ## 6. Como criar a primeira organização

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listActiveJobs, type ActiveBatchJobDto, type ActiveJobsDto } from "../api/jobs.js";
+import { usuarioDaSessao } from "../auth/sessao.js";
 import { AGENTE_LABEL, rotuloDe } from "../shared/rotulos.js";
 import { perfilDoUsuarioLabel } from "./perfil.js";
 import type { ShellUser } from "./useSession.js";
@@ -133,6 +134,9 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
   useEffect(() => {
     let cancelled = false;
     function poll() {
+      // Depois de "Sair" o rodapé ainda fica montado até a navegação: sem sessão, não consulta. O 401
+      // dessa consulta mandava a tela para /login no meio da saída.
+      if (!usuarioDaSessao()) return;
       listActiveJobs()
         .then((result) => {
           if (!cancelled) setJobs(result);

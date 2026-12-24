@@ -7,6 +7,7 @@ import {
   iniciarEntradaUnica,
   type EntradaUnica,
 } from "../auth/sessao.js";
+import { enderecoCanonico } from "../auth/endereco-canonico.js";
 import {
   AuxiliarDeEntrada,
   AvisoDeErroDeEntrada,
@@ -142,7 +143,10 @@ export function LoginPage() {
   useEffect(() => {
     let vivo = true;
     void consultarEntradaUnica().then((resposta) => {
-      if (vivo) setEntradaUnica(resposta);
+      if (!vivo) return;
+      const canonico = enderecoCanonico(resposta, new URL(window.location.href));
+      if (canonico) window.location.replace(canonico);
+      else setEntradaUnica(resposta);
     });
     return () => {
       vivo = false;

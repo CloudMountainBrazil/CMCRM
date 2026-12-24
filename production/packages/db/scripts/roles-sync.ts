@@ -54,3 +54,26 @@ export async function syncRole(
   for (const grant of spec.grants ?? []) await client.query(grant);
   return outcome;
 }
+
+/**
+ * `kept` não prova que a senha do .env é a do banco (24/12/2026: o `worker.env` do dev ficou um mês
+ * com uma senha de `cmcrm_retention` nunca aplicada). Conecta com ela pelo host do migrator e falha
+ * a instalação/publicação se não entrar. Não troca nada.
+ */
+export async function assertPasswordWorks(
+  migratorUrl: string,
+  spec: Pick<RoleSpec, "name" | "password">,
+  connect: (url: string) => Promise<void>,
+): Promise<void> {
+  const url = new URL(migratorUrl);
+  url.username = spec.name;
+  url.password = encodeURIComponent(spec.password);
+  try {
+    await connect(url.toString());
+  } catch (error) {
+    throw new Error(
+      `role ${spec.name}: a senha do .env não conecta no banco. Corrija o .env (ou troque a senha de propósito com roles:set-passwords).`,
+      { cause: error },
+    );
+  }
+}

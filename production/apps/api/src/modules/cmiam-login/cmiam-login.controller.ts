@@ -58,7 +58,8 @@ export class CmiamLoginController {
     try {
       const mode = await this.login.modo();
       const emergencia = await this.login.janelaDeEmergenciaAberta();
-      return emergencia ? { mode, emergencia } : { mode };
+      const origem = mode === "available" ? await this.login.origemDaEntrada() : undefined;
+      return { mode, ...(origem && { origem }), ...(emergencia && { emergencia }) };
     } catch (erro) {
       return responderErro(reply, erro);
     }

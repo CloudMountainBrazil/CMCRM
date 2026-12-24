@@ -102,3 +102,8 @@ log {
 ## Automação "chegar a data" (23/12/2026)
 
 `cmcrm-automation-date-sweep` roda de hora em hora (`AUTOMATION_DATE_SWEEP_INTERVAL_SECONDS`, padrão 3600) e só enfileira em `automation_runs`; a ação sai pelo `cmcrm-automation-sweep`. "Hoje" é o dia no fuso da organização. Uma regra ou organização que falhar registra `[automation-date-sweep] ...: <erro>` no log do worker, não interrompe as outras e é tentada de novo na hora seguinte. Recupera até 3 dias parados. Teto de 50 disparos por regra a cada varredura.
+
+## Endereço do login único e senha de retenção (24/12/2026)
+
+- O login pelo CMIaM fecha só na origem de `CMIAM_REDIRECT_URI` (o cookie `__Host-cmiam_tx` é do nome que o gravou). `GET /api/auth/cmiam/modo` devolve essa `origem`, e a tela aberta por outro nome vai para lá. Com janela de emergência aberta, fica onde está.
+- `RETENTION_DATABASE_URL` vive no `worker.env` e é usada pela ocultação de titular. Depois de publicar, o `bootstrap-roles` com esse valor precisa terminar sem erro.
