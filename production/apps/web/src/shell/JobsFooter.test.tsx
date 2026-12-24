@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { groupBatchJobs, JobsFooter } from "./JobsFooter.js";
+import { listActiveJobs } from "../api/jobs.js";
 import type { ActiveBatchJobDto } from "../api/jobs.js";
 import type { ShellUser } from "./useSession.js";
 
@@ -171,5 +172,27 @@ describe("JobsFooter", () => {
       "href",
       "/docs/privacidade.html",
     );
+  });
+});
+
+describe("JobsFooter depois de sair", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    window.sessionStorage.clear();
+  });
+
+  it("consulta com sessão e para de consultar quando ela é apagada", async () => {
+    vi.useFakeTimers();
+    window.sessionStorage.setItem(
+      "cmcrm.sessao",
+      JSON.stringify({ access_token: "a", refresh_token: "r", usuario: { id: "user-1" } }),
+    );
+    vi.mocked(listActiveJobs).mockClear();
+    render(<JobsFooter user={USUARIO_TESTE} />);
+    expect(listActiveJobs).toHaveBeenCalledTimes(1);
+
+    window.sessionStorage.clear();
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(listActiveJobs).toHaveBeenCalledTimes(1);
   });
 });

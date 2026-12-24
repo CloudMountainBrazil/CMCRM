@@ -161,3 +161,7 @@ Imagens (22/12/2026): os tres Dockerfiles atualizam `login` e `passwd` de forma 
 Formulário novo usa `production/apps/web/src/shared/Formulario.tsx`: `FormDialog` (448, 600 ou 768 px), `Secao`, `Grade` de 12 colunas, `Campo`, `Input`, `Selecao` e `Acoes`. O tamanho dos controles vem da classe `.formulario` em `styles.css`. A referência visual é o CMPCP, com uma diferença: rótulo não vai em caixa alta.
 
 Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, sigla se escreve em maiúsculas no próprio texto, e `shared/classes-de-defeito.test.ts` reprova `uppercase` no web. Abaixo de 768 px a tabela de oportunidades vira um cartão por linha (classes `max-md:` em `OpportunitiesPage.tsx`) e o cadastro de verticais quebra o nome para uma linha própria.
+
+## Saída com o rodapé montado (24/12/2026)
+
+`JobsFooter` só consulta `GET /jobs/active` quando há sessão no navegador. `signOut` apaga a sessão antes de avisar o servidor, e um 401 nessa janela fazia o `api/client` navegar para `/login` por cima da saída pelo CMIaM.

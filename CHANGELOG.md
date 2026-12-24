@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Saída do sistema (24/12/2026)
+- Corrigido: ao sair, o rodapé ainda consultava as tarefas em andamento sem sessão; a recusa (401) mandava a tela para a entrada no meio da saída pelo CMIaM.
+
 ### Login único por outro nome e senha de papel do banco (24/12/2026)
 - Corrigido: quem abria a tela de entrada por outro nome da instalação (nome do Tailscale, por exemplo) recebia "Não foi possível entrar" na volta do CMIaM. A tela agora vai sozinha ao endereço do login único.
 - Corrigido: o `bootstrap-roles` mantinha a senha de um papel sem conferir a do `.env`. Agora, se ela não conecta, a instalação ou publicação para com o nome do papel.
