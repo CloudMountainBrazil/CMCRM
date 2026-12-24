@@ -13,6 +13,7 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Orçamento de IA e limite de desconto em branco deixaram de gravar 0.
 - Licença: falha de rede no sinal de vida aparece em Assinatura com a hora, o motivo e quantas verificações falharam seguidas; na terceira, os administradores recebem um aviso no sino. Migração 0179.
 - A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
+- Migração 0179: tetos de espera na própria migração e contagem de falhas em `bigint` (a API e o worker convertem para número). Migração 0180 (coluna do motivo do lead, código na `defeitos-uso-2412`): os mesmos tetos.
 - Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
 
 ## Não publicado — manual do usuário e de administração

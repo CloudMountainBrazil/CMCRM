@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -150,6 +150,22 @@ describe("falha de rede no sinal de vida não fica muda", () => {
 
   it("grava a falha com a hora, conta as seguidas e zera no sucesso", async () => {
     const semRede = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    const orgId = randomUUID();
+    const slug = `sinal-${orgId.slice(0, 8)}`;
+    await migratorDb
+      .insertInto("organizations")
+      .values({ id: orgId, name: "Sinal de vida (teste)", slug })
+      .execute();
+    await migratorDb
+      .insertInto("users")
+      .values({
+        organization_id: orgId,
+        email: `admin@${slug}.test`,
+        name: "Admin",
+        role: "org_admin",
+        is_master_email: false,
+      })
+      .execute();
     for (let i = 0; i < 3; i += 1) {
       submitHeartbeatMock.mockRejectedValueOnce(semRede);
       await expect(runCmsaasHeartbeat()).rejects.toThrow("fetch failed");
@@ -158,13 +174,19 @@ describe("falha de rede no sinal de vida não fica muda", () => {
     expect(falhando.last_heartbeat_ok).toBe(false);
     expect(falhando.last_heartbeat_error).toContain("ENOTFOUND");
     expect(falhando.last_heartbeat_at).toBeTruthy();
-    expect(falhando.heartbeat_failures).toBe(3);
+    expect(Number(falhando.heartbeat_failures)).toBe(3);
     expect(falhando.heartbeat_failing_since).toBeTruthy();
+    const avisos = await migratorDb
+      .selectFrom("notifications")
+      .select("title")
+      .where("organization_id", "=", orgId)
+      .execute();
+    expect(avisos).toEqual([{ title: "A verificação da licença está falhando" }]);
 
     await runCmsaasHeartbeat();
     const depois = await estado();
     expect(depois.last_heartbeat_ok).toBe(true);
-    expect(depois.heartbeat_failures).toBe(0);
+    expect(Number(depois.heartbeat_failures)).toBe(0);
     expect(depois.heartbeat_failing_since).toBeNull();
   });
 });

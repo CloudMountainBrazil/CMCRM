@@ -3821,13 +3821,13 @@ async function contarFalhasSeguidas(db: Kysely<Database>, ok: boolean): Promise<
     .where("id", "=", "singleton")
     .returning(["heartbeat_failures", "heartbeat_failing_since"])
     .executeTakeFirst();
-  if (estado?.heartbeat_failures !== FALHAS_PARA_AVISAR) return;
+  if (Number(estado?.heartbeat_failures) !== FALHAS_PARA_AVISAR) return;
 
   const organizations = await withScheduler(db, (trx) =>
     trx.selectFrom("organizations").select(["id", "timezone"]).execute(),
   );
   for (const org of organizations) {
-    const desde = new Date(estado.heartbeat_failing_since ?? Date.now()).toLocaleString("pt-BR", {
+    const desde = new Date(estado?.heartbeat_failing_since ?? Date.now()).toLocaleString("pt-BR", {
       timeZone: org.timezone,
       day: "2-digit",
       month: "2-digit",

@@ -207,4 +207,4 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 
 ## Sinal de vida da instalação (migration `0179`, 24/12/2026)
 
-`platform_installation_status.heartbeat_failures` e `heartbeat_failing_since`: verificações seguidas sem sucesso e desde quando. Nulo é zero.
+`platform_installation_status.heartbeat_failures` e `heartbeat_failing_since`: verificações seguidas sem sucesso e desde quando. Nulo é zero. A contagem é `bigint`: chega do `pg` como texto e quem lê converte.

@@ -6,8 +6,9 @@ import { sql, type Kysely } from "kysely";
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`alter table platform_installation_status
-    add column if not exists heartbeat_failures integer,
+    add column if not exists heartbeat_failures bigint,
     add column if not exists heartbeat_failing_since timestamptz`.execute(db);
 }
 
