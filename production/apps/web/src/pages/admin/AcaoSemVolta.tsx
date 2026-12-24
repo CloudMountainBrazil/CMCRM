@@ -89,6 +89,11 @@ export function AcaoSemVolta<T>({
           )}
         </div>
       )}
+      {executando ? (
+        <p role="status" className="type-aux text-text-muted">
+          Pode levar alguns minutos quando há muito histórico. Deixe esta janela aberta.
+        </p>
+      ) : null}
       {erro ? <InlineError message={erro} /> : null}
       <Acoes
         rotulo={rotulo}

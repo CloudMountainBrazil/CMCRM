@@ -635,6 +635,8 @@ O CMCRM não envia o arquivo por você. Entregue primeiro e registre depois.
 3. Confirme quem é. Quem entra com senha do CMCRM digita a senha. Quem entra pelo CMIaM precisa ter entrado há menos de 10 minutos.
 4. Clique em **Eliminar e anonimizar (irreversível)**.
 
+Com muito histórico, pode levar alguns minutos. Deixe a janela aberta. Se o pedido continuar pendente, execute de novo.
+
 <!-- IMAGEM: admin-lgpd.png | lista de pedidos com dados fictícios -->
 
 **Depois do esquecimento:** o dado pessoal é apagado ou anonimizado. As vendas, valores e etapas continuam, sem ligação com a pessoa. A trilha de auditoria não é apagada; nela, o dado aparece como oculto.

@@ -44,8 +44,9 @@ export interface IntegrationFieldDef {
   required?: boolean;
   placeholder?: string;
   help?: string;
-  /** `sim_nao`: caixa de marcar; grava "true" ou vazio. */
-  type?: "sim_nao";
+  /** `sim_nao`: caixa de marcar; grava "true" ou vazio. `escolha`: lista com `options`. */
+  type?: "sim_nao" | "escolha";
+  options?: { value: string; label: string }[];
 }
 
 export interface IntegrationDef {
@@ -216,7 +217,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
         label: "Segredo do webhook",
         secret: true,
         required: true,
-        help: "Configurado também no painel do Read.ai para assinar as notificações (HMAC-SHA256, header X-Readai-Signature). Sem ele, todo webhook recebido é rejeitado com 401.",
+        help: "O mesmo segredo cadastrado no painel do Read.ai. Sem ele, o que o Read.ai envia é recusado.",
       },
       {
         key: "dualAnalysisWindow",
@@ -229,7 +230,12 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
         key: "preferredAnalysisSource",
         label: "Fonte de análise preferida",
         required: false,
-        help: "'cmcrm' ou 'read_ai' — depois da janela de comparação, qual fonte passa a valer sozinha. Vazio = ainda comparando as duas.",
+        type: "escolha",
+        options: [
+          { value: "cmcrm", label: "Análise do CMCRM" },
+          { value: "read_ai", label: "Análise do Read.ai" },
+        ],
+        help: "Qual análise passa a valer sozinha depois da janela de comparação.",
       },
     ],
   },

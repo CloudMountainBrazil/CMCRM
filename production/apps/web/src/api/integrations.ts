@@ -107,7 +107,8 @@ export interface IntegrationFieldDto {
   required?: boolean;
   placeholder?: string;
   help?: string;
-  type?: "sim_nao";
+  type?: "sim_nao" | "escolha";
+  options?: { value: string; label: string }[];
 }
 
 export interface IntegrationStatusDto {

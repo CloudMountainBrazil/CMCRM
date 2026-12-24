@@ -1,7 +1,8 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Input } from "./ui.js";
+import { Badge, Button, Checkbox, Field, Input } from "./ui.js";
+import { Select } from "../admin/ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   configureIntegration,
@@ -198,6 +199,26 @@ function IntegrationCard({
                 />
                 <span className="font-sans type-aux text-text">{field.label}</span>
               </label>
+            ) : field.type === "escolha" ? (
+              <Field
+                key={field.key}
+                label={field.label}
+                htmlFor={`integration-${entry.key}-${field.key}`}
+                help={field.help}
+              >
+                <Select
+                  id={`integration-${entry.key}-${field.key}`}
+                  disabled={!canConfigure}
+                  value={values[field.key] || "nenhuma"}
+                  onValueChange={(v) =>
+                    setValues((current) => ({ ...current, [field.key]: v === "nenhuma" ? "" : v }))
+                  }
+                  options={[
+                    { value: "nenhuma", label: "Ainda comparando as duas" },
+                    ...(field.options ?? []),
+                  ]}
+                />
+              </Field>
             ) : (
               <label key={field.key} className="flex flex-col gap-1.5">
                 <span className="type-eyebrow text-text">
