@@ -34,8 +34,6 @@ import { ProposalsModule } from "../../src/modules/proposals/proposals.module.js
 import { ProposalsService } from "../../src/modules/proposals/proposals.service.js";
 import { SearchModule } from "../../src/modules/search/search.module.js";
 import { SearchService } from "../../src/modules/search/search.service.js";
-import { TodayModule } from "../../src/modules/today/today.module.js";
-import { TodayOverviewService } from "../../src/modules/today/today-overview.service.js";
 import { TasksModule } from "../../src/modules/tasks/tasks.module.js";
 import { TasksService } from "../../src/modules/tasks/tasks.service.js";
 import {
@@ -110,7 +108,6 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
   let search: SearchService;
   let dedup: DedupService;
   let approvals: ApprovalsService;
-  let todayOverview: TodayOverviewService;
   let aiAnalysis: AiAnalysisService;
   let reportDefinitions: ReportDefinitionsService;
   let objections: AccountObjectionsService;
@@ -387,7 +384,6 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
         DocumentsModule,
         ProposalsModule,
         ApprovalsModule,
-        TodayModule,
         SearchModule,
         AiAnalysisModule,
         ReportDefinitionsModule,
@@ -409,7 +405,6 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
     search = app.get(SearchService);
     dedup = app.get(DedupService);
     approvals = app.get(ApprovalsService);
-    todayOverview = app.get(TodayOverviewService);
     aiAnalysis = app.get(AiAnalysisService);
     reportDefinitions = app.get(ReportDefinitionsService);
     objections = app.get(AccountObjectionsService);
@@ -757,23 +752,6 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
           }
           expect([...(await batch([...ids, ghost]))].sort()).toEqual(expected.sort());
         }
-      }
-    });
-  });
-
-  // O Meu Dia roda numa transação só: tem de dar o mesmo que uma transação por chamada.
-  describe("overview numa transação = uma por chamada", () => {
-    it("igual em todos os perfis, e um por vez sem misturar contexto", async () => {
-      const semRelogio = (dto: unknown) =>
-        JSON.parse(
-          JSON.stringify(dto, (chave, valor) => (chave === "generatedAt" ? undefined : valor)),
-        ) as { blockErrors: object };
-      for (const viewer of [execA, execB, visA, gestor, preVendas, diretor, admin]) {
-        const ctx = tenantOf(org, viewer);
-        const antes = semRelogio(await todayOverview.montarOverview(ctx, viewer.email));
-        const depois = semRelogio(await todayOverview.getOverview(ctx, viewer.email));
-        expect(antes.blockErrors).toEqual({});
-        expect(depois).toEqual(antes);
       }
     });
   });

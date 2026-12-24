@@ -1,12 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import {
-  comTransacaoUnica,
-  withTenant,
-  type AccountHealthMetrics,
-  type Database,
-  type TenantContext,
-} from "db";
+import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   assessAccountHealth,
@@ -303,18 +297,7 @@ export class TodayOverviewService {
     private readonly opportunityMessaging: OpportunityMessagingService,
   ) {}
 
-  /** A tela inteira numa transação só (ver `comTransacaoUnica`). Leitura: pode repetir. */
-  getOverview(tenantContext: TenantContext, viewerEmail: string): Promise<TodayOverviewDto> {
-    return comTransacaoUnica(this.db, tenantContext, () =>
-      this.montarOverview(tenantContext, viewerEmail),
-    );
-  }
-
-  /** Sem a transação única: o caminho de reserva, e a referência do teste dos 7 perfis. */
-  async montarOverview(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-  ): Promise<TodayOverviewDto> {
+  async getOverview(tenantContext: TenantContext, viewerEmail: string): Promise<TodayOverviewDto> {
     const now = new Date();
     const viewer = await withTenant(this.db, tenantContext, async (trx) => {
       const row = await trx
