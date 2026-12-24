@@ -4815,3 +4815,7 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
 - **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
 
+
+## Manual dentro do produto (dono, 24/12/2026)
+
+Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.

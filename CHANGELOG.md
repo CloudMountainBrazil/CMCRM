@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — manual do usuário e de administração
+
+- Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Primeiras tarefas: criar uma tarefa e cadastrar um usuário.
+- Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
+- Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
+
 ## Não publicado — valor com ponto de milhar
 
 - Valor digitado como `1.234,56` era descartado sem aviso e a oportunidade gravava R$ 0,00 (criar, editar e converter lead). Os formulários de valor, quantidade, preço, desconto e meta leem agora o formato pt-BR; texto que não é número mostra "Valor inválido" nas três telas de oportunidade.

@@ -8,3 +8,6 @@ playwright-report/
 
 # Fase 6 (doc 10 §3) — storage real de documents/meetings (filesystem), nunca versionado.
 data/
+
+# Manual gerado no build (fonte em manuais/).
+apps/web/public/manuais/

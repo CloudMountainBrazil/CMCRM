@@ -105,3 +105,7 @@ A trilha de auditoria é encadeada: cada registro novo carrega a marca do anteri
 ## Recuperar o acesso
 
 Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se era o único, a equipe de operação usa o script de recuperação no servidor.
+
+## Manual de administração
+
+Quem vê a **Administração** tem no rodapé o link **Manual de administração**.
