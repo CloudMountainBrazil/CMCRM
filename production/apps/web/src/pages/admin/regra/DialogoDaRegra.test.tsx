@@ -176,7 +176,9 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
     salvar();
     expect(criar).not.toHaveBeenCalled();
     expect(screen.getByText("Preencha o valor.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Valor da condição 1"), { target: { value: "250000" } });
+    fireEvent.change(screen.getByLabelText("Valor da condição 1"), {
+      target: { value: "2.500,00" },
+    });
     salvar();
     await waitFor(() => expect(criar).toHaveBeenCalled());
     expect(criar).toHaveBeenCalledWith(
