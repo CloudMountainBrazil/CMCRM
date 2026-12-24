@@ -369,3 +369,16 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
   });
 });
+
+describe("AppBar — Ajuda desta tela", () => {
+  it("o menu da pessoa leva ao manual, em outra aba", async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+
+    await user.click(await screen.findByRole("button", { name: "Menu do usuário" }));
+
+    const item = await screen.findByRole("menuitem", { name: "Ajuda desta tela" });
+    expect(item).toHaveAttribute("href", "/manuais/manual-usuario.html");
+    expect(item).toHaveAttribute("target", "_blank");
+  });
+});

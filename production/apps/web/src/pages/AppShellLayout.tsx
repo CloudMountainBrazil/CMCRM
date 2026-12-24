@@ -238,7 +238,7 @@ export function AppShellLayout() {
     <PageChromeProvider>
       {/* A barra E as páginas leem o shell daqui: sem isto cada tela refazia as 7 chamadas. */}
       <ShellDataContext.Provider value={shell}>
-        <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-neutral-50">
           {/*
           Tarefa 2 (barra única, decisão do dono 11/10): `AppBar` substituiu a dupla
           `<TopNav/><Topbar/>` NO MESMO PONTO da árvore — filho do `PageChromeProvider`,
@@ -269,7 +269,11 @@ export function AppShellLayout() {
             </PageViewport>
           </main>
           {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
-          <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
+          <JobsFooter
+            user={user}
+            comCmpcp={presalesConfigured}
+            reportIssueSlot={<ReportProblemButton />}
+          />
           <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} user={user} />
           <CopilotWidget
             user={user}

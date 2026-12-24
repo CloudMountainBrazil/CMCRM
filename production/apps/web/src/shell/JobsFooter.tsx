@@ -3,6 +3,8 @@ import { listActiveJobs, type ActiveBatchJobDto, type ActiveJobsDto } from "../a
 import { usuarioDaSessao } from "../auth/sessao.js";
 import { AGENTE_LABEL, rotuloDe } from "../shared/rotulos.js";
 import { perfilDoUsuarioLabel } from "./perfil.js";
+import { urlDoManual } from "./manual.js";
+import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import type { ShellUser } from "./useSession.js";
 
 const POLL_INTERVAL_MS = 4_000;
@@ -104,6 +106,8 @@ export interface JobsFooterProps {
    * posiciona o que vier, sem saber o que é.
    */
   reportIssueSlot?: ReactNode;
+  /** Instalação com a integração Pre-Sales (CMPCP): escolhe a edição do manual. */
+  comCmpcp?: boolean;
 }
 
 /**
@@ -124,10 +128,9 @@ export interface JobsFooterProps {
  * mudam — as execuções continuam entrando e saindo, só que agora DENTRO de um rodapé que nunca
  * desaparece. O que passou a viver aqui sempre: quem está logado (`user`), a versão do build
  * (`VITE_GIT_COMMIT_SHA`, ausente em desenvolvimento — ver `commitSha` abaixo) e, quando
- * existir conteúdo, o link de manual/política (Tarefa B5, `VITE_MANUAL_URL`/
- * `VITE_PRIVACY_POLICY_URL`, ver `.env.example`).
+ * o link do manual (`manual.ts`); o da política, só com `VITE_PRIVACY_POLICY_URL`.
  */
-export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
+export function JobsFooter({ user, reportIssueSlot, comCmpcp = false }: JobsFooterProps) {
   const [jobs, setJobs] = useState<ActiveJobsDto>({ batchJobs: [], aiJobs: [] });
   const timerRef = useRef<number | null>(null);
 
@@ -171,17 +174,12 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
   const commitSha = import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined;
 
   /**
-   * Tarefa B5 — manual do usuário e política de privacidade: só o MECANISMO, o texto dos dois
-   * ainda não existe. Mesma forma de `commitSha` acima: cada link lê uma variável de ambiente
-   * de build (`VITE_MANUAL_URL` / `VITE_PRIVACY_POLICY_URL`, ver `apps/web/.env.example`), que
-   * hoje não existe em nenhum ambiente. Não é um booleano fixo em `false` — é a URL de verdade;
-   * enquanto ela não for definida, `manualUrl`/`privacyPolicyUrl` ficam `undefined` e o link
-   * correspondente não entra no DOM (sem espaço morto, sem "em breve"). No dia em que o
-   * conteúdo existir, quem publicar seta a URL real (mesmo mecanismo de `VITE_GIT_COMMIT_SHA`
-   * em `infra/dedicated/Dockerfile.web`/`build.sh`) e o link aparece sem tocar neste arquivo.
+   * A política de privacidade continua vindo de `VITE_PRIVACY_POLICY_URL` (sem a variável, sem
+   * link). O manual vai dentro da imagem e aparece sempre; o de administração, só para quem abre
+   * alguma página de Administração (mesma regra do menu).
    */
-  const manualUrl = import.meta.env.VITE_MANUAL_URL as string | undefined;
   const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL as string | undefined;
+  const linkDoRodape = "type-aux text-text-muted underline underline-offset-2 hover:text-text";
 
   return (
     <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
@@ -222,22 +220,30 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
         ))}
       </div>
       {/* Conteúdo permanente (Tarefa B3): sessão, versão do build, slot do botão de reportar
-          e, quando existir (Tarefa B5), os links de manual/política. */}
-      <div className="flex flex-shrink-0 items-center gap-3">
+          os links do manual e, quando existir, o da política. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {reportIssueSlot}
         {user ? (
           <span className="type-aux text-text-muted">
             {user.name} · {perfilDoUsuarioLabel(user)}
           </span>
         ) : null}
-        {manualUrl ? (
+        <a
+          href={urlDoManual("usuario", comCmpcp)}
+          target="_blank"
+          rel="noreferrer"
+          className={linkDoRodape}
+        >
+          Manual do usuário
+        </a>
+        {primeiraRotaDeAdministracao(user) ? (
           <a
-            href={manualUrl}
+            href={urlDoManual("administracao", comCmpcp)}
             target="_blank"
             rel="noreferrer"
-            className="type-aux text-text-muted underline-offset-2 hover:underline"
+            className={linkDoRodape}
           >
-            Manual do usuário
+            Manual de administração
           </a>
         ) : null}
         {privacyPolicyUrl ? (

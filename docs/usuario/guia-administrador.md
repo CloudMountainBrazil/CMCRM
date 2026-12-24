@@ -119,3 +119,7 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 - **Usuários › menu da linha › Liberar acesso temporário:** só com o CMIaM fora do ar. O código aparece uma vez. Para liberar um administrador, um segundo administrador abre o mesmo item e aprova.
 - **Integrações › Outras integrações:** vendas que o CMPEX recusou aparecem com "Retomar envio".
 - **Saúde do Sistema:** o aviso sobre o processamento em segundo plano é resolvido por quem instalou.
+
+## Manual de administração
+
+Quem vê a **Administração** tem no rodapé o link **Manual de administração**.

@@ -15,6 +15,13 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
 - Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
 
+## Não publicado — manual do usuário e de administração
+
+- Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
+- Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
+- Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
+
 ## Não publicado — valor com ponto de milhar
 
 - Valor digitado como `1.234,56` era descartado sem aviso e a oportunidade gravava R$ 0,00 (criar, editar e converter lead). Os formulários de valor, quantidade, preço, desconto e meta leem agora o formato pt-BR; texto que não é número mostra "Valor inválido" nas três telas de oportunidade.
