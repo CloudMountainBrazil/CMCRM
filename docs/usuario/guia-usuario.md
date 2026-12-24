@@ -54,7 +54,7 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 2. No celular, segure o cartão por um instante e arraste. Deslizar o dedo só rola o quadro.
 3. Se a etapa pedir dados, preencha na janela e clique em **Salvar e avançar**.
 4. Ao ganhar ou perder, a data de fechamento vem com o dia de hoje. Confira antes de salvar.
-5. Se o sistema recusar o motivo da perda, escreva um dos motivos que a mensagem lista.
+5. Ao perder, escolha o **Motivo da perda** na lista (a mesma no quadro e na ficha). Se escolher **Outro**, escreva a explicação. Se a lista ainda não foi cadastrada, o campo é de texto livre.
 
 ## Tarefas, agenda e reuniões
 

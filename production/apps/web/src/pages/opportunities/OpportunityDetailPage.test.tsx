@@ -127,6 +127,7 @@ vi.mock("../../api/opportunities.js", async (importOriginal) => {
   };
 });
 
+vi.mock("../../api/loss-reasons.js", () => ({ listLossReasons: () => Promise.resolve([]) }));
 vi.mock("../../api/pipelines.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pipelines.js")>();
   return { ...actual, listPipelines: listPipelinesMock };

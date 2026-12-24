@@ -1,6 +1,7 @@
 import type { PipelineStageDto } from "../../api/pipelines.js";
 import { Acoes, Campo, FormDialog, Input } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { CampoMotivoDaPerda } from "./CampoMotivoDaPerda.js";
 import { avisoDeDataFutura, pedeData, rotuloDaData } from "./format.js";
 
 export interface DadosDaMudanca {
@@ -83,19 +84,12 @@ export function MudancaDeEtapaDialog({
           </Campo>
         ) : null}
         {etapa.type === "perdida" ? (
-          <Campo
-            label="Motivo da perda"
-            htmlFor="mudanca-motivo"
-            error={falta(dados.outcomeReason)}
-            help={falta(dados.outcomeReason) ? "Informe o motivo." : undefined}
-          >
-            <Input
-              id="mudanca-motivo"
-              value={dados.outcomeReason}
-              onChange={(e) => onChange({ ...dados, outcomeReason: e.target.value })}
-              placeholder="Descreva o motivo"
-            />
-          </Campo>
+          <CampoMotivoDaPerda
+            id="mudanca-motivo"
+            value={dados.outcomeReason}
+            mostrarErro={tentou}
+            onChange={(outcomeReason) => onChange({ ...dados, outcomeReason })}
+          />
         ) : null}
         <Acoes rotulo="Salvar e avançar" enviando={enviando} onCancelar={onCancelar} />
       </form>

@@ -20,6 +20,7 @@ vi.mock("../../api/opportunities.js", async (importOriginal) => {
     moveOpportunityStage: moveStageMock,
   };
 });
+vi.mock("../../api/loss-reasons.js", () => ({ listLossReasons: () => Promise.resolve([]) }));
 vi.mock("../../api/pipelines.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pipelines.js")>();
   return { ...actual, listPipelines: listPipelinesMock };
@@ -175,7 +176,9 @@ describe("OpportunitiesPage — CRM-NEG D1 (ganhar pede a data de fechamento)", 
     await abrir("2099-01-31T00:00:00.000Z", "Perdida");
     const campo = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
     expect(campo.value).toBe(todayDateInputValue());
-    fireEvent.change(screen.getByLabelText("Motivo da perda"), { target: { value: "Preço" } });
+    fireEvent.change(await screen.findByLabelText("Motivo da perda"), {
+      target: { value: "Preço" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
     await waitFor(() => expect(moveStageMock).toHaveBeenCalledTimes(1));
     expect(moveStageMock).toHaveBeenCalledWith("opp-1", {

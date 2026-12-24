@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — motivo da perda
+
+- O motivo da perda é escolhido numa lista, no quadro e na ficha. Antes, o campo era livre e o sistema recusava o que não estivesse cadastrado.
+- O Administrador cadastra os motivos em Pipelines e etapas. O motivo "Outro", se cadastrado, pede explicação.
+- A edição de um negócio perdido passa a seguir a mesma lista.
+
 ## Não publicado — funil de oportunidades
 
 - A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".

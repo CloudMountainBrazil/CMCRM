@@ -631,7 +631,8 @@ export class AnalyticsService {
 
     const lossReasons = new Map<string, number>();
     for (const o of lost) {
-      const reason = o.outcomeReason?.trim() || "Não informado";
+      // "Outro: explicação" conta como um motivo só; a explicação fica na ficha do negócio.
+      const reason = o.outcomeReason?.trim().replace(/^outro\s*:.*/is, "Outro") || "Não informado";
       lossReasons.set(reason, (lossReasons.get(reason) ?? 0) + 1);
     }
 

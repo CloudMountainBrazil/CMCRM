@@ -4815,3 +4815,9 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
 - **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
 
+
+## Motivo da perda é uma lista em Funis (24/12/2026)
+
+- O cadastro (`taxonomy_terms`, `loss_reason`) ganhou tela e rotas; sem migração.
+- A lista é fechada quando há motivo ativo (D-GANHO-PERDA, 08/11/2026). Explicação livre só com o motivo "Outro" cadastrado pelo Administrador, gravada no mesmo campo `outcome_reason` como "Outro: explicação".
+- Sem cadastro, continua texto livre (3 caracteres ou mais).

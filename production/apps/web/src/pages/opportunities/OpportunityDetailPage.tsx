@@ -103,6 +103,7 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { CampoMotivoDaPerda } from "./CampoMotivoDaPerda.js";
 import { lerPrevia } from "./previa.js";
 import { nomeNoCatalogo } from "../../shared/vertical.js";
 import {
@@ -499,14 +500,12 @@ function PendingAdvanceFields({
         </label>
       ) : null}
       {stage.type === "perdida" ? (
-        <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">Motivo da perda</span>
-          <Input
-            value={pendingAdvance.outcomeReason}
-            onChange={(event) => onChangeOutcomeReason(event.target.value)}
-            error={pendingAdvance.outcomeReason.trim().length === 0}
-          />
-        </label>
+        <CampoMotivoDaPerda
+          id="avanco-motivo"
+          value={pendingAdvance.outcomeReason}
+          mostrarErro
+          onChange={onChangeOutcomeReason}
+        />
       ) : null}
     </>
   );
