@@ -419,7 +419,11 @@ export function AdminDataRetentionPage() {
             await executeDataSubjectRequest(esquecer.id, senha);
             refetch();
           }}
-          onFechar={() => setEsquecer(null)}
+          // Relê ao fechar: se a conexão caiu no meio, o servidor pode ter concluído.
+          onFechar={() => {
+            setEsquecer(null);
+            refetch();
+          }}
         />
       ) : null}
       {atender ? (

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ApiError } from "../../api/client.js";
+import { ApiError, SEM_RESPOSTA_DO_SERVIDOR } from "../../api/client.js";
 import { getConfirmacao, type ConfirmacaoDto } from "../../api/privacy.js";
 import { Acoes, FormDialog } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -43,7 +43,12 @@ export function AcaoSemVolta<T>({
       await executar(senha || undefined);
       onFechar();
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível concluir.");
+      // Sem resposta, o servidor pode ter seguido: não mandar repetir sem conferir.
+      if (err instanceof ApiError && err.status === SEM_RESPOSTA_DO_SERVIDOR) {
+        setErro("A conexão caiu. Feche esta janela e confira a lista antes de repetir.");
+      } else {
+        setErro(err instanceof ApiError ? err.message : "Não foi possível concluir.");
+      }
       setExecutando(false);
     }
   }

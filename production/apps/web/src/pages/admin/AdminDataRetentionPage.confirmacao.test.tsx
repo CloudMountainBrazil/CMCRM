@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AdminDataRetentionPage } from "./AdminDataRetentionPage.js";
+import { ApiError } from "../../api/client.js";
 
 const api = vi.hoisted(() => ({
   runRetentionSweep: vi.fn(),
@@ -11,10 +12,11 @@ const api = vi.hoisted(() => ({
   getConfirmacao: vi.fn(),
 }));
 
+const lista = vi.hoisted(() => vi.fn());
 vi.mock("../../api/privacy.js", () => ({
   ...api,
   listRetentionPolicies: vi.fn().mockResolvedValue([]),
-  listDataSubjectRequests: vi.fn().mockResolvedValue([
+  listDataSubjectRequests: lista.mockResolvedValue([
     {
       id: "p1",
       kind: "esquecimento",
@@ -98,5 +100,30 @@ describe("expurgo e esquecimento pedem confirmação", () => {
     expect(
       within(popup).getByRole("button", { name: "Eliminar e anonimizar (irreversível)" }),
     ).toBeDisabled();
+  });
+
+  it("conexão caída não manda repetir, e fechar relê a lista", async () => {
+    api.getConfirmacao.mockResolvedValue({ modo: "entrada", confirmada: true });
+    api.previaDoEsquecimento.mockResolvedValue({
+      titular: "Titular Fictício",
+      contato: null,
+      elimina: [],
+      anonimiza: [],
+      guarda: [],
+    });
+    api.executeDataSubjectRequest.mockRejectedValue(new ApiError(0, "sem resposta"));
+    const user = userEvent.setup();
+    render(<AdminDataRetentionPage />);
+    await user.click(await screen.findByRole("tab", { name: /Pedidos de titular/ }));
+    await user.click(screen.getByRole("button", { name: "Executar (irreversível)" }));
+    const popup = await screen.findByRole("dialog");
+    await within(popup).findByText("Titular Fictício");
+    await user.click(
+      within(popup).getByRole("button", { name: "Eliminar e anonimizar (irreversível)" }),
+    );
+    expect(await within(popup).findByText(/confira a lista antes de repetir/)).toBeVisible();
+    const leituras = lista.mock.calls.length;
+    await user.click(within(popup).getByRole("button", { name: "Cancelar" }));
+    expect(lista.mock.calls.length).toBeGreaterThan(leituras);
   });
 });

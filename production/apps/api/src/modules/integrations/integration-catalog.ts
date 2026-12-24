@@ -274,7 +274,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
         label: "Só marcar venda como ganha com proposta aceita",
         type: "sim_nao",
         required: false,
-        help: "Padrão false. Só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
+        help: "Vem desmarcada. Só pode ser marcada com o CMPCP (pré-vendas) ligado, porque é de lá que a proposta aceita chega.",
       },
     ],
   },
