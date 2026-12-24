@@ -1101,3 +1101,15 @@ Não provado: a suíte completa (fica para o CI). Em 390 px a tabela de Empresas
 ## 24/12/2026 — menu Criar com login real (df3fcbb7, DEV e demonstração)
 
 Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas, arquivadas e conferidas na trilha. Visualizador não vê o botão Criar e a gravação forçada volta 403; vendedora no cadastro de verticais (DEV) volta 403. Defeito achado: valor `1.234,56` gravava R$ 0,00 (conserto em `crm-prova-2412`, não publicado). Não provado na demonstração: vertical e subvertical (nenhuma cadastrada; sem conta de administrador). Capturas no dossiê `cmcrm-ci/prova-real-2412/`.
+
+## 24/12/2026: manual e link no rodapé (manual-link-2412)
+
+No `.110`: typecheck do web; 54 testes (`manual`, `JobsFooter`, `AppBar`, `AppShellLayout`); imagem do web construída; `/manuais/` 200 e inexistente 404 com a CSP de produção; navegador a 390 px com API simulada (rodapé visível, "Ajuda desta tela" abre `#tela-tarefas`, busca, sem erro de CSP) e ampliar imagem por teclado. Sem publicação; suíte completa não rodada.
+
+## Manual do CMCRM, versão 1 (24/12/2026, branch `manual-2412`)
+
+- Imagem do web construída da branch; 4 páginas do manual abertas nela em 1850 e 390 px, claro e escuro: sem rolagem lateral, sem link ou âncora quebrados, sem id repetido, 14 imagens carregando, busca com resultado. Impressão gerada em PDF.
+- Rodapé e "Ajuda desta tela" conferidos com login real numa pilha descartável com a semente fictícia.
+- Amostra de botões citados conferida na tela pelo nome exato.
+- Teste da área (`src/shell`): 78 aprovados; `manual.test.ts` 14 aprovados depois da última correção; tipos do web sem erro. Suíte completa não rodada.
+- Não coberto: modo CMIaM ligado, e-mail, aprovações, pré-vendas e as telas que a `crm-completo-2412` está mudando (sem imagem ainda). Vídeos não produzidos.

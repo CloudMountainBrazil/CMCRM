@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Gate F — apps/web: evolução do a tela navegável de validação do Gate E (mesmos componentes design-system, mesma estrutura de rotas). Fase 0: Login OIDC real. Fase 1: Setup (organização/equipes) e Administração (usuários/equipes/perfis) religados a dado real — sem MSW, sem mock em lugar nenhum.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node ../../manuais/build-manual.mjs && vite",
+    "build": "tsc -b && node ../../manuais/build-manual.mjs && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
