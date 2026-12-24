@@ -10,6 +10,7 @@ import { z } from "zod";
 import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -70,7 +71,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
     setSubmitting(true);
     setError(null);
     try {
-      const referencePrice = Number(values.referencePrice.replace(",", "."));
+      const referencePrice = lerNumero(values.referencePrice);
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
         setError("Preço de referência inválido.");
         setSubmitting(false);

@@ -33,6 +33,7 @@ import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 /**
  * `/app/admin/ai/usage` — **Consumo de IA**, no lugar da antiga "Credenciais de IA".
@@ -481,7 +482,7 @@ function DialogDeOrcamento({
   const valorAtual = valor ?? (settings.data ? String(settings.data.monthlyBudgetUsd) : "");
 
   async function salvar() {
-    const parsed = Number(valorAtual.replace(",", "."));
+    const parsed = lerNumero(valorAtual);
     if (!Number.isFinite(parsed) || parsed < 0) {
       setErro("Informe um valor em dólares maior ou igual a zero.");
       return;

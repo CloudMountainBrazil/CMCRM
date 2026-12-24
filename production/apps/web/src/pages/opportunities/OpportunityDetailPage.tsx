@@ -113,6 +113,7 @@ import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
+import { lerNumero } from "../../shared/numero.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -1778,11 +1779,15 @@ export function OpportunityDetailPage() {
   async function submitEdit() {
     if (!editingOpportunity || !opportunity) return;
     if (!editingOpportunity.name.trim()) return;
+    if (Number.isNaN(lerNumero(editingOpportunity.value))) {
+      setEditError("Valor inválido. Use o formato 1.234,56.");
+      return;
+    }
     setEditSubmitting(true);
     setEditError(null);
     try {
       const parsedValue = editingOpportunity.value.trim()
-        ? Number(editingOpportunity.value.replace(",", "."))
+        ? lerNumero(editingOpportunity.value)
         : undefined;
       const { verticalId, subverticalId } = editingOpportunity.vertical;
       const mudouVertical =

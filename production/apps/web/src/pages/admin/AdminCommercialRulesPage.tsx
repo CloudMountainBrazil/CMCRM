@@ -11,6 +11,7 @@ import {
 } from "../../api/organizations.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { lerNumero } from "../../shared/numero.js";
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
@@ -86,7 +87,7 @@ export function AdminCommercialRulesPage() {
     setError(null);
     setSaved(false);
     try {
-      const parsed = Number(thresholdInput.replace(",", "."));
+      const parsed = lerNumero(thresholdInput);
       const updated = await updateApprovalSettings({
         discountApprovalThresholdPercent: parsed,
         discountEscalationEnabled: escalationEnabled,

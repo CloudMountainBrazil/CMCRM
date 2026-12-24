@@ -7,6 +7,7 @@ import { convertLead, type ConvertLeadResult, type LeadDto } from "../../api/lea
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 export interface ConvertLeadDialogProps {
   lead: LeadDto;
@@ -68,10 +69,14 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       setError("Informe o nome da oportunidade.");
       return;
     }
+    if (Number.isNaN(lerNumero(value))) {
+      setError("Valor inválido. Use o formato 1.234,56.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      const parsedValue = value.trim() ? Number(value.replace(",", ".")) : undefined;
+      const parsedValue = value.trim() ? lerNumero(value) : undefined;
       const result = await convertLead(lead.id, {
         companyId,
         opportunityName: opportunityName.trim(),

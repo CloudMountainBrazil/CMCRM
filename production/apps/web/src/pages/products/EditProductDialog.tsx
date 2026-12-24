@@ -20,6 +20,7 @@ import {
   Input,
   Selecao,
 } from "../../shared/Formulario.js";
+import { lerNumero } from "../../shared/numero.js";
 
 const STATUS_OPTIONS = [
   { value: "ativo", label: "Ativo" },
@@ -176,7 +177,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
     setSubmitting(true);
     setError(null);
     try {
-      const referencePrice = Number(values.referencePrice.replace(",", "."));
+      const referencePrice = lerNumero(values.referencePrice);
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
         setError("Preço de referência inválido.");
         setSubmitting(false);
