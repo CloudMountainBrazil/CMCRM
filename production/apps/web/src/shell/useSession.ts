@@ -281,18 +281,21 @@ export function useShellData(): ShellData {
             emailSignatureTemplate: organization.emailSignatureTemplate,
             uploadMaxBytes: organization.uploadMaxBytes,
           }),
-          user: seIgual(anterior.user, session.user
-            ? {
-                id: session.user.id,
-                name: session.user.name,
-                email: session.user.email,
-                role: session.user.role,
-                phone: session.user.phone,
-                jobTitle: session.user.jobTitle,
-                capabilities: session.user.capabilities,
-                profileSlug: session.user.profileSlug ?? null,
-              }
-            : null),
+          user: seIgual(
+            anterior.user,
+            session.user
+              ? {
+                  id: session.user.id,
+                  name: session.user.name,
+                  email: session.user.email,
+                  role: session.user.role,
+                  phone: session.user.phone,
+                  jobTitle: session.user.jobTitle,
+                  capabilities: session.user.capabilities,
+                  profileSlug: session.user.profileSlug ?? null,
+                }
+              : null,
+          ),
           navCounts: {
             communications: communications.length,
             approvals: approvals.filter((item) => item.status === "pendente").length,
