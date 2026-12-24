@@ -23,6 +23,20 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 5. Convide as pessoas.
 6. Confira o funil, as verticais e o limite de desconto.
 
+## Como faço para instalar o CMCRM pela primeira vez? {#instalacao}
+
+**Para que serve:** criar a empresa e o primeiro administrador numa instalação nova.
+
+**Quem pode:** quem está instalando. A tela só aparece enquanto não existe empresa cadastrada.
+
+1. Abra o endereço do CMCRM. Na tela **Bem-vindo ao CMCRM**, clique em **Começar** e siga os **Próximos passos**.
+2. Em **Crie o administrador da instalação**, preencha **Nome completo**, **E-mail** e **Senha**, e repita a senha em **Confirmar**.
+3. Em **Dados da organização**, preencha o nome de exibição, a razão social e o CNPJ.
+4. Em **Crie as equipes iniciais**, dê nome às equipes. Use **+ Equipe** para mais uma.
+5. Clique em **Concluir instalação**.
+
+**Depois:** entre com o e-mail e a senha do administrador e siga [O primeiro dia](#primeiro-dia).
+
 ## Como faço para cadastrar um usuário? {#tela-usuarios}
 
 **Para que serve:** dar acesso a uma pessoa nova.
@@ -246,6 +260,8 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 <!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
 
 **Depois:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
+
+**Testar a IA:** na mesma aba, o quadro **Governança de IA (CMSaaS)** mostra o uso do ciclo. O botão **Testar chamada de IA governada** faz uma chamada de verdade, que conta no consumo.
 
 **Como desfazer:** escreva o texto anterior e salve.
 
@@ -687,6 +703,20 @@ Todas ficam em **Auditoria e Diagnóstico**. A trilha de auditoria não se edita
 
 **Versão:** a aba **Atualizações** mostra a versão em uso e a oferecida. Atualizar exige o papel de operador da plataforma. O administrador da empresa só consulta. Para atualizar, fale com quem cuida da instalação.
 
+## Como faço para atualizar a versão? {#atualizar}
+
+**Quem pode:** o Administrador que também é operador da plataforma.
+
+1. Abra **Subscrição e Licença**, aba **Atualizações**.
+2. Confira a **Versão em execução**, a **Versão oferecida pelo CMSaaS** e o quadro **O que aconteceria, peça por peça**.
+3. Para agora, clique em **Atualizar agora**.
+4. Para depois, informe a data e a hora em **Planejar atualização para** e clique em **Planejar atualização**.
+5. Para desistir do que foi planejado, clique em **Cancelar agendamento**.
+
+**Depois:** o resultado aparece no **Histórico** da tela.
+
+**O que pode dar errado:** *"Nada a atualizar".* Não há versão nova. Sem os botões, você não é operador da plataforma.
+
 ## Como faço quando aparece um aviso de falha? {#avisos}
 
 | O que aparece | O que significa | O que fazer |
@@ -733,7 +763,7 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 | Agentes de IA, Autonomia | Quanto a IA faz sozinha | [IA](#ia) |
 | Consumo de IA | Uso e limites | [Consumo](#consumo-ia) |
 | Subscrição, Licença | Contrato e chave | [Licença](#licenca) |
-| Subscrição, Atualizações | Versão | [Licença](#licenca) |
+| Subscrição, Atualizações | Versão | [Atualizar](#atualizar) |
 | Integrações | E-mail, agenda, CMPEX, Read.ai, Econodata, PreSales | [E-mail](#email) |
 | Reuniões pendentes (Read.ai) | Reuniões sem ligação | [Read.ai](#readai) |
 | Auditoria, Trilha de auditoria | Quem fez o quê | [Registros](#registros) |

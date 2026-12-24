@@ -5,6 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — manual do usuário e de administração
 
 - Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- Cobertura medida no código: acrescentadas as tarefas que faltavam (dados públicos e campos personalizados, produtos e organograma da empresa, análise da conta, grupo econômico, ficha e sugestões do negócio, instalação e atualização de versão).
 - 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
 - Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
 - Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.

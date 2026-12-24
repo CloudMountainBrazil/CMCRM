@@ -116,6 +116,7 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 4. Clique no item para abrir e resolver.
 5. Em **Foco e contas em risco**, clique em **Definir ação** para abrir o negócio e registrar o próximo passo.
 6. Em **Contas em risco**, clique em **Abrir conta** para ver a empresa.
+7. Se aparecer **Contas sem responsável** na central, clique no número, escolha a pessoa e clique em **Atribuir**.
 
 **Depois:** quando você resolve o item, ele sai da contagem.
 
@@ -246,6 +247,73 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **Depois:** aparecem o resumo, o poder de compra, os riscos e os próximos passos sugeridos. Confira antes de agir: a IA pode errar.
 
+## Como faço para buscar ou corrigir os dados públicos de uma empresa? {#enriquecer}
+
+**Para que serve:** completar a ficha com os dados da Receita Federal.
+
+**Quem pode:** quem altera dados. A empresa precisa ter CNPJ.
+
+1. Abra a ficha da empresa e ache o quadro **Dados enriquecidos**.
+2. Se não houver CNPJ, clique em **Cadastrar CNPJ**.
+3. Clique em **Enriquecer agora**. Na lista de empresas, o botão é **Enriquecer**.
+4. Se um dado veio errado, clique no lápis ao lado dele.
+5. Escreva o **Valor** certo e clique em **Gravar correção**.
+
+**Depois:** o dado corrigido mostra **Editado por você**. Uma nova busca não apaga a sua correção.
+
+**O que pode dar errado:** *"Enriquecimento bloqueado: teto de cota atingido".* A empresa usou toda a cota do mês. Fale com o administrador.
+
+## Como faço para preencher os campos criados pela empresa? {#campos-personalizados}
+
+**Para que serve:** preencher as informações que o administrador acrescentou aos cadastros.
+
+**Quem pode:** quem altera dados.
+
+1. Abra a ficha da empresa, da pessoa, do lead ou do negócio.
+2. Ache o quadro **Campos personalizados**.
+3. Escreva ou escolha o valor.
+
+**Depois:** o valor é gravado sozinho, sem botão de salvar. Na janela de cadastro, os campos também aparecem.
+
+**O que pode dar errado:** *o quadro não aparece.* A empresa não criou campo para esse cadastro, ou não marcou o campo para aparecer na ficha.
+
+## Como faço para registrar os produtos que o cliente já tem? {#produtos-empresa}
+
+**Para que serve:** anotar o que a empresa já comprou ou usa. Isso não vira proposta.
+
+**Quem pode:** quem altera dados.
+
+1. Abra a ficha da empresa e a aba **Produtos**.
+2. Clique em **+ Produto**.
+3. Escolha o **Produto**, a **Quantidade** e, se quiser, o **Preço estimado** e observações.
+4. Salve.
+
+Para mudar, clique em **Editar** na linha. Para tirar, clique em **Remover**.
+
+## Como faço para montar o organograma do cliente? {#organograma}
+
+**Para que serve:** ver quem responde a quem dentro da empresa.
+
+**Quem pode:** quem altera dados.
+
+1. Abra a ficha da empresa e a aba **Hierarquia**.
+2. Na linha da pessoa, escolha o chefe em **Reporta a…**.
+3. Se aparecer uma **Sugestão**, confira e clique em **Confirmar**.
+4. Para desfazer, clique em **Desvincular**.
+
+**O que pode dar errado:** *"Nenhum contato para organizar".* Cadastre os contatos pela aba **Pessoas** da empresa.
+
+## Como faço para agir sobre o que a análise da conta mostrou? {#acoes-da-analise}
+
+**Quem pode:** quem altera dados. Gere a análise antes.
+
+1. Abra a ficha da empresa e a aba **Inteligência**.
+2. Em **Próximas melhores ações**, clique em **Criar tarefa** para transformar a sugestão em tarefa.
+3. Em **Objeções registradas**, clique em **Resolvida** quando a objeção do cliente foi superada.
+4. Clique em **Descartar** se ela não procede.
+
+**Depois:** a tarefa fica ligada à empresa e aparece em **Tarefas**.
+
 ## Como faço para arquivar uma empresa ou pessoa? {#arquivar}
 
 **Para que serve:** tirar da lista o que não se usa mais, sem apagar.
@@ -256,6 +324,10 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 2. Confirme em **Arquivar**.
 
 **Depois:** o registro some das listas e relatórios. O histórico e a auditoria ficam. Para ver os arquivados, marque **Mostrar arquivados**.
+
+**Outros registros:** leads, tarefas, reuniões, grupos econômicos, atividades e documentos também têm **Arquivar**, na linha ou no item. Atividades e documentos ficam nas abas da ficha.
+
+**Desarquivar:** o Administrador marca **Mostrar arquivados** e clica em **Desarquivar**.
 
 **O que pode dar errado:** *"empresa tem oportunidade aberta — arquive ou feche antes de arquivar".* Feche os negócios abertos dela primeiro.
 
@@ -293,6 +365,18 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 4. Na ficha do grupo, escolha a empresa em **Vincular empresa…** e clique em **Vincular**.
 
 **Depois:** a ficha soma o pipeline, os ganhos e os riscos de todas as empresas do grupo.
+
+## Como faço para mudar ou desfazer um grupo econômico? {#grupo-editar}
+
+**Quem pode:** quem altera dados.
+
+1. Abra **Grupos econômicos** e clique no grupo.
+2. Para mudar os dados, clique em **Editar**, altere e salve.
+3. Para tirar uma empresa do grupo, clique em **Remover** ao lado dela.
+4. Para marcar uma pessoa estratégica, escolha em **Adicionar pessoa…** e clique em **Adicionar**.
+5. Para tirar o grupo da lista, volte à lista e clique em **Arquivar**.
+
+**Depois:** tirar uma empresa do grupo não apaga a empresa.
 
 ## Como faço para registrar um lead? {#lead}
 
@@ -486,6 +570,30 @@ Para excluir, só o Administrador, e só negócio aberto: clique em **Excluir** 
 
 **O que pode dar errado:** *"Nenhum candidato".* A empresa não tem contato cadastrado. Cadastre pela ficha dela.
 
+## Como faço para ler a ficha de um negócio? {#ficha-negocio}
+
+**Quem pode:** todos, dentro do que o perfil alcança.
+
+1. Abra **Oportunidades** e clique no negócio. Depois clique em **Abrir 360**.
+2. Em **Visão geral**, veja a situação atual, os detalhes, a próxima ação e os riscos.
+3. Em **Comunicações**, veja as conversas ligadas ao negócio.
+4. Em **Histórico**, veja quem mudou, quando e o quê, e as reaberturas.
+
+## Como faço para aceitar os dados que o sistema sugeriu para o negócio? {#sugestoes-negocio}
+
+**Para que serve:** decidir o que foi lido de um edital pela IA ou dos dados do CNPJ.
+
+**Quem pode:** quem pode editar o negócio.
+
+1. Abra o negócio e a aba **Enriquecimento**.
+2. Compare o valor sugerido com o **Atual**.
+3. Clique em **Aceitar** ou em **Rejeitar**.
+4. Se aparecer **Escolher na lista**, escolha o valor certo na janela de edição.
+
+**Depois:** só o que você aceitar muda o negócio. Para voltar atrás, clique em **Desfazer**.
+
+**O que pode dar errado:** *"Nenhuma sugestão de enriquecimento ainda".* Não há nada para decidir.
+
 ## Como faço para registrar uma ligação, reunião ou nota? {#nota}
 
 **Para que serve:** guardar o que foi conversado.
@@ -572,6 +680,8 @@ Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 
 **O que pode dar errado:** *"Não foi possível iniciar a conexão com o Google Calendar."* A empresa pode não ter configurado a integração. Fale com o administrador.
 
+**Para desligar:** no mesmo quadro, clique em **Desconectar**. O seu e-mail se desliga do mesmo jeito, em **Meu e-mail (IMAP/SMTP)**.
+
 ## Como faço para registrar uma reunião? {#reunioes}
 
 **Para que serve:** guardar data, participantes, gravação e resumo.
@@ -636,6 +746,8 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 **Depois:** o documento fica **Processado** e o Copiloto passa a consultá-lo.
 
+**Para abrir de novo:** na mesma aba, clique em **Baixar**.
+
 **O que pode dar errado:**
 
 - *Arquivo recusado.* Aceita PDF, Word, Excel, PowerPoint, texto, CSV, imagem e ZIP, até 25 MB e 300 páginas.
@@ -654,6 +766,8 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 5. Quando estiver pronto, clique em **Promover a Proposta**.
 
 **Depois:** o rascunho vira uma proposta, na aba **Propostas**. Antes disso, nada é proposta.
+
+**Para corrigir o rascunho:** antes de promover, use **Editar** ou **Remover** na linha.
 
 ## Como faço para criar uma proposta? {#proposta}
 
@@ -772,6 +886,10 @@ Para cancelar:
 
 **Depois:** nada é mandado ao pré-vendas antes da aprovação do líder.
 
+**Para recusar um cancelamento:** o líder clica em **Recusar** no pedido.
+
+**Se o envio falhou ou está pendente:** clique em **Reenviar**.
+
 **Se o pré-vendas devolver:** a aba mostra "Devolvida pelo pré-vendas". Corrija a ficha e clique em **Reenviar para pré-vendas**.
 
 ## Como faço para receber a proposta do pré-vendas? {#receber-proposta}
@@ -793,7 +911,10 @@ Para cancelar:
 ## Como faço para falar com o pré-vendas? {#mensagens}
 
 1. Abra o negócio e a aba **Mensagens**.
-2. Escreva a mensagem e clique em **Enviar**.
+2. Escreva a mensagem. Se quiser, anexe um arquivo.
+3. Clique em **Enviar**.
+
+Para baixar um anexo recebido, clique nele.
 
 No menu **Mensagens** você vê as conversas de todos os seus negócios, marcadas como **Aguardando sua resposta** ou **Respondida**.
 
@@ -954,6 +1075,8 @@ A tela mostra a previsão de fechamento por mês, o tempo em cada etapa, a conve
 
 **Depois:** a resposta vem com texto, gráficos ou tabelas. **Rodar de novo** atualiza.
 
+**Para cuidar das análises guardadas:** em **Análises salvas**, clique em **remover**. Em **Agendadas**, use **desativar**, **ativar** ou **remover**. **remover** apaga na hora, sem perguntar.
+
 **O que pode dar errado:** *"Descreva o que você quer analisar."* Escreva a pergunta. Se não houver resposta, a IA pode estar fora ou sem limite.
 
 ## Como faço para pedir ajuda ao Copiloto? {#copiloto}
@@ -1014,6 +1137,7 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 1. Abra **Vendas** e **Produtos**.
 2. Para incluir, clique em **+ Produto**. Informe **Código**, **Nome**, **Unidade** e **Preço de referência**. Clique em **Criar produto**.
 3. Para mudar, clique em **Editar**. Para parar de vender sem apagar, mude a **Situação** para **Inativo** e clique em **Salvar**.
+4. Para tirar do catálogo, clique em **Editar** e em **Remover**. Se o produto já está em propostas, a tela avisa. Confirme em **Remover mesmo assim**. As propostas já criadas não mudam.
 
 ## Referência por tela {#telas}
 
