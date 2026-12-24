@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
@@ -235,42 +236,95 @@ export class ApprovalsService {
   }
 
   /**
-   * Fila real de aprovações (doc 10 §3, "fila de aprovações real"). Faz N+1 checagens de
-   * escopo aqui (uma por proposta/lead único referenciado, não por linha) — volume real de
-   * aprovações pendentes é baixo (fila de exceção, não tabela de fato), mesma disciplina de
-   * "3 linhas simples > abstração prematura" já usada no resto do código; uma proposta/lead
-   * fora do escopo do viewer (outra equipe) é OMITIDO da lista, nunca lança erro (é uma
-   * listagem, não uma busca por id).
+   * O mesmo recorte de `isRowInScope`, resolvido para a fila inteira: uma consulta de escopo por
+   * entidade (não uma por linha). Devolve as chaves (`scopeKey`) que o viewer enxerga.
+   */
+  private async scopeKeysInView(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    rows: Array<Parameters<ApprovalsService["isRowInScope"]>[2]>,
+  ): Promise<Set<string>> {
+    // A primeira linha de cada chave decide, como no `findById` por linha.
+    const byKey = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) {
+      const key = this.scopeKey(row);
+      if (key && !byKey.has(key)) byKey.set(key, row);
+    }
+    const idsOf = (prefix: string) =>
+      [...byKey.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(2));
+    // Recusa de acesso (viewer sem usuário) vale "nada visível"; erro de banco sobe.
+    const orNone = (promise: Promise<Set<string>>) =>
+      promise.catch((error: unknown) => {
+        if (error instanceof HttpException) return new Set<string>();
+        throw error;
+      });
+    const [proposals, leads, opportunities, companies] = await Promise.all([
+      orNone(this.proposals.visibleIds(tenantContext, viewerEmail, idsOf("p:"))),
+      orNone(this.leads.visibleIds(tenantContext, viewerEmail, idsOf("l:"))),
+      orNone(this.opportunities.visibleIds(tenantContext, viewerEmail, idsOf("o:"))),
+      orNone(this.companies.visibleIds(tenantContext, viewerEmail, idsOf("c:"))),
+    ]);
+    const visible = new Set<string>([
+      ...[...proposals].map((id) => `p:${id}`),
+      ...[...leads].map((id) => `l:${id}`),
+      ...[...opportunities].map((id) => `o:${id}`),
+      ...[...companies].map((id) => `c:${id}`),
+    ]);
+    // CRM-B / N-CRM-B03: proposta fora do escopo ainda aparece ao gestor DIRETO do solicitante.
+    for (const [key, row] of byKey) {
+      if (!row.relatedProposalId || visible.has(key)) continue;
+      const manages = await this.isDirectManagerOfRequester(
+        tenantContext,
+        viewerEmail,
+        row.relatedProposalId,
+        row.requestedByUserId ?? null,
+      );
+      if (manages) visible.add(key);
+    }
+    return visible;
+  }
+
+  /**
+   * Fila real de aprovações (doc 10 §3, "fila de aprovações real"). Escopo e itens vêm em lote;
+   * uma proposta/lead fora do escopo do viewer (outra equipe) é OMITIDO da lista, nunca lança
+   * erro (é uma listagem, não uma busca por id).
    */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     const rows = await withTenant(this.db, tenantContext, (trx) =>
       this.selectListBuilder(trx).orderBy("approvals.created_at", "desc").execute(),
     );
 
-    const scopeCache = new Map<string, boolean>();
-    const visible = [];
-    for (const row of rows) {
+    const inView = await this.scopeKeysInView(tenantContext, viewerEmail, rows);
+    const visible = rows.filter((row) => {
       const key = this.scopeKey(row);
-      if (!key) continue;
-      let inScope = scopeCache.get(key);
-      if (inScope === undefined) {
-        inScope = await this.isRowInScope(tenantContext, viewerEmail, row);
-        scopeCache.set(key, inScope);
-      }
-      if (inScope) visible.push(row);
-    }
+      return key !== null && inView.has(key);
+    });
+    if (visible.length === 0) return [];
 
-    const withItems = await Promise.all(
-      visible.map(async (approval) =>
+    const items = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("approval_items")
+        .select(ITEM_COLUMNS)
+        .select("approval_items.approval_id as approvalId")
+        .where(
+          "approval_items.approval_id",
+          "in",
+          visible.map((row) => row.id),
+        )
+        .orderBy("approval_items.created_at", "asc")
+        .execute(),
+    );
+
+    return Promise.all(
+      visible.map((approval) =>
         this.withDecisionAbility(tenantContext, viewerEmail, {
           ...approval,
-          items: await withTenant(this.db, tenantContext, (trx) =>
-            this.selectItems(trx, approval.id).execute(),
-          ),
+          items: items
+            .filter((item) => item.approvalId === approval.id)
+            .map(({ approvalId: _approvalId, ...item }) => item),
         }),
       ),
     );
-    return withItems;
   }
 
   /**

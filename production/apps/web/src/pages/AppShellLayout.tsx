@@ -236,16 +236,16 @@ export function AppShellLayout() {
 
   return (
     <PageChromeProvider>
-      <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
-        {/*
+      {/* A barra E as páginas leem o shell daqui: sem isto cada tela refazia as 7 chamadas. */}
+      <ShellDataContext.Provider value={shell}>
+        <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
+          {/*
           Tarefa 2 (barra única, decisão do dono 11/10): `AppBar` substituiu a dupla
           `<TopNav/><Topbar/>` NO MESMO PONTO da árvore — filho do `PageChromeProvider`,
           irmão do `<main><Outlet/></main>` abaixo. `TopNav.tsx`/`Topbar.tsx` foram apagados
           na Fase 4 (etapa C1, 12/10/2026); rollback hoje é pelo histórico do git, não
           trocando esta linha de volta.
         */}
-        {/* Os formulários do menu "Criar" leem o shell daqui, sem buscar `/session` de novo. */}
-        <ShellDataContext.Provider value={shell}>
           <AppBar
             navCounts={navCounts}
             presalesConfigured={presalesConfigured}
@@ -257,28 +257,28 @@ export function AppShellLayout() {
             copilotPending={copilotPending}
             user={user}
           />
-        </ShellDataContext.Provider>
-        {/*
+          {/*
           Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
           conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
           visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
         */}
-        <ShellNotices />
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <PageViewport pageTitle={pageTitle}>
-            {bloqueioTotal ? <AcessoSuspenso /> : <Outlet />}
-          </PageViewport>
-        </main>
-        {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
-        <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
-        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} user={user} />
-        <CopilotWidget
-          user={user}
-          open={copilotOpen}
-          onOpenChange={setCopilotOpen}
-          onPendingChange={setCopilotPending}
-        />
-      </div>
+          <ShellNotices />
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <PageViewport pageTitle={pageTitle}>
+              {bloqueioTotal ? <AcessoSuspenso /> : <Outlet />}
+            </PageViewport>
+          </main>
+          {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
+          <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
+          <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} user={user} />
+          <CopilotWidget
+            user={user}
+            open={copilotOpen}
+            onOpenChange={setCopilotOpen}
+            onPendingChange={setCopilotPending}
+          />
+        </div>
+      </ShellDataContext.Provider>
     </PageChromeProvider>
   );
 }

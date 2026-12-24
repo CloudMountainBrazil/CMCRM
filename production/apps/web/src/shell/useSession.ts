@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { useContext, useEffect, useState } from "react";
 import { ShellDataContext } from "./ShellDataContext.js";
-import { apiGet } from "../api/client.js";
+import { aoGravar, apiGet } from "../api/client.js";
 import { listApprovals } from "../api/approvals.js";
 import { listCommunications } from "../api/communications.js";
 import { listLeads } from "../api/leads.js";
@@ -205,6 +205,11 @@ export function useUsuarioDaSessao(): UsuarioDaSessao {
   return estado;
 }
 
+/** Releitura sem mudança mantém a referência: formulário aberto não é reposto à toa. */
+function seIgual<T>(anterior: T, novo: T): T {
+  return JSON.stringify(anterior) === JSON.stringify(novo) ? anterior : novo;
+}
+
 const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
 
 /**
@@ -237,6 +242,12 @@ export function useShellData(): ShellData {
     cmiamAdminUrl: null,
   });
   const [motivoDaIndisponibilidade, setMotivo] = useState<string | null>(null);
+  // As telas leem a casca em vez de buscar de novo; quem grava faz a casca reler.
+  const [gravacoes, setGravacoes] = useState(0);
+  useEffect(() => {
+    if (compartilhado) return;
+    return aoGravar(() => setGravacoes((n) => n + 1));
+  }, [compartilhado]);
 
   useEffect(() => {
     if (compartilhado) return;
@@ -262,26 +273,29 @@ export function useShellData(): ShellData {
     ])
       .then(([session, organization, communications, approvals, leads, catalog, threads]) => {
         if (cancelled) return;
-        setData({
-          organization: {
+        setData((anterior) => ({
+          organization: seIgual(anterior.organization, {
             id: organization.id,
             name: organization.name,
             slug: organization.slug,
             emailSignatureTemplate: organization.emailSignatureTemplate,
             uploadMaxBytes: organization.uploadMaxBytes,
-          },
-          user: session.user
-            ? {
-                id: session.user.id,
-                name: session.user.name,
-                email: session.user.email,
-                role: session.user.role,
-                phone: session.user.phone,
-                jobTitle: session.user.jobTitle,
-                capabilities: session.user.capabilities,
-                profileSlug: session.user.profileSlug ?? null,
-              }
-            : null,
+          }),
+          user: seIgual(
+            anterior.user,
+            session.user
+              ? {
+                  id: session.user.id,
+                  name: session.user.name,
+                  email: session.user.email,
+                  role: session.user.role,
+                  phone: session.user.phone,
+                  jobTitle: session.user.jobTitle,
+                  capabilities: session.user.capabilities,
+                  profileSlug: session.user.profileSlug ?? null,
+                }
+              : null,
+          ),
           navCounts: {
             communications: communications.length,
             approvals: approvals.filter((item) => item.status === "pendente").length,
@@ -290,7 +304,7 @@ export function useShellData(): ShellData {
           },
           presalesConfigured: catalog.unlocked.proposals,
           cmiamAdminUrl: session.cmiamAdminUrl ?? null,
-        });
+        }));
       })
       .catch((erro: unknown) => {
         /*
@@ -303,7 +317,7 @@ export function useShellData(): ShellData {
     return () => {
       cancelled = true;
     };
-  }, [compartilhado]);
+  }, [compartilhado, gravacoes]);
 
   if (compartilhado) return compartilhado;
   return {

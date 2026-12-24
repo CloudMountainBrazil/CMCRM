@@ -715,6 +715,47 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
     });
   });
 
+  // A fila de aprovações resolve o escopo em lote (`visibleIds`): tem de dar o mesmo que o
+  // `findById`, id a id, para todo perfil — inclusive ids inexistentes.
+  describe("visibleIds (lote) = findById (um a um)", () => {
+    it("oportunidade, lead, proposta e empresa, em todos os perfis", async () => {
+      const all = [...rows.values()];
+      const ghost = "00000000-0000-4000-8000-000000000000";
+      for (const viewer of [execA, execB, visA, gestor, preVendas, diretor, admin]) {
+        const ctx = tenantOf(org, viewer);
+        const cases = [
+          {
+            ids: all.map((r) => r.opportunity),
+            batch: (ids: string[]) => opportunities.visibleIds(ctx, viewer.email, ids),
+            one: (id: string) => opportunities.findById(ctx, viewer.email, id),
+          },
+          {
+            ids: all.map((r) => r.lead),
+            batch: (ids: string[]) => leads.visibleIds(ctx, viewer.email, ids),
+            one: (id: string) => leads.findById(ctx, viewer.email, id),
+          },
+          {
+            ids: all.map((r) => r.proposal),
+            batch: (ids: string[]) => proposals.visibleIds(ctx, viewer.email, ids),
+            one: (id: string) => proposals.findById(ctx, viewer.email, id),
+          },
+          {
+            ids: all.map((r) => r.company),
+            batch: (ids: string[]) => companies.visibleIds(ctx, viewer.email, ids),
+            one: (id: string) => companies.findById(ctx, id, viewer.email),
+          },
+        ];
+        for (const { ids, batch, one } of cases) {
+          const expected: string[] = [];
+          for (const id of [...ids, ghost]) {
+            if (!(await is404(() => one(id)))) expected.push(id);
+          }
+          expect([...(await batch([...ids, ghost]))].sort()).toEqual(expected.sort());
+        }
+      }
+    });
+  });
+
   /**
    * CRM-B2 — resíduos do CRM-B: exclusão de análise salva/relatório alheio e vínculo (tarefa,
    * reunião, documento) com empresa/pessoa/oportunidade de outro dono.

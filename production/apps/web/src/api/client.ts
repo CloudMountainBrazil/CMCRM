@@ -104,6 +104,10 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   const { auth = true, ...rest } = init;
   const headers = new Headers(rest.headers);
   withTraceHeaders(headers);
+  const grava = rest.method !== undefined && rest.method !== "GET";
+  if (grava) {
+    getsEmAndamento.clear();
+  }
   // Achado real da Fase 4 (doc 10 §6): `PATCH /tasks/:id/complete` não tem corpo (ação sem
   // payload, como `moveOpportunityStage` tinha na Fase 3) — declarar `Content-Type:
   // application/json` sem body faz o parser do Fastify rejeitar com "Body cannot be empty
@@ -114,6 +118,31 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     const user = await getActiveUser();
     if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   }
+  if (grava) {
+    gravando += 1;
+    try {
+      return await responder<T>(path, rest, headers);
+    } finally {
+      gravando -= 1;
+      gravacaoTerminou();
+    }
+  }
+  // Sessão diferente não divide resposta: o token entra na chave.
+  const chave = `${headers.get("Authorization") ?? ""} ${path}`;
+  // Com gravação em curso ninguém pega carona.
+  let pedido = gravando ? undefined : (getsEmAndamento.get(chave) as Promise<T> | undefined);
+  if (!pedido) {
+    const novo = responder<T>(path, rest, headers).finally(() => {
+      if (getsEmAndamento.get(chave) === novo) getsEmAndamento.delete(chave);
+    });
+    getsEmAndamento.set(chave, novo);
+    pedido = novo;
+  }
+  // Cada um recebe a própria cópia: ordenar a lista numa tela não mexe na da outra.
+  return structuredClone(await pedido);
+}
+
+async function responder<T>(path: string, rest: RequestInit, headers: Headers): Promise<T> {
   const response = await buscar(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
@@ -130,6 +159,27 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   sinalizarLicencaVerificada();
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+/**
+ * GETs iguais EM ANDAMENTO ao mesmo tempo viram um só. Ao abrir uma tela, a casca e a página pedem
+ * as mesmas coisas juntas (`/session`, `/approvals`…), e a API atendia cada pedido de novo. Não é
+ * cache: respondido, sai do mapa. Qualquer gravação esvazia o mapa (antes e depois), para a releitura
+ * que vem em seguida nunca pegar carona num pedido anterior à gravação.
+ */
+const getsEmAndamento = new Map<string, Promise<unknown>>();
+let gravando = 0;
+const ouvintesDeGravacao = new Set<() => void>();
+
+/** Avisa depois de cada gravação (com sucesso ou não). Devolve como parar de ouvir. */
+export function aoGravar(ouvinte: () => void): () => void {
+  ouvintesDeGravacao.add(ouvinte);
+  return () => ouvintesDeGravacao.delete(ouvinte);
+}
+
+function gravacaoTerminou(): void {
+  getsEmAndamento.clear();
+  ouvintesDeGravacao.forEach((ouvinte) => ouvinte());
 }
 
 export function apiGet<T>(path: string): Promise<T> {
@@ -174,6 +224,7 @@ export function apiDelete<T>(path: string): Promise<T> {
  * `@fastify/multipart` do backend.
  */
 export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  getsEmAndamento.clear();
   const user = await getActiveUser();
   const headers = new Headers();
   withTraceHeaders(headers);
@@ -246,6 +297,7 @@ export async function apiUploadWithProgress<T>(
   file: File,
   onProgress: (percent: number) => void,
 ): Promise<T> {
+  getsEmAndamento.clear();
   const user = await getActiveUser();
   const form = new FormData();
   form.append("file", file);

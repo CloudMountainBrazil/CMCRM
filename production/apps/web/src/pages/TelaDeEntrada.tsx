@@ -144,7 +144,14 @@ export function AuxiliarDeEntrada({ children, id }: { children: ReactNode; id?: 
   );
 }
 
-export function TelaDeEntrada({ children }: { children: ReactNode }) {
+export function TelaDeEntrada({
+  children,
+  semVideo = false,
+}: {
+  children: ReactNode;
+  /** Só o quadro parado (o poster do fundo). Usado no retorno do login único. */
+  semVideo?: boolean;
+}) {
   const marca = useMarcaDaInstalacao();
   useLayoutEffect(() => {
     initTheme();
@@ -170,25 +177,27 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
         Com o quadro no fundo, o pior caso vira a imagem parada em vez de nada, que e exatamente o
         que `prefers-reduced-motion` ja entrega de proposito.
       */}
-      <video
-        aria-hidden="true"
-        autoPlay
-        muted
-        loop
-        playsInline
-        poster="/login-bg-poster.webp"
-        /*
-         * `src` DIRETO no <video>, e nao um <source> filho.
-         *
-         * Medido: com `<source>`, o React monta o <video> primeiro e anexa o filho depois — a
-         * essa altura o navegador ja rodou o algoritmo de selecao de recurso e desistiu.
-         * Resultado: `networkState === 3` (NETWORK_NO_SOURCE), `readyState === 0`, o arquivo
-         * nunca chega a ser pedido na rede, e a tela fica branca sem nenhum erro. O poster
-         * carrega (200) e mesmo assim nao pinta, porque o elemento esta em estado de "sem fonte".
-         */
-        src="/login-bg.mp4"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+      {semVideo ? null : (
+        <video
+          aria-hidden="true"
+          autoPlay
+          muted
+          loop
+          playsInline
+          poster="/login-bg-poster.webp"
+          /*
+           * `src` DIRETO no <video>, e nao um <source> filho.
+           *
+           * Medido: com `<source>`, o React monta o <video> primeiro e anexa o filho depois — a
+           * essa altura o navegador ja rodou o algoritmo de selecao de recurso e desistiu.
+           * Resultado: `networkState === 3` (NETWORK_NO_SOURCE), `readyState === 0`, o arquivo
+           * nunca chega a ser pedido na rede, e a tela fica branca sem nenhum erro. O poster
+           * carrega (200) e mesmo assim nao pinta, porque o elemento esta em estado de "sem fonte".
+           */
+          src="/login-bg.mp4"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
 
       {/* O véu entra entre o vídeo e o cartão: sem ele o texto perde contraste conforme o quadro
           muda, e o cartão flutua sobre imagem em movimento. */}
