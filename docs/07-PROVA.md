@@ -1113,3 +1113,9 @@ No `.110`: typecheck do web; 54 testes (`manual`, `JobsFooter`, `AppBar`, `AppSh
 - Amostra de botões citados conferida na tela pelo nome exato.
 - Teste da área (`src/shell`): 78 aprovados; `manual.test.ts` 14 aprovados depois da última correção; tipos do web sem erro. Suíte completa não rodada.
 - Não coberto: modo CMIaM ligado, e-mail, aprovações, pré-vendas e as telas que a `crm-completo-2412` está mudando (sem imagem ainda). Vídeos não produzidos.
+
+## Cobertura do manual (24/12/2026, branch `manual-cobertura-2412`)
+
+- Inventário do web: 177 funções de gravação com tela, todas ligadas a um processo; 109 processos, 109 com seção.
+- `node build-manual.mjs`: 4 páginas, sem link ou âncora quebrados. `manual.test.ts`: 14 aprovados (no .110).
+- Não conferido em navegador; sem captura nova, sem publicação.
