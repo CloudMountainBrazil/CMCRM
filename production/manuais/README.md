@@ -49,6 +49,17 @@ SENHAS="$D/saida/senhas" node capturar.mjs            # ou só algumas: capturar
 Tela que mudou: rode de novo com a imagem nova. Imagem ainda sem captura fica em comentário
 (`<!-- IMAGEM: ... -->`) e não aparece na página.
 
+### Processos (o caso de ponta a ponta)
+
+Os processos do manual do usuário usam um só caso, montado pela tela, em ordem, numa pilha **nova**:
+
+```bash
+SENHAS="$D/saida/senhas" node processos.mjs
+```
+
+`processos.mjs` preenche, marca o ponto (`lib.mjs`) e fotografa; grava no banco descartável. Para web
+compilado localmente, use `WEB_DIST=<apps/web/dist>` no `pilha.sh` (compile com `VITE_API_BASE_URL=/api`).
+
 ## "Ajuda desta tela"
 
 Seção que explica uma tela recebe âncora `tela-<nome>` e uma linha em

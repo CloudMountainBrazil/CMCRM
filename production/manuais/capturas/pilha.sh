@@ -54,6 +54,7 @@ docker run --rm --network $P --cpus 2 --env-file "$D/env" -v "$D/saida:/saida" \
   pnpm --filter db run bootstrap:roles >/dev/null
   cd apps/api && timeout 600 pnpm exec tsx scripts/seed-demo.ts --criar-org-local --arquivo-de-senhas=/saida/senhas'
 docker run -d --name $P-api --network $P --network-alias api --cpus 2 --env-file "$D/env" "$API_IMG" >/dev/null
-docker run -d --name $P-web --network $P -p 127.0.0.1:$PORTA:4173 -e VITE_DEV_API_TARGET=http://api:3000 "$WEB_IMG" >/dev/null
+# WEB_DIST: web compilado localmente, montado sobre a imagem (evita reconstruir a imagem).
+docker run -d --name $P-web --network $P -p 127.0.0.1:$PORTA:4173 ${WEB_DIST:+-v "$WEB_DIST:/usr/share/nginx/html:ro"} -e VITE_DEV_API_TARGET=http://api:3000 "$WEB_IMG" >/dev/null
 for i in $(seq 90); do curl -fsS -o /dev/null "http://localhost:$PORTA/api/health" 2>/dev/null && break; sleep 2; done
 curl -s -o /dev/null -w "saude %{http_code}\n" "http://localhost:$PORTA/api/health"

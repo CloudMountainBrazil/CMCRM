@@ -4,6 +4,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
 
+- Manual do usuário: reescrito pelo trabalho em três processos com um caso único e telas preenchidas (interessado à oportunidade; proposta, desconto e aprovação; negociar, ganhar ou perder). As tarefas curtas viraram referência. Capturas por `production/manuais/capturas/processos.mjs`.
+
 Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 
 - Campos de dinheiro e quantidade: o que não pode ser gravado como foi digitado aparece recusado, com o aviso no próprio campo. Antes, alçadas, meta editada, probabilidade de etapa, campo personalizado, margem da pré-venda, prazos e a automação perdiam ou trocavam o valor sem avisar.
