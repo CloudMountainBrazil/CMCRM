@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
 
+- Manual: correções da prova do leitor (o caso feito do começo ao fim só com o texto): campos que só apareciam nas imagens, cadastro do titular do pedido LGPD, caminho até a ficha do negócio e os grupos do menu.
 - Manual: mais quatro processos de ponta a ponta, com telas capturadas por comando: o dia do vendedor e o gestor (usuário); pôr a empresa para funcionar e pedido de titular (administração). Falta o caminho com CMPCP e os vídeos.
 - Manual do usuário: reescrito pelo trabalho em três processos com um caso único e telas preenchidas (interessado à oportunidade; proposta, desconto e aprovação; negociar, ganhar ou perder). As tarefas curtas viraram referência. Capturas por `production/manuais/capturas/processos.mjs`.
 

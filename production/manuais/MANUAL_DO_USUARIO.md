@@ -38,6 +38,14 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 - **Gestora de Diego:** Mariana Costa (Gestor Comercial).
 - **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 93.208,00 (proposta aceita).
 
+**Antes de começar:**
+
+- O menu muda com a largura da tela. Em tela larga, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, como a das imagens, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
+- Para abrir um negócio em tela cheia: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Só o clique no cartão abre um resumo ao lado, sem os botões **Avançar**, **Ganhar** e **Perder**.
+<!-- modo:sem-cmpcp -->
+- A ficha do negócio mostra as abas **PreSales** e **Mensagens** mesmo sem a integração. Deixe as duas de lado: elas só servem quando há um pré-vendas ligado ao CMCRM.
+<!-- /modo -->
+
 | Processo | Começa quando | Termina com |
 | --- | --- | --- |
 | [1. Do interessado à oportunidade](#p-interessado) | alguém pede preço | negócio qualificado, com quem decide e próximo passo |
@@ -122,9 +130,17 @@ O lead não se converte sem empresa cadastrada.
 
 A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois somem nos próximos passos.
 
-3. Na aba **Pessoas**, clique em **+ Pessoa**, preencha e clique em **Criar pessoa**.
+3. Na aba **Pessoas**, clique em **+ Pessoa**, preencha como abaixo e clique em **Criar pessoa**.
 
    **[PRINT: p1-contato-preenchido.png | Janela Nova pessoa com os dados de Renata]**
+
+| Campo | No caso | Por quê |
+| --- | --- | --- |
+| Nome | Renata Siqueira | a mesma pessoa do lead |
+| E-mail | renata.siqueira@horizonteazul.example | o mesmo do lead |
+| Telefone | (11) 5550-0142 | para ligar |
+| Cargo | Diretora administrativa | ajuda a saber quem decide |
+| Departamento | Administração | separa as áreas do cliente |
 
 4. Confira o contato na ficha.
 
@@ -153,7 +169,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
    **[PRINT: p1-negocio-criado.png | Ficha da oportunidade na etapa Novo Lead]**
 
-**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo.
+**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo. Se a sua empresa tiver uma automação para negócio novo, ela roda agora. Na instalação de teste há uma: em **Tarefas** aparece "Qualificar a oportunidade e levantar requisitos", sem prazo, para o responsável.
 
 ### Passo 4: qualificar {#p1-qualificar}
 
@@ -172,9 +188,9 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 | Campo | No caso | Por quê |
 | --- | --- | --- |
 | Papel na decisão | Decisor econômico | é ela quem libera a verba |
-| Influência | Alta | sem ela não há venda |
-| Interesse | Alto | tem data: o ano letivo |
-| Postura | Favorável | procurou a empresa |
+| Influência nesta oportunidade | Alta | sem ela não há venda |
+| Interesse neste negócio | Alto | tem data: o ano letivo |
+| Postura nesta oportunidade | Favorável | procurou a empresa |
 
 4. Confira.
 
@@ -182,7 +198,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
 Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
-5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo e clique em **Registrar**.
+5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo em **Assunto da atividade** e clique em **Registrar**. No caso: "Renata confirmou 2 prédios, 24 câmeras e controle nas 3 portarias. Decide com a direção em janeiro."
 
    **[PRINT: p1-ligacao-preenchida.png | Resumo da ligação antes de registrar]**
 
@@ -190,7 +206,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
    **[PRINT: p1-ligacao-registrada.png | Ligação registrada na aba Atividades]**
 
-7. Em **Tarefas**, clique em **+ Tarefa**, preencha e clique em **Criar tarefa**.
+7. No menu, no grupo **Trabalho**, clique em **Tarefas**. Clique em **+ Tarefa**, preencha e clique em **Criar tarefa**.
 
    **[PRINT: p1-tarefa-preenchida.png | Tarefa de visita técnica preenchida]**
 
@@ -206,7 +222,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
    **[PRINT: p1-tarefa-na-lista.png | Tarefa nova na lista]**
 
-9. Volte ao negócio, clique em **Avançar** e confirme. Ele vai para **Diagnóstico**.
+9. Volte ao negócio: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Clique em **Avançar** e confirme. Ele vai para **Diagnóstico**.
 
    **[PRINT: p1-diagnostico.png | Negócio na etapa Diagnóstico]**
 
@@ -349,7 +365,7 @@ No caso: "Reunião com a direção para fechar o desconto", 15/01/2027.
 
 A direção pede 22% nas câmeras. Não se edita a proposta enviada: cria-se outra versão.
 
-1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão.
+1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão. No caso, um item só: **Câmera IP 4 MP**, quantidade 24, desconto 22. Clique em **Criar proposta**.
 
    **[PRINT: p4-contraproposta.png | Segunda versão com 22% nas câmeras]**
 
@@ -361,7 +377,7 @@ A direção pede 22% nas câmeras. Não se edita a proposta enviada: cria-se out
 
    **[PRINT: p4-v2-volta-rascunho.png | Versão 2 em rascunho e versão 1 enviada]**
 
-A versão 2 do caso tem só as câmeras. Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
+A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
 
 ### Passo 3: o cliente aceita {#p3-ganhar}
 
@@ -405,7 +421,7 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
 - O motivo é obrigatório, com pelo menos 3 letras. Se o administrador cadastrou uma lista de motivos, o texto precisa ser igual a um deles.
 - O negócio vai para **Perdida** e o motivo aparece no cartão do funil.
-- A imagem mostra a janela preenchida. No caso ela foi cancelada, porque o colégio aceitou.
+- A imagem mostra a janela preenchida. No caso o colégio aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
 
 **Voltou atrás?** Um negócio ganho ou perdido pode ser [reaberto](#reabrir). O sistema guarda o resultado e o motivo anteriores.
 
@@ -443,7 +459,7 @@ No caso, Diego tem uma aprovação (1) e uma tarefa vencida (2).
 
 Faça o combinado e só então dê a tarefa por concluída.
 
-1. Clique em **Trabalho** e **Tarefas**.
+1. No menu, no grupo **Trabalho**, clique em **Tarefas**.
 2. Na linha **Cobrar retorno da diretoria da rede de supermercados sobre o aditivo**, clique em **Concluir**.
 
 **[PRINT: p5-concluir.png | Lista de tarefas com o botão Concluir marcado na tarefa vencida]**
@@ -522,7 +538,7 @@ Para quem lidera, o **Meu Dia** diz **visão de gestor** e soma o que é da equi
 
 ### Passo 2: ler o funil {#p5-pipeline}
 
-1. Clique em **Vendas** e **Pipeline**.
+1. No menu, no grupo **Vendas**, clique em **Pipeline**.
 2. Na tabela **Etapas: tempo, espera e conversão**, compare:
    - **Abertas agora** e **Valor parado:** onde está o dinheiro.
    - **Permanência média:** quanto um negócio demora em cada etapa.
@@ -534,7 +550,7 @@ O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra sufi
 
 ### Passo 3: cobrar o negócio em risco {#p5-risco}
 
-1. Clique em **Inteligência**, **Relatórios**, aba **Pipeline em risco**.
+1. No menu, no grupo **Inteligência**, clique em **Relatórios** e abra a aba **Pipeline em risco**.
 2. Leia a coluna **Fatores**: ela diz por que o negócio está ali.
 
 **[PRINT: p6-risco.png | Pipeline em risco com o primeiro negócio marcado]**
@@ -583,7 +599,7 @@ No caso, o Hospital Santa Clara passa para Diego.
 Meta oficial é do Diretor e do Administrador. No caso, Helena lança a de janeiro para Diego.
 
 1. Abra **Relatórios**, aba **Metas e forecast**, e clique em **+ Meta**.
-2. Preencha: **Alvo** Vendedor; **Vendedor** Diego Matos Pereira; **Início** 01/01/2027; **Fim** 31/01/2027; **Métrica** Receita ganha; **Valor da meta** 120.000,00.
+2. Preencha: **Alvo** Vendedor; **Vendedor** Diego Matos Pereira; **Início do período** 01/01/2027; **Fim do período** 31/01/2027; **Métrica** Receita ganha; **Valor da meta (R$)** 120.000,00.
 3. Clique em **Cadastrar meta**.
 
 **[PRINT: p6-meta.png | Janela Nova meta preenchida para Diego]**

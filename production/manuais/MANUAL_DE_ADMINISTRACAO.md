@@ -80,7 +80,7 @@ A senha vale 24 horas e uma única entrada. No primeiro acesso, Bruno cria a del
 ### Passo 3: conferir o funil {#pi-funil}
 
 1. Abra **Comercial e Cadastros**, aba **Pipelines e etapas**.
-2. No funil **Padrão**, clique em **Editar etapas**.
+2. No funil que tem o selo **Padrão** (no caso, **Vendas Diretas**), clique em **Editar etapas**.
 
 **[PRINT: p7-etapas.png | Etapas do funil Vendas Diretas com o botão + Etapa]**
 
@@ -168,6 +168,8 @@ No caso, Otávio Brandão, antigo comprador do Colégio Horizonte Azul, pede par
 
 ### Passo 1: registrar {#pt-registrar}
 
+Para repetir o caso numa instalação de teste, cadastre o titular antes. Ele não vem pronto. Em **Empresas**, abra **Colégio Horizonte Azul** (do processo 1 do manual do usuário), aba **Pessoas**, clique em **+ Pessoa** e informe: **Nome** Otávio Brandão; **Telefone** (11) 5550-0177; **Cargo** Comprador.
+
 1. Abra **Privacidade e Retenção**, aba **Dados e retenção**, e escolha **Pedidos de titular**.
 2. Clique em **Registrar pedido de titular**.
 
@@ -175,7 +177,7 @@ No caso, Otávio Brandão, antigo comprador do Colégio Horizonte Azul, pede par
 
 3. Em **Tipo de pedido**, escolha **Esquecimento (anonimizar)**.
 4. Em **Buscar pessoa**, escreva "Otávio", clique em **Buscar** e confira o **Titular**.
-5. Em **Observações**, escreva como o pedido chegou e como a identidade foi conferida.
+5. Em **Observações**, escreva como o pedido chegou e como a identidade foi conferida. No caso: "Pedido recebido por e-mail; identidade conferida por documento."
 6. Clique em **Registrar pedido**.
 
 **[PRINT: p8-pedido-preenchido.png | Pedido de esquecimento preenchido]**
@@ -222,7 +224,9 @@ O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 Na aba **Retenção**, cada tipo de dado tem um prazo. Nenhum vem ligado.
 
 1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1).
-2. Clique em **Ativar** (2).
+2. Clique em **Ativar** (2). A ativação vale no primeiro clique, sem pedir confirmação. Para voltar, clique em **Desligar**.
+
+No caso o prazo não é ativado: a imagem só mostra onde fica o botão.
 
 **[PRINT: p8-retencao.png | Prazo de comunicações com Salvar prazo e Ativar]**
 
