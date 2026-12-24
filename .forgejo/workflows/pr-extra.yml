@@ -136,7 +136,7 @@ jobs:
   licencas:
     runs-on: quality-scan
     container:
-      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      image: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0 (0.56.2 lia só o 1º documento do pnpm-lock)
       volumes:
         - trivy-db-cache:/root/.cache/trivy
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
@@ -171,7 +171,7 @@ jobs:
             echo "FALHA DE VERIFICAÇÃO: há lockfile e não há node_modules; o Trivy não leria nenhuma licença (defina ESTEIRA_PREPARO)"
             exit 1
           fi
-      - name: Trivy fs — licenças (0.56.2)
+      - name: Trivy fs — licenças (0.77.0)
         # Licença não usa a base de vulnerabilidades: --skip-db-update só impede o download inútil.
         # --include-dev-deps pelo mesmo motivo do scan de vulnerabilidade: devDependency também
         # entra no artefato e na cadeia de suprimentos. O Trivy sai 0 com achado; o veredito é da
@@ -179,6 +179,7 @@ jobs:
         run: |
           set -eu
           trivy fs --skip-db-update --include-dev-deps --scanners license --format json --output .trivy-licencas.json .
+          python3 -I scripts/ci/esteira_contagem.py licencas .trivy-licencas.json
       - name: Política de licenças e veredito (ESTEIRA_MODO)
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
