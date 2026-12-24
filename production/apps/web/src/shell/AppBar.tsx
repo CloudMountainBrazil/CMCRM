@@ -33,6 +33,7 @@ import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import logo from "../assets/logo-lockup-dark.png";
 import logoIcon from "../assets/logo-icon.png";
 import { NavDrawer } from "./NavDrawer.js";
+import { ajudaDaTela } from "./manual.js";
 import { CREATE_ITEMS, CriarPelaBarra, type ItemDeCriacao } from "./CriarPelaBarra.js";
 import { useEscritaBloqueada } from "../shared/licenca.js";
 
@@ -701,6 +702,18 @@ export function AppBar({
                   className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                 >
                   Ajuda
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  asChild
+                  className="block cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  <a
+                    href={ajudaDaTela(pathname, presalesConfigured)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Ajuda desta tela
+                  </a>
                 </DropdownMenu.Item>
                 {/* Só existe abaixo de 480px (Fase 5 item b): ali o botão de tema some da
                  * barra por falta de espaço, e este item é o único outro caminho até ele. */}
