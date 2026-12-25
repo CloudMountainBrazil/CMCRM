@@ -435,6 +435,58 @@ describe("M3-2: saída global do login único", () => {
       expect(depois).toHaveLength(antes.length);
     });
 
+    const sairLocal = (refreshToken: string) =>
+      request(app.getHttpServer()).post("/auth/logout").send({ refreshToken });
+
+    it("acesso vencido: /auth/logout encerra também a sessão central, uma chamada só", async () => {
+      const s = await sessaoCentral();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 3_600_000 });
+      try {
+        await logout(s.token).expect(401);
+      } finally {
+        vi.useRealTimers();
+      }
+      await sairLocal(s.refresh).expect(204);
+      await esperar(async () => (await linhaDaFila(s.sid))?.status === "done");
+      await sairLocal(s.refresh).expect(204);
+      expect(recebidos).toEqual([{ sid: s.sid, revogadaAoReceber: true }]);
+    });
+
+    it("renovação inválida não encerra a sessão de ninguém", async () => {
+      const s = await sessaoCentral();
+      await sairLocal("token-que-nao-existe").expect(204);
+      await autenticado(s.token).expect(200);
+      expect(await linhaDaFila(s.sid)).toBeUndefined();
+      expect(recebidos).toHaveLength(0);
+    });
+
+    it("o Sair normal (as duas rotas, na ordem da tela) avisa o CMIaM uma vez", async () => {
+      const s = await sessaoCentral();
+      await logout(s.token).expect(204);
+      await sairLocal(s.refresh).expect(204);
+      await esperar(async () => (await linhaDaFila(s.sid))?.status === "done");
+      expect(recebidos).toEqual([{ sid: s.sid, revogadaAoReceber: true }]);
+    });
+
+    it("CMIaM parado: /auth/logout responde na hora e o aviso fica na fila", async () => {
+      await parar();
+      try {
+        const s = await sessaoCentral();
+        const inicio = Date.now();
+        await sairLocal(s.refresh).expect(204);
+        expect(Date.now() - inicio).toBeLessThan(5000);
+        await autenticado(s.token).expect(401);
+        await esperar(async () => ((await linhaDaFila(s.sid))?.attempts ?? 0) >= 1);
+        expect((await linhaDaFila(s.sid))?.status).toBe("pending");
+        await ouvir();
+        // Entrega o que ficou na fila, para não sobrar aviso para os testes seguintes.
+        await outbox.drainOrganization(org.id, new Date(Date.now() + logoutBackoffMs(1) + 5000));
+        expect((await linhaDaFila(s.sid))?.status).toBe("done");
+      } finally {
+        if (!server.listening) await ouvir();
+      }
+    });
+
     it("com o CMIaM de pé: apaga a local ANTES da rede, avisa o end-session e confirma na fila", async () => {
       const s = await sessaoCentral();
       const irma = await auth.abrirSessaoCmiam(user.id, org.id, s.sid); // outra sessão, MESMO sid central

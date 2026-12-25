@@ -170,3 +170,7 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 
 - `GET /analytics/pipeline-overview` (visão do funil): `funnelPipelineName` traz o nome do funil do gráfico quando há mais de um; senão é `null`.
 - `GET /ai-analysis/suggestions`: `good` diz se a variação é boa; `changePct` é `null` quando o mês anterior é zero.
+
+## Saída (`POST /api/auth/logout`)
+
+Recebe o token de renovação, encerra a sessão local e responde 204 mesmo para token desconhecido. Se a sessão veio do CMIaM, encerra também as demais sessões locais do mesmo `sid` e enfileira o aviso de saída ao CMIaM, sem esperar a resposta. A tela chama antes `POST /api/auth/cmiam/logout` (token de acesso); quando ela já revogou a sessão, não há segundo aviso.

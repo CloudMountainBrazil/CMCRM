@@ -1,4 +1,13 @@
-import { Controller, HttpCode, Inject, Post, Req, Res, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantContext } from "db";
@@ -28,12 +37,25 @@ import { CmiamLogoutOutboxService } from "./cmiam-logout-outbox.service.js";
  */
 @ApiTags("auth")
 @Controller("auth/cmiam")
-export class CmiamSessionExitController {
+export class CmiamSessionExitController implements OnModuleInit {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CmiamLogoutOutboxService) private readonly outbox: CmiamLogoutOutboxService,
     @Inject(CmiamBackchannelService) private readonly backchannel: CmiamBackchannelService,
   ) {}
+
+  /** `POST /auth/logout` (token de renovação) usa o mesmo encerramento central desta rota. */
+  onModuleInit(): void {
+    this.auth.registrarSaidaCentral((organizationId, cmiamSid) =>
+      this.encerrarCentral(organizationId, cmiamSid),
+    );
+  }
+
+  private async encerrarCentral(organizationId: string, cmiamSid: string): Promise<void> {
+    await this.auth.revogarPorCmiamSid(organizationId, cmiamSid);
+    await this.outbox.enqueue(organizationId, cmiamSid);
+    this.outbox.kick(organizationId);
+  }
 
   @Post("logout")
   @HttpCode(204)
@@ -51,9 +73,7 @@ export class CmiamSessionExitController {
     if (!sid) return;
     const encerrada = await this.auth.encerrarSessaoLocal(sid);
     if (!encerrada?.cmiamSid) return; // sessão do login local: nada a avisar ao CMIaM
-    await this.auth.revogarPorCmiamSid(tenantContext.organizationId, encerrada.cmiamSid);
-    await this.outbox.enqueue(tenantContext.organizationId, encerrada.cmiamSid);
-    this.outbox.kick(tenantContext.organizationId);
+    await this.encerrarCentral(tenantContext.organizationId, encerrada.cmiamSid);
   }
 
   @Post("backchannel-logout")

@@ -821,7 +821,7 @@ export class AuthService {
       .set({ revoked_at: agora, revoked_reason: MOTIVOS_DE_REVOGACAO.logout })
       .where("refresh_token_hash", "=", hashDoRefresh(refreshToken))
       .where("revoked_at", "is", null)
-      .returning(["id", "organization_id", "user_id"])
+      .returning(["id", "organization_id", "user_id", "cmiam_sid"])
       .execute();
     // CMCRM-040: invalida AGORA, não só no banco — é o que faz o access token desta sessão
     // parar de ser aceito no mesmo instante do logout, em vez de só quando o cache expirar.
@@ -830,7 +830,26 @@ export class AuthService {
       await this.auditar(sessao.organization_id, "auth.local.logout", sessao.user_id, {
         sessao: sessao.id,
       });
+      // Sessão vinda do CMIaM: sair com o acesso vencido também tem de encerrar a central. Quem já
+      // saiu por `/auth/cmiam/logout` não chega aqui (a linha está revogada): um aviso só.
+      if (!sessao.cmiam_sid) continue;
+      try {
+        await this.saidaCentral?.(sessao.organization_id, sessao.cmiam_sid);
+      } catch (error) {
+        // A saída local já aconteceu e não depende disto.
+        new Logger("AuthService").error(
+          "auth.cmiam.logout: saída central não enfileirada",
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
+  }
+
+  private saidaCentral?: (organizationId: string, cmiamSid: string) => Promise<void>;
+
+  /** Registrada pelo módulo do CMIaM, que este não importa (a dependência é no outro sentido). */
+  registrarSaidaCentral(saida: (organizationId: string, cmiamSid: string) => Promise<void>): void {
+    this.saidaCentral = saida;
   }
 
   /**
