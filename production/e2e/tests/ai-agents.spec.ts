@@ -67,7 +67,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
   await page.getByPlaceholder(/Justificativa da decisão/).fill("Decisão do teste");
   await page.getByRole("button", { name: "Aprovar" }).click();
-  await expect(page.getByText("Aprovado")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Aprovado", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // --- efeito real: trilha de auditoria mostra a execução com evidência/confiança/resultado reais ---
   await page.goto("/app/admin/audit");

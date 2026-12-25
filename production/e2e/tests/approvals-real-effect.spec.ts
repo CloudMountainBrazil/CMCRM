@@ -50,7 +50,7 @@ async function approveOnlyPendingIaItem(page: import("@playwright/test").Page) {
   // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
   await page.getByPlaceholder(/Justificativa da decisão/).fill("Decisão do teste");
   await page.getByRole("button", { name: "Aprovar" }).click();
-  await expect(page.getByText("Aprovado")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Aprovado", { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 async function pollRunUntilDone(request: import("@playwright/test").APIRequestContext, headers: Record<string, string>, runId: string): Promise<{ id: string; status: string; output: Record<string, unknown> | null }> {
