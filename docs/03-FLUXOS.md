@@ -151,3 +151,11 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 
 - `POST /presales/opportunities/:id/sheet-draft` com a IA sem chave ou em falha responde com a ficha só com o título (e a vertical já escolhida), a lista de documentos e o motivo em `aviso`. Não responde mais 502.
 - Lido no CMPCP (`b62f577a`): a aprovação interna manda só o marco `proposal_step_approved`, que não muda a etapa, o valor nem a aba Propostas. Envelope, PDF, `proposal_ready` e `proposal_sent` saem apenas no clique "Enviar ao CMCRM" da proposta liberada; é aí que o negócio vai a Proposta Enviada (`ETAPA_DO_EVENTO` em `presales-inbound.service.ts`). O CMPCP não informa o envio do documento ao cliente, feito pelo vendedor.
+
+## Anexo com a leitura indisponível (25/12/2026)
+
+O documento guardado e aprovado no antivírus (`scan_verdict = clean`) conta no envio ao CMPCP, mesmo em `falha`.
+Sem aprovação do antivírus (infectado, erro no scan ou ainda na fila), não conta. A tela oferece "Tentar ler de novo"
+(`POST /documents/:id/reprocess`). Sem leitura, o `extracted_text` leva o aviso de que o arquivo não foi lido,
+porque o contrato não tem campo próprio; o CMPCP mostra o selo "texto extraído" também nesse caso.
+Documento que já estava em `falha` antes deste conserto tem veredito `error` e só volta a contar depois de relido.

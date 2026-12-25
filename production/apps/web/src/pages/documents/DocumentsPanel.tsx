@@ -9,6 +9,7 @@ import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/
 import { formatarMoeda, versaoExibida } from "../proposals/format.js";
 import {
   listDocuments,
+  reprocessDocument,
   updateDocument,
   uploadDocumentWithProgress,
   type DocumentDto,
@@ -84,6 +85,33 @@ const DOCUMENT_EXTENSIONS = [
   ".webp",
   ".zip",
 ] as const;
+
+function AvisoDeFalha(props: { podeReler: boolean; mostrarBotao: boolean; onReler: () => void }) {
+  if (!props.podeReler) {
+    return (
+      <InlineError
+        message="Não foi possível preparar o documento. Envie o arquivo de novo; se repetir, fale com o suporte."
+        className="type-aux"
+      />
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="font-sans type-aux text-warning">
+        A leitura deste arquivo falhou. Ele está guardado e pode ser enviado ao CMPCP.
+      </span>
+      {props.mostrarBotao ? (
+        <button
+          type="button"
+          onClick={props.onReler}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+        >
+          Tentar ler de novo
+        </button>
+      ) : null}
+    </span>
+  );
+}
 
 export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: DocumentsPanelProps) {
   // Fase 3 (A6): o limite real desta organização, não um número cravado no código.
@@ -282,9 +310,19 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
                 />
               ) : null}
               {document.status === "falha" ? (
-                <InlineError
-                  message="Não foi possível preparar o documento. Envie o arquivo de novo; se repetir, fale com o suporte."
-                  className="type-aux"
+                <AvisoDeFalha
+                  podeReler={document.scanVerdict === "clean"}
+                  mostrarBotao={podeEscrever && !document.archivedAt}
+                  onReler={() =>
+                    void reprocessDocument(document.id).then(
+                      () => setGeneration((g) => g + 1),
+                      () =>
+                        setErroDeDownload({
+                          id: document.id,
+                          message: "Não foi possível tentar de novo. Tente daqui a pouco.",
+                        }),
+                    )
+                  }
                 />
               ) : null}
             </div>

@@ -335,6 +335,46 @@ export class DocumentsService {
     return created;
   }
 
+  /**
+   * "Tentar ler de novo": só para quem falhou e não foi reprovado no antivírus. O workflow refaz a
+   * verificação de vírus antes de ler.
+   */
+  async reprocess(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    await this.findById(tenantContext, viewerEmail, id);
+    const { document, storageKey } = await withTenant(this.db, tenantContext, async (trx) => {
+      const marcado = await trx
+        .updateTable("documents")
+        .set({ status: "processando", error_message: null })
+        .where("id", "=", id)
+        .where("status", "=", "falha")
+        .where("archived_at", "is", null)
+        .returning("storage_key as storageKey")
+        .executeTakeFirst();
+      if (!marcado)
+        throw new UnprocessableEntityException("só documento com falha na leitura pode ser relido");
+      // Trechos de uma tentativa anterior: a releitura grava todos de novo.
+      await trx.deleteFrom("document_chunks").where("document_id", "=", id).execute();
+      return {
+        document: await this.selectDetail(trx, id).executeTakeFirstOrThrow(),
+        storageKey: marcado.storageKey,
+      };
+    });
+    try {
+      await this.temporal.startProcessing({
+        organizationId: tenantContext.organizationId,
+        documentId: id,
+        storageKey,
+      });
+    } catch (erro) {
+      // Sem workflow o documento ficaria "processando" para sempre.
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx.updateTable("documents").set({ status: "falha" }).where("id", "=", id).execute(),
+      );
+      throw erro;
+    }
+    return document;
+  }
+
   /** URL assinada com expiração (doc 06 §12.3) — nunca uma URL pública permanente. */
   async getDownloadUrl(tenantContext: TenantContext, viewerEmail: string, id: string) {
     // findById aplica o escopo de visibilidade real (404 se fora do escopo do perfil) antes

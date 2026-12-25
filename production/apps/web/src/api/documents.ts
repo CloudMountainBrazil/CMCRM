@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, ApiError } from "./client.js";
+import { apiGet, apiPatch, apiPost, ApiError } from "./client.js";
 import { apiUploadWithProgress } from "./client.js";
 import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
@@ -46,6 +46,10 @@ export function listDocuments(filter: {
 
 export function getDocument(id: string): Promise<DocumentDto> {
   return apiGet(`/documents/${id}`);
+}
+
+export function reprocessDocument(id: string): Promise<DocumentDto> {
+  return apiPost(`/documents/${id}/reprocess`, {});
 }
 
 /** D-ARQUIVAR — único campo aceito é `archived` (`true` arquiva, `false` desarquiva, só org_admin). */

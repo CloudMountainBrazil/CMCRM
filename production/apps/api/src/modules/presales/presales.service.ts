@@ -71,6 +71,10 @@ import {
 /** Texto extraído por documento. Teto por documento, e o corte é DECLARADO no próprio texto. */
 const TETO_DE_TEXTO_POR_DOCUMENTO = 300_000;
 
+/** Vai em `extracted_text`: o contrato com o CMPCP não tem campo de aviso. */
+const AVISO_NAO_LIDO =
+  "[Aviso do CMCRM: a leitura deste arquivo falhou e o texto dele NÃO foi lido. Abra o arquivo anexado.]";
+
 export interface DocumentoElegivel {
   id: string;
   fileName: string;
@@ -82,6 +86,8 @@ export interface DocumentoElegivel {
   /** Falso quando falta hash ou texto: o contrato exige `sha256`, então sem ele não viaja. */
   enviavel: boolean;
   motivo: string | null;
+  /** O arquivo vai, mas a leitura dele falhou: a pessoa e o CMPCP precisam saber. */
+  aviso: string | null;
 }
 
 export interface RascunhoDaFicha {
@@ -888,7 +894,11 @@ export class PresalesService {
           size_bytes: doc.sizeBytes,
           sha256: doc.sha256 as string,
           crm_document_id: doc.id,
-          ...(texto?.texto ? { extracted_text: texto.texto } : {}),
+          ...(doc.aviso
+            ? { extracted_text: AVISO_NAO_LIDO }
+            : texto?.texto
+              ? { extracted_text: texto.texto }
+              : {}),
         };
       });
 
@@ -1493,6 +1503,7 @@ export class PresalesService {
           "size_bytes as sizeBytes",
           "checksum_sha256 as sha256",
           "status",
+          "scan_verdict as scanVerdict",
         ])
         .where("opportunity_id", "=", opportunityId)
         .orderBy("created_at", "asc")
@@ -1517,8 +1528,11 @@ export class PresalesService {
 
         let motivo: string | null = null;
         if (!linha.sha256) motivo = "ainda sem hash — o processamento do documento não terminou";
-        else if (linha.status === "infectado") motivo = "reprovado no antivírus";
-        else if (linha.status === "falha") motivo = "o processamento falhou";
+        else if (linha.status === "infectado" || linha.scanVerdict === "infected")
+          motivo = "reprovado no antivírus";
+        // Só conta o que o antivírus aprovou; leitura que falhou não tira o documento do envio.
+        else if (linha.scanVerdict !== "clean")
+          motivo = "ainda não passou pela verificação de vírus";
         documentos.push({
           id: linha.id,
           fileName: linha.fileName,
@@ -1529,6 +1543,10 @@ export class PresalesService {
           extractedChars: texto.length,
           enviavel: motivo === null,
           motivo,
+          aviso:
+            motivo === null && linha.status === "falha"
+              ? "a leitura do arquivo falhou; ele segue sem o texto"
+              : null,
         });
       }
       return { oportunidade, documentos, textos };
