@@ -1,3 +1,5 @@
+import { AGENTE_LABEL } from "./rotulos.js";
+
 /**
  * Texto escrito pela IA (resumo, evidência, motivo, risco) e mensagem de falha de processamento,
  * antes de ir para a tela. O prompt proíbe nome interno (CMCRM-038), mas o modelo às vezes
@@ -91,8 +93,32 @@ const FERRAMENTA = /`?\b(?:get|list|query|search|propose)_[a-z0-9_]+\b`?/g;
 /** Qualquer outro identificador com "_" (coluna de banco, valor de enum). */
 const COM_SUBLINHADO = /`?\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b`?/g;
 
+/** "get_opportunity.daysSinceLastContact" → só o campo. */
+const PREFIXO_DE_FERRAMENTA = /\b(?:get|list|query|search|propose)_[a-z0-9_]+\.(?=[a-zA-Z])/g;
+/** `campo=valor` e `status='aberta'` viram "campo: valor". */
+const ATRIBUICAO = new RegExp(
+  `\\b(status|${Object.keys(NOMES_DE_CAMPO).join("|")})=['"]?([^'",;()\\s]+)['"]?`,
+  "g",
+);
+const DATA_ISO = /\b(\d{4})-(\d\d)-(\d\d)(?:T[\d:.Z+-]*)?/g;
+/** Identificador interno: não diz nada a quem lê. */
+const ID_INTERNO = /(?: \(id )?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\)?/gi;
+const AGENTES = new RegExp(
+  `\\b(${Object.keys(AGENTE_LABEL)
+    .filter((chave) => chave.includes("-"))
+    .join("|")})\\b`,
+  "g",
+);
+
 export function textoDaIA(texto: string): string {
   return texto
+    .replace(ID_INTERNO, "")
+    .replace(AGENTES, (chave) => AGENTE_LABEL[chave] ?? chave)
+    .replace(PREFIXO_DE_FERRAMENTA, "")
+    .replace(ATRIBUICAO, (_, nome: string, valor: string) => {
+      return `${NOMES_DE_CAMPO[nome] ?? "situação"}: ${valor}`;
+    })
+    .replace(DATA_ISO, "$3/$2/$1")
     .replace(FERRAMENTA, "consulta ao CRM")
     .replace(CAMPOS, (_, nome: string) => NOMES_DE_CAMPO[nome] ?? nome)
     .replace(COM_SUBLINHADO, (achado) => achado.replace(/`/g, "").replace(/_/g, " "));

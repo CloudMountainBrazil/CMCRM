@@ -81,22 +81,13 @@ function PendingItemDecisionActions({
       </span>
     );
   }
-  if (viewerPediu && podeDecidir) {
+  // Quem pediu não decide: nenhum botão, só o estado.
+  if (viewerPediu) {
     return (
-      <div className="flex flex-col items-end gap-1.5">
-        <span className="type-aux text-text-muted">
-          Foi você quem pediu, por isso não decide.
-          {deciderLabel ? ` Aguardando decisão de ${deciderLabel}.` : " Outra pessoa decide."}
-        </span>
-        <div className="flex gap-1.5">
-          <Button variant="danger" className="h-6 px-2 type-aux" disabled>
-            Rejeitar
-          </Button>
-          <Button variant="primary" className="h-6 px-2 type-aux" disabled>
-            Aprovar
-          </Button>
-        </div>
-      </div>
+      <span className="type-aux text-text-muted">
+        Foi você quem pediu, por isso não decide.
+        {deciderLabel ? ` Aguardando decisão de ${deciderLabel}.` : " Outra pessoa decide."}
+      </span>
     );
   }
   const justificativaValida = justification.trim().length >= 3;

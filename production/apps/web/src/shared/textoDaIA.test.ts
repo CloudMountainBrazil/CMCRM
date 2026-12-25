@@ -12,6 +12,15 @@ describe("texto da IA sem nome interno", () => {
     expect(findRawIdentifiers(saida)).toEqual([]);
   });
 
+  it("evidência crua vira frase em português, com data e nome do agente", () => {
+    const saida = textoDaIA(
+      "inteligencia-oportunidade: get_opportunity.daysSinceLastContact=220, lastContactAt=2026-03-07T12:00:00Z, status='aberta' (id 0b9c6a52-1d2e-4f3a-9b8c-7d6e5f4a3b2c)",
+    );
+    expect(saida).toBe(
+      "Inteligência de Oportunidade: dias sem contato: 220, último contato: 07/03/2026, situação: aberta",
+    );
+  });
+
   it("não mexe em texto comum", () => {
     expect(textoDaIA("Cliente usa iPhone e pediu desconto de 10%.")).toBe(
       "Cliente usa iPhone e pediu desconto de 10%.",
