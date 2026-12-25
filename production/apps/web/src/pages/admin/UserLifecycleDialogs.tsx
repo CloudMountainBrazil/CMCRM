@@ -5,12 +5,15 @@ import { ApiError } from "../../api/client.js";
 import {
   deactivateUser,
   redefinirSenha,
+  previaDaRemocao,
   removeUser,
   setUserRole,
   type UserDto,
 } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { Grupo } from "./PreviasSemVolta.js";
 
 const NO_REASSIGNMENT = "__manter__";
 
@@ -404,6 +407,10 @@ export function RemoveUserDialog({
   const [result, setResult] = useState<string | null>(null);
 
   const canConfirm = confirmation.trim().toUpperCase() === "REMOVER";
+  const previa = useAsyncData(
+    async () => (open ? previaDaRemocao(user.id) : { podeFicar: [] }),
+    [open, user.id],
+  );
 
   async function handleConfirm() {
     setSubmitting(true);
@@ -460,6 +467,15 @@ export function RemoveUserDialog({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
+            {previa.error ? (
+              <InlineError message="Não foi possível conferir se há outro cadastro com o mesmo nome." />
+            ) : null}
+            {previa.data?.podeFicar.length ? (
+              <Grupo
+                titulo="Pode continuar aparecendo"
+                itens={previa.data.podeFicar.map((item) => ({ item, quantidade: null }))}
+              />
+            ) : null}
             <Field label="Transferir a carteira para" htmlFor="remove-reassign">
               <Select
                 id="remove-reassign"

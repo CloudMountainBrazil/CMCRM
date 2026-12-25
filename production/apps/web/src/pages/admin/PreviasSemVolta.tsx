@@ -7,7 +7,7 @@ import {
 } from "../../api/privacy.js";
 import { AcaoSemVolta } from "./AcaoSemVolta.js";
 
-function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
+export function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
   return (
     <section className="flex flex-col gap-1">
       <h3 className="font-mono text-xs font-bold text-text">{titulo}</h3>

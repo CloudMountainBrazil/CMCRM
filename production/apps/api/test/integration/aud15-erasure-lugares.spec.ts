@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
+import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import {
@@ -197,6 +198,15 @@ describe("AUD15 — esquecimento alcança o texto restante", () => {
     await darNome(u.id);
     await createSyntheticPerson(o, NOME, ["cliente@exemplo.invalid"]);
     await semear(o.id, "tasks", "title", `Ligar para ${NOME}; copiar ${u.email}`);
+    const usuarios = new UsersTeamsService(
+      getAppDb(),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const previa = await usuarios.previaDaRemocao(tenantOf(o), u.id);
+    expect(previa.podeFicar.join(" ")).toContain("há outro cadastro com o mesmo nome");
     await removerUsuario(o, u.id);
     const depois = await ler(o.id, "tasks", "title");
     expect(depois).toContain(NOME);
