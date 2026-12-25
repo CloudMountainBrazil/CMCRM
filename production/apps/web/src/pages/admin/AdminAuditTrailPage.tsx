@@ -31,6 +31,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "auth.local.refresh_reuse_detected": "Reuso de sessão detectado",
   "auth.local.logout": "Saída",
   "auth.local.password_set": "Senha definida ou trocada",
+  "auth.local.session_revoked_managed": "Sessão local encerrada: a entrada é só pelo CMIaM",
   "privacy.export": "Exportação dos dados da organização",
   "privacy.export.completed": "Exportação pronta",
   "privacy.export.cancelled": "Exportação cancelada",

@@ -6,7 +6,10 @@ import {
   sinalizarLicencaVerificada,
 } from "../shared/licenca.js";
 
-vi.mock("../auth/sessao.js", () => ({ getActiveUser: vi.fn().mockResolvedValue(null) }));
+vi.mock("../auth/sessao.js", () => ({
+  epocaDaSessao: () => 0,
+  getActiveUser: vi.fn().mockResolvedValue(null),
+}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../api/platform-operations.js", () => ({
   getShellNotices: vi.fn().mockResolvedValue([]),

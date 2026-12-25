@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../auth/sessao.js", () => ({
   getActiveUser: () => Promise.resolve(null),
+  epocaDaSessao: () => 0,
   esquecerSessao: vi.fn(),
   registrarContaDesativada: vi.fn(),
   CODIGO_CONTA_DESATIVADA: "ACCOUNT_DISABLED",
