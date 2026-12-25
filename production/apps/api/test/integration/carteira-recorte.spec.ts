@@ -249,4 +249,17 @@ describe("carteira: vendedor x administradora por rota", () => {
     expect((await as(vendedor).post(toggle).send({ enabled: false })).status).toBeLessThan(300);
     expect((await as(vendedor).post(toggle).send({ enabled: true })).status).toBe(403);
   });
+
+  it("pré-vendas e gestor, com recorte de oportunidade, também só veem o que é seu", async () => {
+    const corpo = { name: "n", prompt: "faturamento", cadence: "diaria" };
+    for (const slug of ["pre-vendas", "gestor-comercial"]) {
+      const quem = await createSyntheticUser(org, `${slug}-${org.id.slice(0, 8)}@c.test`, "member");
+      await assignProfileBySlug(org, quem.id, slug);
+      expect((await as(quem).get("/ai-analysis/saved")).body, slug).toEqual([]);
+      expect((await as(quem).get(`/ai-analysis/saved/${ids.analiseAlheia}`)).status).toBe(404);
+      expect((await as(quem).get("/ai-analysis/schedules")).body, slug).toEqual([]);
+      expect((await as(quem).get("/integrations/read-ai/unmatched")).body, slug).toEqual([]);
+      expect((await as(quem).post("/ai-analysis/schedules").send(corpo)).status).toBe(403);
+    }
+  });
 });

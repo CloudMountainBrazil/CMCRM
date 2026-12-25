@@ -8,7 +8,8 @@ import {
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
+import { resolveOrgWideViewer } from "../permissions/org-wide-viewer.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { SaveAiAnalysisDto } from "./dto/save-ai-analysis.dto.js";
@@ -172,14 +173,13 @@ export class AiAnalysisService {
   /** Só o autor e quem vê a organização (mesmo critério do recorte de carteira). */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
-      if (!viewer) return [];
+      const viewer = await resolveOrgWideViewer(trx, viewerEmail);
       return trx
         .selectFrom("ai_saved_analyses")
         .leftJoin("users as creator", "creator.id", "ai_saved_analyses.created_by_user_id")
         .select(SAVED_COLUMNS)
         .orderBy("ai_saved_analyses.created_at", "desc")
-        .$if(isOwnRowsProfile(viewer), (qb) =>
+        .$if(viewer.restricted, (qb) =>
           qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
         )
         .execute();
@@ -188,14 +188,13 @@ export class AiAnalysisService {
 
   async getSaved(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const row = await withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
-      if (!viewer) return undefined;
+      const viewer = await resolveOrgWideViewer(trx, viewerEmail);
       return trx
         .selectFrom("ai_saved_analyses")
         .leftJoin("users as creator", "creator.id", "ai_saved_analyses.created_by_user_id")
         .select(SAVED_COLUMNS)
         .where("ai_saved_analyses.id", "=", id)
-        .$if(isOwnRowsProfile(viewer), (qb) =>
+        .$if(viewer.restricted, (qb) =>
           qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
         )
         .executeTakeFirst();

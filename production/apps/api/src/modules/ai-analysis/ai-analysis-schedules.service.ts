@@ -2,8 +2,8 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveOrgWideViewer } from "../permissions/org-wide-viewer.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
-import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
 
 export type ScheduleCadence = "diaria" | "semanal" | "mensal";
 
@@ -51,8 +51,7 @@ export class AiAnalysisSchedulesService {
 
   async list(tenantContext: TenantContext, viewerEmail: string): Promise<AnalysisScheduleDto[]> {
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
-      if (!viewer) return [];
+      const viewer = await resolveOrgWideViewer(trx, viewerEmail);
       return trx
         .selectFrom("ai_analysis_schedules")
         .leftJoin("users as creator", "creator.id", "ai_analysis_schedules.created_by_user_id")
@@ -69,7 +68,7 @@ export class AiAnalysisSchedulesService {
           "creator.name as createdByName",
         ])
         .orderBy("ai_analysis_schedules.created_at", "desc")
-        .$if(isOwnRowsProfile(viewer), (qb) =>
+        .$if(viewer.restricted, (qb) =>
           qb.where("ai_analysis_schedules.created_by_user_id", "=", viewer.userId),
         )
         .execute();

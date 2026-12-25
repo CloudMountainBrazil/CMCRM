@@ -3,7 +3,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import type { Kysely, Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
-import { isOwnRowsProfile, resolveOwnRowsViewer } from "../../permissions/row-scope.js";
+import { resolveOrgWideViewer } from "../../permissions/org-wide-viewer.js";
 import { CompaniesService } from "../../companies/companies.service.js";
 import { OpportunitiesService } from "../../opportunities/opportunities.service.js";
 import type {
@@ -73,8 +73,7 @@ export class ReadAiService {
   }
 
   private async seesOrganization(trx: Transaction<Database>, email: string): Promise<boolean> {
-    const viewer = await resolveOwnRowsViewer(trx, email);
-    return viewer !== null && !isOwnRowsProfile(viewer);
+    return !(await resolveOrgWideViewer(trx, email)).restricted;
   }
 
   private async assertSeesOrganization(tenantContext: TenantContext, viewerEmail: string) {
