@@ -42,6 +42,8 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os campos agrupados por assunto. Na empresa, comece pelo CNPJ: os dados públicos preenchem os campos que ainda estiverem vazios. **Cancelar** e o botão de gravar ficam no rodapé da janela, mesmo quando é preciso rolar.
 
+Se o CNPJ indicar uma empresa-mãe e o grupo não puder ser montado com a sua carteira, a empresa é cadastrada mesmo assim e a janela avisa: **Empresa cadastrada sem grupo econômico.** Use **Abrir empresa** para ir à ficha.
+
 ## Conduzir uma oportunidade
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.

@@ -282,9 +282,10 @@ export interface CreateCompanyWithGroupPayload {
 
 export interface CreateCompanyWithGroupResult {
   company: CompanyDetailDto;
-  /** `null`: a holding já tem um grupo fora da carteira de quem cadastrou. */
+  /** `null`: cadastrada sem grupo (holding ou grupo fora da carteira de quem cadastrou). */
   group: { id: string; name: string } | null;
-  holdingCompanyId: string;
+  /** `null`: a holding está fora da carteira; a resposta não diz se ela existe. */
+  holdingCompanyId: string | null;
   holdingAlreadyExisted: boolean;
 }
 

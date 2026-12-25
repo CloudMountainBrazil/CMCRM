@@ -335,4 +335,62 @@ describe("carteira: vendedor x administradora por rota", () => {
     expect(nova.status).toBe(201);
     expect(await grupoDe(nova.body.company.id)).toBe(nova.body.group.id);
   }, 60000);
+
+  // Furo 10 (QUALITY, 25/12): o CNPJ da empresa-mãe de outro puxava a empresa dele para o grupo novo.
+  async function mae(digitos: string, owner: string, grupoId: string | null = null) {
+    const id = await createSyntheticCompany(org, `Mãe ${digitos}`);
+    await getMigratorDb()
+      .updateTable("companies")
+      .set({
+        owner_user_id: owner,
+        cnpj_root: digitos.slice(0, 8),
+        tax_id: digitos,
+        economic_group_id: grupoId,
+      })
+      .where("id", "=", id)
+      .execute();
+    return id;
+  }
+  const filha = async (quem: SyntheticUser, holdingCnpj: string) => {
+    const res = await as(quem)
+      .post("/economic-groups/from-cnpj")
+      .send({ company: { name: `Filha ${holdingCnpj}` }, holdingCnpj, groupName: holdingCnpj });
+    expect(res.status).toBe(201);
+    return res.body;
+  };
+
+  it.each([
+    ["sem grupo", "33444555000181", false],
+    ["em outro grupo", "55666777000181", true],
+  ])(
+    "holding: mãe alheia %s não é tocada",
+    async (_caso, cnpj, agrupada) => {
+      const grupoAntes = agrupada ? ids.grupoAlheio! : null;
+      const maeId = await mae(cnpj, admin.id, grupoAntes);
+      const corpo = await filha(vendedor, cnpj);
+      expect(corpo).toMatchObject({
+        group: null,
+        holdingCompanyId: null,
+        holdingAlreadyExisted: false,
+      });
+      expect(await grupoDe(corpo.company.id)).toBeNull();
+      expect(await grupoDe(maeId)).toBe(grupoAntes);
+    },
+    60000,
+  );
+
+  it.each([
+    ["administradora agrupa mãe de outro", "66777888000181", () => admin, () => vendedor],
+    ["vendedor agrupa a própria mãe", "77888999000181", () => vendedor, () => vendedor],
+  ])(
+    "holding: %s",
+    async (_caso, cnpj, quem, dono) => {
+      const maeId = await mae(cnpj, dono().id);
+      const corpo = await filha(quem(), cnpj);
+      expect(corpo.holdingCompanyId).toBe(maeId);
+      expect(await grupoDe(maeId)).toBe(corpo.group.id);
+      expect(await grupoDe(corpo.company.id)).toBe(corpo.group.id);
+    },
+    60000,
+  );
 });
