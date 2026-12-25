@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
-import { avaliarEstadoDoPar } from "../../packages/db/src/presales-pair.js";
+import { avaliarEstadoDoPar } from "db";
 
 // A frase é a do produto: se ela mudar, a resposta simulada muda junto.
 const MOTIVO_SEM_PAR = avaliarEstadoDoPar({
