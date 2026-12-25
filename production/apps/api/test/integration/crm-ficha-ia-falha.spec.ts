@@ -54,6 +54,7 @@ describe("rascunho da ficha com a IA fora: os documentos continuam na resposta",
         declared_mime_type: "application/pdf",
         size_bytes: 10,
         checksum_sha256: "a".repeat(64),
+        scan_verdict: "clean",
         uploaded_by_user_id: owner.id,
       })
       .returning("id")

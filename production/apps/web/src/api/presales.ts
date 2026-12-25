@@ -87,6 +87,7 @@ export interface DocumentoElegivelDto {
   extractedChars: number;
   enviavel: boolean;
   motivo: string | null;
+  aviso: string | null;
 }
 
 export interface RascunhoDaFichaDto {

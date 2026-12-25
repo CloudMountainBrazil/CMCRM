@@ -4,6 +4,7 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -97,6 +98,18 @@ export class DocumentsController {
     @Param("id") id: string,
   ) {
     return this.documents.getDownloadUrl(tenantContext, viewerEmail, id);
+  }
+
+  @Post(":id/reprocess")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Tenta ler de novo um documento cujo processamento falhou" })
+  async reprocess(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.documents.reprocess(tenantContext, viewerEmail, id);
   }
 
   /**
