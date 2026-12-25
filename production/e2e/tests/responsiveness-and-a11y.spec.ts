@@ -184,7 +184,7 @@ function medirNaPagina(): MedidaDaTela {
   const SELETOR_INTERATIVO =
     'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [tabindex]:not([tabindex="-1"])';
   const raizes = [main, document.querySelector("aside"), document.querySelector("header")].filter(
-    (el): el is Element => el !== null,
+    (el): el is HTMLElement => el !== null,
   );
   const abaixoDoMinimo: string[] = [];
   let abaixoDoConfortavel = 0;

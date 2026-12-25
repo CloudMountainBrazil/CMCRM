@@ -1,9 +1,11 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { createDb, createPool, withTenant, type Db } from "db";
+import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+
+type Db = ReturnType<typeof createDb>;
 
 /**
  * Fase 0 do doc 20 ("Fundação de autonomia") — validação real dos cinco entregáveis, contra a
