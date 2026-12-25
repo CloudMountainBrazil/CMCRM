@@ -584,12 +584,11 @@ describe("AiActionsService.undo — reversor real de ai_action_undo_log (doc 14 
     });
 
     const aiActions = buildAiActions();
-    // Bruno chama POST /ai-actions/:id/undo sobre a entrada de undo da tarefa de Ana — recusado,
-    // mesma mensagem generica de "ja nao existe" que a rota usa para id inexistente (nao e
-    // oraculo de existencia).
+    // Bruno chama POST /ai-actions/:id/undo sobre a entrada de undo da tarefa de Ana — recusado
+    // com o MESMO 404 de id inexistente (nao e oraculo de existencia).
     await expect(
       aiActions.undo(tenantOf(org, bruno), bruno.email, logId, bruno.id),
-    ).rejects.toMatchObject({ status: 409, message: expect.stringContaining("já não existe") });
+    ).rejects.toMatchObject({ status: 404 });
 
     const taskAfterAttack = await getMigratorDb()
       .selectFrom("tasks")

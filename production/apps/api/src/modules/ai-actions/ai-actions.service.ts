@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -7,6 +7,11 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { DedupService } from "../dedup/dedup.service.js";
 import { PeopleService } from "../people/people.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
+import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
+import { resolveCompanyReadCondition, resolveOwnerRowCondition } from "../permissions/row-scope.js";
 
 /**
  * Fase 7 do doc 14 — mecanismo real de "desfazer ação de IA" (`ai_action_undo_log`, migration
@@ -71,13 +76,8 @@ export class AiActionsService {
    * `entityId`: para uma tela específica (tarefa/contato/objeção) mostrar o botão "Desfazer"
    * só quando existir de fato uma entrada real reversível para aquele registro.
    *
-   * Achado Alto da revisão de segurança da Fase 7 (corrigido aqui): entradas com
-   * `entity_table = 'tasks'` só eram filtradas pela RLS de organização, nunca pelo recorte de
-   * perfil que `TasksService.list`/`findById` aplicam (`pre-vendas`: só o que é seu;
-   * `gestor-comercial`: só a equipe que gerencia) — um viewer via entrada de undo de tarefa de
-   * OUTRO responsável, fora do seu escopo. `opportunities`/`leads`/`account_objections`/`people`
-   * não mudam aqui: já eram (ou são, por design — `people` é org-wide) visíveis sem recorte
-   * adicional de perfil.
+   * Recorte por carteira: ver `resolveVisibility` — cada entrada segue a regra da lista do
+   * registro que ela altera.
    */
   async listUndoable(
     tenantContext: TenantContext,
@@ -95,29 +95,89 @@ export class AiActionsService {
       if (filter.entityId)
         builder = builder.where("ai_action_undo_log.entity_id", "=", filter.entityId);
 
-      // MESMO recorte de `TasksService` (via `resolveTaskScopeCondition`, reusado do módulo
-      // dono) aplicado por EXISTS contra `tasks` — a query base aqui é `ai_action_undo_log`, não
-      // `tasks`, então não dá para simplesmente encadear `.where(scopeCondition)` como
-      // `TasksService.list` faz. Entradas de outras tabelas passam direto (primeira condição do
-      // OR).
-      const taskScopeCondition = await this.tasks.resolveTaskScopeCondition(trx, viewerEmail);
-      if (taskScopeCondition) {
-        builder = builder.where((eb) =>
-          eb.or([
-            eb("ai_action_undo_log.entity_table", "<>", "tasks"),
-            eb.exists(
-              eb
-                .selectFrom("tasks")
-                .select("tasks.id")
-                .whereRef("tasks.id", "=", "ai_action_undo_log.entity_id")
-                .where(taskScopeCondition),
-            ),
-          ]),
-        );
-      }
+      const visible = await this.resolveVisibility(trx, viewerEmail, "read");
+      // No SQL (e não depois do `limit`): a página de 100 é só do que o viewer pode ver.
+      if (visible) builder = builder.where(visible);
 
       return builder.orderBy("ai_action_undo_log.created_at", "desc").limit(100).execute();
     });
+  }
+
+  /**
+   * Recorte das entradas de desfazer (dado de cliente, QUALITY 25/12: vendedor via ações e o
+   * motivo do risco de negócios alheios). `null` = vê a organização, sem filtro. Para os demais,
+   * cada `entity_table` segue a MESMA regra do módulo dono; tabela fora desta lista (inclusive
+   * `entity_merges` e qualquer tipo novo) não aparece — fail-closed.
+   *
+   * `write` (desfazer) só difere em objeção: a lista lê conta própria OU sem dono, a gravação só
+   * a própria (mesma diferença de `AccountObjectionsService`).
+   *
+   * Lead: a regra é privada em `LeadsService`; o acesso por colchete a reusa sem copiar.
+   */
+  private async resolveVisibility(
+    trx: Transaction<Database>,
+    viewerEmail: string,
+    mode: "read" | "write",
+  ) {
+    const taskScope = await this.tasks.resolveTaskScopeCondition(trx, viewerEmail);
+    if (!taskScope) return null;
+
+    const opportunityScope = await resolveOpportunityScopeCondition(
+      trx,
+      await resolveOpportunityViewer(trx, viewerEmail),
+    );
+    const leadScope = await this.leads["resolveScopeCondition"](
+      trx,
+      await this.leads["resolveViewer"](trx, viewerEmail),
+    );
+    const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
+    const companyScope =
+      mode === "read"
+        ? await resolveCompanyReadCondition(trx, viewerEmail)
+        : await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+
+    return (eb: ExpressionBuilder<Database, "ai_action_undo_log">) => {
+      const id = "ai_action_undo_log.entity_id";
+      const is = (table: string) => eb("ai_action_undo_log.entity_table", "=", table);
+
+      let opportunity = eb
+        .selectFrom("opportunities")
+        .select("opportunities.id")
+        .whereRef("opportunities.id", "=", id);
+      if (opportunityScope) opportunity = opportunity.where(opportunityScope);
+      let lead = eb.selectFrom("leads").select("leads.id").whereRef("leads.id", "=", id);
+      if (leadScope) lead = lead.where(leadScope);
+      let person = eb.selectFrom("people").select("people.id").whereRef("people.id", "=", id);
+      if (personScope) person = person.where(personScope);
+      let objection = eb
+        .selectFrom("account_objections")
+        .select("account_objections.id")
+        .whereRef("account_objections.id", "=", id);
+      if (companyScope) {
+        objection = objection.where(
+          "account_objections.company_id",
+          "in",
+          eb.selectFrom("companies").select("companies.id").where(companyScope),
+        );
+      }
+
+      return eb.or([
+        eb.and([
+          is("tasks"),
+          eb.exists(
+            eb
+              .selectFrom("tasks")
+              .select("tasks.id")
+              .whereRef("tasks.id", "=", id)
+              .where(taskScope),
+          ),
+        ]),
+        eb.and([is("opportunities"), eb.exists(opportunity)]),
+        eb.and([is("leads"), eb.exists(lead)]),
+        eb.and([is("people"), eb.exists(person)]),
+        eb.and([is("account_objections"), eb.exists(objection)]),
+      ]);
+    };
   }
 
   /**
@@ -133,8 +193,8 @@ export class AiActionsService {
     id: string,
     actorUserId: string | null,
   ) {
-    const entry = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    const entry = await withTenant(this.db, tenantContext, async (trx) => {
+      let builder = trx
         .selectFrom("ai_action_undo_log")
         .select([
           "id",
@@ -144,9 +204,12 @@ export class AiActionsService {
           "undo_payload as undoPayload",
           "undone_at as undoneAt",
         ])
-        .where("id", "=", id)
-        .executeTakeFirst(),
-    );
+        .where("id", "=", id);
+      // Fora do recorte = a mesma resposta de id inexistente, antes até do 409 de "já desfeita".
+      const visible = await this.resolveVisibility(trx, viewerEmail, "write");
+      if (visible) builder = builder.where(visible);
+      return builder.executeTakeFirst();
+    });
     if (!entry) throw new NotFoundException("entrada de desfazer não encontrada");
     if (entry.undoneAt)
       throw new ConflictException("esta ação de IA já foi desfeita anteriormente");
