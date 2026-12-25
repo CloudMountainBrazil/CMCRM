@@ -204,7 +204,9 @@ export function AppBar({
 }: AppBarProps) {
   const [criando, setCriando] = useState<ItemDeCriacao | null>(null);
   const escrita = useEscritaBloqueada();
-  const semNome = useContext(ShellDataContext)?.indisponivel ? "Sessão não carregada" : "Carregando…";
+  const semNome = useContext(ShellDataContext)?.indisponivel
+    ? "Sessão não carregada"
+    : "Carregando…";
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const searchTab = useRouterState({

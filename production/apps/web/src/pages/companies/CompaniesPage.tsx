@@ -1388,7 +1388,9 @@ export function CompaniesPage() {
             <KpiCard
               label="Empresas"
               value={formatCount(carteira.total.value)}
-              caption={avisoDeEscopoProprio(shellUser, "as empresas") ? "no seu acesso" : "na organização"}
+              caption={
+                avisoDeEscopoProprio(shellUser, "as empresas") ? "no seu acesso" : "na organização"
+              }
               delta={deltaDeContagem(carteira.total)}
               sparklinePoints={serieOuNada(carteira.total.sparkline)}
             />
@@ -1618,7 +1620,9 @@ export function CompaniesPage() {
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       ) : erroDeCarregamento ? (
         <InlineError message={erroDeCarregamento} variant="banner" onRetry={recarregar} />
-      ) : companies.length === 0 && !searchQuery.trim() && avisoDeEscopoProprio(shellUser, "as empresas") ? (
+      ) : companies.length === 0 &&
+        !searchQuery.trim() &&
+        avisoDeEscopoProprio(shellUser, "as empresas") ? (
         <EmptyState
           title="Nenhuma empresa sua"
           description={avisoDeEscopoProprio(shellUser, "as empresas")!}
