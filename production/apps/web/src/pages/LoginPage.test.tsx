@@ -190,4 +190,15 @@ describe("LoginPage (padrão de login da casa)", () => {
     render(<LoginPage />);
     expect(screen.getByRole("alert").textContent).toContain("Não foi possível entrar pelo CMIaM");
   });
+
+  it("consulta do CMIaM falhando mostra o que houve e Tentar de novo devolve o botão", async () => {
+    entradaUnica = () =>
+      Promise.resolve({ mode: "falhou", motivo: "o servidor respondeu com erro 503" });
+    render(<LoginPage />);
+    expect(await screen.findByText(/o servidor respondeu com erro 503/)).toBeTruthy();
+    expect(screen.getByLabelText("Senha")).toBeTruthy();
+    entradaUnica = () => Promise.resolve({ mode: "redirect" });
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
+  });
 });
