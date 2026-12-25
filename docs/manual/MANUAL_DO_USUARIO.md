@@ -104,7 +104,8 @@ pelo botão "Reenviar", sem começar o formulário de novo.
 
 A demanda só aparece como **Entregue** quando ela e todos os arquivos estão no CMPCP. Enquanto os
 arquivos sobem, aparece **Enviando arquivos**. Se algum não chegar, aparece **Falta arquivo**, com o
-motivo ao lado do nome e o botão "Reenviar arquivo", que envia só o que falta.
+motivo ao lado do nome e o botão "Reenviar arquivo", que envia só o que falta. Ao reenviar, o arquivo volta a
+"aguardando"; se o reenvio não começar, ele volta a "falhou", com o motivo.
 
 ### 3.4 A aba PreSales da oportunidade
 

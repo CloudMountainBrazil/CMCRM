@@ -171,7 +171,7 @@ export function PersonDetailPage() {
           {podeEscrever ? (
             <button
               type="button"
-              className="self-start type-aux font-semibold text-accent hover:underline"
+              className="min-h-6 self-start type-aux font-semibold text-accent hover:underline"
               disabled={escrita.desabilitado}
               title={escrita.dica}
               onClick={() => setVinculando(true)}

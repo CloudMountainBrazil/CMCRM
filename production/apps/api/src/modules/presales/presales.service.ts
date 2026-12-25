@@ -199,6 +199,14 @@ function podeDecidirCancelamento(
   return decisor.id === approverUserId || decisor.role === "org_admin";
 }
 
+/** Por que o arquivo não vai junto. A IA só é citada quando a falha foi dela. */
+export function motivoDaFalha(erro: string | null): string {
+  const quem = /\bIA\b|provedor escolhido/.test(erro ?? "")
+    ? "a IA não conseguiu ler este arquivo"
+    : "não foi possível ler este arquivo";
+  return `${quem}, por isso ele não vai junto; abra Documentos e tente de novo`;
+}
+
 @Injectable()
 export class PresalesService {
   private readonly logger = new Logger(PresalesService.name);
@@ -1160,22 +1168,49 @@ export class PresalesService {
         .execute(),
     );
 
-    await withTenant(this.db, tenantContext, async (trx) => {
+    const entregue = demanda.deliveryStatus === "entregue";
+    // Os arquivos voltam a "pendente" ANTES de a entrega começar: a tela muda na hora, e um envio
+    // rápido não é sobrescrito depois.
+    const retomados = await withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("presales_demands")
-        .set({
-          delivery_status: demanda.deliveryStatus === "entregue" ? "entregue" : "pendente",
-          delivery_error: null,
-        })
+        .set({ delivery_status: entregue ? "entregue" : "pendente", delivery_error: null })
         .where("id", "=", demandId)
         .execute();
+      if (!entregue) return [];
+      const linhas = await trx
+        .updateTable("presales_demand_documents")
+        .set({ upload_status: "pendente", upload_error: null })
+        .where("demand_id", "=", demandId)
+        .where("upload_status", "=", "falhou")
+        .returning("id")
+        .execute();
+      return linhas.map((l) => l.id);
     });
 
-    await this.temporal.entregarDemanda({
-      organizationId: tenantContext.organizationId,
-      demandId,
-      demandDocumentIds: docs.map((d) => d.id),
-    });
+    try {
+      await this.temporal.entregarDemanda({
+        organizationId: tenantContext.organizationId,
+        demandId,
+        demandDocumentIds: docs.map((d) => d.id),
+      });
+    } catch (erro) {
+      if (retomados.length > 0) {
+        await withTenant(this.db, tenantContext, async (trx) => {
+          await trx
+            .updateTable("presales_demand_documents")
+            .set({
+              upload_status: "falhou",
+              upload_error:
+                "O arquivo não chegou ao CMPCP: não foi possível iniciar o reenvio. Use Reenviar arquivo.",
+            })
+            .where("id", "in", retomados)
+            .where("upload_status", "=", "pendente")
+            .execute();
+        });
+      }
+      throw erro;
+    }
     return { ok: true };
   }
 
@@ -1550,6 +1585,7 @@ export class PresalesService {
           "size_bytes as sizeBytes",
           "checksum_sha256 as sha256",
           "status",
+          "error_message as errorMessage",
         ])
         .where("opportunity_id", "=", opportunityId)
         .orderBy("created_at", "asc")
@@ -1575,7 +1611,7 @@ export class PresalesService {
         let motivo: string | null = null;
         if (!linha.sha256) motivo = "ainda sem hash — o processamento do documento não terminou";
         else if (linha.status === "infectado") motivo = "reprovado no antivírus";
-        else if (linha.status === "falha") motivo = "o processamento falhou";
+        else if (linha.status === "falha") motivo = motivoDaFalha(linha.errorMessage);
         documentos.push({
           id: linha.id,
           fileName: linha.fileName,

@@ -231,8 +231,17 @@ function medirNaPagina(): MedidaDaTela {
     }
   }
 
-  const aside = document.querySelector("aside");
-  const larguraDaNavegacao = aside ? round(aside.getBoundingClientRect().width) : 0;
+  // A navegação é a barra do topo e o menu lateral de Administração. "O primeiro aside" media a
+  // coluna de sugestões da análise de IA.
+  const larguraDaNavegacao = round(
+    Math.max(
+      0,
+      ...Array.from(
+        document.querySelectorAll('nav[aria-label="Navegação principal"], aside.bg-nav-bg'),
+        (el) => el.getBoundingClientRect().width,
+      ),
+    ),
+  );
 
   return {
     rolagemHorizontalDoDocumento:

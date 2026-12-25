@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
+import { PresalesTemporalClientService } from "../../src/modules/presales/presales-temporal-client.service.js";
 import { PresalesService } from "../../src/modules/presales/presales.service.js";
 import {
   closeTestDbConnections,
@@ -64,6 +66,62 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
   afterAll(async () => {
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
+  });
+
+  const comArquivoFalhado = async () => {
+    await getMigratorDb()
+      .updateTable("presales_demand_documents")
+      .set({ upload_status: "falhou", upload_error: "caiu" })
+      .where("demand_id", "=", semArquivo)
+      .execute();
+  };
+  const arquivo = () =>
+    getMigratorDb()
+      .selectFrom("presales_demand_documents")
+      .select(["upload_status as status", "upload_error as erro"])
+      .where("demand_id", "=", semArquivo)
+      .executeTakeFirstOrThrow();
+  const servico = (temporal: object) =>
+    new PresalesService(
+      getAppDb(),
+      temporal as never,
+      { emit: () => true } as never,
+      {} as never,
+      {} as never,
+    );
+
+  it("reenviar arquivo: já está 'pendente' e sem erro quando a entrega começa", async () => {
+    await comArquivoFalhado();
+    let naPartida: unknown;
+    const entregarDemanda = vi.fn(async () => {
+      naPartida = await arquivo();
+    });
+    await servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo);
+    expect(naPartida).toEqual({ status: "pendente", erro: null });
+  });
+
+  it("reenviar arquivo: se a entrega não começa, volta a 'falhou' com o motivo", async () => {
+    await comArquivoFalhado();
+    const entregarDemanda = vi.fn().mockRejectedValue(new Error("fora"));
+    await expect(
+      servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo),
+    ).rejects.toThrow("fora");
+    expect(await arquivo()).toMatchObject({
+      status: "falhou",
+      erro: expect.stringMatching(/não foi possível iniciar o reenvio/),
+    });
+  });
+
+  it("o segundo pedido, com a entrega em andamento, continua ignorado", async () => {
+    const cliente = new PresalesTemporalClientService();
+    const start = vi
+      .fn()
+      .mockRejectedValue(new WorkflowExecutionAlreadyStartedError("já", "id", "tipo"));
+    Object.assign(cliente, { clientPromise: Promise.resolve({ start }) });
+    await expect(
+      servico(cliente).reenviar({ organizationId: org.id }, semArquivo),
+    ).resolves.toEqual({ ok: true });
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   it("marca a falha só de quem não tem execução viva e não reenvia nada", async () => {

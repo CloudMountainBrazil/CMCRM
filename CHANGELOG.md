@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — erros de 502 a 504, reenvio de arquivo e motivo do documento (25/12/2026)
+
+- Em 502, 503 e 504, a frase escrita pelo produto volta a aparecer na tela. O 500, os textos padrão em inglês e detalhe técnico continuam fora.
+- "Reenviar arquivo" mostra o arquivo como "aguardando" na hora. Se o reenvio não começa, ele volta a "falhou", com o motivo.
+- Documento que falhou, na ficha de envio ao CMPCP: a frase diz o que fazer e só cita a IA quando a falha foi dela.
+- "+ Vincular empresa" com 24 px de altura mínima (consertado, não conferido).
+
 ## Não publicado — soma do Consumo de IA por tarefa (25/12/2026)
 
 - Consumo de IA, recorte "Por tarefa": as chamadas de agente e avulsas entravam no total e sumiam das linhas; agora ficam na linha "Sem tarefa (agentes e outras chamadas)", e duas origens da mesma pessoa somam em vez de uma apagar a outra (consertado, não conferido).
