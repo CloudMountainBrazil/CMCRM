@@ -5,13 +5,14 @@ import { isIntegrationMode } from "./integration-mode.js";
 /**
  * F3 do CMIaM, M2-1 (19/11/2026) — "esta conta é gerida pelo CMIaM?".
  *
- * Conta GERIDA = organização em `integration_mode = managed` E vínculo `iam_account_link` com
- * `status = active` para o usuário. Em qualquer outro modo (`local`, `preparing`, `frozen`) ou
- * sem vínculo ativo, a conta segue as regras locais de sempre — e é assim que o modo `local` (o
- * padrão, linha ausente) deixa tudo como estava.
+ * Conta GERIDA = toda conta de organização em `integration_mode = managed`, com vínculo
+ * `iam_account_link` ou sem ele: o vínculo não é consultado aqui. Nos outros modos (`local`,
+ * `preparing`, `frozen`) a conta segue as regras locais — é assim que o modo `local` (o padrão,
+ * linha ausente) deixa tudo como estava.
  *
- * Quem consulta: `AuthService.login` (recusa a senha local), `precisaTrocarSenha` (a senha de uma
- * conta gerida não existe para o produto, então não há o que trocar) e `trocarPropriaSenha`.
+ * Quem consulta: `AuthService.login` (recusa a senha local), `AuthService.refresh` (encerra a
+ * sessão local) e `precisaTrocarSenha` (a senha de uma conta gerida não existe para o produto,
+ * então não há o que trocar).
  *
  * A CONTA MESTRE (`users.is_master_email`) segue a mesma regra (CMIaM D-6) com uma única exceção, a
  * da janela de emergência: com `iam_integration.emergency_window_until` no futuro (aberta só pelo

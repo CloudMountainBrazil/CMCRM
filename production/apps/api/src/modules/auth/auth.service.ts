@@ -15,6 +15,8 @@ import { AuditEventService } from "../audit/audit-event.service.js";
 import {
   lerEstadoDeContaGerida,
   mestreDesligadoSemJanela,
+  MOTIVO_SESSAO_ANTERIOR_AO_MODO_GERIDO,
+  revogarSessoesLocaisDeContasGeridas,
 } from "../cmiam-integration/managed-account.js";
 import {
   AUTH_METHOD_CONTINGENCY,
@@ -656,6 +658,10 @@ export class AuthService {
           throw new UnauthorizedException("sessão expirada");
         }
         expiraAte = estado.janelaAte;
+      } else if (estado.gerida) {
+        // Entrada só pelo CMIaM: a senha local é recusada, então a sessão dela não se renova.
+        await this.encerrarSessoesLocaisDaContaGerida(linha);
+        throw new UnauthorizedException("sessão encerrada");
       }
     }
 
@@ -770,6 +776,25 @@ export class AuthService {
       throw new UnauthorizedException("sessão expirada");
     }
     return this.contingencia.tetoDaSessao(new Date(linha.expires_at));
+  }
+
+  /** Revoga as sessões locais da conta gerida (mesma regra da virada), com registro na trilha. */
+  private async encerrarSessoesLocaisDaContaGerida(linha: {
+    id: string;
+    organization_id: string;
+    user_id: string;
+  }): Promise<void> {
+    const ids = await withTenant(this.db, { organizationId: linha.organization_id }, (trx) =>
+      revogarSessoesLocaisDeContasGeridas(trx, linha.organization_id, linha.user_id),
+    );
+    this.marcarRevogadas(ids);
+    await this.auditar(
+      linha.organization_id,
+      "auth.local.session_revoked_managed",
+      linha.user_id,
+      { sessao: linha.id, motivo: MOTIVO_SESSAO_ANTERIOR_AO_MODO_GERIDO, sessoes: ids.length },
+      null,
+    );
   }
 
   /** Revoga UMA sessão e a tira do cache do guard no ato. */
