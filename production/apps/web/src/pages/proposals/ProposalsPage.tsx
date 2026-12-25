@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -158,7 +159,7 @@ export function ProposalsPage() {
       accessorFn: (proposal) => proposal.origin,
       cell: ({ row }) =>
         row.original.origin === "presales" ? (
-          <Badge variant="inactive">Pre-Sales</Badge>
+          <Badge variant="inactive">CMPCP</Badge>
         ) : (
           <span className="text-text-muted">CRM</span>
         ),
@@ -270,7 +271,7 @@ export function ProposalsPage() {
           <h4 className="type-card-title text-text">Nenhuma proposta registrada ainda</h4>
           <p className="max-w-[52ch] type-aux text-text-soft">
             Propostas aparecem aqui assim que forem criadas na aba Propostas de uma oportunidade, ou
-            recebidas do Pre-Sales.
+            recebidas do CMPCP.
           </p>
         </div>
       ) : (
@@ -415,7 +416,7 @@ function ProposalTable({
                         data-rotulo={rotuloDoCartao(cell.column, "empresa")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

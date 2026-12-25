@@ -58,7 +58,7 @@ export class CreateSalesTargetDto {
     required: false,
     enum: ["lider", "pessoal"],
     description:
-      "`pessoal` = meta que o próprio usuário define para si, visível só para ele e fora do forecast oficial.",
+      "`pessoal` = meta que o próprio usuário define para si, lida também pela liderança, alterada só por ele, fora do forecast oficial.",
   })
   @IsOptional()
   @IsIn(["lider", "pessoal"])

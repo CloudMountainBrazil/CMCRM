@@ -71,8 +71,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     entityTables: ["tasks"],
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoTaskOrPersonDelete('tasks')",
-    undoReason:
-      "apaga a tarefa criada, depois de confirmar que ninguém a editou (data de criação e de atualização ainda praticamente iguais) e reaplicando o mesmo recorte de perfil usado na criação — recusar tarefa já tocada por humano é o comportamento correto, não falta de cobertura",
+    undoReason: "Apaga a tarefa criada, se ninguém a tiver editado.",
     blockedByD02: false,
   },
   {
@@ -83,7 +82,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoTaskOrPersonDelete('tasks')",
     undoReason:
-      "cada item vira uma tarefa real com entrada própria de desfazer, gravada do mesmo jeito que uma tarefa criada diretamente — reverte pelo mesmo caminho de 'Tarefa criada'",
+      "Cada item vira uma tarefa e pode ser desfeito separadamente, como qualquer tarefa criada.",
     blockedByD02: false,
   },
   {
@@ -93,8 +92,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     entityTables: ["opportunities"],
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoRiskMark",
-    undoReason:
-      "remove da lista de riscos da oportunidade exatamente o risco que a IA acrescentou, e só se ele ainda estiver lá — nunca sobrescreve a lista inteira",
+    undoReason: "Retira só o risco que a IA acrescentou. Os outros riscos da oportunidade ficam.",
     blockedByD02: false,
   },
   {
@@ -106,7 +104,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch:
       "AiActionsService.undoTaskOrPersonDelete / undoObjectionDelete / undoStageChange (uma entrada por sub-ação)",
     undoReason:
-      "é um tipo de ação composto por sub-ações: cada sub-ação real (tarefa, contato novo, objeção, mudança de etapa) grava a própria entrada de desfazer e é revertida isoladamente — não existe um 'desfazer o pacote', e é assim que a falha parcial de uma sub-ação nunca derruba as demais",
+      "Cada parte (tarefa, contato novo, objeção, mudança de etapa) é desfeita separadamente.",
     blockedByD02: false,
   },
   {
@@ -117,7 +115,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoLeadFieldChange",
     undoReason:
-      'volta o nome do contato para o valor anterior, inclusive quando esse valor era vazio — o caso de uso real deste tipo de ação é PREENCHER um nome de contato em branco, e antes desta correção o desfazer recusava (409) as 39 de 39 entradas reais medidas em 21/08/2026, porque o sistema não tinha como limpar o campo explicitamente. Passou a ter essa capacidade, e o tipo de ação de maior taxa de aceite do inventário deixou de ser o que não se desfaz. Limitação que permanece, e é declarada: sem checagem de "ninguém mexeu depois", porque o registro de desfazer guarda o valor anterior e não o que a IA gravou',
+      "Volta o nome do contato ao valor anterior, mesmo que estivesse vazio. Se alguém mudou o nome depois da IA, confira antes de desfazer.",
     blockedByD02: false,
   },
   {
@@ -128,7 +126,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undo — ramo 'entity_merges' via DedupService.undo",
     undoReason:
-      "o merge guarda a cópia completa do registro perdedor e a lista exata das referências reatribuídas, e o desfazer RECRIA o perdedor com o mesmo identificador e reverte só aquelas referências — é um desfazer que reconstrói, não um que apaga. Só o critério OBJETIVO executa: os dois CNPJs normalizados precisam ser idênticos, conferido no banco pelo executor e não no que o modelo disse; semelhança de nome nunca resolve sozinha",
+      "Recria a empresa apagada e devolve a ela o que foi transferido. A IA só junta empresas com o mesmo CNPJ.",
     blockedByD02: false,
   },
   {
@@ -140,7 +138,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch:
       "AiActionsService.undoContactFieldMerge / undoTaskOrPersonDelete / undoObjectionDelete (uma entrada por sub-ação)",
     undoReason:
-      "cada sub-ação reverte isoladamente: a nota interna do rascunho nunca sai para o cliente, contato novo e objeção são apagados, tarefa idem, e o merge de campo de contato — que antes desta correção recusava por não guardar o valor anterior — passou a restaurar o estado real de antes (o array INTEIRO de telefones, porque merge não é substituição; ou o cargo anterior, que pode ser null). Continua permanentemente FORA da promoção: a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite — reversível e promovível são eixos diferentes, e este é o caso que mostra por quê. Entradas gravadas antes daquela correção não têm o valor anterior e seguem recusando",
+      "Cada parte é desfeita separadamente. Nada é enviado ao cliente sem revisão de uma pessoa.",
     blockedByD02: true,
   },
   {
@@ -150,8 +148,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     entityTables: [],
     undoVerdict: "nao_reverte",
     undoBranch: "n/a — nenhuma entrada de ai_action_undo_log é gravada de propósito",
-    undoReason:
-      "Correção do descarte silencioso (23/09/2026): o sistema não grava entrada de desfazer porque este tipo de criação não tem como ser revertida automaticamente — gravar aqui só produziria um botão 'desfazer' que a tela mostraria e que sempre recusaria (409). O lead pode ser excluído manualmente pela tela, como qualquer outro",
+    undoReason: "Não há como desfazer automaticamente. Se precisar, exclua o lead na tela dele.",
     blockedByD02: false,
   },
 ];

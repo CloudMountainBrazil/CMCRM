@@ -65,3 +65,15 @@ export function mergePeople(winnerId: string, loserId: string): Promise<{ mergeI
 export function undoEntityMerge(mergeId: string): Promise<{ ok: true }> {
   return apiPost(`/entity-merges/${mergeId}/undo`);
 }
+
+export interface RecentMergeDto {
+  mergeId: string;
+  entityTable: MergeEntityTable;
+  vencedora: string;
+  perdedora: string;
+  em: string;
+}
+
+export function listRecentMerges(): Promise<RecentMergeDto[]> {
+  return apiGet("/entity-merges");
+}

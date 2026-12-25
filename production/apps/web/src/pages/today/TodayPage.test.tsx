@@ -405,7 +405,11 @@ describe("TodayPage", () => {
     await waitFor(() => expect(screen.getByText("Oportunidade em Risco")).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Definir ação — Oportunidade em Risco" }));
-    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/opportunities/opp-4" });
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/app/opportunities/$opportunityId",
+      params: { opportunityId: "opp-4" },
+      search: { acao: true },
+    });
   });
 
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {

@@ -1130,6 +1130,8 @@ export interface LeadsTable {
   origin: ColumnType<string, string | undefined, string>;
   /** 'novo'|'em-qualificacao'|'qualificado'|'descartado'|'convertido'. */
   status: ColumnType<string, string | undefined, string>;
+  /** Por que foi qualificado ou descartado (migration 0180). */
+  status_reason: ColumnType<string | null, string | undefined | null, string | null>;
   channel_handle: ColumnType<string, string | undefined, string>;
   message: string | null;
   owner_user_id: string | null;
@@ -2086,8 +2088,8 @@ export interface PlatformInstallationStatusTable {
   ia_kb_billing: ColumnType<unknown, string, string> | null;
   last_heartbeat_at: ColumnType<Date, string | undefined | null, string | null> | null;
   last_heartbeat_ok: boolean | null;
-  /** Verificações seguidas sem sucesso (0179); nulo é zero. */
-  heartbeat_failures: number | null;
+  /** Verificações seguidas sem sucesso (0179); nulo é zero. `bigint`: o `pg` devolve texto. */
+  heartbeat_failures: ColumnType<string | null, number | null | undefined, number | null>;
   heartbeat_failing_since: ColumnType<Date | null, string | null | undefined, string | null>;
   last_heartbeat_error: string | null;
   /**

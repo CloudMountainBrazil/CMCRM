@@ -1,7 +1,8 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Input } from "./ui.js";
+import { Badge, Button, Checkbox, Field, Input } from "./ui.js";
+import { Select } from "../admin/ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   configureIntegration,
@@ -101,7 +102,7 @@ function TechnicalPairBadge({
   return (
     <span title={technicalPair.integrated ? undefined : (technicalPair.motivo ?? undefined)}>
       <Badge variant={technicalPair.integrated ? "success" : "warning"}>
-        Par técnico: {technicalPair.integrated ? "integrado" : "não integrado"}
+        Ligação com o CMPCP: {technicalPair.integrated ? "ativa" : "inativa"}
       </Badge>
     </span>
   );
@@ -158,6 +159,14 @@ function IntegrationCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
+          {entry.key === "presales" ? (
+            /* logo oficial, sobre branco nos dois temas: não se recolore */
+            <img
+              src="/brand/cmpcp.svg"
+              alt="CloudMountain CMPCP"
+              className="h-9 w-fit rounded bg-white p-1"
+            />
+          ) : null}
           <span className="type-card-title text-text">{entry.name}</span>
           <span className="font-sans type-aux text-text-soft">{entry.description}</span>
         </div>
@@ -182,28 +191,65 @@ function IntegrationCard({
       ) : null}
 
       {hasFields
-        ? (entry.fields ?? []).map((field) => (
-            <label key={field.key} className="flex flex-col gap-1.5">
-              <span className="type-eyebrow text-text">
-                {field.label}
-                {field.required ? <span className="text-danger"> *</span> : null}
-              </span>
-              <Input
-                id={`integration-${entry.key}-${field.key}`}
-                type={field.secret ? "password" : "text"}
-                placeholder={field.placeholder}
-                value={values[field.key] ?? ""}
-                disabled={!canConfigure}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                }
-                className="disabled:opacity-60"
-              />
-              {field.help ? (
-                <span className="font-sans type-aux text-text-muted">{field.help}</span>
-              ) : null}
-            </label>
-          ))
+        ? (entry.fields ?? []).map((field) =>
+            field.type === "sim_nao" ? (
+              <label key={field.key} className="flex items-start gap-2.5">
+                <Checkbox
+                  id={`integration-${entry.key}-${field.key}`}
+                  checked={values[field.key] === "true"}
+                  disabled={!canConfigure}
+                  onChange={(event) =>
+                    setValues((current) => ({
+                      ...current,
+                      [field.key]: event.target.checked ? "true" : "",
+                    }))
+                  }
+                />
+                <span className="font-sans type-aux text-text">{field.label}</span>
+              </label>
+            ) : field.type === "escolha" ? (
+              <Field
+                key={field.key}
+                label={field.label}
+                htmlFor={`integration-${entry.key}-${field.key}`}
+                help={field.help}
+              >
+                <Select
+                  id={`integration-${entry.key}-${field.key}`}
+                  disabled={!canConfigure}
+                  value={values[field.key] || "nenhuma"}
+                  onValueChange={(v) =>
+                    setValues((current) => ({ ...current, [field.key]: v === "nenhuma" ? "" : v }))
+                  }
+                  options={[
+                    { value: "nenhuma", label: "Ainda comparando as duas" },
+                    ...(field.options ?? []),
+                  ]}
+                />
+              </Field>
+            ) : (
+              <label key={field.key} className="flex flex-col gap-1.5">
+                <span className="type-eyebrow text-text">
+                  {field.label}
+                  {field.required ? <span className="text-danger"> *</span> : null}
+                </span>
+                <Input
+                  id={`integration-${entry.key}-${field.key}`}
+                  type={field.secret ? "password" : "text"}
+                  placeholder={field.placeholder}
+                  value={values[field.key] ?? ""}
+                  disabled={!canConfigure}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [field.key]: event.target.value }))
+                  }
+                  className="disabled:opacity-60"
+                />
+                {field.help ? (
+                  <span className="font-sans type-aux text-text-muted">{field.help}</span>
+                ) : null}
+              </label>
+            ),
+          )
         : null}
 
       {/*

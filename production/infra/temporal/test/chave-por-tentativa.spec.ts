@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
-import type { Database } from "db";
-import type { Kysely } from "kysely";
 import type { GatewayOptions } from "ai-gateway";
 import { chaveDaTentativa } from "../src/ai/chave-da-tentativa.js";
 import { runAgentToolLoop } from "../src/ai/agent-runtime.js";
+import { bancoVazio } from "./helpers/banco-vazio.js";
 
 /**
  * Decisão do dono, 12/11/2026 ("chave nova por tentativa"): a MESMA Activity manda chaves
@@ -46,7 +45,7 @@ describe("Idempotency-Key: nova por tentativa da Activity, igual no retry intern
       { actorRef: null, agentKey: "comunicacao", triggerType: "user" },
       { runId: "r", organizationId: "o", agentKey: "comunicacao", targetType: null, targetId: null, mode: "real", requestedByUserEmail: "v@test.com", prompt: null },
       null,
-      {} as unknown as Kysely<Database>,
+      bancoVazio,
     );
     await vi.runAllTimersAsync();
     await exec;

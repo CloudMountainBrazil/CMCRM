@@ -1028,7 +1028,7 @@ export class PresalesInboundService {
               origem: "pricing",
               nome: estado.owner?.name ?? null,
               demandId: demanda.id,
-              nota: "valor em trabalho do projeto no Pre-Sales",
+              nota: "valor em trabalho do projeto no CMPCP",
               ocorridoEm: estado.working_value.computed_at ?? null,
             })
           : null;
@@ -1521,7 +1521,7 @@ export class PresalesInboundService {
       if (typeof c.body !== "string") erros.push("body deve ser texto");
       else body = c.body.trim();
     }
-    if (!body) erros.push("body é obrigatório (o PreSales ainda não envia anexo nesta direção)");
+    if (!body) erros.push("body é obrigatório (o CMPCP ainda não envia anexo nesta direção)");
 
     let actorName = "";
     if (typeof c.actor !== "object" || c.actor === null || Array.isArray(c.actor)) {

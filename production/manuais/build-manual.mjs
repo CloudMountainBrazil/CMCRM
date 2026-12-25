@@ -24,8 +24,8 @@ const MANUAIS = [
   { fonte: "MANUAL_DE_ADMINISTRACAO.md", base: "manual-administracao", titulo: "Manual de administração" },
 ];
 const MODOS = [
-  { id: "sem-cmpcp", sufixo: "", selo: "Sem integração com o Pre-Sales (CMPCP)" },
-  { id: "com-cmpcp", sufixo: "-com-cmpcp", selo: "Com integração com o Pre-Sales (CMPCP)" },
+  { id: "sem-cmpcp", sufixo: "", selo: "Sem integração com o CMPCP" },
+  { id: "com-cmpcp", sufixo: "-com-cmpcp", selo: "Com integração com o CMPCP" },
 ];
 
 const erros = [];
@@ -82,6 +82,7 @@ function renderizar(linhas, { modo, nome }) {
   const ids = new Set(["conteudo", "busca", "resultados", "imprimir"]);
   const links = []; // {href, pagina}
   let atual = null;
+  let capitulo = null;
   let paragrafo = [];
 
   const buscavel = (s) => {
@@ -223,7 +224,8 @@ function renderizar(linhas, { modo, nome }) {
       ids.add(titulo.id);
       html.push(`<h${titulo.nivel} id="${titulo.id}">${linha(titulo.texto)}</h${titulo.nivel}>`);
       if (titulo.nivel > 1) {
-        atual = { id: titulo.id, titulo: semMarcacao(titulo.texto), nivel: titulo.nivel, texto: "" };
+        if (!capitulo) erros.push(`${nome}: "${titulo.id}" está fora de capítulo`);
+        atual = { id: titulo.id, titulo: semMarcacao(titulo.texto), nivel: titulo.nivel, capitulo, texto: "" };
         indice.push(atual);
       }
     } else if (fig !== null) {
@@ -264,6 +266,7 @@ function renderizar(linhas, { modo, nome }) {
       continue;
     } else if (t === "" || /^<!--.*-->$/.test(t)) {
       fecharParagrafo();
+      capitulo = t.match(/^<!--\s*capitulo:\s*(.+?)\s*-->$/)?.[1] ?? capitulo;
     } else {
       paragrafo.push(t);
     }
@@ -273,10 +276,32 @@ function renderizar(linhas, { modo, nome }) {
   return { html: html.join("\n"), indice, ids, links };
 }
 
-function pagina({ manual, modo, doc }) {
-  const nav = doc.indice
-    .map((s) => `<a href="#${s.id}" class="nivel-${s.nivel}">${escapar(s.titulo)}</a>`)
+// No índice vai só a ação ("Trocar minha senha"); o título da seção continua inteiro.
+function acao(titulo) {
+  const curto = titulo.replace(/^Como faço (para )?/, "").replace(/\?$/, "");
+  return curto.charAt(0).toUpperCase() + curto.slice(1);
+}
+
+// Um grupo por capítulo, um aberto por vez (`name` igual fecha os outros).
+function indicePorCapitulo(indice) {
+  const capitulos = new Map();
+  for (const s of indice) {
+    if (s.titulo.startsWith("Referência: ")) continue;
+    if (!capitulos.has(s.capitulo)) capitulos.set(s.capitulo, []);
+    capitulos.get(s.capitulo).push(s);
+  }
+  return [...capitulos]
+    .map(([nome, secoes], i) => {
+      const links = secoes
+        .map((s) => `<a href="#${s.id}" class="nivel-${s.nivel}">${escapar(acao(s.titulo))}</a>`)
+        .join("\n");
+      return `<details class="capitulo" name="capitulo"${i === 0 ? " open" : ""}><summary>${escapar(nome)}</summary>\n${links}\n</details>`;
+    })
     .join("\n");
+}
+
+function pagina({ manual, modo, doc }) {
+  const nav = indicePorCapitulo(doc.indice);
   const outro =
     manual === MANUAIS[1]
       ? `<a class="outro-manual" href="${MANUAIS[0].base}${modo.sufixo}.html">${MANUAIS[0].titulo}</a>`

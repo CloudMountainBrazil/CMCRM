@@ -1,3 +1,4 @@
+import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -812,7 +813,7 @@ function briefingDescription(briefing: TodayOverviewDto["briefing"]): string {
 /** A mensagem de falha da GERAÇÃO — distinta da falha de CARREGAMENTO do bloco (`blockErrors`). */
 function briefingFailureMessage(briefing: TodayOverviewDto["briefing"]): string {
   if (!briefing.errorMessage) return "A geração do briefing falhou.";
-  return `A geração do briefing falhou: ${briefing.errorMessage}`;
+  return `A geração do briefing falhou: ${textoDeFalha(briefing.errorMessage)}`;
 }
 
 /** CRM-AUD: `POST /today/briefing` exige `business.write` — quem só lê não vê o botão. */
@@ -875,7 +876,7 @@ function BriefingSection({
         <ul className="flex flex-col gap-1.5">
           {briefing.lines.map((line) => (
             <li key={line} className="type-body text-text">
-              • <RestrictedMarkdownInline text={line} />
+              • <RestrictedMarkdownInline text={textoDaIA(line)} />
             </li>
           ))}
         </ul>
@@ -977,7 +978,13 @@ function FocusSection({
                         size="sm"
                         variant="secondary"
                         aria-label={`Definir ação — ${opportunity.name}`}
-                        onClick={() => navigate({ to: `/app/opportunities/${opportunity.id}` })}
+                        onClick={() =>
+                          navigate({
+                            to: "/app/opportunities/$opportunityId",
+                            params: { opportunityId: opportunity.id },
+                            search: { acao: true },
+                          })
+                        }
                       >
                         Definir ação
                       </Button>
@@ -986,7 +993,7 @@ function FocusSection({
                   <p
                     className={`line-clamp-2 font-sans type-aux ${SEVERITY_TEXT_CLASS[SEVERITY_BADGE[opportunity.severity] ?? "inactive"]}`}
                   >
-                    {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
+                    {textoDaIA(opportunity.why.join(" · ")) || "Sem fator de risco registrado."}
                   </p>
                 </li>
               ))}
@@ -1066,7 +1073,7 @@ function FocusSection({
   );
 }
 
-/** Bloco "metas pessoais" — visível só para o próprio usuário, inclusive administrador. */
+/** Bloco "metas pessoais" do próprio usuário; a liderança também as lê. */
 function PersonalTargetsSection({
   personalTargets,
   blockErrors,
@@ -1092,7 +1099,7 @@ function PersonalTargetsSection({
       // fileira, mais estreito que o Briefing), e empurrava o conteudo 18px abaixo dos outros
       // tres. Vira tooltip do titulo + texto sr-only (ver `descriptionSrOnly` em `ui.tsx`).
       descriptionSrOnly
-      description="Metas pessoais — visíveis só para você, inclusive para o administrador."
+      description="Metas pessoais: a liderança (Administrador, Diretor e Gestor) vê; só você altera."
       actions={
         personalTargets.length > 0 ? (
           <CreateSalesTargetDialog personalOnly triggerLabel="+ Meta" onCreated={onCreated} />
@@ -1110,7 +1117,7 @@ function PersonalTargetsSection({
         <CompactEmptyState
           icon={Target}
           title="Você ainda não tem meta pessoal"
-          description="Meta pessoal é sua: fica fora do forecast oficial e só você vê, inclusive o administrador."
+          description="Meta pessoal fica fora do forecast oficial. A liderança (Administrador, Diretor e Gestor) vê; só você altera."
           action={
             <CreateSalesTargetDialog personalOnly triggerLabel="Criar meta" onCreated={onCreated} />
           }
@@ -1346,7 +1353,9 @@ function TeamSection({
               {team.interventions.map((item) => (
                 <li key={item.userId} className="flex flex-col">
                   <span className="type-aux text-text">{item.name}</span>
-                  <span className="font-sans type-aux text-text-muted">{item.reason}</span>
+                  <span className="font-sans type-aux text-text-muted">
+                    {textoDaIA(item.reason)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1822,7 +1831,9 @@ function PendingList({
             {items.slice(0, 4).map((item) => (
               <li key={item.id} className="flex min-w-0 flex-col">
                 <span className="truncate type-aux text-text">{item.label}</span>
-                <span className="truncate font-sans type-aux text-text-muted">{item.detail}</span>
+                <span className="truncate font-sans type-aux text-text-muted">
+                  {textoDaIA(item.detail)}
+                </span>
               </li>
             ))}
           </ul>

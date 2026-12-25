@@ -3,24 +3,24 @@ import { rotuloDoStatusDaProposta, versaoExibida } from "./format.js";
 import { frasesDasEtapas } from "./ProposalsPanel.js";
 import type { ProposalPresalesOriginDto } from "../../api/proposals.js";
 
-/** CRM-FINAL2: versão do Pre-Sales, estado dos eventos, papel na linha da etapa. */
-describe("proposta do Pre-Sales no cartão", () => {
-  it("D1: mostra a versão do Pre-Sales (v2), não a ordem no CRM (v4); a do CRM fica para o que nasceu no CRM", () => {
+/** CRM-FINAL2: versão do CMPCP, estado dos eventos, papel na linha da etapa. */
+describe("proposta do CMPCP no cartão", () => {
+  it("D1: mostra a versão do CMPCP (v2), não a ordem no CRM (v4); a do CRM fica para o que nasceu no CRM", () => {
     expect(versaoExibida({ version: 4, origin: "presales", presalesVersion: 2 })).toBe(2);
     expect(versaoExibida({ version: 4, origin: "crm" })).toBe(4);
     expect(versaoExibida({ version: 4, origin: "presales", presalesVersion: null })).toBe(4);
   });
-  it("D1: o rótulo é o estado que o Pre-Sales vive, não 'Rascunho' para sempre", () => {
+  it("D1: o rótulo é o estado que o CMPCP vive, não 'Rascunho' para sempre", () => {
     const base = { status: "rascunho" as const, origin: "presales" as const };
     expect(rotuloDoStatusDaProposta({ ...base, presalesEstado: "draft" })).toBe("Rascunho");
     expect(rotuloDoStatusDaProposta({ ...base, presalesEstado: "in_approval" })).toBe(
-      "Em aprovação no Pre-Sales",
+      "Em aprovação no CMPCP",
     );
     expect(rotuloDoStatusDaProposta({ ...base, presalesEstado: "approved" })).toBe(
-      "Aprovada no Pre-Sales",
+      "Aprovada no CMPCP",
     );
     expect(rotuloDoStatusDaProposta({ status: "enviada", origin: "presales" })).toBe(
-      "Entregue pelo Pre-Sales",
+      "Entregue pelo CMPCP",
     );
     expect(rotuloDoStatusDaProposta({ status: "rascunho", origin: "crm" })).toBe("Rascunho");
   });

@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Database } from "db";
-import type { Kysely } from "kysely";
 import type { GatewayOptions, Atribuicao } from "ai-gateway";
 import { runAgentToolLoop, type RunAiAgentInput } from "../src/ai/agent-runtime.js";
 import { computeCostUsd, resolveModelSpec, taskTypeForAgent, PRICING_VERIFIED_AT, PROVIDER_VERIFICATION } from "../src/ai/model-catalog.js";
+import { bancoVazio } from "./helpers/banco-vazio.js";
 
 /**
  * Fase 2 do plano de produção (doc 14 §2) — provas das correções do runtime de IA.
@@ -21,7 +20,7 @@ import { computeCostUsd, resolveModelSpec, taskTypeForAgent, PRICING_VERIFIED_AT
  * A prova ponta a ponta com credencial real está no e2e da fase.
  */
 
-const db = { withPlugin: () => db } as unknown as Kysely<Database>;
+const db = bancoVazio;
 
 const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "chave-de-teste", natureza: "assincrono" };
 const atribuicaoPadrao: Atribuicao = { actorRef: null, agentKey: null, triggerType: "user" };

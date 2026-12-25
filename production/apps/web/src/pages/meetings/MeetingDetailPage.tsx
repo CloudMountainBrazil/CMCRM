@@ -1,3 +1,4 @@
+import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +14,8 @@ import {
 } from "../../api/meetings.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
+import { EditarReuniaoDialog } from "./EditarReuniaoDialog.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -107,8 +110,8 @@ export function MeetingDetailPage() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-xl font-semibold text-text">{meeting.title}</h2>
           <p className="mt-0.5 font-sans text-xs text-text-soft">
             {/* Data e hora são metadado (doc VOCABULARIO §F) — mono; empresa/oportunidade são dado de leitura. */}
@@ -117,9 +120,14 @@ export function MeetingDetailPage() {
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
           </p>
         </div>
-        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
-          {MEETING_STATUS_LABEL[meeting.status]}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+            {MEETING_STATUS_LABEL[meeting.status]}
+          </Badge>
+          {!meeting.archivedAt ? (
+            <EditarReuniaoDialog meeting={meeting} onSaved={setMeeting} />
+          ) : null}
+        </div>
       </div>
 
       <SectionCard title="Participantes">
@@ -135,15 +143,14 @@ export function MeetingDetailPage() {
           <p className="font-sans type-aux text-text-soft">
             Envie a gravação da reunião para gerar a transcrição e o resumo.
           </p>
-          <input
-            ref={inputRef}
-            type="file"
+          <BotaoArquivo
+            inputRef={inputRef}
+
             /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
             aria-label="Arquivo de gravação da reunião"
             accept="audio/*"
             disabled={uploading}
             onChange={() => void handleFileChange()}
-            className="mt-2 font-sans text-xs text-text"
           />
           {uploading ? (
             <p className="mt-1 font-sans type-aux text-text-muted">Enviando a gravação…</p>
@@ -164,7 +171,7 @@ export function MeetingDetailPage() {
 
       {meeting.status === "falha" ? (
         <InlineError
-          message={meeting.processingError ?? "Falha no processamento."}
+          message={textoDeFalha(meeting.processingError)}
           variant="banner"
           className="type-aux"
         />
@@ -173,7 +180,9 @@ export function MeetingDetailPage() {
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
           <SectionCard title="Resumo da reunião">
-            <p className="font-sans type-aux text-text">{meeting.briefingSummary}</p>
+            <p className="font-sans type-aux text-text">
+              {textoDaIA(meeting.briefingSummary ?? "")}
+            </p>
             {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
               <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
                 {meeting.briefingActionItems.map((item, index) => (

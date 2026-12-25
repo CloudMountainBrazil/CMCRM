@@ -57,6 +57,15 @@
   var indice = document.querySelector("details.indice");
   var estreito = window.matchMedia("(max-width: 860px)");
   if (estreito.matches) indice.open = false;
+  // Quem chega por link ou pela busca vê aberto o capítulo da seção.
+  function abrirCapitulo() {
+    if (!window.location.hash) return;
+    var link = indice.querySelector('a[href="' + window.location.hash.replace(/"/g, "") + '"]');
+    if (link) link.parentElement.open = true;
+  }
+  window.addEventListener("hashchange", abrirCapitulo);
+  abrirCapitulo();
+
   indice.addEventListener("click", function (e) {
     if (estreito.matches && e.target.closest("a")) indice.open = false;
   });

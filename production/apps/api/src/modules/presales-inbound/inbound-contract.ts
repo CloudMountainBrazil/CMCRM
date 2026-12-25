@@ -985,13 +985,13 @@ export function tituloDaOportunidadeVindaDoPresales(
   oportunidade: string,
   comResponsavel = false,
 ): string {
-  const base = `Nova oportunidade vinda do PreSales: ${oportunidade}`;
+  const base = `Nova oportunidade vinda do CMPCP: ${oportunidade}`;
   return comResponsavel ? base : `${base} — atribua um responsável`;
 }
 
 /** O título do aviso quando o PreSales ENTREGA a proposta no CRM (CRM-ENT). */
 export function tituloDaPropostaEntregue(oportunidade: string): string {
-  return `Proposta entregue pelo Pre-Sales: ${oportunidade}`;
+  return `Proposta entregue pelo CMPCP: ${oportunidade}`;
 }
 
 /**

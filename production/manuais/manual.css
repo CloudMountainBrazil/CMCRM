@@ -23,7 +23,7 @@ a { color: var(--destaque); }
 .pular { position: fixed; top: -60px; left: 0; z-index: 100; background: #0f172a; color: #fff; padding: 12px 20px; }
 .pular:focus { top: 0; }
 .topo { position: sticky; top: 0; z-index: 20; background: #0f172a; color: #fff; }
-.topo-dentro { max-width: 1180px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.topo-dentro { max-width: 1500px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .marca img { height: 32px; display: block; }
 .selo { font-size: 12px; border: 1px solid #55719a; border-radius: 999px; padding: 2px 10px; color: #bcd6f7; }
 .busca { position: relative; flex: 1 1 220px; }
@@ -37,13 +37,16 @@ a { color: var(--destaque); }
 #resultados span { display: block; font-size: 13px; color: var(--fraco); }
 .outro-manual { color: #bcd6f7; font-size: 14px; }
 #imprimir { font: inherit; font-size: 13px; background: none; color: #fff; border: 1px solid #55719a; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
-.corpo { max-width: 1180px; margin: 0 auto; padding: 24px 16px 96px; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 36px; }
+.corpo { max-width: 1500px; margin: 0 auto; padding: 24px 16px 96px; display: grid; grid-template-columns: clamp(260px, 26vw, 420px) minmax(0, 1fr); gap: 48px; }
 .indice { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; }
 .indice summary { font-size: 13px; font-weight: 600; color: var(--fraco); cursor: pointer; }
 .indice a { display: block; padding: 6px 0; font-size: 14px; color: var(--suave); text-decoration: none; }
 .indice a.nivel-3 { padding-left: 14px; font-size: 13px; }
+.capitulo { border-bottom: 1px solid var(--borda); }
+.capitulo > summary { padding: 9px 0; font-size: 14px; color: var(--texto); }
+.capitulo[open] { padding-bottom: 8px; }
 .indice a:hover { color: var(--destaque); }
-main { min-width: 0; max-width: 760px; }
+main { min-width: 0; max-width: 900px; }
 h1 { font-size: 28px; line-height: 1.25; margin: 0 0 12px; text-wrap: balance; }
 h2 { font-size: 21px; line-height: 1.3; margin: 40px 0 12px; padding-top: 20px; border-top: 1px solid var(--borda); }
 h3 { font-size: 16px; margin: 24px 0 8px; }

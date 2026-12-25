@@ -51,6 +51,7 @@ export interface ApprovalItemDto {
   payload: ApprovalItemAiPayload | null;
   /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — justificativa da decisão, null enquanto pendente. */
   decisionJustification: string | null;
+  decidedByUserName?: string | null;
   /**
    * CRM-NEG D2 — o servidor responde, por item pendente de desconto, se ESTE usuário pode
    * aprovar/rejeitar (a mesma alçada do `PATCH`). `null`/ausente = não se aplica: a tela usa
@@ -70,6 +71,8 @@ export interface ApprovalDto {
   relatedProposalId: string | null;
   /** doc 12 §3 Fase 13 — alvo real do agente Comunicação (communications não liga a lead/oportunidade). */
   relatedCompanyId: string | null;
+  companyName?: string | null;
+  opportunityName?: string | null;
   evidence: string | null;
   status: ApprovalStatus;
   createdAt: string;

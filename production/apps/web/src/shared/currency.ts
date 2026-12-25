@@ -78,8 +78,9 @@ const CASAS_MAXIMAS_DE_FATURA = 6;
 export function formatUsd(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "\u2014";
   const arredondado = Number(value.toFixed(CASAS_MAXIMAS_DE_FATURA));
-  if (value > 0 && arredondado === 0) return "< US$ 0,000001";
-  return `US$ ${arredondado.toLocaleString("pt-BR", {
+  // espaço não separável: "US$" e o número nunca quebram em duas linhas no celular
+  if (value > 0 && arredondado === 0) return "<\u00a0US$\u00a00,000001";
+  return `US$\u00a0${arredondado.toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: CASAS_MAXIMAS_DE_FATURA,
   })}`;

@@ -92,11 +92,11 @@ function buildPipeline(): PipelineDto {
 
 /**
  * CRM-FINAL4 (reteste HML66b, proposta v3 em USD aprovada nas duas etapas).
- * D1: a gaveta mostrava "Proposta v3 • Rascunho" com a proposta "Aprovada no Pre-Sales" — o resumo
+ * D1: a gaveta mostrava "Proposta v3 • Rascunho" com a proposta "Aprovada no CMPCP" — o resumo
  * é texto gravado e só conhece o envelope; o estado vivo é o MESMO da aba Propostas.
  * D2: "Valor aberto" somava R$ 50.000 e US$ 1.800 como uma moeda só.
  */
-describe("CRM-FINAL4 D1 — gaveta (resumo) usa o estado vivo do Pre-Sales", () => {
+describe("CRM-FINAL4 D1 — gaveta (resumo) usa o estado vivo do CMPCP", () => {
   function gaveta(over: Partial<OpportunityListItemDto>) {
     render(
       <OpportunityQuickView
@@ -108,18 +108,16 @@ describe("CRM-FINAL4 D1 — gaveta (resumo) usa o estado vivo do Pre-Sales", () 
     );
   }
 
-  it("proposta aprovada no Pre-Sales mostra 'Aprovada no Pre-Sales', não 'Rascunho'", () => {
+  it("proposta aprovada no CMPCP mostra 'Aprovada no CMPCP', não 'Rascunho'", () => {
     gaveta({
       latestProposalSummary: "Proposta v3 • Rascunho • US$ 1.800,00 • Pre-Sales",
       latestProposalPresalesEstado: "approved",
     });
-    expect(
-      screen.getByText("Proposta v3 • Aprovada no Pre-Sales • US$ 1.800,00"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Proposta v3 • Aprovada no CMPCP • US$ 1.800,00")).toBeInTheDocument();
     expect(screen.queryByText(/Rascunho/)).not.toBeInTheDocument();
   });
 
-  it("proposta nascida no CRM (sem estado do Pre-Sales) segue como foi gravada", () => {
+  it("proposta nascida no CRM (sem estado do CMPCP) segue como foi gravada", () => {
     gaveta({ latestProposalSummary: "Proposta v1 • Rascunho • R$ 100,00" });
     expect(screen.getByText("Proposta v1 • Rascunho • R$ 100,00")).toBeInTheDocument();
   });

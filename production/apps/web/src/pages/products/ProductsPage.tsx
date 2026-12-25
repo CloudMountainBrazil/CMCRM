@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useMemo, useState } from "react";
@@ -130,7 +131,7 @@ export function ProductsPage() {
       </div>
 
       {!loading && products.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="barra-de-filtros flex flex-wrap items-center gap-2">
           <Select
             aria-label="Filtrar por categoria"
             value={categoryFilter}
@@ -278,7 +279,7 @@ function ProductTable({ columns, rows }: { columns: ColumnDef<ProductDto>[]; row
                         data-rotulo={rotuloDoCartao(cell.column, "nome")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

@@ -11,3 +11,9 @@ import type { ShellData } from "./useSession.js";
  * (`null`) o hook segue buscando por conta própria, como sempre.
  */
 export const ShellDataContext = createContext<ShellData | null>(null);
+
+/** Usuário e modo de identidade que a guarda de rota já resolveu (`GET /session`). */
+export const SessaoResolvidaContext = createContext<{
+  user: ShellData["user"];
+  cmiamAdminUrl: string | null;
+} | null>(null);

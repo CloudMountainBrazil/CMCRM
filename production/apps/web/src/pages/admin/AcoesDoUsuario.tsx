@@ -1,3 +1,4 @@
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { useState } from "react";
 import { InlineError } from "../../shared/InlineError.js";
 import { ApiError } from "../../api/client.js";
@@ -38,6 +39,8 @@ interface Contexto {
   /** Conta vinculada: é desativada, removida e reativada no CMIaM; a sem vínculo, aqui (CRM-L14). */
   noCmiam: boolean;
   podeAdministrar: boolean;
+  /** CMIaM no ar: a liberação temporária não vale, e a ação nem começa. */
+  liberacaoIndisponivel: boolean;
   abrir: (dialogo: Dialogo) => void;
   definirMestre: () => void;
   reativar: () => void;
@@ -90,9 +93,12 @@ function itensDoMenu(c: Contexto): Item[] {
   if (c.noCmiam) {
     if (!inativo) {
       itens.push({
-        rotulo: "Liberar acesso temporário",
+        rotulo: c.liberacaoIndisponivel
+          ? "Liberar acesso temporário (só com o CMIaM fora do ar)"
+          : "Liberar acesso temporário",
         acao: () => c.abrir("liberar"),
         ...soAdmin(c.podeAdministrar),
+        ...(c.liberacaoIndisponivel ? { disabled: true } : {}),
       });
     }
     return itens;
@@ -188,8 +194,10 @@ function DialogosDoUsuario({
  */
 export function AcoesDoUsuario({
   cmiamUrl,
+  liberacaoIndisponivel = false,
   ...props
 }: Props & {
+  liberacaoIndisponivel?: boolean;
   /** Não nulo = identidade no CMIaM: as ações que o servidor recusa (409) nem aparecem. */
   cmiamUrl: string | null;
 }) {
@@ -199,6 +207,7 @@ export function AcoesDoUsuario({
   const [active, setActive] = useState<Dialogo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [executando, setExecutando] = useState(false);
+  const [perguntar, setPerguntar] = useState<"mestre" | "reativar" | null>(null);
 
   if (user.status === "removido") {
     return <span className="type-aux text-text-muted">—</span>;
@@ -225,11 +234,11 @@ export function AcoesDoUsuario({
     gerido,
     noCmiam,
     podeAdministrar,
+    liberacaoIndisponivel,
     executando,
     abrir: setActive,
-    definirMestre: () =>
-      void executar(() => setMasterEmail(user.id), "Não foi possível definir o e-mail mestre."),
-    reativar: () => void executar(() => reactivateUser(user.id), "Não foi possível reativar."),
+    definirMestre: () => setPerguntar("mestre"),
+    reativar: () => setPerguntar("reativar"),
   });
 
   return (
@@ -266,6 +275,26 @@ export function AcoesDoUsuario({
         ) : null}
       </div>
       {erro ? <InlineError message={erro} className="type-aux" /> : null}
+      {perguntar === "mestre" ? (
+        <ConfirmarDialog
+          titulo={`Definir ${user.name} como e-mail mestre`}
+          texto="Com o CMIaM fora do ar, a tela de entrada passa a pedir o e-mail e a senha desta conta. A conta mestre anterior deixa de ser."
+          rotulo="Definir como mestre"
+          onConfirmar={() =>
+            executar(() => setMasterEmail(user.id), "Não foi possível definir o e-mail mestre.")
+          }
+          onFechar={() => setPerguntar(null)}
+        />
+      ) : null}
+      {perguntar === "reativar" ? (
+        <ConfirmarDialog
+          titulo={`Reativar ${user.name}`}
+          texto="A pessoa volta a ter acesso com o perfil que tinha. A carteira transferida não volta sozinha."
+          rotulo="Reativar"
+          onConfirmar={() => executar(() => reactivateUser(user.id), "Não foi possível reativar.")}
+          onFechar={() => setPerguntar(null)}
+        />
+      ) : null}
       <DialogosDoUsuario
         {...props}
         gerido={gerido}

@@ -44,6 +44,9 @@ export interface IntegrationFieldDef {
   required?: boolean;
   placeholder?: string;
   help?: string;
+  /** `sim_nao`: caixa de marcar; grava "true" ou vazio. `escolha`: lista com `options`. */
+  type?: "sim_nao" | "escolha";
+  options?: { value: string; label: string }[];
 }
 
 export interface IntegrationDef {
@@ -174,14 +177,14 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
      * que os dois divergissem ninguém saberia qual vale.
      */
     key: "presales",
-    name: "Pre-Sales Compliance Platform",
+    name: "CMPCP",
     tab: "outras",
     description:
-      "As propostas montadas no Pre-Sales chegam prontas ao CRM, com itens, valor, condições e documento. Habilitar isto libera o item de menu Propostas.",
+      "As propostas montadas no CMPCP chegam prontas ao CRM, com itens, valor, condições e documento. Habilitar isto libera o item de menu Propostas.",
     storage: "generic",
     unlocks: "proposals",
     unavailableReason:
-      "Este campo não liga a integração: o par entre esta instalação e a do Pre-Sales é declarado no CMSaaS, e a chave chega sozinha no envelope assinado da licença. Aqui você apenas libera a tela de Propostas. O catálogo de produtos é do CRM e não é sincronizado com o Pre-Sales — por isso Produtos deixou de depender desta integração.",
+      "Aqui você só libera a tela de Propostas. A ligação entre o CRM e o CMPCP é feita no CMSaaS. O catálogo de produtos é do CRM e não é enviado ao CMPCP.",
     fields: [],
   },
   {
@@ -211,10 +214,10 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     fields: [
       {
         key: "webhookSecret",
-        label: "Segredo do webhook",
+        label: "Senha combinada com o Read.ai",
         secret: true,
         required: true,
-        help: "Configurado também no painel do Read.ai para assinar as notificações (HMAC-SHA256, header X-Readai-Signature). Sem ele, todo webhook recebido é rejeitado com 401.",
+        help: "O mesmo segredo cadastrado no painel do Read.ai. Sem ele, o que o Read.ai envia é recusado.",
       },
       {
         key: "dualAnalysisWindow",
@@ -227,7 +230,12 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
         key: "preferredAnalysisSource",
         label: "Fonte de análise preferida",
         required: false,
-        help: "'cmcrm' ou 'read_ai' — depois da janela de comparação, qual fonte passa a valer sozinha. Vazio = ainda comparando as duas.",
+        type: "escolha",
+        options: [
+          { value: "cmcrm", label: "Análise do CMCRM" },
+          { value: "read_ai", label: "Análise do Read.ai" },
+        ],
+        help: "Qual análise passa a valer sozinha depois da janela de comparação.",
       },
     ],
   },
@@ -263,9 +271,10 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       },
       {
         key: "wonRequiresAcceptedProposal",
-        label: "Ganha exige proposta aceita (true/false)",
+        label: "Só marcar venda como ganha com proposta aceita",
+        type: "sim_nao",
         required: false,
-        help: "Padrão false. Só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
+        help: "Vem desmarcada. Só pode ser marcada com o CMPCP (pré-vendas) ligado, porque é de lá que a proposta aceita chega.",
       },
     ],
   },

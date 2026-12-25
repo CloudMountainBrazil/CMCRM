@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { Dialog } from "./ui.js";
@@ -96,10 +97,15 @@ import {
   formatCloseDate,
   formatCurrencyBRL,
   initialCloseDateValue,
+  avisoDeDataFutura,
+  pedeData,
+  rotuloDaData,
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { CampoMotivoDaPerda } from "./CampoMotivoDaPerda.js";
+import { lerPrevia } from "./previa.js";
 import { nomeNoCatalogo } from "../../shared/vertical.js";
 import {
   AvisoSemVertical,
@@ -110,10 +116,13 @@ import {
 } from "../../shared/VerticalFields.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
-import { useShellData } from "../../shell/useSession.js";
+import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { ProximaAcaoPedida } from "./DefinirProximaAcaoDialog.js";
+import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { lerNumero } from "../../shared/numero.js";
+import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -381,6 +390,19 @@ function findNextOpenStage(
   return openStagesOrdered[currentOpenIndex + 1];
 }
 
+/** Negócio fechado volta para a última etapa aberta do funil dele, com a mesma confirmação. */
+function reabertura(
+  stages: PipelineStageDto[],
+  opportunity: OpportunityListItemDto,
+  abrir: (stage: PipelineStageDto) => void,
+): (() => void) | undefined {
+  if (opportunity.status === "aberta") return undefined;
+  const ultima = stages
+    .filter((s) => s.pipelineId === opportunity.pipelineId && s.type === "aberta" && s.isActive)
+    .sort((a, b) => b.order - a.order)[0];
+  return ultima ? () => abrir(ultima) : undefined;
+}
+
 /**
  * Etapa de ganho/perda do MESMO pipeline da oportunidade — CMCRM-026: o detalhe só oferecia
  * "Avançar" (que nunca sai de etapas `aberta`); ganhar/perder só existiam arrastando o cartão
@@ -435,7 +457,7 @@ function buildAdvancePayload(
   // etapas que o pipeline já marcava com `requiresExpectedCloseDate` — o backend
   // (`moveStage`) recusa sem ela; aqui é o mesmo campo pedido ANTES do 400, não um
   // segundo round-trip.
-  if (stage.requiresExpectedCloseDate || stage.type === "ganha") {
+  if (pedeData(stage)) {
     const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
     if (!iso) return null;
     payload.expectedCloseDate = iso;
@@ -478,28 +500,29 @@ function PendingAdvanceFields({
           />
         </label>
       ) : null}
-      {stage.requiresExpectedCloseDate || stage.type === "ganha" ? (
+      {pedeData(stage) ? (
         <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">
-            {stage.type === "ganha" ? "Data de fechamento" : "Previsão de fechamento"}
-          </span>
+          <span className="type-eyebrow text-text-soft">{rotuloDaData(stage)}</span>
           <Input
             type="date"
             value={pendingAdvance.expectedCloseDate}
             onChange={(event) => onChangeCloseDate(event.target.value)}
-            error={stage.type === "ganha" && pendingAdvance.expectedCloseDate.trim().length === 0}
+            error={stage.type !== "aberta" && pendingAdvance.expectedCloseDate.trim().length === 0}
           />
+          {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate) ? (
+            <span role="status" className="font-sans type-aux text-warning">
+              {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate)}
+            </span>
+          ) : null}
         </label>
       ) : null}
       {stage.type === "perdida" ? (
-        <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">Motivo da perda</span>
-          <Input
-            value={pendingAdvance.outcomeReason}
-            onChange={(event) => onChangeOutcomeReason(event.target.value)}
-            error={pendingAdvance.outcomeReason.trim().length === 0}
-          />
-        </label>
+        <CampoMotivoDaPerda
+          id="avanco-motivo"
+          value={pendingAdvance.outcomeReason}
+          mostrarErro
+          onChange={onChangeOutcomeReason}
+        />
       ) : null}
     </>
   );
@@ -728,6 +751,45 @@ function DeleteOpportunityBlock({
   );
 }
 
+/** Trocar o responsável (negócio aberto) e reabrir (negócio fechado). */
+function AcoesDeResponsavelEReabertura({
+  opportunity,
+  onOwnerChanged,
+  onReopen,
+}: {
+  opportunity: OpportunityListItemDto;
+  onOwnerChanged: (atualizado: OpportunityListItemDto) => void;
+  onReopen?: () => void;
+}) {
+  const usuario = useShellData().user;
+  const escrita = useEscritaBloqueada();
+  if (opportunity.status !== "aberta") {
+    if (!onReopen) return null;
+    return (
+      <Button
+        variant="secondary"
+        onClick={onReopen}
+        disabled={escrita.desabilitado}
+        title={escrita.dica}
+      >
+        Reabrir
+      </Button>
+    );
+  }
+  if (!podeTrocarResponsavel(usuario, opportunity)) return null;
+  return (
+    <TrocarResponsavelDialog
+      negocios={[opportunity]}
+      trigger={
+        <Button variant="secondary" disabled={escrita.desabilitado} title={escrita.dica}>
+          Trocar responsável
+        </Button>
+      }
+      onTrocado={([atualizado]) => atualizado && onOwnerChanged(atualizado)}
+    />
+  );
+}
+
 /** Cabeçalho (nome/badge/ações/resumo) — extraído de `OpportunityDetailPage`. */
 function OpportunityHeader({
   opportunity,
@@ -746,6 +808,8 @@ function OpportunityHeader({
   onEdit,
   podeExcluir,
   onDelete,
+  onOwnerChanged,
+  onReopen,
 }: {
   opportunity: OpportunityListItemDto;
   closedBadge: ReturnType<typeof outcomeBadge>;
@@ -764,6 +828,9 @@ function OpportunityHeader({
   /** D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só Administrador da Organização. */
   podeExcluir: boolean;
   onDelete: () => void;
+  onOwnerChanged: (atualizado: OpportunityListItemDto) => void;
+  /** Ausente quando o funil não tem etapa aberta para onde voltar. */
+  onReopen?: () => void;
 }) {
   const escrita = useEscritaBloqueada();
   const linhaDeContexto = [
@@ -795,6 +862,11 @@ function OpportunityHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ComEscrita>
+            <AcoesDeResponsavelEReabertura
+              opportunity={opportunity}
+              onOwnerChanged={onOwnerChanged}
+              onReopen={onReopen}
+            />
             {/*
             Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
             migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
@@ -991,7 +1063,7 @@ function OverviewTab({
           opportunity.risks.map((risk, index) => (
             <div key={index} className="flex items-start gap-1.5 font-sans type-aux text-warning">
               <span aria-hidden="true">⚠</span>
-              <span>{risk}</span>
+              <span>{textoDaIA(risk)}</span>
             </div>
           ))
         ) : (
@@ -1094,13 +1166,12 @@ function MeetingsTab({
               {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo
               de áudio:
             </span>
-            <input
-              ref={fileInputRef}
-              type="file"
+            <BotaoArquivo
+              inputRef={fileInputRef}
+
               accept="audio/*"
               disabled={voiceNoteBusy || voiceNoteRecording}
               onChange={onFileChange}
-              className="font-sans text-xs text-text"
             />
           </div>
           {voiceNoteRecording ? (
@@ -1117,7 +1188,7 @@ function MeetingsTab({
               </Badge>
               {voiceNoteResult.status === "processando" ? (
                 <span className="font-sans type-aux text-text-muted">
-                  processando de verdade no Temporal — esta aba pode ser fechada.
+                  processando — esta aba pode ser fechada.
                 </span>
               ) : null}
             </div>
@@ -1237,7 +1308,7 @@ function BusinessTimelineCard({ timeline }: { timeline: OpportunityTimelineItemD
           </div>
           <span className="font-sans type-body text-text">{item.title}</span>
           {item.detail ? (
-            <span className="font-sans type-aux text-text-muted">{item.detail}</span>
+            <span className="font-sans type-aux text-text-muted">{textoDaIA(item.detail)}</span>
           ) : null}
         </div>
       ))}
@@ -1388,7 +1459,8 @@ export function OpportunityDetailPage() {
   const opportunityId = params.opportunityId;
   // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
   // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
-  const podeExcluir = useShellData().user?.role === "org_admin";
+  const { user: quemVe, presalesConfigured: comCmpcp } = useShellData();
+  const podeExcluir = quemVe?.role === "org_admin";
   /** A trilha de auditoria geral tem o mesmo corte (`OrgAdminGuard` em `GET /audit-log`). */
   const podeVerTrilha = podeExcluir;
   const searchTab = useSearch({
@@ -1639,12 +1711,27 @@ export function OpportunityDetailPage() {
   );
 
   if (loading) {
+    const previa = lerPrevia(opportunityId);
     return (
       <div
         className="flex w-full flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
         aria-live="polite"
         aria-busy="true"
       >
+        {previa ? (
+          <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3.5 py-3">
+            <h2 className="type-card-title text-text">{previa.name}</h2>
+            <p className="font-sans type-aux text-text-muted">
+              {previa.companyName} · {previa.stageName}
+            </p>
+            <p className="font-sans type-body font-semibold text-text">
+              {formatCurrencyBRL(opportunityValueNumber(previa), previa.currency)}
+            </p>
+            <p className="font-sans type-aux text-text-muted">
+              Responsável: {previa.ownerName ?? "—"}
+            </p>
+          </div>
+        ) : null}
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -1846,6 +1933,14 @@ export function OpportunityDetailPage() {
           setDeleteError(null);
           setConfirmingDelete(true);
         }}
+        onReopen={reabertura(stages, opportunity, openPendingMove)}
+        onOwnerChanged={(atualizado) => {
+          setOpportunity(atualizado);
+          // A linha do tempo ganha o marco "Responsável passou a ser…" sem recarregar a página.
+          listOpportunityTimeline(atualizado.id)
+            .then(({ items }) => setTimeline(items))
+            .catch(() => undefined);
+        }}
       />
 
       {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
@@ -1861,6 +1956,12 @@ export function OpportunityDetailPage() {
           onSubmit={() => void submitDelete()}
         />
       ) : null}
+
+      <ProximaAcaoPedida
+        opportunity={opportunity}
+        pode={podeEscreverAqui && !isClosed}
+        onSalva={setOpportunity}
+      />
 
       {editingOpportunity ? (
         <EditOpportunityBlock
@@ -2019,61 +2120,66 @@ export function OpportunityDetailPage() {
             icon: <FileText />,
             content: <DocumentsPanel opportunityId={opportunityId} refreshKey={entregaAoVivo} />,
           },
-          {
-            value: "presales",
-            label: "PreSales",
-            hideLabel: true,
-            // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
-            // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
-            //
-            // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark inteiro (símbolo +
-            // palavra + subtítulo) — ficou ilegível nessa escala. Pedido do dono em 12/10: tira o
-            // texto "PreSales" ao lado (redundante com o nome da aba) e o subtítulo minúsculo
-            // "Compliance Platform" (ilegível a 20px); fica só símbolo + palavra PRESALES,
-            // levemente maior. O recorte (`presales-logo-trim-*.svg`) reaproveita os paths do
-            // símbolo e do grupo da palavra do wordmark oficial e recalcula o viewBox pela caixa
-            // real do conteúdo (bbox dos paths), com ~1,5px de respiro — não sobrava margem
-            // vazia além do espaço do subtítulo removido.
-            // Nome acessível vem do `sr-only` do rótulo (`hideLabel`, ver `Tabs` acima) + `title`
-            // para a dica ao passar o mouse; `alt=""` nas imagens evita leitura duplicada.
-            // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
-            // `currentColor`: a clara por padrão (classe `.presales-tab-wordmark-light`), a
-            // escura só quando `data-theme="dark"` (`.presales-tab-wordmark-dark`, tokens.css) —
-            // mesmo par de classes que já troca o wordmark completo em F14 (1ª rodada), reusado
-            // aqui em vez de inventar classe nova sem CSS. O chip `bg-surface` atrás da logo só
-            // aparece com a aba ativa (próprio `group-data-[state=active]`) — sem ele a logo (que
-            // tem trechos escuros) perde contraste sobre a pílula `bg-accent`.
-            icon: (
-              <span className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 group-data-[state=active]:bg-surface">
-                <img
-                  src="/brand/presales-logo-trim-light.svg"
-                  alt=""
-                  className="presales-tab-wordmark-light h-5 w-auto"
-                />
-                <img
-                  src="/brand/presales-logo-trim-dark.svg"
-                  alt=""
-                  className="presales-tab-wordmark-dark h-5 w-auto"
-                />
-              </span>
-            ),
-            content: (
-              <PresalesPanel
-                opportunityId={opportunityId}
-                onEnviado={() => {
-                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
-                }}
-              />
-            ),
-          },
-          {
-            value: "mensagens",
-            label: "Mensagens",
-            icon: <MessagesSquare />,
-            // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
-            // separada das conversas com contato externo da aba "Comunicações" acima.
-            content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
-          },
+          // Sem integração não há com quem falar: as duas abas somem.
+          ...(comCmpcp
+            ? [
+                {
+                  value: "presales",
+                  label: "CMPCP",
+                  hideLabel: true,
+                  // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
+                  // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
+                  //
+                  // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark inteiro (símbolo +
+                  // palavra + subtítulo) — ficou ilegível nessa escala. Pedido do dono em 12/10: tira o
+                  // texto "PreSales" ao lado (redundante com o nome da aba) e o subtítulo minúsculo
+                  // "Compliance Platform" (ilegível a 20px); fica só símbolo + palavra PRESALES,
+                  // levemente maior. O recorte (`presales-logo-trim-*.svg`) reaproveita os paths do
+                  // símbolo e do grupo da palavra do wordmark oficial e recalcula o viewBox pela caixa
+                  // real do conteúdo (bbox dos paths), com ~1,5px de respiro — não sobrava margem
+                  // vazia além do espaço do subtítulo removido.
+                  // Nome acessível vem do `sr-only` do rótulo (`hideLabel`, ver `Tabs` acima) + `title`
+                  // para a dica ao passar o mouse; `alt=""` nas imagens evita leitura duplicada.
+                  // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
+                  // `currentColor`: a clara por padrão (classe `.presales-tab-wordmark-light`), a
+                  // escura só quando `data-theme="dark"` (`.presales-tab-wordmark-dark`, tokens.css) —
+                  // mesmo par de classes que já troca o wordmark completo em F14 (1ª rodada), reusado
+                  // aqui em vez de inventar classe nova sem CSS. O chip `bg-surface` atrás da logo só
+                  // aparece com a aba ativa (próprio `group-data-[state=active]`) — sem ele a logo (que
+                  // tem trechos escuros) perde contraste sobre a pílula `bg-accent`.
+                  icon: (
+                    <span className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 group-data-[state=active]:bg-surface">
+                      <img
+                        src="/brand/presales-logo-trim-light.svg"
+                        alt=""
+                        className="presales-tab-wordmark-light h-5 w-auto"
+                      />
+                      <img
+                        src="/brand/presales-logo-trim-dark.svg"
+                        alt=""
+                        className="presales-tab-wordmark-dark h-5 w-auto"
+                      />
+                    </span>
+                  ),
+                  content: (
+                    <PresalesPanel
+                      opportunityId={opportunityId}
+                      onEnviado={() => {
+                        if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  value: "mensagens",
+                  label: "Mensagens",
+                  icon: <MessagesSquare />,
+                  // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
+                  // separada das conversas com contato externo da aba "Comunicações" acima.
+                  content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
+                },
+              ]
+            : []),
           {
             value: "historico",
             label: "Histórico",

@@ -44,7 +44,7 @@ function baseDaPorta(): string {
   const base = presalesBaseUrl();
   if (!base) {
     throw new PortaIndisponivelError(
-      "o endereço do PreSales não está configurado (PRESALES_BASE_URL) — a chave do par chega sozinha pela licença, o endereço não",
+      "o endereço do CMPCP não está configurado (PRESALES_BASE_URL) — a chave do par chega sozinha pela licença, o endereço não",
     );
   }
   return `${base}${CAMINHO_DA_PORTA}`;
@@ -80,7 +80,7 @@ async function chamar<T>(
     // Falha de transporte vira exceção de propósito: é o que o retry do Temporal existe para
     // tratar, e engoli-la aqui faria uma queda de rede virar "entrega falhou" definitivo.
     throw new PortaIndisponivelError(
-      `não foi possível falar com o PreSales: ${erro instanceof Error ? erro.message : String(erro)}`,
+      `não foi possível falar com o CMPCP: ${erro instanceof Error ? erro.message : String(erro)}`,
     );
   }
   const bruto = await resposta.text();

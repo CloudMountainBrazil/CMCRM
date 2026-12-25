@@ -32,6 +32,8 @@ O Executivo Comercial abre a ficha das empresas que são suas e das que ainda n�
 
 A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
 
+**Editar uma pessoa.** Na ficha, o botão **Editar** muda nome, e-mail, telefone e cargo. Se outra pessoa salvou depois que você abriu, o CMCRM avisa e não sobrescreve.
+
 **Exportar CSV.** Nas telas de Pessoas e Leads, o botão "Exportar CSV" baixa a lista como está filtrada, para quem tem permissão de ver relatórios. Você exporta só o que a lista mostra para você (até 500 linhas), e quem foi anonimizado a pedido do titular não entra. Cada exportação fica registrada na auditoria.
 
 Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os campos agrupados por assunto. Na empresa, comece pelo CNPJ: os dados públicos preenchem os campos que ainda estiverem vazios. **Cancelar** e o botão de gravar ficam no rodapé da janela, mesmo quando é preciso rolar.
@@ -48,12 +50,20 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 
 **Vertical e subvertical** classificam o negócio. A Tabela tem a coluna **Vertical**, o cartão do Kanban e a ficha (Detalhes comerciais) mostram a escolha, e há filtro por vertical e subvertical na lista, no Kanban e na fila **Sem dono**, com "Sem vertical". Item desativado continua aparecendo, marcado "(desativada)". Em **Relatórios**, o cartão **Pipeline por vertical** soma o valor em aberto de cada uma.
 
+**Como mover um negócio no Kanban**
+
+1. No computador, clique no cartão e arraste até a etapa. Pelo teclado, selecione o cartão e use as setas para a esquerda e para a direita.
+2. No celular, segure o cartão por um instante e arraste. Deslizar o dedo só rola o quadro.
+3. Se a etapa pedir dados, preencha na janela e clique em **Salvar e avançar**.
+4. Ao ganhar ou perder, a data de fechamento vem com o dia de hoje. Confira antes de salvar.
+5. Ao perder, escolha o **Motivo da perda** na lista (a mesma no quadro e na ficha). Se escolher **Outro**, escreva a explicação. Se a lista ainda não foi cadastrada, o campo é de texto livre.
+
 ## Tarefas, agenda e reuniões
 
 - **Tarefas**: crie, atribua, edite e conclua. Elas aparecem em Meu Dia. **Editar** muda o título e a descrição da tarefa; quem pode concluir pode editar.
 - **Criar ação ao vendedor** (Relatórios › Pipeline em risco): abre uma janela com o título, o que o vendedor vai receber e o prazo. A tarefa só é criada quando você confirma, e confirmar duas vezes cria uma tarefa só.
 - **Calendário**: mostra os eventos das agendas conectadas (Google ou Microsoft, conforme a organização).
-- **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada.
+- **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada. Na ficha, **Editar** muda assunto, data e hora e participantes; o CMCRM não envia convite de reunião.
 
 ## E-mail e mensagens
 
@@ -76,6 +86,8 @@ Quando o pré-vendas cria uma oportunidade aqui (projeto que nasceu lá, sem opo
 A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela. Ele responde sobre as oportunidades que você pode ver, pelo nome da oportunidade ou da empresa, e lê os documentos anexados a elas (edital, termo de referência), sempre dentro do seu escopo de visibilidade.
 
 ## Relatórios
+
+**Em risco** é a oportunidade aberta com pelo menos um alerta: sem próxima ação, sem data prevista ou com data vencida, parada na etapa há 21 dias, sem contato há 14, sem responsável ou com risco anotado. O número é o mesmo em Oportunidades e em Relatórios; quando muitas têm alerta, comece pelas "críticas ou altas".
 
 **Relatórios** reúne os painéis (inclui "Pipeline em risco") e **Qualidade dos dados** aponta cadastros incompletos. Quem tem a permissão de relatórios vê os dois.
 
@@ -131,6 +143,8 @@ Se você abrir o CMCRM por um endereço diferente do usado pelo login único, a 
 - Na conversa de e-mail ou mensagem, "Resolver" e "Reabrir".
 - Em Análise de IA, "Excluir" ao lado de cada conversa sua.
 - Em Relatórios › Metas, "Editar" muda nome e valor da meta.
+
+
 
 ## Manual e ajuda
 

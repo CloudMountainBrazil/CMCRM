@@ -10,6 +10,7 @@ import {
   getPersonMergePreview,
   listCompanyDedupCandidates,
   listPersonDedupCandidates,
+  listRecentMerges,
   mergeCompanies,
   mergePeople,
   undoEntityMerge,
@@ -18,6 +19,9 @@ import {
   type MergePreviewDto,
 } from "../../api/dedup.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { NOME_DO_CAMPO, NOME_DO_VINCULO, valorTraduzido } from "./nomesDaBase.js";
+import { listUsers } from "../../api/users-teams.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 
@@ -30,6 +34,10 @@ const REASON_LABEL: Record<DedupCandidateDto["reason"], string> = {
 function displayName(record: Record<string, unknown>): string {
   const name = record.name ?? record.title;
   return typeof name === "string" && name.trim() ? name : "Registro sem nome";
+}
+
+function valorDoCampo(campo: string, value: unknown, pessoas: ReadonlyMap<string, string>): string {
+  return valorTraduzido(campo, value, pessoas) ?? displayValue(value);
 }
 
 function displayValue(value: unknown): string {
@@ -53,7 +61,12 @@ const HIDDEN_FIELDS = new Set([
   "search_vector",
   "created_at",
   "updated_at",
+  "last_enrichment_run_id",
 ]);
+
+function nomeDoCampo(campo: string): string {
+  return NOME_DO_CAMPO[campo] ?? "Outro dado";
+}
 
 function recordEntries(record: Record<string, unknown>): [string, unknown][] {
   return Object.entries(record).filter(([key]) => !HIDDEN_FIELDS.has(key));
@@ -90,7 +103,7 @@ function MergeBanner({
       <p className="type-aux text-text">
         {undoDone ? (
           <>
-            Merge desfeito: <strong>{lastMerge.loserTitle}</strong> foi recriada.
+            Mesclagem desfeita: <strong>{lastMerge.loserTitle}</strong> foi recriada.
           </>
         ) : (
           <>
@@ -173,6 +186,7 @@ function CandidateList({
 
 /** Corpo do preview de merge dentro do Dialog — extraído de `DedupSection`. */
 function ComparePreview({
+  pessoas,
   previewLoading,
   previewError,
   preview,
@@ -182,6 +196,7 @@ function ComparePreview({
   onCancel,
   onConfirm,
 }: {
+  pessoas: ReadonlyMap<string, string>;
   previewLoading: boolean;
   previewError: string | null;
   preview: MergePreviewDto | null;
@@ -210,8 +225,9 @@ function ComparePreview({
           <ul className="flex flex-col gap-1">
             {willChangeFields.map((change) => (
               <li key={change.field} className="type-aux text-text">
-                <strong>{change.field}</strong>: {displayValue(change.winnerValue)} →{" "}
-                {displayValue(change.loserValue)}
+                <strong>{nomeDoCampo(change.field)}</strong>:{" "}
+                {valorDoCampo(change.field, change.winnerValue, pessoas)} →{" "}
+                {valorDoCampo(change.field, change.loserValue, pessoas)}
               </li>
             ))}
           </ul>
@@ -228,10 +244,7 @@ function ComparePreview({
           <ul className="flex flex-col gap-1">
             {preview.refCounts.map((ref) => (
               <li key={`${ref.table}.${ref.column}`} className="type-aux text-text">
-                <strong>{ref.count}</strong> em{" "}
-                <code>
-                  {ref.table}.{ref.column}
-                </code>
+                <strong>{ref.count}</strong> em {NOME_DO_VINCULO[ref.table] ?? "outros registros"}
               </li>
             ))}
           </ul>
@@ -245,7 +258,7 @@ function ComparePreview({
           Cancelar
         </Button>
         <Button onClick={onConfirm} disabled={merging}>
-          {merging ? "Mesclando…" : "Confirmar merge"}
+          {merging ? "Mesclando…" : "Confirmar mesclagem"}
         </Button>
       </div>
     </div>
@@ -290,6 +303,9 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
     }
   }, [entityTable]);
   const candidates = candidatesQuery.data ?? [];
+  // Nomes para a coluna "Responsável"; sem eles, a comparação diz só "Preenchido".
+  const usuarios = useAsyncData(() => listUsers({ includeInactive: true }).catch(() => []), []);
+  const pessoas = new Map((usuarios.data ?? []).map((u) => [u.id, u.name]));
   const loading = candidatesQuery.loading;
   const loadError = candidatesQuery.error?.message ?? null;
 
@@ -355,13 +371,34 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
       setUndoDone(true);
       candidatesQuery.refetch();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível desfazer o merge.");
+      setActionError(
+        err instanceof ApiError ? err.message : "Não foi possível desfazer a mesclagem.",
+      );
     } finally {
       setUndoing(false);
     }
   }
 
   const willChangeFields = preview?.fieldChanges.filter((c) => c.willChange) ?? [];
+  // Relida depois de mesclar e de desfazer: o "Desfazer" continua aqui ao voltar à tela.
+  const recentes = useAsyncData(listRecentMerges, [entityTable, lastMerge?.mergeId, undoDone]);
+  const desfaziveis = (recentes.data ?? []).filter(
+    (m) => m.entityTable === entityTable && m.mergeId !== lastMerge?.mergeId,
+  );
+
+  async function desfazerRecente(mergeId: string) {
+    setUndoing(true);
+    setActionError(null);
+    try {
+      await undoEntityMerge(mergeId);
+      recentes.refetch();
+      candidatesQuery.refetch();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Não foi possível desfazer.");
+    } finally {
+      setUndoing(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -386,24 +423,52 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
         onCompare={openCompare}
       />
 
+      {desfaziveis.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h3 className="type-eyebrow text-text-muted">Mesclagens recentes</h3>
+          {desfaziveis.map((m) => (
+            <div
+              key={m.mergeId}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5"
+            >
+              <p className="min-w-0 break-words type-aux text-text">
+                <strong>{m.perdedora}</strong> foi mesclada em <strong>{m.vencedora}</strong> ·{" "}
+                {formatEventTimestamp(m.em)}
+              </p>
+              <Button
+                variant="secondary"
+                className="px-2.5 py-1 type-button-sm"
+                disabled={undoing}
+                onClick={() => void desfazerRecente(m.mergeId)}
+              >
+                Desfazer
+              </Button>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
       <Dialog
         open={compareCandidate !== null}
         onOpenChange={(next) => {
           if (!next) closeCompare();
         }}
         title="Comparar e mesclar"
-        description="O merge só executa depois de você revisar a prévia abaixo. É destrutivo, mas reversível logo em seguida."
+        tamanho="longo"
+        description="A mesclagem só acontece depois que você confere a prévia. Ela pode ser desfeita depois, em Mesclagens recentes."
       >
         {winner && loser ? (
           <div className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <CompareCard
+                pessoas={pessoas}
                 title="Vencedora (fica com este registro)"
                 record={winner}
                 isWinner
                 onChoose={undefined}
               />
               <CompareCard
+                pessoas={pessoas}
                 title="Perdedora (será apagada, reversível)"
                 record={loser}
                 isWinner={false}
@@ -412,6 +477,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
             </div>
 
             <ComparePreview
+              pessoas={pessoas}
               previewLoading={previewLoading}
               previewError={previewError}
               preview={preview}
@@ -429,11 +495,13 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
 }
 
 function CompareCard({
+  pessoas,
   title,
   record,
   isWinner,
   onChoose,
 }: {
+  pessoas: ReadonlyMap<string, string>;
   title: string;
   record: Record<string, unknown>;
   isWinner: boolean;
@@ -458,8 +526,10 @@ function CompareCard({
       <dl className="flex flex-col gap-0.5">
         {recordEntries(record).map(([key, value]) => (
           <div key={key} className="flex justify-between gap-2 type-aux">
-            <dt className="text-text-muted">{key}</dt>
-            <dd className="truncate text-right text-text-soft">{displayValue(value)}</dd>
+            <dt className="text-text-muted">{nomeDoCampo(key)}</dt>
+            <dd className="truncate text-right text-text-soft">
+              {valorDoCampo(key, value, pessoas)}
+            </dd>
           </div>
         ))}
       </dl>
@@ -478,7 +548,7 @@ export function AdminDuplicatesPage() {
     <AdminLayout
       active="duplicatas"
       title="Duplicatas"
-      description="Candidatos a registro duplicado, com preview obrigatório e merge reversível."
+      description="Candidatos a registro duplicado, com prévia obrigatória e mesclagem que se pode desfazer."
     >
       <Tabs
         ariaLabel="Abas de duplicatas"

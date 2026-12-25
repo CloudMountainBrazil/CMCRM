@@ -98,6 +98,42 @@ export function assessOpportunityRisk(
   return { severity, score, factors };
 }
 
+/** O que o motor lê de uma oportunidade listada. */
+export interface OportunidadeAvaliavel extends Omit<RiskInput, "daysInStage"> {
+  id: string;
+}
+
+/**
+ * UMA regra de "em risco" para todas as telas (comparação de 24/12: Oportunidades dizia 98 e
+ * Relatórios 25, cada um com a sua conta). Em risco = o motor acima dá severidade além de "baixo".
+ */
+export function avaliarAbertas<T extends OportunidadeAvaliavel>(
+  abertas: T[],
+  transicoes: { opportunityId: string; changedAt: Date | string }[],
+  now: Date,
+) {
+  const ultimaMudanca = new Map<string, Date>();
+  for (const t of transicoes) ultimaMudanca.set(t.opportunityId, new Date(t.changedAt));
+  return abertas.map((oportunidade) => {
+    const mudou = ultimaMudanca.get(oportunidade.id);
+    const daysInStage = mudou ? (now.getTime() - mudou.getTime()) / 86_400_000 : null;
+    return {
+      oportunidade,
+      daysInStage,
+      avaliacao: assessOpportunityRisk({ ...oportunidade, daysInStage }, now),
+    };
+  });
+}
+
+export function contarEmRisco(
+  abertas: OportunidadeAvaliavel[],
+  transicoes: { opportunityId: string; changedAt: Date | string }[],
+  now: Date,
+): number {
+  return avaliarAbertas(abertas, transicoes, now).filter((a) => a.avaliacao.severity !== "baixo")
+    .length;
+}
+
 export type QualityIssueKind =
   | "oportunidade_sem_proxima_acao"
   | "oportunidade_sem_responsavel"

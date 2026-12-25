@@ -34,11 +34,11 @@ export function AdminIndexPage() {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6">
       <EmptyState
-        title="🔒 Sem acesso à Administração"
+        title="Sem acesso à Administração"
         description="O seu perfil de acesso não abre nenhuma tela da Administração."
         action={
           <Button variant="secondary" onClick={() => navigate({ to: "/app/today" })}>
-            Voltar ao painel
+            Voltar ao Meu Dia
           </Button>
         }
       />

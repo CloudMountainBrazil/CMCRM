@@ -111,7 +111,7 @@ export function ValueAccuracyTab() {
         kpi.paresMedidos === 0 ? (
           <EmptyState
             title="Ainda não há o que comparar"
-            description="Um par é uma estimativa de valor feita por gente e a correção que veio depois dela, da precificação ou de uma proposta do Pre-Sales. Nesta janela não houve nenhum — o relatório aparece assim que a primeira correção chegar, em vez de mostrar uma tabela de zeros que pareceria uma medição."
+            description="Um par é uma estimativa de valor feita por gente e a correção que veio depois dela, da precificação ou de uma proposta do CMPCP. Nesta janela não houve nenhum — o relatório aparece assim que a primeira correção chegar, em vez de mostrar uma tabela de zeros que pareceria uma medição."
           />
         ) : (
           <>

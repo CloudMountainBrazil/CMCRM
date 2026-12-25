@@ -22,3 +22,18 @@ export function opportunityTextMatch(q: string) {
     or (f_unaccent(coalesce(companies.legal_name, '')) ilike f_unaccent(${padrao}))
   )`;
 }
+
+/**
+ * TODAS as palavras no título ou no nome da empresa (sem acento). Quando alguém casa assim, é o
+ * que a pessoa procurava: a semelhança por trigrama trazia junto nove negócios sem o nome.
+ */
+export function todasAsPalavras(q: string) {
+  const onde = sql`f_unaccent(opportunities.name || ' ' || coalesce(companies.name, '') || ' ' || coalesce(companies.trade_name, '') || ' ' || coalesce(companies.legal_name, ''))`;
+  const contem = (palavra: string) => {
+    const padrao = "%" + palavra.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+    return sql`${onde} ilike f_unaccent(${padrao})`;
+  };
+  const cada = q.split(/\s+/).filter(Boolean).map(contem);
+  const e = sql` and `;
+  return sql<boolean>`(${sql.join(cada, e)})`;
+}

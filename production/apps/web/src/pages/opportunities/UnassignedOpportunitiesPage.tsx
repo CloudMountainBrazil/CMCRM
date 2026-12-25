@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { type ButtonHTMLAttributes, type ReactNode, useMemo, useState } from "react";
 import { Select as RadixSelect } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -318,7 +319,7 @@ function DataTable<TData>({
                         data-rotulo={rotuloDoCartao(cell.column, "oportunidade")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}
@@ -442,7 +443,7 @@ function FilaSemDono() {
            * trabalhando um edital do outro lado, e não de um cadastro esquecido pela metade. As
            * duas espécies convivem nesta fila e pedem conversas diferentes.
            */
-          <Badge variant="success">Pre-Sales</Badge>
+          <Badge variant="success">CMPCP</Badge>
         ) : (
           <span className="text-text-muted">{row.original.origin ?? "—"}</span>
         ),
@@ -537,7 +538,7 @@ function FilaSemDono() {
       ) : oportunidades.length === 0 ? (
         <EmptyState
           title="Nenhuma oportunidade sem responsável"
-          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem responsável."
+          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo CMPCP aparecem aqui quando a empresa ainda não tem responsável."
         />
       ) : (
         <DataTable
@@ -563,7 +564,7 @@ export function UnassignedOpportunitiesPage() {
   if (!podeAtribuirSemDono(user)) {
     return (
       <EmptyState
-        title="🔒 Sem acesso a esta fila"
+        title="Sem acesso a esta fila"
         description="A fila de oportunidades sem responsável é do Administrador, do Executivo, do Gestor e do Diretor Comercial."
       />
     );

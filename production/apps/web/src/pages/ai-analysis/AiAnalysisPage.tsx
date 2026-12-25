@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
@@ -362,7 +363,7 @@ export function AiAnalysisPage() {
                     >
                       <ResultView
                         title={turn.output?.title}
-                        summary={turn.output?.summary ?? turn.content}
+                        summary={textoDaIA(turn.output?.summary ?? turn.content)}
                         blocks={turn.output?.blocks}
                       />
                     </div>

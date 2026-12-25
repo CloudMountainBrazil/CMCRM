@@ -133,7 +133,7 @@ export function AdminAiAutonomyPage() {
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="type-card-title text-text">IA habilitada para esta organização (N0)</h4>
+            <h4 className="type-card-title text-text">IA habilitada para esta organização</h4>
             <p className="type-aux text-text-muted">
               Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional
               normalmente.

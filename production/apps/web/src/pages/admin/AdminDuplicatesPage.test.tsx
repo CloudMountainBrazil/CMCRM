@@ -29,6 +29,11 @@ vi.mock("../../api/dedup.js", () => ({
   mergeCompanies: mergeCompaniesMock,
   mergePeople: mergePeopleMock,
   undoEntityMerge: undoEntityMergeMock,
+  listRecentMerges: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock("../../api/users-teams.js", () => ({
+  listUsers: vi.fn().mockResolvedValue([{ id: "u-1", name: "Ana Vendedora" }]),
 }));
 
 const { DedupSection } = await import("./AdminDuplicatesPage.js");
@@ -88,6 +93,29 @@ describe("DedupSection", () => {
     );
   });
 
+  it("comparação mostra valores em português, nunca código ou identificador", async () => {
+    listCompanyDedupCandidatesMock.mockResolvedValue([
+      buildCandidate({
+        a: {
+          id: "company-1",
+          name: "Empresa Azul Ltda",
+          type: "prospect",
+          owner_user_id: "u-1",
+          is_strategic: false,
+          legal_nature: null,
+        },
+      }),
+    ]);
+    const user = userEvent.setup();
+    render(<DedupSection entityTable="companies" noun="empresa" />);
+    await user.click(await screen.findByRole("button", { name: "Comparar" }));
+    expect(await screen.findByText("Prospecto")).toBeInTheDocument();
+    expect(screen.getByText("Ana Vendedora")).toBeInTheDocument();
+    expect(screen.getByText("Conta estratégica")).toBeInTheDocument();
+    expect(screen.queryByText("Outro dado")).not.toBeInTheDocument();
+    expect(screen.queryByText("u-1")).not.toBeInTheDocument();
+  });
+
   it("comparar abre o preview com o vencedor/perdedor e os campos que vão mudar", async () => {
     const user = userEvent.setup();
     render(<DedupSection entityTable="companies" noun="empresa" />);
@@ -100,7 +128,7 @@ describe("DedupSection", () => {
     );
     expect(screen.getByText("Vencedora (fica com este registro)")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
-    expect(screen.getByText(/email/)).toBeInTheDocument();
+    expect(screen.getByText("E-mail")).toBeInTheDocument();
   });
 
   it("usar a perdedora como vencedora troca o par e busca um novo preview", async () => {
@@ -127,7 +155,7 @@ describe("DedupSection", () => {
     await user.click(screen.getByRole("button", { name: "Comparar" }));
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "Confirmar merge" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar mesclagem" }));
 
     await waitFor(() => expect(mergeCompaniesMock).toHaveBeenCalledWith("company-1", "company-2"));
     await waitFor(() => expect(screen.getByText(/foi mesclada em/)).toBeInTheDocument());
@@ -142,7 +170,7 @@ describe("DedupSection", () => {
     await waitFor(() => expect(screen.getByText("Empresa Azul Ltda")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Comparar" }));
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Confirmar merge" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar mesclagem" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument(),
     );
@@ -150,6 +178,6 @@ describe("DedupSection", () => {
     await user.click(screen.getByRole("button", { name: "Desfazer" }));
 
     await waitFor(() => expect(undoEntityMergeMock).toHaveBeenCalledWith("merge-1"));
-    await waitFor(() => expect(screen.getByText(/Merge desfeito/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Mesclagem desfeita/)).toBeInTheDocument());
   });
 });

@@ -6,12 +6,16 @@ import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Fo
 import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
-const TIPOS = [
+export const TIPOS = [
   { value: "funcionario", label: "Funcionário" },
   { value: "consultor", label: "Consultor" },
   { value: "terceiro", label: "Terceiro" },
   { value: "socio", label: "Sócio" },
 ];
+
+export function nomeDoVinculo(tipo: string): string {
+  return TIPOS.find((item) => item.value === tipo)?.label ?? tipo;
+}
 
 export function VincularEmpresaDialog({
   personId,

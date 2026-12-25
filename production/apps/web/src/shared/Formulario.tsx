@@ -253,6 +253,7 @@ export function InputNumero({
       <Input
         inputMode={inteiro ? "numeric" : "decimal"}
         {...props}
+        className={`campo-numero ${props.className ?? ""}`}
         type="text"
         value={value ?? ""}
         error={error || aviso !== null}

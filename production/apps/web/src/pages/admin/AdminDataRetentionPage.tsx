@@ -22,6 +22,9 @@ import { AdminLayout } from "./AdminLayout.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
+import { EsquecimentoDialog, ExpurgoDialog } from "./PreviasSemVolta.js";
+import { AndamentoDoPedido, AtenderPedidoDialog } from "./AtenderPedidoDialog.js";
 
 const REQUEST_KIND_LABEL: Record<string, string> = {
   acesso: "Acesso aos dados",
@@ -42,6 +45,18 @@ function formatDate(value: string | null): string {
   if (!value) return "—";
   return formatEventTimestamp(value);
 }
+
+/** Prazo menor numa política LIGADA apaga mais no próximo expurgo: pede a mesma confirmação. */
+function encurta(policy: RetentionPolicyDto, digitado: unknown): boolean {
+  return (
+    policy.enabled &&
+    typeof digitado === "number" &&
+    digitado >= 1 &&
+    digitado < policy.retentionDays
+  );
+}
+
+const acaoDoPrazo = (policy: RetentionPolicyDto) => (policy.enabled ? "Encurtar" : "Ativar");
 
 /**
  * `/app/admin/data-retention` — Fase 1 do doc 14. Até esta fase o repositório não tinha
@@ -65,7 +80,11 @@ export function AdminDataRetentionPage() {
   const [drafts, setDrafts] = useState<Record<string, number | string | null>>({});
   const [busyType, setBusyType] = useState<string | null>(null);
   const [sweepResult, setSweepResult] = useState<RetentionSweepResultDto | null>(null);
-  const [sweeping, setSweeping] = useState(false);
+  // Ações sem volta só disparam de dentro do popup, depois da prévia e da confirmação.
+  const [expurgo, setExpurgo] = useState(false);
+  const [esquecer, setEsquecer] = useState<DataSubjectRequestDto | null>(null);
+  const [atender, setAtender] = useState<DataSubjectRequestDto | null>(null);
+  const [ativar, setAtivar] = useState<RetentionPolicyDto | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportInfo, setExportInfo] = useState<string | null>(null);
 
@@ -112,18 +131,10 @@ export function AdminDataRetentionPage() {
     }
   }
 
-  async function handleSweep() {
-    setSweeping(true);
-    setError(null);
+  async function executarExpurgo(senha?: string) {
     setSweepResult(null);
-    try {
-      setSweepResult(await runRetentionSweep());
-      refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível executar o expurgo.");
-    } finally {
-      setSweeping(false);
-    }
+    setSweepResult(await runRetentionSweep(senha));
+    refetch();
   }
 
   async function handleExport() {
@@ -146,11 +157,10 @@ export function AdminDataRetentionPage() {
     }
   }
 
-  async function handleRequestAction(request: DataSubjectRequestDto, action: "execute" | "reject") {
+  async function recusar(request: DataSubjectRequestDto) {
     setError(null);
     try {
-      if (action === "execute") await executeDataSubjectRequest(request.id);
-      else await rejectDataSubjectRequest(request.id);
+      await rejectDataSubjectRequest(request.id);
       refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível concluir a ação.");
@@ -198,13 +208,8 @@ export function AdminDataRetentionPage() {
                     passou do prazo nas políticas <strong>ativas</strong>. Política desligada não
                     apaga nada. Executar agora vale só para esta organização.
                   </p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={sweeping}
-                    onClick={handleSweep}
-                  >
-                    {sweeping ? "Executando…" : "Executar expurgo agora"}
+                  <Button type="button" variant="secondary" onClick={() => setExpurgo(true)}>
+                    Executar expurgo agora
                   </Button>
                 </SectionCard>
 
@@ -215,7 +220,10 @@ export function AdminDataRetentionPage() {
                       {Object.keys(sweepResult.deletedByType).length === 0
                         ? "Nada estava fora do prazo — nenhum registro apagado."
                         : Object.entries(sweepResult.deletedByType)
-                            .map(([type, count]) => `${count} × ${type}`)
+                            .map(
+                              ([type, count]) =>
+                                `${policies.find((p) => p.dataType === type)?.label ?? type}: ${count}`,
+                            )
                             .join(" · ")}
                     </span>
                     <span>
@@ -227,7 +235,7 @@ export function AdminDataRetentionPage() {
                   </div>
                 ) : null}
 
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="retencao-cartoes prazos overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
                       <tr className="border-b border-border text-left type-eyebrow text-text-muted">
@@ -275,7 +283,11 @@ export function AdminDataRetentionPage() {
                                 type="button"
                                 variant="secondary"
                                 disabled={busyType === policy.dataType}
-                                onClick={() => savePolicy(policy, policy.enabled)}
+                                onClick={() =>
+                                  encurta(policy, drafts[policy.dataType])
+                                    ? setAtivar(policy)
+                                    : savePolicy(policy, policy.enabled)
+                                }
                               >
                                 Salvar prazo
                               </Button>
@@ -283,7 +295,9 @@ export function AdminDataRetentionPage() {
                                 type="button"
                                 variant="secondary"
                                 disabled={busyType === policy.dataType}
-                                onClick={() => savePolicy(policy, !policy.enabled)}
+                                onClick={() =>
+                                  policy.enabled ? savePolicy(policy, false) : setAtivar(policy)
+                                }
                               >
                                 {policy.enabled ? "Desligar" : "Ativar"}
                               </Button>
@@ -312,7 +326,7 @@ export function AdminDataRetentionPage() {
                     description="Pedidos de acesso, esquecimento ou portabilidade aparecem aqui assim que forem registrados."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-lg border border-border">
+                  <div className="retencao-cartoes pedidos overflow-x-auto rounded-lg border border-border">
                     <table className="w-full border-collapse font-sans text-xs">
                       <thead>
                         <tr className="border-b border-border text-left type-eyebrow text-text-muted">
@@ -332,7 +346,7 @@ export function AdminDataRetentionPage() {
                               <td className="px-3 py-2 font-medium text-text">
                                 {request.subjectLabel}
                                 <span className="block font-normal text-text-muted">
-                                  {request.subjectType}
+                                  {request.subjectType === "pessoa" ? "Pessoa" : "Lead"}
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-text-soft">
@@ -348,6 +362,7 @@ export function AdminDataRetentionPage() {
                                 <Badge variant={badge?.variant ?? "inactive"}>
                                   {badge?.label ?? request.status}
                                 </Badge>
+                                <AndamentoDoPedido pedido={request} />
                               </td>
                               <td className="w-px whitespace-nowrap px-3 py-2 align-top">
                                 {request.status === "pendente" ? (
@@ -356,15 +371,23 @@ export function AdminDataRetentionPage() {
                                       <Button
                                         type="button"
                                         variant="secondary"
-                                        onClick={() => handleRequestAction(request, "execute")}
+                                        onClick={() => setEsquecer(request)}
                                       >
                                         Executar (irreversível)
                                       </Button>
-                                    ) : null}
+                                    ) : (
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => setAtender(request)}
+                                      >
+                                        Atender
+                                      </Button>
+                                    )}
                                     <Button
                                       type="button"
                                       variant="secondary"
-                                      onClick={() => handleRequestAction(request, "reject")}
+                                      onClick={() => void recusar(request)}
                                     >
                                       Recusar
                                     </Button>
@@ -408,6 +431,39 @@ export function AdminDataRetentionPage() {
           },
         ]}
       />
+      {expurgo ? (
+        <ExpurgoDialog executar={executarExpurgo} onFechar={() => setExpurgo(false)} />
+      ) : null}
+      {esquecer ? (
+        <EsquecimentoDialog
+          pedidoId={esquecer.id}
+          executar={async (senha) => {
+            await executeDataSubjectRequest(esquecer.id, senha);
+            refetch();
+          }}
+          // Relê ao fechar: se a conexão caiu no meio, o servidor pode ter concluído.
+          onFechar={() => {
+            setEsquecer(null);
+            refetch();
+          }}
+        />
+      ) : null}
+      {atender ? (
+        <AtenderPedidoDialog
+          pedido={atender}
+          onFechar={() => setAtender(null)}
+          onConcluido={refetch}
+        />
+      ) : null}
+      {ativar ? (
+        <ConfirmarDialog
+          titulo={`${acaoDoPrazo(ativar)} o prazo de ${ativar.label}`}
+          texto={`Uma vez por dia, o que tiver mais de ${drafts[ativar.dataType] ?? ativar.retentionDays} dias será apagado em definitivo. É irreversível. A trilha de auditoria não é apagada.`}
+          rotulo={acaoDoPrazo(ativar)}
+          onConfirmar={() => savePolicy(ativar, true)}
+          onFechar={() => setAtivar(null)}
+        />
+      ) : null}
     </AdminLayout>
   );
 }

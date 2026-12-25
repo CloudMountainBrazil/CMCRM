@@ -36,8 +36,10 @@ import {
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
 import { AbrirCmiam, paginaDoCmiam, type PaginaDoCmiam } from "./AbrirCmiam.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 import { useShellData } from "../../shell/useSession.js";
 import { AcoesDoUsuario } from "./AcoesDoUsuario.js";
+import { getGrantStatus } from "../../api/contingency.js";
 
 /** Concordância de número — "1 usuários ativos" é o tipo de detalhe que denuncia tela gerada. */
 function plural(count: number, singular: string, pluralForm: string): string {
@@ -204,6 +206,11 @@ function ListaDeUsuarios({
   const [mostrarInativos, setMostrarInativos] = useState(false);
   const [busca, setBusca] = useState("");
   const usuariosVisiveis = usuariosFiltrados(users, mostrarInativos, gerido ? busca : "");
+  // Sem resposta, a ação segue oferecida e o popup explica; só o "fechada" confirmado desabilita.
+  const liberacao = useAsyncData(
+    () => (cmiamUrl ? getGrantStatus() : Promise.resolve(null)),
+    [cmiamUrl],
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -304,6 +311,7 @@ function ListaDeUsuarios({
                       teams={teams}
                       accessProfiles={accessProfiles}
                       cmiamUrl={cmiamUrl}
+                      liberacaoIndisponivel={liberacao.data?.open === false}
                       onDone={onDone}
                     />
                   </td>

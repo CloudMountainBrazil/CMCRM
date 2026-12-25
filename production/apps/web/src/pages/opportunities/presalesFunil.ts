@@ -147,7 +147,7 @@ const DEFINICOES: readonly DefinicaoDoPasso[] = [
   },
   {
     chave: "enviada_ao_cliente",
-    rotulo: "Entregue pelo Pre-Sales",
+    rotulo: "Entregue pelo CMPCP",
     // CRM-VIDEO2 (D5): a MESMA regra do sino e da aba Propostas — o servidor avisa a entrega em
     // `proposal_ready` ou `proposal_sent`. Só `proposal_sent` deixava o passo "Sem registro".
     acendem: ["proposal_ready", "proposal_sent"],

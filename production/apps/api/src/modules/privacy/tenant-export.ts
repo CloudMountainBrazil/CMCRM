@@ -449,7 +449,7 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    */
   platform_cmpex_pair: "contém a chave do par com o CMPEX, cifrada; é da instalação, não do tenant",
   platform_presales_pair:
-    "contém a chave do par com o PreSales, cifrada; é da instalação, não do tenant",
+    "contém a chave do par com o CMPCP, cifrada; é da instalação, não do tenant",
   /**
    * IAcache (D17, migration 0144): a privada X25519 da instalação e a chave do provedor recebida
    * no envelope offline, ambas cifradas. Material de credencial, da INSTALAÇÃO (sem

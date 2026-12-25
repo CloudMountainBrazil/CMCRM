@@ -1,6 +1,6 @@
 import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { useContext, useEffect, useState } from "react";
-import { ShellDataContext } from "./ShellDataContext.js";
+import { SessaoResolvidaContext, ShellDataContext } from "./ShellDataContext.js";
 import { aoGravar, apiGet } from "../api/client.js";
 import { countPendingApprovals } from "../api/approvals.js";
 import { listCommunications } from "../api/communications.js";
@@ -60,6 +60,19 @@ export function podeAtribuirSemDono(user: ShellUser | null): boolean {
     user.profileSlug === "gestor-comercial" ||
     user.profileSlug === "diretor-comercial"
   );
+}
+
+/**
+ * Trocar o responsável de um negócio (mesma regra de `assignOwner` no servidor): quem atribui na
+ * fila "Sem responsável" troca; o Executivo, só o que é dele ou o que está sem ninguém.
+ */
+export function podeTrocarResponsavel(
+  user: ShellUser | null,
+  negocio: { ownerUserId: string | null },
+): boolean {
+  if (!user || !podeAtribuirSemDono(user)) return false;
+  if (user.role === "org_admin" || user.profileSlug !== "executivo-comercial") return true;
+  return negocio.ownerUserId === null || negocio.ownerUserId === user.id;
 }
 
 /**
@@ -167,6 +180,8 @@ function paraShellUser(user: NonNullable<SessionResponse["user"]>): ShellUser {
 
 export interface UsuarioDaSessao {
   user: ShellUser | null;
+  /** Não nulo = identidade no CMIaM (modo gerido). */
+  cmiamAdminUrl?: string | null;
   loading: boolean;
   /** A sessão não carregou (rede, 5xx): ninguém sabe o que o perfil pode — não é "sem permissão". */
   erro: string | null;
@@ -186,6 +201,7 @@ export function useUsuarioDaSessao(): UsuarioDaSessao {
         if (!cancelado)
           setEstado({
             user: session.user ? paraShellUser(session.user) : null,
+            cmiamAdminUrl: session.cmiamAdminUrl ?? null,
             loading: false,
             erro: null,
           });
@@ -232,6 +248,9 @@ const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, mes
 export function useShellData(): ShellData {
   // CRM-ADM: dentro de um ancestral que já buscou (ver `ShellDataContext`), só lê — não busca.
   const compartilhado = useContext(ShellDataContext);
+  // O que a guarda de rota já resolveu vale desde o primeiro quadro: sem isto a tela nascia como
+  // "sem permissão" e "conta local" e trocava de botões quando as sete chamadas voltavam.
+  const resolvida = useContext(SessaoResolvidaContext);
   const [data, setData] = useState<
     Omit<ShellData, "loading" | "indisponivel" | "motivoDaIndisponibilidade">
   >({
@@ -322,6 +341,9 @@ export function useShellData(): ShellData {
   if (compartilhado) return compartilhado;
   return {
     ...data,
+    ...(data.organization === null && resolvida
+      ? { user: resolvida.user, cmiamAdminUrl: resolvida.cmiamAdminUrl }
+      : {}),
     loading: data.organization === null && motivoDaIndisponibilidade === null,
     indisponivel: motivoDaIndisponibilidade !== null,
     motivoDaIndisponibilidade,

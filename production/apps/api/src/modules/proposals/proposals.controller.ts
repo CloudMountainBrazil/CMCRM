@@ -77,7 +77,7 @@ export class ProposalsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Baixa o PDF real da proposta recebida do Pre-Sales (404 se a proposta não tem documento ou está fora do escopo do viewer)",
+      "Baixa o PDF real da proposta recebida do CMPCP (404 se a proposta não tem documento ou está fora do escopo do viewer)",
   })
   async downloadDocument(
     @TenantCtx() tenantContext: TenantContext,
@@ -131,7 +131,7 @@ export class ProposalsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Descarta uma proposta LOCAL em rascunho (itens voltam a rascunho; nada é apagado). 409 se já enviada/decidida/descartada; 400 se veio do Pre-Sales",
+      "Descarta uma proposta LOCAL em rascunho (itens voltam a rascunho; nada é apagado). 409 se já enviada/decidida/descartada; 400 se veio do CMPCP",
   })
   discard(
     @TenantCtx() tenantContext: TenantContext,
@@ -146,7 +146,7 @@ export class ProposalsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Arquivar proposta (gestão: Administrador, Gestor, Diretor — Executivo 403). Vale em qualquer estado, inclusive enviada; só marca archived_at (conteúdo, valor da oportunidade e trilha intactos; sem evento ao Pre-Sales). Volta com includeArchived=true.",
+      "Arquivar proposta (gestão: Administrador, Gestor, Diretor — Executivo 403). Vale em qualquer estado, inclusive enviada; só marca archived_at (conteúdo, valor da oportunidade e trilha intactos; sem evento ao CMPCP). Volta com includeArchived=true.",
   })
   archive(
     @TenantCtx() tenantContext: TenantContext,

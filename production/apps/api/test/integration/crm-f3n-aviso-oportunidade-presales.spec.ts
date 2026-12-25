@@ -30,7 +30,7 @@ const par = {} as VerifiedPair;
 let contador = 0;
 const chave = () => `idem-f3n-${Date.now()}-${++contador}-abcdef`;
 const TITULO = (nome: string) =>
-  `Nova oportunidade vinda do PreSales: ${nome} — atribua um responsável`;
+  `Nova oportunidade vinda do CMPCP: ${nome} — atribua um responsável`;
 
 describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
   let org: SyntheticOrg;
@@ -172,7 +172,7 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
       occurred_at: new Date().toISOString(),
     });
     expect(r.status).toBe(202);
-    const marco = `Proposta entregue pelo Pre-Sales: ${nome}`;
+    const marco = `Proposta entregue pelo CMPCP: ${nome}`;
     const doDono = await avisos(dono.id, marco);
     expect(doDono).toHaveLength(1);
     expect(doDono[0]?.route).toBe(`/app/opportunities/${criada.crm_opportunity_id}?tab=propostas`);
@@ -188,7 +188,7 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
       occurred_at: new Date().toISOString(),
     });
     expect(r.status).toBe(202);
-    const marco = `Proposta entregue pelo Pre-Sales: ${nome}`;
+    const marco = `Proposta entregue pelo CMPCP: ${nome}`;
     expect(await avisos(admin1.id, marco)).toHaveLength(1);
     expect(await avisos(admin2.id, marco)).toHaveLength(1);
     expect(await avisos(dono.id, marco)).toHaveLength(0);

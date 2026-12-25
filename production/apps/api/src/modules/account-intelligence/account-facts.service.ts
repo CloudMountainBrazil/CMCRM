@@ -737,7 +737,7 @@ export class AccountFactsService {
       return {
         available: false,
         unavailableReason:
-          "O catálogo de produtos depende da integração Pre-Sales, que não está habilitada nesta organização (Administração › Integrações).",
+          "O catálogo de produtos depende da integração CMPCP, que não está habilitada nesta organização (Administração › Integrações).",
         purchased: [],
         offered: [],
         whitespace: [],

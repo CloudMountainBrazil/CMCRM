@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import {
   useId,
   useState,
@@ -180,7 +181,7 @@ export function StatTile({
       className={`flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
     >
       <span className="type-eyebrow text-text-muted">{label}</span>
-      <span className="type-kpi text-text">{value}</span>
+      <span className="type-kpi text-text max-sm:text-lg">{value}</span>
     </div>
   );
 }
@@ -573,7 +574,7 @@ export function DataTable<TData>({
                         key={cell.id}
                         className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}
@@ -1145,12 +1146,31 @@ export function PipelineFunnelChart({
   const layers = [0.65, 0.825, 1];
 
   return (
-    // Celular (390 px): com 5+ etapas cada segmento fica estreito demais para o valor em R$ e os
-    // rótulos se sobrepõem (HML58 D9). Piso de largura no funil e rolagem DENTRO do cartão — a
-    // página não ganha rolagem horizontal; em telas largas o funil segue ocupando 100%.
+    // Celular (390 px): o desenho não cabe com 5+ etapas (HML58 D9) e a rolagem de lado escondia
+    // metade delas. Ali o funil vira uma lista, com todas as etapas e os nomes à vista.
     <div className="w-full overflow-x-auto" data-testid="funil-rolagem">
+      <ul className="flex flex-col gap-2 sm:hidden" data-testid="funil-em-lista">
+        {stages.map((stage, index) => (
+          <li key={stage.key} className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="min-w-0 font-sans text-xs text-text">{stage.label}</span>
+              <span className="whitespace-nowrap font-sans text-xs font-semibold text-text">
+                {formatValue(stage.value)}
+              </span>
+            </div>
+            <div
+              aria-hidden="true"
+              className="h-2 rounded-full"
+              style={{
+                width: `${Math.max(2, ((stage.value || 0) / max) * 100)}%`,
+                background: CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length],
+              }}
+            />
+          </li>
+        ))}
+      </ul>
       <div
-        className={`relative w-full min-w-[40rem] select-none ${className ?? ""}`}
+        className={`relative w-full min-w-[40rem] select-none max-sm:hidden ${className ?? ""}`}
         style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
       >
         <svg

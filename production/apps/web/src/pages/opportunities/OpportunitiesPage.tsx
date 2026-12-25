@@ -1,3 +1,8 @@
+import { celula } from "../../shared/celula.js";
+import { textoDaIA } from "../../shared/textoDaIA.js";
+import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
+import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { formatarTotaisPorMoeda, somarPorMoeda } from "../../shared/currency.js";
 import {
   useEffect,
@@ -26,7 +31,9 @@ import {
  */
 import {
   DndContext,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
+  DragOverlay,
   useDraggable,
   useDroppable,
   useSensor,
@@ -34,7 +41,6 @@ import {
   type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError, apiGet } from "../../api/client.js";
 import { getPipelineRisk } from "../../api/analytics.js";
@@ -74,7 +80,9 @@ import {
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
+  pedeData,
 } from "./format.js";
+import { MudancaDeEtapaDialog } from "./MudancaDeEtapaDialog.js";
 import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
 import { cartoes } from "../../shared/cartoes.js";
 
@@ -93,7 +101,7 @@ type OpportunityView = "kanban" | "tabela";
  */
 function resumirCarteiraDeNegocios(
   opportunities: OpportunityListItemDto[],
-  idsEmRiscoServidor: ReadonlySet<string>,
+  emRiscoServidor: ReadonlyMap<string, string>,
 ) {
   const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
   return {
@@ -109,7 +117,11 @@ function resumirCarteiraDeNegocios(
     // filtros): "em risco" é a interseção do que o servidor marcou com as abertas daqui, por
     // construção nunca acima de 100%. Antes era a contagem do funil inteiro sobre as abertas
     // filtradas ("19 de 4 abertas" = 475%).
-    emRisco: abertas.filter((opportunity) => idsEmRiscoServidor.has(opportunity.id)).length,
+    emRisco: abertas.filter((opportunity) => emRiscoServidor.has(opportunity.id)).length,
+    // Quando quase tudo tem algum alerta, é este que diz por onde começar.
+    riscoGrave: abertas.filter((opportunity) =>
+      ["critico", "alto"].includes(emRiscoServidor.get(opportunity.id) ?? ""),
+    ).length,
     semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
   };
 }
@@ -304,7 +316,7 @@ function KanbanCardView({
 }) {
   // CRM-AUD2: mover de etapa exige `business.write` — quem só lê não arrasta nem usa as setas.
   const podeEscrever = usePodeEscrever();
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: card.id,
     disabled: !podeEscrever,
   });
@@ -327,12 +339,12 @@ function KanbanCardView({
       {...listeners}
       {...attributes}
       tabIndex={0}
+      data-cartao={card.id}
       role="group"
       aria-roledescription="cartão do quadro Kanban, use as setas esquerda e direita para mover entre colunas"
       aria-label={label}
       onKeyDown={handleKeyDown}
-      className={`relative cursor-grab overflow-hidden rounded-md border border-border bg-surface p-2.5 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${isDragging ? "cursor-grabbing opacity-60" : ""}`}
-      style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}
+      className={`relative cursor-grab overflow-hidden rounded-md border border-border bg-surface p-2.5 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent select-none [-webkit-touch-callout:none] ${isDragging ? "opacity-40" : ""}`}
     >
       {children}
     </div>
@@ -342,6 +354,10 @@ function KanbanCardView({
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
   const podeEscrever = usePodeEscrever();
+  const usuario = useShellData().user;
+  const escrita = useEscritaBloqueada();
+  /** Linhas marcadas na tabela, para trocar o responsável de várias de uma vez. */
+  const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   /** `GET /analytics/pipeline-risk` exige `reports.view`: sem ela a faixa nem pede (sem 403 no console). */
   const podeVerPelaCasca = useTemCapacidade("reports.view");
   // A casca só entrega a permissão depois de TODAS as chamadas da barra e do desenho da lista, e a
@@ -361,6 +377,8 @@ export function OpportunitiesPage() {
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Depois da primeira carga, buscar de novo não troca a tela por esqueleto (a busca perdia o foco). */
+  const [jaCarregou, setJaCarregou] = useState(false);
   /** Fase 8 do doc 19: uma leitura que falhou não pode virar funil vazio */
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
@@ -377,15 +395,32 @@ export function OpportunitiesPage() {
   const quickViewTriggerRef = useRef<HTMLElement | null>(null);
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [enviandoMudanca, setEnviandoMudanca] = useState(false);
+  const [tentouSalvar, setTentouSalvar] = useState(false);
+  /** Cartão que recebe o foco de volta depois de mudar de coluna ou de fechar a janela. */
+  const cartaoAFocarRef = useRef<string | null>(null);
+  /** Cartão que está sendo arrastado: desenhado solto, acompanhando o cursor. */
+  const [arrastandoId, setArrastandoId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = cartaoAFocarRef.current;
+    if (!id || pendingValidation) return;
+    const cartao = [...document.querySelectorAll<HTMLElement>("[data-cartao]")].find(
+      (elemento) => elemento.dataset.cartao === id,
+    );
+    if (!cartao) return;
+    cartaoAFocarRef.current = null;
+    cartao.focus();
+  });
   /** CMCRM-013: mesma contagem que Relatórios mostra em "Negócios em risco" — ver comentário de `resumirCarteiraDeNegocios`. */
-  const [idsEmRiscoServidor, setIdsEmRiscoServidor] = useState<ReadonlySet<string>>(new Set());
+  const [emRiscoServidor, setEmRiscoServidor] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
     if (!podeVerRelatorios) return undefined;
     let cancelled = false;
     getPipelineRisk().then(
       (data) => {
-        if (!cancelled) setIdsEmRiscoServidor(new Set(data.items.map((item) => item.id)));
+        if (!cancelled)
+          setEmRiscoServidor(new Map(data.items.map((item) => [item.id, item.severity])));
       },
       () => {
         /* silencioso: faixa cai para 0 em vez de quebrar a tela por uma métrica secundária */
@@ -434,6 +469,7 @@ export function OpportunitiesPage() {
         (data) => {
           if (cancelled) return;
           setOpportunities(data);
+          setJaCarregou(true);
           setErroDeCarregamento(null);
           setLoading(false);
         },
@@ -493,6 +529,7 @@ export function OpportunitiesPage() {
     ownerFilter !== ALL_FILTER || customFieldFilterId !== "" || verticalFilter.verticalId !== "";
 
   function clearFilters() {
+    setSearchQuery("");
     setOwnerFilter(ALL_FILTER);
     setCustomFieldFilterId("");
     setCustomFieldFilterValue("");
@@ -518,6 +555,7 @@ export function OpportunitiesPage() {
       const updated = await moveOpportunityStage(opportunityId, { stageId, ...extra });
       replaceOpportunity(updated);
       setMoveError(null);
+      cartaoAFocarRef.current = opportunityId;
       return true;
     } catch (err) {
       setMoveError(
@@ -534,6 +572,8 @@ export function OpportunitiesPage() {
     if (!opportunity || !stage || opportunity.stageId === toStageId) return;
     const missing = missingEntryRequirements(opportunity, stage);
     if (missing.length > 0) {
+      setMoveError(null);
+      setTentouSalvar(false);
       setPendingValidation({
         opportunityId,
         targetStageId: toStageId,
@@ -546,8 +586,15 @@ export function OpportunitiesPage() {
     void attemptMove(opportunityId, toStageId, {});
   }
 
+  function fecharValidacao() {
+    cartaoAFocarRef.current = pendingValidation?.opportunityId ?? null;
+    setMoveError(null);
+    setPendingValidation(null);
+  }
+
   /** Equivalente a `handleDragEnd` do `KanbanBoard` removido: só o `DndContext` chama isto. */
   function handleDragEnd(event: DragEndEvent) {
+    setArrastandoId(null);
     const overId = event.over?.id;
     if (!overId) return;
     const targetColumn = stages.find((stage) => stage.id === overId);
@@ -564,7 +611,11 @@ export function OpportunitiesPage() {
     handleCardMove(card.id, nextStage.id);
   }
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  // Mouse arrasta ao mover; toque só depois de segurar, para o dedo continuar rolando o quadro.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
 
   /**
    * CMCRM-028: sem isto, o dnd-kit anuncia em inglês com o UUID do item
@@ -599,12 +650,13 @@ export function OpportunitiesPage() {
     if (!pendingValidation) return;
     const stage = stageById(pendingValidation.targetStageId);
     if (!stage) return;
+    setTentouSalvar(true);
     const payload: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string } = {};
     if (stage.requiresNextAction) {
       if (!pendingValidation.nextAction.trim()) return;
       payload.nextAction = pendingValidation.nextAction.trim();
     }
-    if (stage.requiresExpectedCloseDate || stage.type === "ganha") {
+    if (pedeData(stage)) {
       const iso = dateInputValueToIso(pendingValidation.expectedCloseDate);
       if (!iso) return;
       payload.expectedCloseDate = iso;
@@ -613,12 +665,17 @@ export function OpportunitiesPage() {
       if (!pendingValidation.outcomeReason.trim()) return;
       payload.outcomeReason = pendingValidation.outcomeReason.trim();
     }
+    if (enviandoMudanca) return;
+    setEnviandoMudanca(true);
     const success = await attemptMove(pendingValidation.opportunityId, stage.id, payload);
+    setEnviandoMudanca(false);
     if (success) setPendingValidation(null);
   }
 
   const quickViewOpportunity =
     opportunities.find((opportunity) => opportunity.id === quickViewOpportunityId) ?? null;
+
+  const arrastando = opportunities.find((opportunity) => opportunity.id === arrastandoId);
 
   const kanbanColumns: KanbanColumn[] = stages.map((stage) => {
     const cardsInStage = filteredOpportunities.filter(
@@ -686,7 +743,7 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
-  const carteira = resumirCarteiraDeNegocios(filteredOpportunities, idsEmRiscoServidor);
+  const carteira = resumirCarteiraDeNegocios(filteredOpportunities, emRiscoServidor);
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
 
@@ -792,7 +849,7 @@ export function OpportunitiesPage() {
             <InfoPopoverField
               label="Risco"
               text={
-                (row.original.opportunity.risks ?? []).join(" · ") ||
+                textoDaIA((row.original.opportunity.risks ?? []).join(" · ")) ||
                 "Nenhum risco detalhado registrado."
               }
             />
@@ -802,6 +859,50 @@ export function OpportunitiesPage() {
     },
     ...customFieldListColumns,
   ];
+
+  const trocaveis = podeEscrever
+    ? filteredOpportunities.filter(
+        (o) => o.status === "aberta" && podeTrocarResponsavel(usuario, o),
+      )
+    : [];
+  const selecionados = trocaveis.filter((o) => marcados.has(o.id));
+  const idsTrocaveis = new Set(trocaveis.map((o) => o.id));
+  if (trocaveis.length > 0) {
+    columns.unshift({
+      id: "selecionar",
+      enableSorting: false,
+      header: () => (
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-accent"
+          aria-label="Selecionar todos os negócios da lista"
+          checked={selecionados.length === trocaveis.length}
+          onChange={(event) => setMarcados(event.target.checked ? idsTrocaveis : new Set())}
+        />
+      ),
+      cell: ({ row }) => {
+        const negocio = row.original.opportunity;
+        if (!idsTrocaveis.has(negocio.id)) return null;
+        return (
+          // O clique na caixa não pode abrir o resumo do negócio (clique na linha).
+          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-accent"
+              aria-label={`Selecionar ${negocio.name}`}
+              checked={marcados.has(negocio.id)}
+              onChange={(event) => {
+                const proximos = new Set(marcados);
+                if (event.target.checked) proximos.add(negocio.id);
+                else proximos.delete(negocio.id);
+                setMarcados(proximos);
+              }}
+            />
+          </span>
+        );
+      },
+    });
+  }
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
 
@@ -841,7 +942,7 @@ export function OpportunitiesPage() {
 
   return (
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-      {loading || opportunities.length === 0 ? null : (
+      {!jaCarregou || opportunities.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           <div className="min-w-0">
             <h2 className="type-card-title text-text">Carteira de negócios</h2>
@@ -865,14 +966,14 @@ export function OpportunitiesPage() {
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="type-eyebrow text-text-muted">Em risco</span>
+              <span className="type-eyebrow text-text-muted">Em risco (com algum alerta)</span>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <span className="type-kpi text-text">
                   {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
                 </span>
-                {carteira.emRisco > 0 ? (
+                {carteira.riscoGrave > 0 ? (
                   <span className="font-sans text-xs font-semibold text-danger">
-                    {formatCount(carteira.emRisco)} para tratar
+                    {formatCount(carteira.riscoGrave)} críticas ou altas
                   </span>
                 ) : null}
               </div>
@@ -889,9 +990,11 @@ export function OpportunitiesPage() {
         </div>
       )}
 
-      {moveError ? <InlineError message={moveError} variant="banner" /> : null}
+      {moveError && !pendingValidation ? (
+        <InlineError message={moveError} variant="banner" />
+      ) : null}
 
-      {loading || !pipelinesLoaded ? (
+      {(loading && !jaCarregou) || !pipelinesLoaded ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <div className="flex max-w-[420px] flex-col gap-2.5">
             <div className="skeleton-line" style={{ width: "30%" }} />
@@ -899,91 +1002,14 @@ export function OpportunitiesPage() {
             <div className="skeleton-line" style={{ width: "50%" }} />
           </div>
         </div>
-      ) : erroDeCarregamento ? (
+      ) : erroDeCarregamento && (!jaCarregou || !defaultPipeline) ? (
         <InlineError message={erroDeCarregamento} variant="banner" />
-      ) : pendingValidation && targetStage ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans type-aux text-warning">
-            <span aria-hidden="true">⚠</span>
-            <span>
-              A oportunidade "
-              {opportunities.find((o) => o.id === pendingValidation.opportunityId)?.name}" não pode
-              avançar para {targetStage.name} — faltam dados obrigatórios. Corrija abaixo para
-              continuar.
-            </span>
-          </div>
-          <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-            <h4 className="type-card-title text-text">
-              Dados obrigatórios para {targetStage.name}
-            </h4>
-            {targetStage.requiresNextAction ? (
-              <label className="flex flex-col gap-1.5 font-sans">
-                <span className="type-eyebrow text-text-soft">Próxima ação</span>
-                <input
-                  value={pendingValidation.nextAction}
-                  onChange={(event) =>
-                    setPendingValidation({ ...pendingValidation, nextAction: event.target.value })
-                  }
-                  placeholder="Descreva a próxima ação"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
-                />
-              </label>
-            ) : null}
-            {targetStage.requiresExpectedCloseDate || targetStage.type === "ganha" ? (
-              <label className="flex flex-col gap-1.5 font-sans">
-                <span className="type-eyebrow text-text-soft">
-                  {targetStage.type === "ganha" ? "Data de fechamento" : "Previsão de fechamento"}
-                </span>
-                <input
-                  type="date"
-                  value={pendingValidation.expectedCloseDate}
-                  onChange={(event) =>
-                    setPendingValidation({
-                      ...pendingValidation,
-                      expectedCloseDate: event.target.value,
-                    })
-                  }
-                  className="h-[34px] rounded-lg border border-border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                />
-              </label>
-            ) : null}
-            {targetStage.type === "perdida" ? (
-              <label className="flex flex-col gap-1.5 font-sans">
-                <span className="type-eyebrow text-text-soft">Motivo da perda</span>
-                <input
-                  value={pendingValidation.outcomeReason}
-                  onChange={(event) =>
-                    setPendingValidation({
-                      ...pendingValidation,
-                      outcomeReason: event.target.value,
-                    })
-                  }
-                  placeholder="Descreva o motivo"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
-                />
-              </label>
-            ) : null}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingValidation(null)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => void submitValidation()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
-              >
-                Salvar e avançar
-              </button>
-            </div>
-          </div>
-        </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          {erroDeCarregamento ? (
+            <InlineError message={erroDeCarregamento} variant="banner" />
+          ) : null}
+          <div className="barra-de-filtros flex flex-wrap items-center gap-2">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
               <input
@@ -1060,7 +1086,10 @@ export function OpportunitiesPage() {
             </div>
           </div>
 
-          {opportunities.length === 0 && !verticalFilter.verticalId ? (
+          {opportunities.length === 0 &&
+          !searchQuery &&
+          !customFieldFilterId &&
+          !verticalFilter.verticalId ? (
             <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
               <h4 className="text-xs font-semibold text-text">
                 Nenhuma oportunidade cadastrada ainda
@@ -1097,7 +1126,9 @@ export function OpportunitiesPage() {
           ) : view === "kanban" ? (
             <DndContext
               sensors={sensors}
+              onDragStart={(event) => setArrastandoId(String(event.active.id))}
               onDragEnd={handleDragEnd}
+              onDragCancel={() => setArrastandoId(null)}
               accessibility={{ announcements: dragAnnouncements }}
             >
               <div
@@ -1173,19 +1204,77 @@ export function OpportunitiesPage() {
                   />
                 ))}
               </div>
+              {/* Fora das colunas, que recortam o que passa da borda delas. */}
+              <DragOverlay dropAnimation={null}>
+                {arrastando ? (
+                  <div
+                    data-testid="cartao-arrastado"
+                    className="cursor-grabbing rounded-md border border-accent bg-surface p-2.5 shadow-2xl"
+                  >
+                    <OpportunityCardContent
+                      opportunity={arrastando}
+                      riskLevel={opportunityRiskLevel(arrastando)}
+                    />
+                  </div>
+                ) : null}
+              </DragOverlay>
             </DndContext>
           ) : (
-            <OpportunityTable
-              columns={columns}
-              rows={rows}
-              onRowClick={(row, element) => {
-                quickViewTriggerRef.current = element;
-                setQuickViewOpportunityId(row.opportunity.id);
-              }}
-            />
+            <>
+              {selecionados.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
+                  <span className="font-sans type-aux text-text">
+                    {selecionados.length}{" "}
+                    {selecionados.length === 1 ? "negócio selecionado" : "negócios selecionados"}
+                  </span>
+                  <TrocarResponsavelDialog
+                    negocios={selecionados}
+                    trigger={
+                      <button
+                        type="button"
+                        disabled={escrita.desabilitado}
+                        title={escrita.dica}
+                        className="inline-flex items-center rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        Trocar responsável
+                      </button>
+                    }
+                    onTrocado={(atualizados) => {
+                      const novos = new Map(atualizados.map((o) => [o.id, o]));
+                      setOpportunities((atual) => atual.map((o) => novos.get(o.id) ?? o));
+                      setMarcados((atual) => new Set([...atual].filter((id) => !novos.has(id))));
+                    }}
+                  />
+                </div>
+              ) : null}
+              <OpportunityTable
+                columns={columns}
+                rows={rows}
+                onRowClick={(row, element) => {
+                  quickViewTriggerRef.current = element;
+                  setQuickViewOpportunityId(row.opportunity.id);
+                }}
+              />
+            </>
           )}
         </>
       )}
+
+      {pendingValidation && targetStage ? (
+        <MudancaDeEtapaDialog
+          oportunidade={
+            opportunities.find((o) => o.id === pendingValidation.opportunityId)?.name ?? ""
+          }
+          etapa={targetStage}
+          dados={pendingValidation}
+          erro={moveError}
+          enviando={enviandoMudanca}
+          tentou={tentouSalvar}
+          onChange={(dados) => setPendingValidation({ ...pendingValidation, ...dados })}
+          onCancelar={fecharValidacao}
+          onSalvar={() => void submitValidation()}
+        />
+      ) : null}
 
       <OpportunityQuickView
         opportunity={quickViewOpportunity}
@@ -1235,6 +1324,7 @@ function SearchIcon({ className }: { className?: string }) {
 
 /** No cartão não há cabeçalho: estas três não se explicam sozinhas. */
 const rotuloNoCartao: Record<string, string> = {
+  selecionar: "Selecionar",
   fechamento: "Fechamento: ",
   proxima: "Próxima ação: ",
   risco: "Risco: ",
@@ -1374,7 +1464,7 @@ function OpportunityTable({
                         data-rotulo={rotuloNoCartao[cell.column.id]}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

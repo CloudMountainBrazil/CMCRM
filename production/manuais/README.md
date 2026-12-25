@@ -20,6 +20,8 @@ código e a tela confirmam. Dados fictícios.
 
 - Título: `## Como faço para criar uma tarefa? {#tela-tarefas}`. Sem `{#...}`, a âncora é o título
   sem acento.
+- Capítulo do índice: `<!-- capitulo: Vender -->` antes da primeira seção dele. O índice mostra só a
+  ação (sem "Como faço para"), um capítulo aberto por vez.
 - Passos: `1.`, `2.`... Subitens recuados com `-`.
 - Avisos: `> **Dica:** ...`, `> **Atenção:** ...`, `> **Limitação:** ...`
 - Só numa edição (linhas próprias, sem aninhar):
@@ -48,6 +50,20 @@ SENHAS="$D/saida/senhas" node capturar.mjs            # ou só algumas: capturar
 
 Tela que mudou: rode de novo com a imagem nova. Imagem ainda sem captura fica em comentário
 (`<!-- IMAGEM: ... -->`) e não aparece na página.
+
+### Processos (o caso de ponta a ponta)
+
+Os processos do manual do usuário usam um só caso, montado pela tela, em ordem, numa pilha **nova**:
+
+```bash
+SENHAS="$D/saida/senhas" node processos.mjs
+```
+
+A pilha sobe também o Temporal e o worker (`WORKER_IMG`), que a automação e o esquecimento
+(LGPD) precisam. Ela não tem CMSaaS: o quadro de consumo de IA não carrega e não é fotografado.
+
+`processos.mjs` preenche, marca o ponto (`lib.mjs`) e fotografa; grava no banco descartável. Para web
+compilado localmente, use `WEB_DIST=<apps/web/dist>` no `pilha.sh` (compile com `VITE_API_BASE_URL=/api`).
 
 ## "Ajuda desta tela"
 

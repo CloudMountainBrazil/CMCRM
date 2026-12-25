@@ -60,6 +60,7 @@
     "update-plan": "workspace:*"
   },
   "devDependencies": {
+    "@fastify/static": "^10.1.12",
     "@nestjs/testing": "^11.1.6",
     "@swc/core": "^1.9.3",
     "@types/node": "^24.13.2",

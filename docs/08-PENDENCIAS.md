@@ -1360,3 +1360,30 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - `POST /ai/autonomy/automatic-executions`: caminho de ensaio do contrato de ação automática; o gatilho real é a rota interna do worker.
 - `POST /privacy/anonymize`: a tela faz o mesmo em dois passos registrados (pedido e execução).
 - Moeda e idioma em `PATCH /organizations/me/operational-settings`: nada no produto lê essas colunas, por isso a tela não as oferece.
+
+## Telas igualadas: o que ficou (24/12/2026, telas-crm-2412)
+
+- O nome antigo "Pre-Sales" continua em propostas, funil da pré-venda, trilha, avisos e mensagens de erro (cerca de 100 frases; parte é gravada no banco e lida por `proposals/format.ts`). Trocado só em Integrações e nas telas de bloqueio.
+- O selo de risco no cartão e na ficha da oportunidade ainda usa a regra antiga de dois sinais (`pages/opportunities/format.ts`), diferente da contagem.
+- Quando quase toda oportunidade tem algum alerta, "Em risco" separa pouco. Subir o corte para "críticas ou altas" é decisão do dono.
+- `telas.sh` não foi executado; roda na junção, com as imagens dela. Não cobre aprovação de liberação temporária, retomada ao CMPEX nem aviso de canal interno.
+
+## Achados em defeitos-admin-2412 (24/12/2026)
+
+- Read.ai: "Janela de comparação" e "Fonte de análise preferida" são gravadas e nenhum código as lê.
+- Esquecimento: a resposta espera a ocultação na trilha (3 a 6 min com 148 mil linhas). Cresce com a trilha.
+- CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
+- Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.
+
+
+## Motivo da perda é texto livre onde o servidor exige a lista (24/12/2026)
+
+Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceita um deles, mas o Kanban e a ficha pedem texto livre: a pessoa só descobre a lista pela recusa. Falta rota que liste os motivos e o campo virar lista nas duas telas.
+
+## Defeitos vistos ao escrever o manual por processos (24/12/2026, `manual-processos-2412`)
+
+1. Lead recém-criado aparece sem pontuação na lista até recarregar.
+2. Fila de Aprovações e avisos não mostram cliente nem negócio.
+3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
+4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
+5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.

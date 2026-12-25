@@ -281,7 +281,7 @@ describe("passosDoFunil", () => {
     expect(passos.every((p) => p.estado === "aceso")).toBe(true);
   });
 
-  it("CRM-VIDEO2 D5: proposal_ready sem proposal_sent acende 'Entregue pelo Pre-Sales' (mesma regra do sino)", () => {
+  it("CRM-VIDEO2 D5: proposal_ready sem proposal_sent acende 'Entregue pelo CMPCP' (mesma regra do sino)", () => {
     const passos = passosDoFunil(
       [
         ev("assigned", dia(2)),
@@ -444,7 +444,7 @@ describe("rótulos e nomes do contrato", () => {
   it("são 30 nomes, todos com rótulo", () => {
     expect(EVENTOS_DO_CONTRATO).toHaveLength(30);
     expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(30);
-    expect(rotuloDoEvento("proposal_discarded")).toBe("Proposta descartada no Pre-Sales");
+    expect(rotuloDoEvento("proposal_discarded")).toBe("Proposta descartada no CMPCP");
     expect(rotuloDoEvento("requirements_review_reopened")).toBe("Revisão de requisitos reaberta");
     for (const nome of EVENTOS_DO_CONTRATO) expect(ROTULO_DO_EVENTO[nome]).toBeTruthy();
   });

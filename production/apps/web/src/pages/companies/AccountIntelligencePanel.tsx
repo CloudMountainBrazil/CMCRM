@@ -1,3 +1,4 @@
+import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
@@ -307,7 +308,7 @@ function InfluenceMapCard({ sections }: { sections?: AccountGeneratedSections })
                   </span>
                 ) : null}
               </div>
-              <p className="font-sans type-aux text-text-muted">{person.evidence}</p>
+              <p className="font-sans type-aux text-text-muted">{textoDaIA(person.evidence)}</p>
             </li>
           ))}
         </ul>
@@ -354,7 +355,7 @@ export function HealthScoreCard({
         <ul className="flex flex-col gap-1.5">
           {facts.health.factors.map((factor) => (
             <li key={factor.key} className="flex items-start justify-between gap-3">
-              <span className="type-aux text-text-soft">{factor.label}</span>
+              <span className="type-aux text-text-soft">{textoDaIA(factor.label)}</span>
               <span className="shrink-0 type-body font-medium text-danger">−{factor.impact}</span>
             </li>
           ))}
@@ -380,7 +381,7 @@ function RisksCard({ facts }: { facts: AccountFacts }) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={RISK_TONE[risk.severity]}>{RISK_LABEL[risk.severity]}</Badge>
-                <span className="type-body font-medium text-text">{risk.label}</span>
+                <span className="type-body font-medium text-text">{textoDaIA(risk.label)}</span>
               </div>
               <p className="font-sans type-aux text-text-muted">{risk.detail}</p>
             </li>
@@ -530,7 +531,7 @@ function ObjectionsCard({
               className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
             >
               <div className="flex items-start justify-between gap-2">
-                <p className="type-body text-text">{objection.text}</p>
+                <p className="type-body text-text">{textoDaIA(objection.text)}</p>
                 <Badge variant={OBJECTION_STATUS_TONE[objection.status] ?? "inactive"}>
                   {OBJECTION_STATUS_LABEL[objection.status] ?? objection.status}
                 </Badge>
@@ -601,9 +602,11 @@ function AskCard({
       </p>
       {answer ? (
         <div className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2.5">
-          <p className="type-body text-text">{answer.text}</p>
+          <p className="type-body text-text">{textoDaIA(answer.text)}</p>
           {answer.evidence ? (
-            <p className="font-sans type-aux text-text-muted">Evidência: {answer.evidence}</p>
+            <p className="font-sans type-aux text-text-muted">
+              Evidência: {textoDaIA(answer.evidence)}
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -755,7 +758,7 @@ export function useAccountIntelligencePanelData(companyId: string): AccountIntel
         if (panel.run?.status === "em_execucao") {
           pollRun(panel.run.id, async (run) => {
             if (run && run.status !== "concluido") {
-              setError(run.errorMessage ?? mensagemGeracaoNaoConcluida(run.status));
+              setError(textoDeFalha(run.errorMessage, mensagemGeracaoNaoConcluida(run.status)));
             }
             await load();
           });
@@ -791,7 +794,7 @@ export function useAccountIntelligencePanelData(companyId: string): AccountIntel
       pollRun(result.runId, async (run) => {
         setBusy(false);
         if (run && run.status !== "concluido") {
-          setError(run.errorMessage ?? mensagemGeracaoNaoConcluida(run?.status));
+          setError(textoDeFalha(run.errorMessage, mensagemGeracaoNaoConcluida(run?.status)));
         }
         await load();
       });
@@ -877,7 +880,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             evidence: run.evidence,
           });
         } else {
-          setError(run?.errorMessage ?? "A pergunta não pôde ser respondida.");
+          setError(textoDeFalha(run?.errorMessage, "A pergunta não pôde ser respondida."));
         }
       });
     } catch (err) {
@@ -1017,7 +1020,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
 
       {generated?.evidence ? (
         <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans type-aux text-text-muted">
-          Evidência da análise: {generated.evidence}
+          Evidência da análise: {textoDaIA(generated.evidence)}
         </p>
       ) : null}
     </div>

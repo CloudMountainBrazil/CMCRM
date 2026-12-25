@@ -348,7 +348,7 @@ export class AccountIntelligenceService {
         errorMessage: err instanceof Error ? err.message : String(err),
       });
       throw new HttpException(
-        `não foi possível iniciar a análise de inteligência de conta (Temporal indisponível): ${err instanceof Error ? err.message : String(err)}`,
+        `não foi possível iniciar a análise da conta agora; tente de novo em instantes`,
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
@@ -404,7 +404,7 @@ export class AccountIntelligenceService {
         errorMessage: err instanceof Error ? err.message : String(err),
       });
       throw new HttpException(
-        `não foi possível iniciar a pergunta sobre a conta (Temporal indisponível): ${err instanceof Error ? err.message : String(err)}`,
+        `não foi possível iniciar a pergunta sobre a conta agora; tente de novo em instantes`,
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

@@ -226,12 +226,12 @@ export class PresalesService {
   private async resolverPairId(): Promise<string> {
     const chave = await resolvePairKey(this.db);
     if (!chave) {
-      throw new BadRequestException("Nenhum par com o PreSales está ativo nesta instalação.");
+      throw new BadRequestException("Nenhum par com o CMPCP está ativo nesta instalação.");
     }
     const v = await this.parVerificador.verificar(chave);
     if (!v.ok) {
       throw new ServiceUnavailableException(
-        "Não foi possível confirmar o par com o PreSales agora; tente de novo em instantes.",
+        "Não foi possível confirmar o par com o CMPCP agora; tente de novo em instantes.",
       );
     }
     return v.pair.pairId;
@@ -749,7 +749,7 @@ export class PresalesService {
     const estado = await this.status();
     if (!estado.integrado) {
       throw new BadRequestException(
-        estado.motivo ?? "a integração com o PreSales não está ativa nesta instalação",
+        estado.motivo ?? "a integração com o CMPCP não está ativa nesta instalação",
       );
     }
     // CRM-Q3 (a): a demanda nasce amarrada ao par que a carrega. O `pair_id` é o que o CMSaaS
@@ -1142,7 +1142,7 @@ export class PresalesService {
         throw new ConflictException({
           statusCode: 409,
           error: "demand_not_delivered",
-          message: `esta demanda está em '${demanda.deliveryStatus}' e não chegou ao PreSales: não há o que cancelar lá`,
+          message: `esta demanda está em '${demanda.deliveryStatus}' e não chegou ao CMPCP: não há o que cancelar lá`,
         });
       }
       if (
@@ -1152,7 +1152,7 @@ export class PresalesService {
         throw new ConflictException({
           statusCode: 409,
           error: "demand_closed",
-          message: `esta demanda já está em '${demanda.remoteStatus}' no PreSales: não há mais o que cancelar`,
+          message: `esta demanda já está em '${demanda.remoteStatus}' no CMPCP: não há mais o que cancelar`,
         });
       }
 
@@ -1392,7 +1392,7 @@ export class PresalesService {
       }
     } catch (err) {
       this.logger.warn(
-        `cdc16 F7: falha ao avisar o PreSales sobre a mudança da oportunidade ${opportunityId}: ${
+        `cdc16 F7: falha ao avisar o CMPCP sobre a mudança da oportunidade ${opportunityId}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       );

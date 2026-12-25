@@ -32,6 +32,7 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { MotivosDePerdaCard } from "./MotivosDePerdaCard.js";
 import { temCapacidade } from "../../shell/useSession.js";
 import { UsuarioDaAdministracao } from "./acesso.js";
 import { Acoes, Grade, InputNumero } from "../../shared/Formulario.js";
@@ -317,6 +318,12 @@ export function AdminPipelinesPage() {
         </div>
       )}
 
+      {podeAdministrar ? (
+        <div className="mt-3">
+          <MotivosDePerdaCard />
+        </div>
+      ) : null}
+
       {exclusao ? (
         <ConfirmarDialog
           titulo={exclusao.tipo === "pipeline" ? "Excluir pipeline" : "Excluir etapa"}
@@ -442,7 +449,7 @@ function PipelineCard({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="type-card-title text-text">{pipeline.name}</span>
           {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
           {/*
@@ -464,7 +471,7 @@ function PipelineCard({
                 label: `Recebe: ${DEAL_TYPE_LABEL[key]}`,
               })),
             ]}
-            className="w-56"
+            className="w-56 max-w-full"
           />
         </div>
         <div className="flex items-center gap-1.5">

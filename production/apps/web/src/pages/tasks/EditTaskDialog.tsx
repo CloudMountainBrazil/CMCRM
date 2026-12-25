@@ -3,10 +3,11 @@ import { ApiError } from "../../api/client.js";
 import { updateTask, type TaskDto } from "../../api/tasks.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { Button } from "./ui.js";
+import { dateOnlyToIsoBusinessNoon, isoToDateOnly } from "./format.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 /**
- * CRM-L5 (item 2): editar o texto da tarefa (título e descrição) pela tela. O servidor já aceitava
+ * CRM-L5 (item 2): editar o texto da tarefa (título, descrição e prazo) pela tela. O servidor já aceitava
  * (`PATCH /tasks/:id`, mesmo escopo e mesma permissão de concluir e arquivar); faltava a tela. A
  * auditoria é a do servidor, que grava toda alteração da linha.
  */
@@ -24,6 +25,7 @@ export function EditTaskDialog({
   const [aberto, setAberto] = useState(false);
   const [titulo, setTitulo] = useState(tarefa.title);
   const [descricao, setDescricao] = useState(tarefa.description ?? "");
+  const [prazo, setPrazo] = useState(isoToDateOnly(tarefa.dueAt));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const emCurso = useRef(false);
@@ -33,6 +35,7 @@ export function EditTaskDialog({
     if (proximo) {
       setTitulo(tarefa.title);
       setDescricao(tarefa.description ?? "");
+      setPrazo(isoToDateOnly(tarefa.dueAt));
       setErro(null);
     }
   }
@@ -50,6 +53,10 @@ export function EditTaskDialog({
       const salva = await updateTask(tarefa.id, {
         title: titulo.trim(),
         description: descricao.trim(),
+        // Só vai quando mudou: reenviar a mesma data trocaria a hora gravada.
+        ...(prazo !== isoToDateOnly(tarefa.dueAt)
+          ? { dueAt: dateOnlyToIsoBusinessNoon(prazo) ?? null }
+          : {}),
       });
       setAberto(false);
       onSalva(salva);
@@ -74,7 +81,7 @@ export function EditTaskDialog({
         </Button>
       }
       title="Editar tarefa"
-      description="Muda o título e a descrição. Responsável, prazo e prioridade seguem como estão."
+      description="Muda o título, a descrição e o prazo. Responsável e prioridade seguem como estão."
       tamanho="curto"
       open={aberto}
       onOpenChange={aoMudarAbertura}
@@ -104,6 +111,14 @@ export function EditTaskDialog({
               id={`editar-descricao-${tarefa.id}`}
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Prazo (opcional)" htmlFor={`editar-prazo-${tarefa.id}`} largura="curto">
+            <Input
+              id={`editar-prazo-${tarefa.id}`}
+              type="date"
+              value={prazo}
+              onChange={(e) => setPrazo(e.target.value)}
             />
           </Campo>
         </Grade>

@@ -131,6 +131,7 @@ export class CmpexInboundService {
           "revision",
           "event_type",
           "state",
+          "receipt",
           "payload_bytes",
           "payload_sha256",
         ])
@@ -147,7 +148,9 @@ export class CmpexInboundService {
         opportunity_id: l.opportunity_id,
         revision: Number(l.revision),
         event_type: l.event_type,
-        delivery_state: l.state,
+        // Desistência não é entrega: quem lê a fila não pode achar que recebeu.
+        delivery_state:
+          (l.receipt as { status?: string } | null)?.status === "discarded" ? "discarded" : l.state,
         payload_sha256: l.payload_sha256,
         payload_base64: bytes.toString("base64"),
         payload: JSON.parse(bytes.toString("utf8")) as unknown,

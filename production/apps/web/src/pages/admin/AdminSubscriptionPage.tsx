@@ -135,7 +135,7 @@ const ROTULO_BLOCK_MODE: Record<string, string> = {
 
 const ROTULO_ORIGEM_CHAVE: Record<string, string> = {
   banco: "Banco de dados (cifrada)",
-  env: "Variável de ambiente (.env) — configure pela tela para valer nos dois processos",
+  env: "Configuração do servidor — configure pela tela para valer nos dois processos",
   ausente: "Não configurada",
 };
 
@@ -166,6 +166,33 @@ function rotuloDeHeartbeat(ok: boolean | null | undefined): string {
   return ok ? "Sucesso" : "Falha";
 }
 
+/** Os módulos chegam da licença pelo código; a pessoa lê o nome. */
+const NOME_DO_MODULO: Record<string, string> = {
+  base: "Plano base",
+  integracao_crm_presales: "Integração com o CMPCP",
+  ia_kb: "IA e base de conhecimento",
+};
+
+function nomeDoModulo(codigo: string): string {
+  const nome = NOME_DO_MODULO[codigo];
+  if (nome) return nome;
+  const texto = codigo.replace(/_/g, " ");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** O código não aparece na tela: quem precisa dele copia e manda ao suporte. */
+function CopiarCodigo({ codigo }: { codigo: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      onClick={() => void navigator.clipboard.writeText(codigo).then(() => setCopiado(true))}
+    >
+      {copiado ? "Copiado" : "Copiar código"}
+    </Button>
+  );
+}
+
 function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto }) {
   return (
     <SectionCard bodyClassName="flex flex-col gap-4">
@@ -174,15 +201,18 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
         <div className="flex flex-wrap gap-1.5">
           <VencimentoBadge contractEndDate={platform.contract_end_date} />
           <Badge variant={platform.license_verified ? "success" : "danger"}>
-            {platform.license_verified
-              ? "Licença verificada (Ed25519)"
-              : "Assinatura não verificada"}
+            {platform.license_verified ? "Licença verificada" : "Assinatura não verificada"}
           </Badge>
         </div>
       </div>
       <DataPanelGrid count={6}>
         <DataPanel label="Plano" value={platform.plan_name ?? "—"} />
-        <DataPanel label="Identificador da instalação" value={platform.installation_id ?? "—"} />
+        <DataPanel
+          label="Código da instalação (para o suporte)"
+          value={
+            platform.installation_id ? <CopiarCodigo codigo={platform.installation_id} /> : "—"
+          }
+        />
         <DataPanel
           label="Vigência do contrato"
           value={rotuloDeVigencia(platform.contract_start_date, platform.contract_end_date)}
@@ -219,7 +249,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
                 key={m}
                 className="type-badge rounded border border-border bg-mist px-2 py-0.5 text-accent"
               >
-                {m}
+                {nomeDoModulo(m)}
               </span>
             ))
           ) : (
@@ -446,21 +476,6 @@ function CartaoConexao({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
-      <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
-        <DataPanel
-          label="Último sinal de vida"
-          value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
-        />
-        <DataPanel
-          label="Resultado do último sinal de vida"
-          value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
-        />
-        {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
-          /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
-          <DataPanel label="Erro do último sinal de vida" value={platform.last_heartbeat_error} />
-        ) : null}
-      </DataPanelGrid>
-
       {(platform?.heartbeat_failures ?? 0) > 0 ? (
         <p role="alert" className="type-aux text-danger">
           {platform?.heartbeat_failures === 1
@@ -470,6 +485,21 @@ function CartaoConexao({
           tenta de novo sozinho.
         </p>
       ) : null}
+      <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
+        <DataPanel
+          label="Último sinal de vida"
+          value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
+        />
+        <DataPanel
+          label="Resultado do último sinal de vida"
+          value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
+          tone={platform?.last_heartbeat_ok === false ? "perigo" : "neutro"}
+        />
+        {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
+          /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
+          <DataPanel label="Erro do último sinal de vida" value={platform.last_heartbeat_error} />
+        ) : null}
+      </DataPanelGrid>
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <Button
@@ -520,8 +550,8 @@ function notaDeLogs(aviso?: string): string[] {
 function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
   const inbox = resultado.inbox;
   const partes = [
-    `Sinal de vida enviado pelo processo em segundo plano (HTTP ${resultado.httpStatus}).`,
-    `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"} (Ed25519).`,
+    "Sinal de vida enviado pelo processo em segundo plano.",
+    `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"}.`,
   ];
   if (resultado.apiKeySource) {
     partes.push(

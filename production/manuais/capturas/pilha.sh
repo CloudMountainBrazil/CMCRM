@@ -4,12 +4,13 @@
 # uso: pilha.sh subir <pasta-de-trabalho> | pilha.sh descer <pasta-de-trabalho>
 set -euo pipefail
 API_IMG=${API_IMG:-cmcrm-api:latest}
+WORKER_IMG=${WORKER_IMG:-cmcrm-worker:latest}
 WEB_IMG=${WEB_IMG:-cmcrm-web:latest}
 PORTA=${PORTA:-4391}
 D=$2
 P=manual-capturas
 descer() {
-  docker rm -f -v $P-web $P-api $P-pg >/dev/null 2>&1 || true
+  docker rm -f -v $P-web $P-api $P-worker $P-temporal $P-pg >/dev/null 2>&1 || true
   docker network rm $P >/dev/null 2>&1 || true
 }
 [ "$1" = descer ] && { descer; exit 0; }
@@ -33,7 +34,7 @@ CMCRM_WORKER_API_SECRET=$(s)
 WEB_ORIGIN=http://localhost:$PORTA
 API_PUBLIC_URL=http://localhost:$PORTA/api
 FILESYSTEM_STORAGE_ROOT=/tmp/arquivos
-TEMPORAL_ADDRESS=127.0.0.1:1
+TEMPORAL_ADDRESS=$P-temporal:7233
 TEMPORAL_NAMESPACE=default
 TEMPORAL_TASK_QUEUE=cmcrm
 CLAMAV_HOST=127.0.0.1
@@ -53,7 +54,13 @@ docker run --rm --network $P --cpus 2 --env-file "$D/env" -v "$D/saida:/saida" \
   pnpm --filter db run migrate:up >/dev/null
   pnpm --filter db run bootstrap:roles >/dev/null
   cd apps/api && timeout 600 pnpm exec tsx scripts/seed-demo.ts --criar-org-local --arquivo-de-senhas=/saida/senhas'
+# Temporal e worker reais: sem eles, automação, esquecimento (LGPD) e prazos não rodam.
+docker run -d --name $P-temporal --network $P --cpus 2 --entrypoint temporal temporalio/auto-setup:1.28.1 server start-dev --ip 0.0.0.0 --headless >/dev/null
+for i in $(seq 60); do docker exec $P-temporal temporal operator cluster health >/dev/null 2>&1 && break; sleep 2; done
+docker run -d --name $P-worker --network $P --cpus 2 --env-file "$D/env" -e CMCRM_INTERNAL_API_URL=http://api:3000 -e TEMPORAL_TASK_QUEUE=cmcrm "$WORKER_IMG" >/dev/null
 docker run -d --name $P-api --network $P --network-alias api --cpus 2 --env-file "$D/env" "$API_IMG" >/dev/null
-docker run -d --name $P-web --network $P -p 127.0.0.1:$PORTA:4173 -e VITE_DEV_API_TARGET=http://api:3000 "$WEB_IMG" >/dev/null
+# WEB_DIST: web compilado localmente, montado sobre a imagem (evita reconstruir a imagem).
+docker run -d --name $P-web --network $P -p 127.0.0.1:$PORTA:4173 ${WEB_DIST:+-v "$WEB_DIST:/usr/share/nginx/html:ro"} -e VITE_DEV_API_TARGET=http://api:3000 "$WEB_IMG" >/dev/null
 for i in $(seq 90); do curl -fsS -o /dev/null "http://localhost:$PORTA/api/health" 2>/dev/null && break; sleep 2; done
+docker exec $P-worker sh -c 'timeout 60 pnpm exec tsx scripts/ensure-automation-sweep-schedule.ts' >/dev/null
 curl -s -o /dev/null -w "saude %{http_code}\n" "http://localhost:$PORTA/api/health"

@@ -181,7 +181,9 @@ export async function entrar(
 
 /** O que a tela sabe do login único. `redirect` = disponível; a URL só nasce no clique (`iniciarEntradaUnica`). */
 export type EntradaUnica = {
-  mode: "redirect" | "contingency" | "unavailable";
+  mode: "redirect" | "contingency" | "unavailable" | "falhou";
+  /** Só com `falhou`: o que houve, em palavras da tela. */
+  motivo?: string;
   /** Janela de emergência aberta no servidor: a tela volta a mostrar o formulário de senha. */
   emergencia?: boolean;
   /** Endereço em que o login único fecha; só vem quando ele está disponível. */
@@ -193,31 +195,42 @@ export type EntradaUnica = {
  * `GET /auth/cmiam/modo`, que NÃO cria transação nem grava cookie (o `/start` faz as duas coisas, e
  * duas chamadas dele no mesmo navegador deixavam o cookie de uma com o `state` da outra: F11-C70).
  *
- * `null` = não mostrar nada: 404 é "fora do modo gerido" (o caso normal), e qualquer outra falha —
- * rede, 5xx, corpo estranho — leva à MESMA tela de sempre. A consulta é um enfeite opcional sobre o
- * login local; ela nunca pode impedir a entrada.
+ * `null` = não mostrar nada: 404 é "fora do modo gerido" (o caso normal). Falha de rede, 5xx ou
+ * corpo ilegível NÃO é `null`: tenta de novo sozinha e, continuando, devolve `falhou` — escondido o
+ * botão, quem só entra pelo CMIaM ficava sem caminho nenhum.
  */
-export async function consultarEntradaUnica(): Promise<EntradaUnica | null> {
-  try {
-    const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/modo`);
-    if (!resposta.ok) return null;
-    const dados = (await resposta.json()) as {
-      mode?: string;
-      emergencia?: boolean;
-      origem?: string;
-    };
-    const emergencia = dados.emergencia === true ? { emergencia: true } : {};
-    if (dados.mode === "contingency" || dados.mode === "unavailable") {
-      return { mode: dados.mode, ...emergencia };
+export async function consultarEntradaUnica(
+  esperas: readonly number[] = [800, 2500],
+): Promise<EntradaUnica | null> {
+  let motivo = "";
+  for (let tentativa = 0; tentativa <= esperas.length; tentativa += 1) {
+    if (tentativa > 0) await new Promise((r) => setTimeout(r, esperas[tentativa - 1]));
+    try {
+      const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/modo`);
+      if (resposta.status === 404) return null;
+      if (!resposta.ok) {
+        motivo = `o servidor respondeu com erro ${resposta.status}`;
+        continue;
+      }
+      return lerModo(await resposta.json());
+    } catch {
+      motivo = "não houve resposta do servidor";
     }
-    if (dados.mode === "available") {
-      const origem = typeof dados.origem === "string" ? { origem: dados.origem } : {};
-      return { mode: "redirect", ...origem, ...emergencia };
-    }
-    return null;
-  } catch {
-    return null;
   }
+  return { mode: "falhou", motivo };
+}
+
+function lerModo(corpo: unknown): EntradaUnica | null {
+  const dados = corpo as { mode?: string; emergencia?: boolean; origem?: string };
+  const emergencia = dados.emergencia === true ? { emergencia: true } : {};
+  if (dados.mode === "contingency" || dados.mode === "unavailable") {
+    return { mode: dados.mode, ...emergencia };
+  }
+  if (dados.mode === "available") {
+    const origem = typeof dados.origem === "string" ? { origem: dados.origem } : {};
+    return { mode: "redirect", ...origem, ...emergencia };
+  }
+  return null;
 }
 
 /** O que `GET /auth/cmiam/start` pode devolver (contrato do CMIaM F3, M2-3). */

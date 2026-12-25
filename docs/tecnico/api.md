@@ -21,6 +21,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição e troca de responsável (`PATCH /sem-dono/:id/dono`: Administrador, Gestor da equipe e Diretor trocam, inclusive dono inativo; destino ativo com perfil comercial; a empresa sem dono acompanha), fila sem dono (inclui dono inativo) |
 | Funil | `/api/pipelines` | Etapas e pipeline |
+| Motivos de perda | `/api/pipelines/loss-reasons` | `GET`: ativos, exige `business.write` (quem pode perder). `GET /all`, `POST`, `PATCH /:id`, `DELETE /:id`: só Administrador. Com motivos ativos, `PATCH .../stage` e `PATCH /opportunities/:id` (em negócio perdido) só aceitam um deles, ou `Outro: explicação` se "Outro" estiver cadastrado |
 | Criar oportunidade | `POST /api/opportunities` | `stageId` de etapa ganha/perdida responde 400: a oportunidade nasce em etapa aberta e fecha pelo `PATCH .../stage` (CRM-Q3 c) |
 | Mover etapa | `PATCH /api/opportunities/:id/stage` | Ganha/perdida volta a aberta (limpa o desfecho, grava histórico); mesma etapa responde 400 |
 | Reaberturas | `GET /api/opportunities/:id/reopenings` | Desfecho anterior (ganha/perdida), motivo da perda, quem reabriu e quando; vem da migration 0148 |
@@ -49,6 +50,8 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | `/api/integrations/webhooks/*` | Google, Microsoft, Read.ai | Token de push ou segredo de webhook por provedor |
 
 Cancelar demanda do PreSales: o pedido de cancelamento de demanda já `returned`, `cancelled` ou `completed` no PreSales responde **409** `{error:"demand_closed"}` (antes 400); demanda que não chegou ao PreSales (`pendente`, `falhou`) responde **409** `{error:"demand_not_delivered"}`. A demanda **espelho** (`delivery_status = 'espelho'`, criada pelo PreSales) aceita o pedido: o mesmo rito de aprovação do líder, e aprovado ela fecha só no CRM (`remote_status = 'cancelled'`, pedido com `outcome = 'cancelled'`), sem chamada ao PreSales nem worker (CRM-RES-A). Nenhum pedido é gravado. Ficha incompleta no envio ao PreSales segue **400** do validador (a tela só habilita "Enviar" com a ficha completa e mostra o que falta; o 422 `faltamNaFicha` só vale para valor malformado que passa do validador).
+
+Edição (lacunas-crm-2412): `PATCH /api/people/:id` e `PATCH /api/meetings/:id` aceitam `expectedUpdatedAt` (o `updatedAt` lido); se a linha mudou, 409 e nada é gravado. Reunião: `title`, `scheduledAt`, `attendeeNames` e `archived`; arquivada não se edita (409). Pessoa anonimizada não recebe nome, cargo, departamento, e-mail nem telefone (409). Cargo e departamento acompanham o vínculo atual (`company_people`) que repetia o valor antigo.
 
 Leitura da ficha de empresa (CRM-L12): para Executivo e Visualizador, `GET /api/companies/:id`, `GET /api/companies/:id/intelligence`, `GET /api/companies/:id/enrichment` e `/enrichment/runs`, `GET /api/account-objections?companyId=` e `GET /api/company-products?companyId=` aceitam empresa do viewer OU sem dono (mesmo critério da lista `?semDono=true`); empresa de outro dono segue 404. Predicado: `resolveCompanyReadCondition` (`permissions/row-scope.ts`), usado por `CompaniesService.findById(..., { read: true })`. A ESCRITA e os guardas de vínculo de outros módulos (tarefa, reunião, documento, grupo econômico, geração de IA, `PATCH`/`run` de enriquecimento, resolver objeção) usam o recorte estrito de dono (`resolveOwnerRowCondition`). Busca global, exportação, contagem da carteira, dedup e vínculo de pessoa não mudam.
 
@@ -125,3 +128,17 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 - `GET /api/approvals/pending-count` → `{ count }`: pendentes que o usuário enxerga, pelo mesmo recorte de `GET /api/approvals`. Só exige sessão.
 - `GET /api/platform-operations/status` traz `heartbeat_failures` e `heartbeat_failing_since`.
 - `POST /api/platform-operations/force-heartbeat` sem rede responde `ok: false` com a mensagem, em vez de erro 500.
+
+## Ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026)
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /privacy/confirmacao` | Como confirmar a identidade nesta sessão: `senha` ou CMIaM recente (10 min). |
+| `GET /privacy/retention/preview` | Quantos registros o expurgo apagaria, por tipo. |
+| `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
+| `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |
+| `POST /privacy/data-subject-requests/:id/deliver` | Registra forma e resposta da entrega e conclui o pedido. |
+| `POST /integrations/cmpex/outbox/:id/discard` | Desiste do envio, com motivo (10 a 500 letras). |
+| `GET /entity-merges` | Mesclagens recentes. |
+
+Expurgo, esquecimento e `POST /privacy/anonymize` recebem `senha` no corpo (conta local) e recusam com 403 e `code` `REAUTH_REQUIRED`, `WRONG_PASSWORD` ou `IDENTITY_UNCONFIRMED`. Sessão de contingência é recusada.

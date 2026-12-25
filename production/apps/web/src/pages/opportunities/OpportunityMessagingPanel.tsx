@@ -16,6 +16,7 @@ import { formatFileSize } from "../../shared/number.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { useOpportunityMessagingLiveUpdates } from "./useOpportunityMessagingLiveUpdates.js";
+import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 
 /**
  * F5 — a aba "Mensagens" da Oportunidade 360: mensageria interna Comercial↔PreSales, casca
@@ -238,12 +239,11 @@ function MessageComposer({
         className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <input
+        <BotaoArquivo
           key={fileInputKey}
-          type="file"
+
           disabled={sending}
           onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
-          className="font-sans text-xs text-text"
         />
         <Button variant="primary" disabled={!canSend} onClick={onSend}>
           {sending ? "Enviando…" : "Enviar"}

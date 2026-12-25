@@ -195,7 +195,7 @@ export async function montarPlanoDeAtualizacao(opcoes: OpcoesDoPlano): Promise<P
     },
     {
       chave: "banco_da_aplicacao",
-      rotulo: "Banco de dados da aplicação (cmcrm_prod)",
+      rotulo: "Banco de dados da aplicação",
       verbo: "restaurar",
       afetadaPelaAtualizacao: migrationsNovas.length > 0 || semDiffConfiavel,
       passos:

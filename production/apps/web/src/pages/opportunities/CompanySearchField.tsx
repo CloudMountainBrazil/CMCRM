@@ -5,6 +5,8 @@ export interface CompanySearchFieldProps {
   id?: string;
   placeholder?: string;
   onSelect: (company: CompanyListItemDto) => void;
+  /** O texto mudou à mão: a escolha anterior deixou de valer. */
+  onDigitar?: (texto: string) => void;
 }
 
 /**
@@ -18,7 +20,12 @@ export interface CompanySearchFieldProps {
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classe Tailwind inline,
  * sem o pacote `design-system`.
  */
-export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchFieldProps) {
+export function CompanySearchField({
+  id,
+  placeholder,
+  onSelect,
+  onDigitar,
+}: CompanySearchFieldProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CompanyListItemDto[]>([]);
   const [open, setOpen] = useState(false);
@@ -72,6 +79,7 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          onDigitar?.(event.target.value);
           abrir();
         }}
         onFocus={abrir}

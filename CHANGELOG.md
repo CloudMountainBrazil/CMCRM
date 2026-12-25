@@ -2,7 +2,22 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)
+
+- Celular: o Meu Dia deixou de ter uma área em branco abaixo do conteúdo; o funil de Relatórios mostra todas as etapas com os nomes; os filtros ocupam a largura da tela; a Retenção vira cartões com as ações à vista; a aba e o grupo abertos da Administração ficam visíveis; valores não quebram em duas linhas.
+- "Em risco" usa uma regra só em Oportunidades, Relatórios e Grupos econômicos (pelo menos um alerta). Oportunidades destaca quantas são críticas ou altas.
+- O total de Empresas não conta mais as arquivadas, igual à lista.
+- Textos em português simples (licença, autonomia, privacidade, retenção, consumo, integrações); o produto de pré-vendas aparece como CMPCP, com o logo, nas telas de Integrações.
+- O código da instalação é copiado por um botão, sem aparecer na tela. O campo de arquivo é do produto, em português.
+- Liberar acesso temporário fica desabilitado, com o motivo, enquanto o CMIaM está no ar.
+- Capturas num comando: `production/manuais/capturas/telas.sh`.
+
+
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
+
+- Manual: correções da prova do leitor (o caso feito do começo ao fim só com o texto): campos que só apareciam nas imagens, cadastro do titular do pedido LGPD, caminho até a ficha do negócio e os grupos do menu.
+- Manual: mais quatro processos de ponta a ponta, com telas capturadas por comando: o dia do vendedor e o gestor (usuário); pôr a empresa para funcionar e pedido de titular (administração). Falta o caminho com CMPCP e os vídeos.
+- Manual do usuário: reescrito pelo trabalho em três processos com um caso único e telas preenchidas (interessado à oportunidade; proposta, desconto e aprovação; negociar, ganhar ou perder). As tarefas curtas viraram referência. Capturas por `production/manuais/capturas/processos.mjs`.
 
 Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 
@@ -13,11 +28,39 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Orçamento de IA e limite de desconto em branco deixaram de gravar 0.
 - Licença: falha de rede no sinal de vida aparece em Assinatura com a hora, o motivo e quantas verificações falharam seguidas; na terceira, os administradores recebem um aviso no sino. Migração 0179.
 - A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
+- Migração 0179: tetos de espera na própria migração e contagem de falhas em `bigint` (a API e o worker convertem para número). Migração 0180 (coluna do motivo do lead, código na `defeitos-uso-2412`): os mesmos tetos.
 - Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
+## Não publicado — editar pessoa e reunião
+
+- Ficha da pessoa: botão **Editar** (nome, e-mail, telefone e cargo). O cargo muda também no vínculo atual que mostrava o cargo antigo. Pessoa arquivada ou anonimizada não se edita.
+- Ficha da reunião: botão **Editar** (assunto, data e hora, participantes). É o mesmo registro, sem duplicar; o CMCRM não manda convite de reunião.
+- Se outra pessoa alterou o registro depois que você o abriu, salvar é recusado e nada é sobrescrito.
 
 ## Não publicado — manual do usuário e de administração
 
 - Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
+- Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
+- Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
+## Não publicado — motivo da perda
+
+- O motivo da perda é escolhido numa lista, no quadro e na ficha. Antes, o campo era livre e o sistema recusava o que não estivesse cadastrado.
+- O Administrador cadastra os motivos em Pipelines e etapas. O motivo "Outro", se cadastrado, pede explicação.
+- A edição de um negócio perdido passa a seguir a mesma lista.
+
+
+## Não publicado — funil de oportunidades
+
+- A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".
+- Mover para etapa que pede dados abre uma janela sobre o quadro. A recusa do sistema aparece dentro dela.
+- Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
+- O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
+- "Abrir 360" mostra na hora nome, empresa, valor e responsável.
+
+## Não publicado — manual do usuário e de administração
+
+- Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- Cobertura medida no código: acrescentadas as tarefas que faltavam (dados públicos e campos personalizados, produtos e organograma da empresa, análise da conta, grupo econômico, ficha e sugestões do negócio, instalação e atualização de versão).
 - 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
 - Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
 - Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
@@ -37,6 +80,32 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Medido no DEV, com carga na máquina: de 8,2–10,5 s para 3,1–4,6 s da senha enviada até a tela; já logado, de 6,9–10,8 s para 2,4–3,2 s. Sem migração.
 - Segunda volta (só web, sobre o item acima): o código do Meu Dia é baixado durante o retorno do CMIaM e os dados são pedidos assim que o token chega; o vídeo de 2,4 MB não carrega mais no retorno; as páginas passam a ler os dados da barra em vez de refazer as 7 chamadas; pedidos iguais em andamento viram um só.
 - Medido no DEV com carga de 7 a 11 em 8 núcleos, 5 medidas de cada, mediana antes → depois: senha até a tela 5,3 → 4,8 s; Meu Dia já logado 2,8 → 2,6; Oportunidades 3,7 → 3,1; uma oportunidade 2,4 → 1,9; Empresas 4,0 → 2,2; E-mail 1,6 → 1,6; Calendário 1,6 → 1,2; Aprovações 2,5 → 1,3. A meta de 2,5 s na entrada não foi atingida.
+
+### Defeitos achados ao escrever o manual (24/12/2026, defeitos-uso-2412)
+- Janela aberta numa linha de tabela (como "Editar tarefa") não fecha mais sozinha quando a tela se atualiza.
+- O motivo de risco em "Foco do dia", Relatórios, Oportunidades e na ficha da empresa sai em português.
+- "Minhas metas" deixa de dizer que só você vê: a liderança também vê.
+- Nomes internos fora da tela: textos da IA, falhas de processamento e mensagens de erro passam a falar português de negócio.
+- Trocar o responsável de um negócio pela ficha e, em massa, pela tabela de Oportunidades; quem passa a cuidar e quem deixa de cuidar recebem aviso no sino.
+- Prazo de tarefa pode mudar ou sair, em Editar.
+- Lead: Qualificar e Descartar, com motivo (obrigatório no descarte). Migration 0180.
+- Meta pessoal: o texto diz que a liderança vê e só o dono altera.
+- Nova pessoa: escolha da empresa no próprio formulário.
+- Negócio fechado: botão Reabrir na ficha.
+- Publicação: aplicar a migration 0180; trocar `api`, `worker` e `web`.
+
+### Administração: ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026, defeitos-admin-2412, não publicado)
+- Corrigido: **Executar expurgo agora** e o esquecimento agiam no primeiro clique. Agora mostram de quem e quanto será apagado ou anonimizado, o que fica guardado e por quê, e exigem confirmar quem é (senha, ou entrada pelo CMIaM há menos de 10 minutos). A trilha de auditoria não é apagada.
+- Corrigido: pedido de acesso ou portabilidade não tinha como ser concluído. Agora há preparar o arquivo, conferir, entregar e registrar a resposta, com prazo de 15 dias.
+- Corrigido: a Administração mostrava "área restrita" ou botões que sumiam enquanto carregava.
+- Novo: envio travado ao CMPEX mostra o motivo, com **Tentar de novo** e **Desistir** (com motivo).
+- Corrigido: nomes de campo em inglês na comparação de duplicatas; mesclagens recentes podem ser desfeitas depois de sair da tela.
+- Corrigido: os agentes de IA não liam a base de conhecimento.
+- Corrigido: o esquecimento terminava em erro numa trilha grande (a ocultação tinha 2 minutos; agora 30). Se um pedido ficou pendente, execute de novo.
+- Corrigido: a comparação de duplicatas mostrava códigos e identificadores; a Subscrição, o código dos módulos; a Autonomia, notas de desenvolvimento; as Atualizações, o nome interno do banco.
+- Corrigido: o cartão Read.ai mostrava os valores internos da fonte de análise; agora é uma lista.
+- Confirmação antes de definir o e-mail mestre, reativar usuário e descartar reunião.
+- Publicação: trocar `api`, `web` e `worker` juntos. Sem migração própria.
 
 ### O que não funcionava e os botões que faltavam (24/12/2026, funcional-2412, não publicado)
 - Corrigido: na instalação dedicada faltava o canal entre o processamento em segundo plano e o sistema; telas não se atualizavam sozinhas e ação promovida para automático continuava pedindo aprovação. `gerar-segredo-interno.sh` cria o segredo, o compose traz o endereço, e Saúde do Sistema e Autonomia avisam quando o canal não responde.

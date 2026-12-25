@@ -62,7 +62,13 @@ function SituacaoDoCmiam({
         </AvisoDaEntrada>
       ) : null}
 
-      {estado?.mode === "unavailable" ? (
+      {estado?.mode === "falhou" ? (
+        <AvisoDaEntrada>
+          <strong>Não foi possível saber se a entrada é pelo CMIaM:</strong> {estado.motivo}.
+        </AvisoDaEntrada>
+      ) : null}
+
+      {estado?.mode === "unavailable" || estado?.mode === "falhou" ? (
         <button
           type="button"
           onClick={onTentarDeNovo}
@@ -191,6 +197,7 @@ export function LoginPage() {
   // Instalação integrada: a senha só aparece aqui com o CMIaM fora (contingência) ou em emergência.
   const comSenha =
     entradaUnica === null ||
+    entradaUnica?.mode === "falhou" ||
     entradaUnica?.mode === "contingency" ||
     entradaUnica?.emergencia === true;
 

@@ -97,17 +97,17 @@ export async function capturePipelineHealthSnapshots(
             (select count(*) from people) as people_total,
             (select count(*) from people where phones is null or cardinality(phones) = 0) as people_without_phone,
             (select count(*) from leads where ambiguous_matches is not null and jsonb_array_length(ambiguous_matches) > 0) as leads_ambiguous,
-            (select count(*) from companies) as companies_total,
-            (select count(*) from companies where economic_group_id is null) as companies_without_group,
-            (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) = any(${IRREGULAR_STATUSES})) as companies_irregular,
+            (select count(*) from companies where archived_at is null) as companies_total,
+            (select count(*) from companies where archived_at is null and economic_group_id is null) as companies_without_group,
+            (select count(*) from companies where archived_at is null and upper(f_unaccent(coalesce(registration_status, ''))) = any(${IRREGULAR_STATUSES})) as companies_irregular,
             -- doc 21 Fase 2: os campos que as faixas de Empresas, Contatos e Pipeline exibem.
             -- O predicado de cada um espelha exatamente o que a tela contava em memória
             -- (Boolean(company.taxId) -> não nulo E não vazio; emails.length > 0 ->
             -- cardinality > 0), para a série e o valor de hoje serem o MESMO número medido de
             -- dois lugares diferentes.
-            (select count(*) from companies where tax_id is not null and tax_id <> '') as companies_with_cnpj,
-            (select count(*) from companies where owner_user_id is not null) as companies_with_owner,
-            (select count(*) from companies where enriched_at is not null) as companies_enriched,
+            (select count(*) from companies where archived_at is null and tax_id is not null and tax_id <> '') as companies_with_cnpj,
+            (select count(*) from companies where archived_at is null and owner_user_id is not null) as companies_with_owner,
+            (select count(*) from companies where archived_at is null and enriched_at is not null) as companies_enriched,
             (select count(*) from people where decision_role is not null and decision_role <> '') as people_with_role,
             (select count(*) from people where stance is not null and stance <> '') as people_with_stance,
             (select count(*) from people where emails is not null and cardinality(emails) > 0) as people_with_email,

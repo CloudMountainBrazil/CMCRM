@@ -17,6 +17,7 @@ import {
   createSyntheticOrg,
   createSyntheticPerson,
   createSyntheticPipelineStage,
+  getMigratorDb,
   createSyntheticTeam,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -119,6 +120,42 @@ describe("activities: timeline real, vínculo cross-módulo e recorte por perfil
     expect(res.body.personId).toBe(personId);
     expect(res.body.personName).toBe("Pessoa Activities");
     expect(res.body.createdByUserId).toBe(admin.id);
+  });
+
+  it("atividade registrada na oportunidade conta como contato na hora", async () => {
+    const db = getMigratorDb();
+    const antigo = new Date(Date.now() - 17 * 86_400_000).toISOString();
+    await db
+      .updateTable("opportunities")
+      .set({ last_contact_at: antigo })
+      .where("id", "=", opportunityId)
+      .execute();
+    const lido = async () =>
+      new Date(
+        (
+          await db
+            .selectFrom("opportunities")
+            .select("last_contact_at")
+            .where("id", "=", opportunityId)
+            .executeTakeFirstOrThrow()
+        ).last_contact_at,
+      ).getTime();
+
+    await request(adminApp.getHttpServer())
+      .post("/activities")
+      .set("Authorization", "Bearer fake-token")
+      .send({ kind: "ligacao", subject: "Ligação de hoje", opportunityId })
+      .expect(201);
+    const depois = await lido();
+    expect(Date.now() - depois).toBeLessThan(60_000);
+
+    // Registro retroativo não apaga o contato mais recente.
+    await request(adminApp.getHttpServer())
+      .post("/activities")
+      .set("Authorization", "Bearer fake-token")
+      .send({ kind: "email", subject: "E-mail antigo", opportunityId, occurredAt: antigo })
+      .expect(201);
+    expect(await lido()).toBe(depois);
   });
 
   it("create: empresa inválida é recusada com 400 real, sem inserir nada (posse validada pelo serviço dono)", async () => {

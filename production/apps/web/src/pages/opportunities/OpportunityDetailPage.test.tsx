@@ -17,6 +17,8 @@ const navigateMock = vi.fn();
 let mockSearchTab: string | undefined;
 /** CMPCP item 3: simula o `?ganhar=1` do aviso de aceite do cliente. */
 let mockSearchGanhar: boolean | undefined;
+/** "Definir ação" do Meu Dia (`?acao=1`). */
+let mockSearchAcao: boolean | undefined;
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -26,8 +28,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     useParams: () => ({ opportunityId: "opp-1" }),
     useSearch: ({
       select,
-    }: { select?: (search: { tab?: string; ganhar?: boolean }) => unknown } = {}) => {
-      const search = { tab: mockSearchTab, ganhar: mockSearchGanhar };
+    }: {
+      select?: (search: { tab?: string; ganhar?: boolean; acao?: boolean }) => unknown;
+    } = {}) => {
+      const search = { tab: mockSearchTab, ganhar: mockSearchGanhar, acao: mockSearchAcao };
       return select ? select(search) : search;
     },
   };
@@ -80,7 +84,7 @@ vi.mock("../../api/value-trail.js", () => ({
       currency: "BRL",
       source: "proposal",
       stageName: "Negociação",
-      changedByName: "Ana (Pre-Sales)",
+      changedByName: "Ana (CMPCP)",
       proposalId: "p-1",
       demandId: "d-1",
       note: "proposta prop_1 v2 (sent)",
@@ -127,6 +131,7 @@ vi.mock("../../api/opportunities.js", async (importOriginal) => {
   };
 });
 
+vi.mock("../../api/loss-reasons.js", () => ({ listLossReasons: () => Promise.resolve([]) }));
 vi.mock("../../api/pipelines.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pipelines.js")>();
   return { ...actual, listPipelines: listPipelinesMock };
@@ -152,13 +157,23 @@ vi.mock("../../api/audit.js", () => ({
 }));
 
 /** CRM-AUD: a trilha de auditoria depende do papel da sessão; o padrão dos testes é o Administrador. */
-const sessao: { role: "org_admin" | "member" } = { role: "org_admin" };
+const sessao: { role: "org_admin" | "member"; comCmpcp: boolean } = {
+  role: "org_admin",
+  comCmpcp: true,
+};
 vi.mock("../../shell/useSession.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
-  return { ...actual, useShellData: () => ({ user: { role: sessao.role, capabilities: [] } }) };
+  return {
+    ...actual,
+    useShellData: () => ({
+      user: { role: sessao.role, capabilities: [] },
+      presalesConfigured: sessao.comCmpcp,
+    }),
+  };
 });
 
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
+const { guardarPrevia } = await import("./previa.js");
 
 function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): OpportunityListItemDto {
   return {
@@ -344,6 +359,15 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText(/Qualificação · R\$ 50 mil · Fechamento/)).toBeInTheDocument();
   });
 
+  it("vindo do cartão, mostra nome e responsável antes de a carga terminar", () => {
+    getOpportunityMock.mockReset().mockReturnValue(new Promise(() => undefined));
+    guardarPrevia(buildOpportunity());
+    render(<OpportunityDetailPage />);
+
+    expect(screen.getByText("Expansão Empresa Azul")).toBeInTheDocument();
+    expect(screen.getByText(/Responsável: /)).toBeInTheDocument();
+  });
+
   it("oportunidade não encontrada mostra estado vazio com botão de voltar", async () => {
     getOpportunityMock.mockReset().mockRejectedValue(new Error("404"));
     render(<OpportunityDetailPage />);
@@ -396,12 +420,12 @@ describe("OpportunityDetailPage", () => {
 
     getOpportunityMock.mockResolvedValue(
       buildOpportunity({
-        latestProposalSummary: "Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56",
+        latestProposalSummary: "Proposta v1 • Entregue pelo CMPCP • R$ 1.234,56",
       }),
     );
     act(() => ao.evento?.());
     expect(
-      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56"),
+      await screen.findByText("Proposta v1 • Entregue pelo CMPCP • R$ 1.234,56"),
     ).toBeInTheDocument();
     expect(getOpportunityMock.mock.calls.length).toBeGreaterThan(chamadasIniciais);
   });
@@ -417,7 +441,7 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() => expect(screen.getByTestId(stub)).toHaveAttribute("data-refresh", "1"));
   });
 
-  it("CRM-ENT: o resumo gravado antes ('Enviada') aparece como 'Entregue pelo Pre-Sales'", async () => {
+  it("CRM-ENT: o resumo gravado antes ('Enviada') aparece como 'Entregue pelo CMPCP'", async () => {
     getOpportunityMock.mockReset().mockResolvedValue(
       buildOpportunity({
         latestProposalSummary: "Proposta v1 • Enviada • R$ 2.400,80 • Pre-Sales",
@@ -425,7 +449,7 @@ describe("OpportunityDetailPage", () => {
     );
     render(<OpportunityDetailPage />);
     expect(
-      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 2.400,80"),
+      await screen.findByText("Proposta v1 • Entregue pelo CMPCP • R$ 2.400,80"),
     ).toBeInTheDocument();
   });
 
@@ -710,6 +734,7 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() =>
       expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", {
         stageId: "stage-perdida",
+        expectedCloseDate: expect.stringMatching(/T00:00:00\.000Z$/),
         outcomeReason: "Perdeu para concorrente",
       }),
     );
@@ -742,6 +767,34 @@ describe("OpportunityDetailPage", () => {
     );
     expect(screen.queryByRole("button", { name: "Ganhar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Perder" })).not.toBeInTheDocument();
+  });
+
+  it("?acao=1 do Meu Dia abre o formulário e salva a próxima ação", async () => {
+    mockSearchAcao = true;
+    const user = userEvent.setup();
+    updateOpportunityMock.mockResolvedValue(buildOpportunity({ nextAction: "Ligar na sexta" }));
+    render(<OpportunityDetailPage />);
+    const campo = await screen.findByLabelText("O que fazer");
+    await user.clear(campo);
+    await user.type(campo, "Ligar na sexta");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(updateOpportunityMock).toHaveBeenCalledWith(
+        "opp-1",
+        expect.objectContaining({ nextAction: "Ligar na sexta" }),
+      ),
+    );
+    expect(screen.queryByLabelText("O que fazer")).not.toBeInTheDocument();
+    mockSearchAcao = undefined;
+  });
+
+  it("sem integração, o negócio não mostra as abas CMPCP e Mensagens", async () => {
+    sessao.comCmpcp = false;
+    render(<OpportunityDetailPage />);
+    await screen.findByRole("tab", { name: "Documentos" });
+    expect(screen.queryByRole("tab", { name: /CMPCP|CMPCP/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Mensagens" })).not.toBeInTheDocument();
+    sessao.comCmpcp = true;
   });
 
   it("Editar salva nome/valor/origem via updateOpportunity, sem tocar dono nem pipeline (CMCRM-026)", async () => {
@@ -836,8 +889,8 @@ describe("OpportunityDetailPage", () => {
     expect(trilha.textContent).toContain("125.000,00");
     expect(trilha.textContent).toContain("100.000,00");
     // A ORIGEM em português, e não o valor cru do banco: "proposal" não diz nada a quem vende.
-    expect(trilha.textContent).toContain("proposta do Pre-Sales");
-    expect(trilha.textContent).toContain("Ana (Pre-Sales)");
+    expect(trilha.textContent).toContain("proposta do CMPCP");
+    expect(trilha.textContent).toContain("Ana (CMPCP)");
     // A etapa é a do INSTANTE do fato — é esse par (valor, etapa daquele momento) que sustenta o KPI.
     expect(trilha.textContent).toContain("Negociação");
   });
@@ -852,7 +905,7 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
   });
 
-  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração PreSales (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
+  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração CMPCP (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
     const user = userEvent.setup();
     listAuditLogMock.mockReset().mockResolvedValue({
       items: [buildAuditEntry({ actorUserId: null, actorUserName: null })],
@@ -867,9 +920,9 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
     const ator = screen.getByText("Automático (sistema)");
     expect(ator).toBeInTheDocument();
-    // A linha do histórico não pode afirmar "integração PreSales": actorUserId nulo também
+    // A linha do histórico não pode afirmar "integração CMPCP": actorUserId nulo também
     // cobre qualquer outra escrita sem ator humano, não só a da integração.
-    expect(ator.closest("div")?.textContent).not.toContain("PreSales");
+    expect(ator.closest("div")?.textContent).not.toContain("CMPCP");
   });
 
   it("aba Histórico resolve stage_id para o nome real da etapa, nunca o UUID cru (U-INT-14-cmcrm, INT-021)", async () => {

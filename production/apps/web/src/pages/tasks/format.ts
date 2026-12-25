@@ -91,6 +91,12 @@ function timeZoneOffsetMinutes(instant: Date, timeZone: string): number {
  * América/São Paulo (UTC-3) já é 21h do dia ANTERIOR. O defeito era na ESCRITA, não na
  * leitura. Esta função ancora o valor em meio-dia no fuso do negócio, não em meia-noite UTC.
  */
+/** Data (AAAA-MM-DD) do prazo gravado, no fuso do negócio, para preencher o campo de data. */
+export function isoToDateOnly(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
 export function dateOnlyToIsoBusinessNoon(value: string): string | undefined {
   if (!value.trim()) return undefined;
   const naiveNoonUtc = new Date(`${value}T12:00:00.000Z`);

@@ -495,7 +495,7 @@ export class TodayOverviewService {
       ),
       guard(
         ["pendencias"],
-        "as mensagens do PreSales aguardando resposta",
+        "as mensagens do CMPCP aguardando resposta",
         () => this.opportunityMessaging.listPendingForToday(tenantContext, viewerEmail),
         [] as Awaited<ReturnType<OpportunityMessagingService["listPendingForToday"]>>,
       ),

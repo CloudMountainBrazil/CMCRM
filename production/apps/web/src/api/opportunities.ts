@@ -41,7 +41,7 @@ export const OPPORTUNITY_ORIGIN_LABEL: Record<string, string> = {
   integracao: "Integração",
   manual: "Manual",
   "lead-convertido": "Convertido de lead",
-  presales: "PreSales",
+  presales: "CMPCP",
 };
 
 export function opportunityOriginLabel(origin: string | null): string {
@@ -76,6 +76,8 @@ export interface OpportunityListItemDto {
   probability: number | null;
   nextAction: string | null;
   nextActionDate: string | null;
+  /** A mesma severidade que o contador "Em risco" usa; `null` em negócio fechado. */
+  riskSeverity?: "baixo" | "medio" | "alto" | "critico" | null;
   outcomeReason: string | null;
   latestProposalSummary: string | null;
   /** CRM-FINAL4: estado vivo da proposta do Pre-Sales mais recente (mesmo cálculo da lista de propostas). */

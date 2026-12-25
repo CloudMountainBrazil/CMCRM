@@ -549,7 +549,7 @@ export class ProposalsService {
     const proposal = await this.findById(tenantContext, viewerEmail, id);
     if (!proposal.presales?.documentUploadedAt) {
       throw new NotFoundException(
-        "esta proposta não tem documento disponível para download (não veio do Pre-Sales, ou o arquivo ainda não foi recebido)",
+        "esta proposta não tem documento disponível para download (não veio do CMPCP, ou o arquivo ainda não foi recebido)",
       );
     }
 
@@ -598,7 +598,7 @@ export class ProposalsService {
   private assertNaoEhDoPresales(proposta: { origin: string }, acao: string): void {
     if (proposta.origin === "presales") {
       throw new BadRequestException(
-        `esta proposta veio do Pre-Sales e não ${acao} no CRM — a aprovação dela já aconteceu lá (D24). Para mudá-la, gere uma versão nova no Pre-Sales.`,
+        `esta proposta veio do CMPCP e não ${acao} no CRM — a aprovação dela já aconteceu lá (D24). Para mudá-la, gere uma versão nova no CMPCP.`,
       );
     }
   }

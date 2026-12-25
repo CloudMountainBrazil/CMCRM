@@ -120,7 +120,7 @@ function detalhe(over: Partial<ProposalDetailDto> = {}): ProposalDetailDto {
   };
 }
 
-describe("CRM-ENT — a proposta entregue pelo Pre-Sales na aba Propostas", () => {
+describe("CRM-ENT — a proposta entregue pelo CMPCP na aba Propostas", () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue([proposta()]);
     getMock.mockReset().mockResolvedValue(detalhe());
@@ -131,21 +131,21 @@ describe("CRM-ENT — a proposta entregue pelo Pre-Sales na aba Propostas", () =
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("(b) status 'sent' aparece 'Entregue pelo Pre-Sales' e nunca 'enviada ao cliente'", async () => {
+  it("(b) status 'sent' aparece 'Entregue pelo CMPCP' e nunca 'enviada ao cliente'", async () => {
     render(<ProposalsPanel opportunityId="opp-1" />);
-    expect(await screen.findByText("Entregue pelo Pre-Sales", { selector: "span" })).toBeVisible();
+    expect(await screen.findByText("Entregue pelo CMPCP", { selector: "span" })).toBeVisible();
     await screen.findByTestId("proposta-origem-presales");
     expect(document.body.textContent).not.toMatch(/enviada ao cliente/i);
     expect(screen.queryByText("Enviada")).not.toBeInTheDocument();
   });
 
-  it("CRM-DISC: versão descartada no Pre-Sales leva a etiqueta; a vigente não", async () => {
+  it("CRM-DISC: versão descartada no CMPCP leva a etiqueta; a vigente não", async () => {
     listMock.mockResolvedValue([
       proposta({ id: "prop-2", version: 2, presalesDiscardedAt: "2026-12-07T13:00:00.000Z" }),
       proposta({ id: "prop-1", version: 1 }),
     ]);
     render(<ProposalsPanel opportunityId="opp-1" />);
-    const etiquetas = await screen.findAllByText("Descartado no Pre-Sales");
+    const etiquetas = await screen.findAllByText("Descartado no CMPCP");
     expect(etiquetas).toHaveLength(1);
   });
 
@@ -210,7 +210,7 @@ describe("CRM-ENT — a proposta entregue pelo Pre-Sales na aba Propostas", () =
     expect(within(linha).queryByRole("button", { name: "Arquivar" })).not.toBeInTheDocument();
   });
 
-  it("a proposta do CRM continua 'Enviada' (o rótulo novo é só do Pre-Sales)", async () => {
+  it("a proposta do CRM continua 'Enviada' (o rótulo novo é só do CMPCP)", async () => {
     listMock.mockResolvedValue([proposta({ origin: "crm", documentFilename: null })]);
     render(<ProposalsPanel opportunityId="opp-1" />);
     expect(await screen.findByText("Enviada", { selector: "span" })).toBeVisible();

@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Res, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
@@ -9,12 +20,20 @@ import { AuditEventService } from "../audit/audit-event.service.js";
 import { DataExportService } from "./data-export.service.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
-import { AnonymizeContactDto } from "./dto/anonymize-contact.dto.js";
 import { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import { RejectDataSubjectRequestDto } from "./dto/reject-data-subject-request.dto.js";
 import { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
 import { PrivacyService } from "./privacy.service.js";
+import { AuthClaims } from "../identity/infrastructure/auth-claims.decorator.js";
+import { ConfirmacaoDeIdentidadeService } from "./confirmacao-de-identidade.service.js";
+import { PreviaService } from "./previa.service.js";
+import { AtendimentoTitularService } from "./atendimento-titular.service.js";
+import {
+  AnonymizeConfirmadoDto,
+  ConfirmacaoDto,
+  EntregarPedidoDto,
+} from "./dto/confirmacao.dto.js";
 
 /**
  * Fase 1 do doc 14 (LGPD e exportação). TODO endpoint aqui é `OrgAdminGuard`: expurgo,
@@ -33,7 +52,90 @@ export class PrivacyController {
     // Fase 3 (A10): cota de rota pesada, consumida por usuário depois da autenticação.
     @Inject(HeavyQuotaService) private readonly heavyQuota: HeavyQuotaService,
     @Inject(AuditEventService) private readonly auditoria: AuditEventService,
+    @Inject(ConfirmacaoDeIdentidadeService)
+    private readonly identidade: ConfirmacaoDeIdentidadeService,
+    @Inject(PreviaService) private readonly previa: PreviaService,
+    @Inject(AtendimentoTitularService) private readonly atendimento: AtendimentoTitularService,
   ) {}
+
+  private registrar(
+    tenantContext: TenantContext,
+    action: string,
+    entityTable: string,
+    entityId: string,
+    detalhes?: Record<string, string>,
+  ) {
+    return this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      { action, entityTable, entityId, ...(detalhes ? { detalhes } : {}) },
+      { obrigatorio: true },
+    );
+  }
+
+  @Get("confirmacao")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Como quem está na sessão confirma a identidade antes de ação sem volta.",
+  })
+  confirmacao(@TenantCtx() tenantContext: TenantContext, @AuthClaims() claims: { sid?: string }) {
+    return this.identidade.situacao(tenantContext, claims?.sid);
+  }
+
+  @Get("retention/preview")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Quantos registros o expurgo apagaria agora, por tipo. Não apaga nada.",
+  })
+  previaDoExpurgo(@TenantCtx() tenantContext: TenantContext) {
+    return this.previa.expurgo(tenantContext);
+  }
+
+  @Get("data-subject-requests/:id/preview")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "O que o esquecimento elimina, anonimiza e guarda. Não muda nada." })
+  previaDoEsquecimento(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.previa.esquecimento(tenantContext, id);
+  }
+
+  @Post("data-subject-requests/:id/file")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Prepara o arquivo do pedido de acesso ou portabilidade." })
+  async arquivoDoTitular(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    await this.heavyQuota.consume(viewerEmail, "subject-export");
+    await this.registrar(tenantContext, "privacy.subject_export", "data_subject_requests", id);
+    return this.atendimento.preparar(tenantContext, id);
+  }
+
+  @Post("data-subject-requests/:id/deliver")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Registra a entrega e a resposta ao titular e conclui o pedido." })
+  async entregar(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: EntregarPedidoDto,
+  ) {
+    await this.registrar(tenantContext, "privacy.subject_delivered", "data_subject_requests", id, {
+      forma: dto.forma,
+    });
+    return this.atendimento.entregar(tenantContext, id, dto);
+  }
 
   @Get("retention-policies")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
@@ -65,7 +167,18 @@ export class PrivacyController {
     summary:
       "Executa a varredura de expurgo agora, só nesta organização (o agendamento diário roda o mesmo workflow). Irreversível.",
   })
-  runRetentionSweep(@TenantCtx() tenantContext: TenantContext) {
+  async runRetentionSweep(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: { sid?: string },
+    @Body() dto: ConfirmacaoDto,
+  ) {
+    await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
+    await this.registrar(
+      tenantContext,
+      "privacy.retention_run",
+      "organizations",
+      tenantContext.organizationId,
+    );
     // `actorUserId` propagado de propósito: expurgo é irreversível e a trilha precisa dizer
     // QUEM disparou, não só que aconteceu (achado da revisão de segurança desta fase).
     return this.temporal.runRetentionSweep(tenantContext.organizationId, tenantContext.actorUserId);
@@ -97,7 +210,14 @@ export class PrivacyController {
     summary:
       "Executa um pedido de esquecimento: anonimiza o titular e apaga as comunicações dele. Irreversível.",
   })
-  executeRequest(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+  async executeRequest(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: { sid?: string },
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmacaoDto,
+  ) {
+    await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
+    await this.registrar(tenantContext, "privacy.forget", "data_subject_requests", id);
     return this.privacy.executeForgetRequest(tenantContext, id);
   }
 
@@ -120,7 +240,18 @@ export class PrivacyController {
     summary:
       "Anonimiza um contato diretamente (registra o pedido correspondente já concluído). Irreversível.",
   })
-  anonymize(@TenantCtx() tenantContext: TenantContext, @Body() dto: AnonymizeContactDto) {
+  async anonymize(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: { sid?: string },
+    @Body() dto: AnonymizeConfirmadoDto,
+  ) {
+    await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
+    await this.registrar(
+      tenantContext,
+      "privacy.anonymize",
+      dto.subjectType === "pessoa" ? "people" : "leads",
+      dto.subjectId,
+    );
     return this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId);
   }
 

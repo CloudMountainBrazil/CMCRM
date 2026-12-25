@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import type { OpportunityListItemDto } from "../../api/opportunities.js";
 import { resumoDaVertical } from "../../shared/vertical.js";
 import { formatCurrencyBRL, opportunityValueNumber, type OpportunityRiskLevel } from "./format.js";
@@ -87,7 +88,7 @@ function StatusLine({
       <span
         className={`font-sans text-xs font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}
       >
-        ⚠ {opportunity.risks?.join(" · ") ?? "Risco identificado"}
+        ⚠ {textoDaIA(opportunity.risks?.join(" · ") ?? "Risco identificado")}
       </span>
     );
   }

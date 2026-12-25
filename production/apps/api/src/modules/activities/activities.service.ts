@@ -247,8 +247,22 @@ export class ActivitiesService {
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
+      if (dto.opportunityId) await this.contarComoContato(trx, inserted.id);
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
+  }
+
+  /**
+   * Atividade registrada numa oportunidade É contato: sem isto o "Foco do dia" seguia dizendo "sem
+   * contato há N dias" depois da ligação. Nunca volta a data para trás nem a joga no futuro.
+   */
+  private async contarComoContato(trx: Transaction<Database>, atividadeId: string): Promise<void> {
+    await sql`
+      update opportunities o
+         set last_contact_at = greatest(o.last_contact_at, least(a.occurred_at, now()))
+        from activities a
+       where a.id = ${atividadeId} and o.id = a.opportunity_id
+    `.execute(trx);
   }
 
   async update(
@@ -296,6 +310,9 @@ export class ActivitiesService {
         })
         .where("id", "=", id)
         .execute();
+      if (dto.opportunityId !== undefined || dto.occurredAt !== undefined) {
+        await this.contarComoContato(trx, id);
+      }
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });

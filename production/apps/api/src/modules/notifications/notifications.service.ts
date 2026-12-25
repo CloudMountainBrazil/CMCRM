@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { tituloComNomeAtual } from "./titulo-atual.js";
+import { avisoForaDeArquivado } from "../permissions/fora-de-arquivado.js";
 
 const ROTA_DE_OPORTUNIDADE =
   /^\/app\/opportunities\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[?/]|$)/i;
@@ -105,6 +106,7 @@ export class NotificationsService {
         .selectFrom("notifications")
         .select(NOTIFICATION_COLUMNS)
         .where("user_id", "=", viewerId)
+        .where(avisoForaDeArquivado)
         .orderBy("created_at", "desc")
         .limit(50)
         .execute();
@@ -147,6 +149,7 @@ export class NotificationsService {
         .set({ read_at: new Date().toISOString() })
         .where("user_id", "=", viewerId)
         .where("read_at", "is", null)
+        .where(avisoForaDeArquivado)
         .returning("id")
         .execute();
       return { marked: marcadas.length };

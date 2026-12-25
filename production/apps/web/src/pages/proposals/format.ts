@@ -9,7 +9,7 @@ export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
 };
 
 /** Rótulo do status que o CRM mostra para a proposta que o Pre-Sales entregou (CRM-ENT). */
-export const ROTULO_DE_ENTREGUE_PELO_PRESALES = "Entregue pelo Pre-Sales";
+export const ROTULO_DE_ENTREGUE_PELO_PRESALES = "Entregue pelo CMPCP";
 
 /** Número que a tela mostra: o da versão do Pre-Sales para a proposta entregue por ele (CRM-FINAL2). */
 export function versaoExibida(proposta: {
@@ -24,10 +24,10 @@ export function versaoExibida(proposta: {
 
 const ROTULO_DO_ESTADO_NO_PRESALES: Record<string, string> = {
   draft: "Rascunho",
-  in_approval: "Em aprovação no Pre-Sales",
-  approved: "Aprovada no Pre-Sales",
-  revised: "Em revisão no Pre-Sales",
-  rejected: "Reprovada no Pre-Sales",
+  in_approval: "Em aprovação no CMPCP",
+  approved: "Aprovada no CMPCP",
+  revised: "Em revisão no CMPCP",
+  rejected: "Reprovada no CMPCP",
 };
 
 /**
@@ -82,12 +82,12 @@ export function resumoDaProposta(resumo: string, presalesEstado?: string | null)
     // CRM-FINAL4: o texto gravado só conhece o envelope (`approved` gravava "Rascunho"); o estado
     // vivo é o mesmo que a aba Propostas mostra. Só vale para o resumo de proposta do Pre-Sales.
     const doPresales = resumo.match(
-      /^(Proposta v\d+) • (?:Rascunho|Aguardando aprovação) • (.+?) • Pre-Sales$/u,
+      /^(Proposta v\d+) • (?:Rascunho|Aguardando aprovação) • (.+?) • (?:Pre-Sales|CMPCP)$/u,
     );
     if (doPresales) return `${doPresales[1]} • ${rotuloVivo} • ${doPresales[2]}`;
   }
   return resumo.replace(
-    /^(Proposta v\d+) • Enviada • (.+) • Pre-Sales$/u,
+    /^(Proposta v\d+) • Enviada • (.+) • (?:Pre-Sales|CMPCP)$/u,
     `$1 • ${ROTULO_DE_ENTREGUE_PELO_PRESALES} • $2`,
   );
 }

@@ -28,14 +28,14 @@ const COPY: Record<
   { title: string; body: string; integrationName: string }
 > = {
   messages: {
-    title: "Mensagens exige a integração Pre-Sales",
-    integrationName: "Pre-Sales Compliance Platform",
+    title: "Mensagens exige a integração com o CMPCP",
+    integrationName: "CMPCP",
     body: "As mensagens trocadas com o Pré-vendas chegam aqui pela mesma integração que traz as propostas prontas. Habilite a integração em Administração > Integrações para liberar esta tela.",
   },
   proposals: {
-    title: "Propostas exige a integração Pre-Sales",
-    integrationName: "Pre-Sales Compliance Platform",
-    body: "As propostas montadas no Pre-Sales chegam prontas ao CRM, com itens, valor e documento. Habilite a integração em Administração > Integrações para liberar esta tela. O catálogo de Produtos é do CRM e não depende dela.",
+    title: "Propostas exige a integração com o CMPCP",
+    integrationName: "CMPCP",
+    body: "As propostas montadas no CMPCP chegam prontas ao CRM, com itens, valor e documento. Habilite a integração em Administração > Integrações para liberar esta tela. O catálogo de Produtos é do CRM e não depende dela.",
   },
 };
 

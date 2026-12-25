@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import {
   APPROVAL_TABS,
   approvalsForTab,
   formatApprovalDate,
+  ordenarFila,
   requesterLabel,
   type ApprovalTab,
 } from "./format.js";
@@ -92,6 +94,11 @@ function PendingItemDecisionActions({
         rows={2}
         className="w-full rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 font-sans text-xs text-text focus:border-accent"
       />
+      {podeDecidir && !justificativaValida ? (
+        <span className="type-aux text-text-muted">
+          Para Aprovar ou Rejeitar, escreva uma justificativa com ao menos 3 caracteres.
+        </span>
+      ) : null}
       <div className="flex gap-1.5">
         {podeRejeitar ? (
           <Button
@@ -168,7 +175,10 @@ export function ApprovalsPage() {
     }
   }, []);
   const approvals = approvalsQuery.data ?? [];
-  const loading = approvalsQuery.loading;
+  // Só a PRIMEIRA carga troca a tela pelo esqueleto: ao decidir, ele jogava a lista para o topo.
+  const loading = approvalsQuery.loading && approvalsQuery.data === null;
+  /** Pedido decidido nesta visita → o que a pessoa fez, para confirmar no próprio cartão. */
+  const [confirmacoes, setConfirmacoes] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [prevApprovalsQueryError, setPrevApprovalsQueryError] = useState(approvalsQuery.error);
   if (approvalsQuery.error !== prevApprovalsQueryError) {
@@ -190,6 +200,8 @@ export function ApprovalsPage() {
     setError(null);
     try {
       await decideApprovalItem(approval.id, itemId, decision, justification);
+      const feito = decision === "aprovado" ? "aprovação" : "rejeição";
+      setConfirmacoes((atual) => new Map(atual).set(approval.id, `Sua ${feito} foi registrada.`));
       refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
@@ -201,10 +213,12 @@ export function ApprovalsPage() {
   const pendingCount = approvals.filter(
     (approval) => approval.status === "pendente" || approval.status === "parcial",
   ).length;
-  const visible = approvalsForTab(approvals, tab);
+  const visible = ordenarFila(approvalsForTab(approvals, tab), new Set(confirmacoes.keys()));
 
   usePageChrome({
-    subtitle: loading ? "Carregando…" : `${pendingCount} pendentes`,
+    subtitle: loading
+      ? "Carregando…"
+      : `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"}`,
   });
 
   if (loading) {
@@ -260,7 +274,12 @@ export function ApprovalsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="type-card-title text-text">{approval.subject}</div>
+                <div className="type-card-title text-text">{textoDaIA(approval.subject)}</div>
+                {approval.companyName || approval.opportunityName ? (
+                  <div className="font-sans type-body text-text">
+                    {[approval.companyName, approval.opportunityName].filter(Boolean).join(" · ")}
+                  </div>
+                ) : null}
                 <div className="font-sans type-aux text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>
@@ -270,9 +289,15 @@ export function ApprovalsPage() {
               </Badge>
             </div>
 
+            {confirmacoes.has(approval.id) ? (
+              <p role="status" className="font-sans type-aux font-semibold text-success">
+                {confirmacoes.get(approval.id)}
+              </p>
+            ) : null}
+
             {approval.evidence ? (
               <p className="rounded-lg bg-neutral-50 px-3 py-2 font-sans type-aux italic text-text-soft">
-                {approval.evidence}
+                {textoDaIA(approval.evidence)}
               </p>
             ) : null}
 
@@ -368,7 +393,7 @@ export function ApprovalsPage() {
                         Ao aprovar: marca a oportunidade em risco com este motivo
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
-                        {item.payload.actionArgs.reason}
+                        {textoDaIA(String(item.payload.actionArgs.reason))}
                       </p>
                     </div>
                   ) : null}
@@ -386,6 +411,15 @@ export function ApprovalsPage() {
                         {item.payload.actionArgs.value}
                       </p>
                     </div>
+                  ) : null}
+
+                  {item.status !== "pendente" ? (
+                    <p className="font-sans type-aux text-text-muted">
+                      {item.status === "aprovado" ? "Aprovado" : "Rejeitado"}
+                      {item.decidedByUserName ? ` por ${item.decidedByUserName}` : ""}
+                      {item.decidedAt ? ` em ${formatApprovalDate(item.decidedAt)}` : ""}
+                      {item.decisionJustification ? `: “${item.decisionJustification}”` : ""}
+                    </p>
                   ) : null}
 
                   {item.status === "pendente" ? (

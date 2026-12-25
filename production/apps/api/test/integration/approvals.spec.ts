@@ -552,6 +552,22 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     // capado no limite real da organização (10%), nunca no valor bruto solicitado (40%) nem
     // zerado — efeito financeiro real e específico, não um "cancelamento" genérico.
     expect(Number(itemRow.discount_percent)).toBe(10);
+
+    // O cartão diz o cliente e o negócio; o decidido diz quem decidiu.
+    const fila = await request(app.getHttpServer())
+      .get("/approvals")
+      .set("Authorization", "Bearer fake-token")
+      .expect(200);
+    const cartao = (fila.body as Array<Record<string, unknown>>).find(
+      (a) => a.id === approvalId,
+    ) as {
+      companyName: string;
+      opportunityName: string;
+      items: Array<{ decidedByUserName: string | null }>;
+    };
+    expect(cartao.companyName).toBe("Empresa aprovação rejeitada");
+    expect(cartao.opportunityName).toBe("Opp 4");
+    expect(cartao.items[0]?.decidedByUserName).toBeTruthy();
   });
 
   it("aprovação de outro tenant: 404 real, nunca vaza dado nem deixa decidir (isolamento cross-tenant no próprio fluxo de negócio)", async () => {
