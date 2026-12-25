@@ -213,6 +213,7 @@ describe("desligamento (R06) com o produto em preparing", () => {
       "identity",
       "contingency_preparing",
       "offboard_preparing",
+      "first_admin",
     ]);
   });
 

@@ -24,6 +24,7 @@ import {
   type TentativaDeContingencia,
 } from "../cmiam-contingency/contingency.service.js";
 import { AUTH_METHOD_GRANT } from "../cmiam-contingency/contingency-grants.js";
+import { lerPorta } from "../cmiam-integration/first-admin.js";
 import { organizacaoLigada } from "../cmiam-login/cmiam-login.config.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
@@ -478,6 +479,16 @@ export class AuthService {
     expiraAte: Date | null = null,
     contingencia: { authMethod: string; contingencyEventId: string | null } | null = null,
   ): Promise<SessaoEmitida> {
+    // Porta do primeiro administrador aberta: até a primeira entrada pelo CMIaM não há senha nem
+    // emergência (contrato 2B §2). O gatilho de `user_sessions` confere quem entra pelo CMIaM.
+    if (cmiamSid === null) {
+      const { aberta } = await withTenant(
+        this.db,
+        { organizationId: usuario.organization_id },
+        (trx) => lerPorta(trx, usuario.organization_id),
+      );
+      if (aberta) throw new UnauthorizedException("e-mail ou senha inválidos");
+    }
     const refreshToken = randomBytes(32).toString("base64url");
     const sessao = await this.db
       .insertInto("user_sessions")

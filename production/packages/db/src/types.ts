@@ -350,6 +350,10 @@ export interface IamIntegrationTable {
   integration_mode: ColumnType<string, string | undefined, string>;
   frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
   emergency_window_until: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** Migration 0182: `open` = nasceu integrada e nenhum administrador entrou; só fecha. */
+  first_admin: ColumnType<string | null, never, "closed" | undefined>;
+  /** Migration 0182: a pessoa reservada enquanto a porta está aberta. */
+  first_admin_external_id: ColumnType<string | null, never, never>;
   issuer: string | null;
   contract_version: string | null;
   changed_at: ColumnType<Date, string | undefined, string>;

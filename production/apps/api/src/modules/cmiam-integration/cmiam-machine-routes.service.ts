@@ -60,6 +60,12 @@ import {
 } from "../users-teams/handover-items.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "../users-teams/last-admin.js";
 import {
+  FIRST_ADMIN_FEATURE,
+  FIRST_ADMIN_OPEN_FEATURE,
+  lerPorta,
+  reservar,
+} from "./first-admin.js";
+import {
   clearLocalDeactivation,
   eraseUserAccount,
   wasLocallyDeactivated,
@@ -269,6 +275,25 @@ function parseExpectedEntryVersion(value: unknown): string | undefined {
     throw new MachineRequestError("VALIDATION_FAILED");
   }
   return value;
+}
+
+interface FirstAdmin {
+  replaces: string | null;
+}
+
+/** `first_admin` de R02/R05 (contrato 2B §3): só em ação de administrador, com autor humano. */
+function parseFirstAdmin(req: AuthenticatedMachineRequest, raw: unknown): FirstAdmin | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const { replaces, ...resto } = raw as Record<string, unknown>;
+  if (Object.keys(resto).length > 0 || (replaces !== null && !isUuid(replaces))) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  if (req.trigger !== "admin_action") throw new MachineRequestError("TRIGGER_NOT_ALLOWED");
+  if (!req.actorHumanExternalId) throw new MachineRequestError("VALIDATION_FAILED");
+  return { replaces };
 }
 
 /** Item de R02. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
@@ -687,9 +712,17 @@ export class CmiamMachineRoutesService {
         IDENTITY_FEATURE,
         CONTINGENCY_PREPARING_FEATURE,
         OFFBOARD_PREPARING_FEATURE,
+        FIRST_ADMIN_FEATURE,
+        ...((await this.portaAberta(organizationId)) ? [FIRST_ADMIN_OPEN_FEATURE] : []),
       ],
       server_time: new Date().toISOString(),
     };
+  }
+
+  private portaAberta(organizationId: string): Promise<boolean> {
+    return withTenant(this.db, { organizationId, actorService: "cmiam" }, async (trx) => {
+      return (await lerPorta(trx, organizationId)).aberta;
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1053,7 +1086,7 @@ export class CmiamMachineRoutesService {
           return await execute({ organizationId, key: key as string, fencingToken });
         } catch (err) {
           if (err instanceof MachineRequestError && PROTECTION_REFUSALS.has(err.code)) {
-            await this.auditRefusal(req, key as string, err.code);
+            await this.auditRefusal(req, key as string, err.code, err.details["reason"]);
           }
           if (err instanceof MachineRequestError && err.code === "RATE_LIMITED") {
             const seconds = Number(err.details["retry_after_sec"]);
@@ -1178,6 +1211,7 @@ export class CmiamMachineRoutesService {
     req: AuthenticatedMachineRequest,
     key: string | null,
     code: ErrorCode,
+    reason?: unknown,
   ): Promise<void> {
     try {
       await withTenant(
@@ -1203,7 +1237,11 @@ export class CmiamMachineRoutesService {
             key,
             action,
             req.tenantId,
-            { result: "refused", error_code: code },
+            {
+              result: "refused",
+              error_code: code,
+              ...(typeof reason === "string" && { reason }),
+            },
           );
           if (code === "RATE_LIMITED" && !alerted) {
             await alertarAdministradores(trx, req.tenantId, {
@@ -1252,23 +1290,85 @@ export class CmiamMachineRoutesService {
     req: AuthenticatedMachineRequest,
   ): Promise<string | undefined> {
     const external = req.actorHumanExternalId;
-    const admin = external
-      ? await trx
-          .selectFrom("iam_account_link as l")
-          .innerJoin("users as u", (join) =>
-            join
-              .onRef("u.id", "=", "l.local_user_id")
-              .onRef("u.organization_id", "=", "l.organization_id"),
-          )
-          .select("u.id")
-          .where("l.organization_id", "=", req.tenantId)
-          .where("l.external_id", "=", external)
-          .where("l.status", "=", "active")
-          .where("u.role", "=", "org_admin")
-          .where("u.status", "=", "ativo")
-          .executeTakeFirst()
-      : undefined;
+    // Porta aberta: o administrador reservado ainda não entrou, então não age como administrador.
+    const admin =
+      external && !(await lerPorta(trx, req.tenantId)).aberta
+        ? await trx
+            .selectFrom("iam_account_link as l")
+            .innerJoin("users as u", (join) =>
+              join
+                .onRef("u.id", "=", "l.local_user_id")
+                .onRef("u.organization_id", "=", "l.organization_id"),
+            )
+            .select("u.id")
+            .where("l.organization_id", "=", req.tenantId)
+            .where("l.external_id", "=", external)
+            .where("l.status", "=", "active")
+            .where("u.role", "=", "org_admin")
+            .where("u.status", "=", "ativo")
+            .executeTakeFirst()
+        : undefined;
     return admin?.id;
+  }
+
+  /**
+   * `first_admin` de R02/R05 (contrato 2B §4). Chame DENTRO da transação do negócio, com a trava
+   * dos administradores tomada: recusa depois dela desfaz a reserva junto.
+   */
+  private async aplicarPrimeiroAdmin(
+    trx: Trx,
+    req: AuthenticatedMachineRequest,
+    key: string,
+    target: string,
+    replaces: string | null,
+  ): Promise<void> {
+    const organizationId = req.tenantId;
+    const porta = await lerPorta(trx, organizationId);
+    if (!porta.aberta) {
+      throw new MachineRequestError(
+        "ACTOR_NOT_PRODUCT_ADMIN",
+        { reason: "first_admin_closed" },
+        false,
+      );
+    }
+    if (porta.reservada === target) return;
+    if (porta.reservada !== replaces) {
+      throw new MachineRequestError(
+        "ACTOR_NOT_PRODUCT_ADMIN",
+        {
+          reason: "first_admin_pending",
+          ...(porta.reservada !== null && { pending_external_id: porta.reservada }),
+        },
+        false,
+      );
+    }
+    // Troca: a anterior perde a administração e a conta fica inativa; o vínculo permanece.
+    if (porta.reservada !== null) {
+      const anterior = await this.loadLinkedUser(trx, porta.reservada);
+      if (anterior) {
+        await trx
+          .updateTable("users")
+          .set({
+            role: "member",
+            status: "inativo",
+            deactivated_at: new Date().toISOString(),
+            deactivation_reason: "first_admin_replaced",
+          })
+          .where("id", "=", anterior.user.id)
+          .execute();
+      }
+    }
+    await reservar(trx, organizationId, target);
+    await this.audit(
+      trx,
+      req,
+      { organizationId, adminUserId: null },
+      key,
+      porta.reservada === null ? "cmiam.first_admin.reserve" : "cmiam.first_admin.replace",
+      organizationId,
+      { result: "updated", external_id: target, replaced_external_id: porta.reservada },
+      "iam_integration",
+    );
   }
 
   private writeContext(req: AuthenticatedMachineRequest, organizationId: string) {
@@ -1296,7 +1396,7 @@ export class CmiamMachineRoutesService {
         code: err.code,
         message: ITEM_MESSAGES[err.code] ?? "Item recusado.",
         retryable: false,
-        details: {},
+        details: typeof err.details["reason"] === "string" ? err.details : {},
       },
     };
   }
@@ -1575,12 +1675,21 @@ export class CmiamMachineRoutesService {
    * resposta nos três casos; e-mail existente nunca vincula. O corpo nunca define a organização.
    */
   private async r02(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
-    const body = parseJsonBody(bytes, ["idempotency_key", "items"]);
+    const body = parseJsonBody(bytes, ["idempotency_key", "items", "first_admin"]);
     const items = requireBatch(body["items"]).map(parseR02Item);
+    const firstAdmin = parseFirstAdmin(req, body["first_admin"]);
+    if (
+      firstAdmin &&
+      (items.length !== 1 || items[0]!.permissionProfileId !== null || items[0]!.teamId !== null)
+    ) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
     return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
       const item_result: Array<Record<string, unknown>> = [];
       for (const item of items) {
-        item_result.push(await this.r02Item(req, { organizationId, key, fencingToken }, item));
+        item_result.push(
+          await this.r02Item(req, { organizationId, key, fencingToken }, item, firstAdmin),
+        );
       }
       const failed = item_result.filter((i) => i["outcome"] === "failed").length;
       return {
@@ -1594,6 +1703,7 @@ export class CmiamMachineRoutesService {
     req: AuthenticatedMachineRequest,
     ctx: { organizationId: string; key: string; fencingToken: string },
     item: R02Item,
+    firstAdmin: FirstAdmin | undefined,
   ): Promise<Record<string, unknown>> {
     const { organizationId, key, fencingToken } = ctx;
     try {
@@ -1602,6 +1712,10 @@ export class CmiamMachineRoutesService {
         this.writeContext(req, organizationId),
         async (trx): Promise<{ outcome: R02Outcome; localUserId: string }> => {
           await this.assertFence(trx, organizationId, key, fencingToken);
+          if (firstAdmin) {
+            await lockOrganizationAdmins(trx, organizationId);
+            await this.aplicarPrimeiroAdmin(trx, req, key, item.externalId, firstAdmin.replaces);
+          }
           await lockEmail(trx, item.email);
 
           const byExternal = await trx
@@ -1719,6 +1833,9 @@ export class CmiamMachineRoutesService {
       };
     } catch (err) {
       if (!(err instanceof MachineRequestError)) throw err;
+      if (firstAdmin && PROTECTION_REFUSALS.has(err.code)) {
+        await this.auditRefusal(req, key, err.code, err.details["reason"]);
+      }
       return { ...this.failedItem(item.itemRef, err), external_id: item.externalId };
     }
   }
@@ -2140,11 +2257,14 @@ export class CmiamMachineRoutesService {
       "is_admin",
       "permission_profile_id",
       "expected_entry_version",
+      "first_admin",
     ]);
     const externalId = req.pathParams["external_id"];
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
     const isAdmin = body["is_admin"];
     if (typeof isAdmin !== "boolean") throw new MachineRequestError("VALIDATION_FAILED");
+    const firstAdmin = parseFirstAdmin(req, body["first_admin"]);
+    if (firstAdmin && !isAdmin) throw new MachineRequestError("VALIDATION_FAILED");
     const rawProfile = body["permission_profile_id"];
     const profileId = rawProfile === undefined || rawProfile === null ? null : str(rawProfile);
     const expected = parseExpectedEntryVersion(body["expected_entry_version"]);
@@ -2156,13 +2276,19 @@ export class CmiamMachineRoutesService {
       withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
         await this.assertFence(trx, organizationId, key, fencingToken);
         await lockOrganizationAdmins(trx, organizationId);
+        // Antes do vínculo: com a porta fechada a resposta é sempre `first_admin_closed`.
+        if (firstAdmin) {
+          await this.aplicarPrimeiroAdmin(trx, req, key, externalId, firstAdmin.replaces);
+        }
 
         const found = await this.loadLinkedUser(trx, externalId);
         if (!found) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
         const { link, user } = found;
         if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
-        const adminUserId = await this.requireProductAdmin(trx, req);
-        if (req.actorHumanExternalId === link.external_id) {
+        // Com `first_admin` o autor é o administrador da instalação do CMIaM: não precisa ter conta
+        // aqui, e pode ser a própria pessoa escolhida.
+        const adminUserId = firstAdmin ? null : await this.requireProductAdmin(trx, req);
+        if (!firstAdmin && req.actorHumanExternalId === link.external_id) {
           throw new MachineRequestError("SELF_ACTION_FORBIDDEN");
         }
         const demotes = !isAdmin && user.role === "org_admin";
@@ -2214,13 +2340,20 @@ export class CmiamMachineRoutesService {
           is_admin: isAdmin,
           profile_assigned: profileAssigned,
         };
-        if (!roleChanges && !profileChanges) return { outcome: "unchanged", ...view };
+        // Escolhida de novo depois de uma troca: o R05 reativa.
+        const reactivates = firstAdmin !== undefined && user.status === "inativo";
+        if (!roleChanges && !profileChanges && !reactivates) {
+          return { outcome: "unchanged", ...view };
+        }
 
         await trx
           .updateTable("users")
           .set({
             ...(roleChanges ? { role: newRole } : {}),
             ...(profileChanges ? { permission_profile_id: profileId } : {}),
+            ...(reactivates
+              ? { status: "ativo", deactivated_at: null, deactivation_reason: null }
+              : {}),
           })
           .where("id", "=", user.id)
           .execute();
@@ -2836,6 +2969,10 @@ export class CmiamMachineRoutesService {
           }
           const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
           const ctx = { organizationId, adminUserId };
+          // Desligada a pessoa reservada como primeira administradora: a escolha fica livre.
+          if ((await lerPorta(trx, organizationId)).reservada === externalId) {
+            await reservar(trx, organizationId, null);
+          }
 
           if (user.is_master_email && user.status !== "inativo") {
             // SEC-2, achado 6: a conta fica, mas o CMIaM a desligou — os códigos CRM-... e as

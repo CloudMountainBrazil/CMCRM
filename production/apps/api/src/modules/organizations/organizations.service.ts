@@ -400,9 +400,9 @@ export class OrganizationsService {
    * organização, o administrador e a senha dele nascem na MESMA transação, e um erro no meio não
    * deixa metade de um tenant de pé em lugar nenhum.
    *
-   * Com `modoIntegrado` (CMIaM, 22/12/2026) o administrador nasce SEM senha e ninguém entra por
-   * senha nessa conta. O modo da integração NÃO é gravado aqui (nenhuma rota o altera): quem instala
-   * roda `cmiam-integration mode preparing`, `bootstrap-link` e `mode managed`.
+   * Com `modoIntegrado` (dono, 25/12/2026) a instalação nasce `managed`, SEM conta nenhuma: o
+   * primeiro administrador é escolhido no CMIaM (migration 0182, `iam_nascer_integrado`). Ninguém
+   * entra até lá. Quem instala só cadastra as chaves de máquina (`cmiam-integration keys add`).
    *
    * A senha do administrador é validada contra a política ANTES de qualquer escrita. A
    * organização ainda não tem linha em `password_policies`, então vale `POLITICA_PADRAO` — é
@@ -451,15 +451,17 @@ export class OrganizationsService {
      * aqui é uma mensagem no wizard; a mesma recusa depois do INSERT seria uma organização
      * criada com um administrador que não consegue entrar.
      */
-    const senha = dto.admin.senha;
+    const admin = dto.admin;
+    let senha: string | undefined;
     if (dto.modoIntegrado) {
-      // Recusar, e não ignorar: quem manda senha acharia que ela vale.
-      if (senha !== undefined && senha !== null) {
+      // Recusar, e não ignorar: quem manda administrador acharia que ele vale.
+      if (admin !== undefined && admin !== null) {
         throw new BadRequestException(
-          "no modo integrado o administrador nasce sem senha: não envie admin.senha",
+          "no modo integrado a instalação nasce sem administrador: não envie admin",
         );
       }
     } else {
+      senha = admin?.senha;
       if (!senha) throw new BadRequestException("a senha do administrador é obrigatória");
       const violacoes = violacoesDaPolitica(senha, POLITICA_PADRAO);
       if (violacoes.length > 0) throw new BadRequestException(mensagemDeViolacao(violacoes));
@@ -470,7 +472,7 @@ export class OrganizationsService {
     // O domínio do e-mail alimentava `domains` da organization no Keycloak, que sumiu. A
     // validação fica: um e-mail sem domínio nunca poderia entrar depois, e recusar aqui é
     // recusar na única tela em que alguém ainda pode corrigi-lo.
-    if (!dto.admin.email.includes("@")) {
+    if (admin && !admin.email.includes("@")) {
       throw new ConflictException("e-mail do administrador inválido");
     }
 
@@ -550,12 +552,16 @@ export class OrganizationsService {
        * credencial valendo indefinidamente sem que o titular saiba. Igual ao convidado, que já
        * recebe uma temporária.
        */
-      await this.usersTeams.insertAdminUser(trx, {
-        organizationId,
-        email: dto.admin.email,
-        name: dto.admin.nomeCompleto,
-        passwordHash,
-      });
+      if (admin) {
+        await this.usersTeams.insertAdminUser(trx, {
+          organizationId,
+          email: admin.email,
+          name: admin.nomeCompleto,
+          passwordHash,
+        });
+      } else {
+        await sql`select iam_nascer_integrado(${organizationId}::uuid)`.execute(trx);
+      }
       await this.usersTeams.insertTeams(trx, organizationId, teamNames);
       // Fase 3 (doc 10 §6): todo tenant novo já nasce com o funil de vendas pronto — sem
       // isso, Oportunidades ficaria vazia até um passo manual de setup que não existe em
@@ -584,11 +590,11 @@ export class OrganizationsService {
      * commitada — que `hasAnyOrganization()` impede de refazer — trocaria um incômodo por um
      * bloqueio. O erro vai para o log, não para a resposta.
      */
-    if (passwordHash === null) return resultado;
+    if (!admin || passwordHash === null) return resultado;
     try {
       await this.auth.registrarSenhaNoHistoricoPorEmail(
         { organizationId: resultado.organizationId },
-        dto.admin.email,
+        admin.email,
         passwordHash,
       );
     } catch (erro) {

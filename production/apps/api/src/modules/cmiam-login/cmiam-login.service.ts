@@ -18,6 +18,7 @@ import {
   type SessaoEmitida,
 } from "../auth/auth.service.js";
 import { ContingencyLimits } from "../cmiam-contingency/contingency-limits.js";
+import { lerPorta } from "../cmiam-integration/first-admin.js";
 import { readIntegrationMode } from "../cmiam-integration/integration-mode.js";
 import { CmiamAuditoria } from "./cmiam-auditoria.js";
 import { CMIAM_LINK_STATE, type CmiamLinkStateReader } from "./cmiam-link-state.js";
@@ -175,6 +176,32 @@ export class CmiamLoginService {
     );
     const ate = linha?.emergency_window_until;
     return !!ate && new Date(ate).getTime() > Date.now();
+  }
+
+  /**
+   * Instalação que nasceu integrada e onde nenhum administrador entrou ainda (migration 0182): a
+   * tela de entrada diz que ninguém tem acesso e a quem pedir.
+   */
+  async aguardandoPrimeiroAdmin(): Promise<boolean> {
+    const org = await this.organizacaoGerida();
+    return (await withTenant(this.db, { organizationId: org }, (trx) => lerPorta(trx, org))).aberta;
+  }
+
+  private podeEntrarComPortaAberta(org: string, localUserId: string): Promise<boolean> {
+    return withTenant(this.db, { organizationId: org }, async (trx) => {
+      const porta = await lerPorta(trx, org);
+      if (!porta.aberta) return true;
+      const conta = await trx
+        .selectFrom("iam_account_link as l")
+        .innerJoin("users as u", "u.id", "l.local_user_id")
+        .select("l.external_id")
+        .where("u.id", "=", localUserId)
+        .where("u.role", "=", "org_admin")
+        .where("u.status", "=", "ativo")
+        .where("l.status", "=", "active")
+        .executeTakeFirst();
+      return conta !== undefined && conta.external_id === porta.reservada;
+    });
   }
 
   private async organizacaoGerida(): Promise<string> {
@@ -417,6 +444,12 @@ export class CmiamLoginService {
       trx.selectFrom("users").select("id").where("id", "=", localUserId).executeTakeFirst(),
     );
     if (!usuario) await this.recusar(org, 403, "local_account_missing", "local_account_missing");
+
+    // Porta do primeiro administrador aberta (contrato 2B §2): só entra a pessoa reservada, e já
+    // administradora. O gatilho de `user_sessions` confere de novo e fecha a porta.
+    if (!(await this.podeEntrarComPortaAberta(org, localUserId))) {
+      await this.recusar(org, 403, "access_denied", "first_admin_pending", undefined, localUserId);
+    }
 
     // V16: `last_known_epoch` sobe ao aceitar uma prova válida.
     await withTenant(this.db, { organizationId: org }, (trx) =>

@@ -1,5 +1,6 @@
 import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
+import { lerPorta } from "../cmiam-integration/first-admin.js";
 
 /**
  * Proteção do último administrador — a regra ÚNICA do CMCRM (CMIaM `docs/03`, §6 e regra 3 do plano
@@ -34,6 +35,8 @@ export async function existsOtherActiveAdmin(
   excludeUserId: string,
   options: { mustBeAbleToLogIn?: boolean } = {},
 ): Promise<boolean> {
+  // Porta do primeiro administrador aberta: quem nunca entrou não conta, e não há o que proteger.
+  if ((await lerPorta(trx, organizationId)).aberta) return true;
   let query = trx
     .selectFrom("users as u")
     .select("u.id")

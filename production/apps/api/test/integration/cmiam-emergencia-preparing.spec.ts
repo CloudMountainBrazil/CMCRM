@@ -267,6 +267,7 @@ describe("emergência por pessoa antes da virada", () => {
       "identity",
       "contingency_preparing",
       "offboard_preparing",
+      "first_admin",
     ]);
     expect(r.json.result.available_routes).toContain("R17");
   });

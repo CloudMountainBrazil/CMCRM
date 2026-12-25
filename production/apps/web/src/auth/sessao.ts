@@ -188,6 +188,8 @@ export type EntradaUnica = {
   emergencia?: boolean;
   /** Endereço em que o login único fecha; só vem quando ele está disponível. */
   origem?: string;
+  /** Instalação nova: nenhum administrador entrou ainda (ninguém tem acesso até lá). */
+  aguardandoPrimeiroAdmin?: boolean;
 };
 
 /**
@@ -221,14 +223,20 @@ export async function consultarEntradaUnica(
 }
 
 function lerModo(corpo: unknown): EntradaUnica | null {
-  const dados = corpo as { mode?: string; emergencia?: boolean; origem?: string };
+  const dados = corpo as {
+    mode?: string;
+    emergencia?: boolean;
+    origem?: string;
+    aguardandoPrimeiroAdmin?: boolean;
+  };
   const emergencia = dados.emergencia === true ? { emergencia: true } : {};
+  const semAdmin = dados.aguardandoPrimeiroAdmin === true ? { aguardandoPrimeiroAdmin: true } : {};
   if (dados.mode === "contingency" || dados.mode === "unavailable") {
-    return { mode: dados.mode, ...emergencia };
+    return { mode: dados.mode, ...emergencia, ...semAdmin };
   }
   if (dados.mode === "available") {
     const origem = typeof dados.origem === "string" ? { origem: dados.origem } : {};
-    return { mode: "redirect", ...origem, ...emergencia };
+    return { mode: "redirect", ...origem, ...emergencia, ...semAdmin };
   }
   return null;
 }

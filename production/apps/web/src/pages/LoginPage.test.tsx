@@ -143,6 +143,15 @@ describe("LoginPage (padrão de login da casa)", () => {
     expect(screen.getByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
   });
 
+  it("sem administrador ainda: diz isso e a quem pedir, sem formulário de senha", async () => {
+    entradaUnica = () => Promise.resolve({ mode: "redirect", aguardandoPrimeiroAdmin: true });
+    render(<LoginPage />);
+    expect(await screen.findByText(/Ninguém entrou ainda/)).toBeTruthy();
+    expect(screen.getByText(/administrador do CMIaM/)).toBeTruthy();
+    expect(screen.queryByLabelText("Senha")).toBeNull();
+    expect(screen.getByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
+  });
+
   it("contingência: aviso e formulário; indisponível: aviso sem formulário", async () => {
     entradaUnica = () => Promise.resolve({ mode: "contingency" });
     const a = render(<LoginPage />);

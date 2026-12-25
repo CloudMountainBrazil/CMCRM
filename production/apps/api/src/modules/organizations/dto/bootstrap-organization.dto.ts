@@ -3,10 +3,12 @@ import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsBoolean,
+  IsDefined,
   IsEmail,
   IsOptional,
   IsString,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 
@@ -72,16 +74,21 @@ export class BootstrapTeamDto {
 export class BootstrapOrganizationDto {
   @ApiPropertyOptional({
     description:
-      "CMIaM: a organização nasce com o administrador SEM senha local, pronta para o vínculo. Não envie `admin.senha`.",
+      "CMIaM: a organização nasce aceitando entrada só pelo CMIaM, sem conta nenhuma; o primeiro administrador é escolhido lá. Não envie `admin`.",
   })
   @IsOptional()
   @IsBoolean()
   modoIntegrado?: boolean;
 
-  @ApiProperty({ type: BootstrapAdminDto })
+  @ApiPropertyOptional({
+    type: BootstrapAdminDto,
+    description: "Obrigatório, salvo com `modoIntegrado: true` (aí não pode vir).",
+  })
+  @ValidateIf((o: BootstrapOrganizationDto) => !o.modoIntegrado || o.admin !== undefined)
+  @IsDefined()
   @ValidateNested()
   @Type(() => BootstrapAdminDto)
-  admin!: BootstrapAdminDto;
+  admin?: BootstrapAdminDto;
 
   @ApiProperty({ type: BootstrapOrganizationDetailsDto })
   @ValidateNested()

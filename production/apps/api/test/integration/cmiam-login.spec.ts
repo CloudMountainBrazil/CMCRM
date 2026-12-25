@@ -713,6 +713,100 @@ describe("M3-1: login único (start + callback)", () => {
   // ===========================================================================================
   // callback: a transação (state, cookie, iss, uso único)
   // ===========================================================================================
+  // porta do primeiro administrador (contrato 2B): só entra a pessoa reservada, já administradora
+  // ===========================================================================================
+  describe("porta do primeiro administrador aberta", () => {
+    afterAll(async () => {
+      await migrator
+        .updateTable("users")
+        .set({ role: "org_admin", is_master_email: false })
+        .where("id", "=", LOCAL_USER)
+        .execute();
+      await migrator.deleteFrom("user_sessions").where("user_id", "=", LOCAL_USER).execute();
+    });
+
+    async function abrirPorta(reservada: string | null) {
+      await preparar();
+      await migrator.deleteFrom("user_sessions").where("user_id", "=", LOCAL_USER).execute();
+      await migrator
+        .deleteFrom("iam_integration")
+        .where("organization_id", "=", ZERO_ORG)
+        .execute();
+      await sql`
+        insert into iam_integration (organization_id, integration_mode, first_admin, first_admin_external_id)
+        values (${ZERO_ORG}, 'managed', 'open', ${reservada})
+      `.execute(migrator);
+    }
+    const porta = async () =>
+      (
+        await migrator
+          .selectFrom("iam_integration")
+          .select("first_admin")
+          .where("organization_id", "=", ZERO_ORG)
+          .executeTakeFirstOrThrow()
+      ).first_admin;
+    async function entrar() {
+      const tx = await novaTransacao();
+      cmiam.idToken = assinar();
+      return callback({ code: "c-porta", state: tx.state, iss: ISSUER }, tx.cookie);
+    }
+
+    it("a tela sabe que ninguém entrou", async () => {
+      await abrirPorta(null);
+      const r = await request(server()).get("/auth/cmiam/modo").expect(200);
+      expect(r.body.aguardandoPrimeiroAdmin).toBe(true);
+    });
+
+    it("quem não é a reservada não entra, e a porta segue aberta", async () => {
+      for (const reservada of [null, randomUUID()]) {
+        await abrirPorta(reservada);
+        const r = await entrar();
+        expect(r.status).toBe(403);
+        expect(await sessoesDoUsuario()).toBe(0);
+        expect(await porta()).toBe("open");
+      }
+    });
+
+    it("a reservada ainda sem administração não entra; administradora entra, fecha a porta e vira o mestre", async () => {
+      await abrirPorta(EXTERNAL_ID);
+      await migrator
+        .updateTable("users")
+        .set({ role: "member" })
+        .where("id", "=", LOCAL_USER)
+        .execute();
+      expect((await entrar()).status).toBe(403);
+      expect(await porta()).toBe("open");
+
+      await migrator
+        .updateTable("users")
+        .set({ role: "org_admin" })
+        .where("id", "=", LOCAL_USER)
+        .execute();
+      expect((await entrar()).status).toBe(200);
+      expect(await porta()).toBe("closed");
+      const conta = await migrator
+        .selectFrom("users")
+        .select("is_master_email")
+        .where("id", "=", LOCAL_USER)
+        .executeTakeFirstOrThrow();
+      expect(conta.is_master_email).toBe(true);
+      const trilha = await migrator
+        .selectFrom("audit_log")
+        .select("action")
+        .where("organization_id", "=", ZERO_ORG)
+        .where("action", "=", "iam.first_admin_closed")
+        .execute();
+      expect(trilha.length).toBeGreaterThan(0);
+      // fechada nunca reabre
+      await expect(
+        sql`update iam_integration set first_admin = 'open' where organization_id = ${ZERO_ORG}`.execute(
+          migrator,
+        ),
+      ).rejects.toThrow(/só fecha/);
+    });
+  });
+
+  // ===========================================================================================
   describe("callback: transação", () => {
     it("code/state reutilizados: a segunda tentativa é recusada e o CMIaM é chamado UMA vez", async () => {
       await preparar();

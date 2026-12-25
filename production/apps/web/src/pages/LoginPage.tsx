@@ -50,6 +50,12 @@ function SituacaoDoCmiam({
           senha.
         </AvisoDaEntrada>
       ) : null}
+      {estado?.aguardandoPrimeiroAdmin ? (
+        <AvisoDaEntrada>
+          <strong>Ninguém entrou ainda.</strong> Peça ao administrador do CMIaM da sua empresa que
+          escolha o primeiro administrador e envie o convite.
+        </AvisoDaEntrada>
+      ) : null}
       {estado?.emergencia ? (
         <AvisoDaEntrada>
           <strong>Janela de emergência aberta.</strong> Só a conta mestre entra com e-mail e senha.
