@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 export interface InlineErrorProps {
   message: string;
   /**
@@ -20,9 +21,15 @@ export interface InlineErrorProps {
  * seria escopo maior do que esta fase comporta (ver doc 18 §2 item 5, riscos).
  */
 export function InlineError({ message, variant = "text", className }: InlineErrorProps) {
+  // Em janela baixa (390) o erro de gravação nascia abaixo da área rolável: traz para a vista.
+  const trazer = useCallback(
+    (no: HTMLElement | null) => no?.scrollIntoView?.({ block: "nearest" }),
+    [message],
+  );
   if (variant === "banner") {
     return (
       <div
+        ref={trazer}
         role="alert"
         className={[
           "flex items-start gap-2.5 rounded-lg border border-danger bg-danger-bg px-3.5 py-2.5 font-sans type-aux text-danger",
@@ -37,7 +44,11 @@ export function InlineError({ message, variant = "text", className }: InlineErro
     );
   }
   return (
-    <p role="alert" className={["type-aux text-danger", className].filter(Boolean).join(" ")}>
+    <p
+      ref={trazer}
+      role="alert"
+      className={["type-aux text-danger", className].filter(Boolean).join(" ")}
+    >
       {message}
     </p>
   );

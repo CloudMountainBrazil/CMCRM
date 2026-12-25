@@ -4,6 +4,7 @@ import {
   CODIGO_CONTA_DESATIVADA,
   registrarContaDesativada,
 } from "../auth/sessao.js";
+import { mensagemDeErro } from "./mensagem-de-erro.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
 import { sinalizarBloqueioDeLicenca, sinalizarLicencaVerificada } from "../shared/licenca.js";
 import { API_BASE_URL } from "./base-url.js";
@@ -85,7 +86,7 @@ async function buscar(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch {
-    throw new ApiError(SEM_RESPOSTA_DO_SERVIDOR, "não foi possível falar com o servidor");
+    throw new ApiError(SEM_RESPOSTA_DO_SERVIDOR, mensagemDeErro(init.method ?? "GET", 0));
   }
 }
 
@@ -151,9 +152,11 @@ async function responder<T>(path: string, rest: RequestInit, headers: Headers): 
     };
     redirecionarSeForGateDeSessao(response.status, body);
     sinalizarBloqueioDeLicenca(response.status, body);
-    const message = Array.isArray(body.message)
-      ? body.message.join("; ")
-      : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
+    const message = mensagemDeErro(
+      rest.method ?? "GET",
+      response.status,
+      Array.isArray(body.message) ? body.message.join("; ") : body.message,
+    );
     throw new ApiError(response.status, message, body);
   }
   sinalizarLicencaVerificada();
@@ -240,9 +243,11 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
       code?: string;
     };
     sinalizarBloqueioDeLicenca(response.status, body);
-    const message = Array.isArray(body.message)
-      ? body.message.join("; ")
-      : (body.message ?? `POST ${path} -> ${response.status}`);
+    const message = mensagemDeErro(
+      "POST",
+      response.status,
+      Array.isArray(body.message) ? body.message.join("; ") : body.message,
+    );
     throw new ApiError(response.status, message, body);
   }
   return response.json() as Promise<T>;
@@ -261,9 +266,11 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; fileName:
   const response = await buscar(`${API_BASE_URL}${path}`, { headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message)
-      ? body.message.join("; ")
-      : (body.message ?? `GET ${path} -> ${response.status}`);
+    const message = mensagemDeErro(
+      "GET",
+      response.status,
+      Array.isArray(body.message) ? body.message.join("; ") : body.message,
+    );
     throw new ApiError(response.status, message);
   }
   const disposition = response.headers.get("Content-Disposition") ?? "";
