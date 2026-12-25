@@ -11,7 +11,7 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * "aprovar 'falta contact_name' com dado já enriquecido preenche o campo real (não cria
  * tarefa); sem dado enriquecido, cria tarefa (preservado); os 3 agentes novos (Reuniões,
  * Inteligência de Oportunidade, Gestor Comercial) gerando aprovação real com efeito real
- * provado ponta a ponta". Chamadas de IA REAIS (OpenAI) em todos os testes — nenhum mock de
+ * provado ponta a ponta". O Gestor Comercial deixou de gerar aprovação em CMCRM-052 (ver o caso). Chamadas de IA REAIS (OpenAI) em todos os testes — nenhum mock de
  * LLM. O caso "sem dado enriquecido → create_task" já é coberto por `ai-agents.spec.ts`
  * (Fase 10), não repetido aqui.
  */
@@ -179,7 +179,11 @@ test("Inteligência de Oportunidade marca risco real na própria oportunidade (m
   expect(oppAfter.risks).toContain(finalRun.output?.reason);
 });
 
-test("Gestor Comercial sinaliza concentração real de pipeline como aprovação real (mark_opportunity_at_risk, cross-oportunidade)", async ({ page, request }) => {
+/**
+ * Gestor Comercial é `automatico_informativo` (docs/05-DECISOES.md, 08/11/2026, CMCRM-052): o
+ * achado vira aviso aos administradores, nunca aprovação, e nada é gravado na oportunidade.
+ */
+test("Gestor Comercial avisa o administrador sobre concentração real de pipeline, sem criar aprovação nem gravar risco (CMCRM-052)", async ({ page, request }) => {
   test.setTimeout(90_000);
   const stamp = Date.now();
   const { adminEmail, adminPassword } = await bootstrapOrg(request, { stamp, slug: "gestor-comercial", cnpj: "30.333.444/0001-55" });
@@ -188,32 +192,44 @@ test("Gestor Comercial sinaliza concentração real de pipeline como aprovação
   const authHeaders = { Authorization: `Bearer ${accessToken}` };
 
   const companyRes = await page.request.post(`${apiBase}/companies`, { headers: authHeaders, data: { name: `Zenith Robotics E2E ${stamp}` } });
+  expect(companyRes.ok()).toBeTruthy();
   const company = await companyRes.json();
 
   // Concentração real: uma oportunidade domina ~95% do pipeline aberto real da organização.
   const dominantRes = await page.request.post(`${apiBase}/opportunities`, { headers: authHeaders, data: { name: `Contrato âncora E2E ${stamp}`, companyId: company.id, value: 950000 } });
+  expect(dominantRes.ok()).toBeTruthy();
   const dominant = await dominantRes.json();
   const smallRes = await page.request.post(`${apiBase}/opportunities`, { headers: authHeaders, data: { name: `Renovação pequena E2E ${stamp}`, companyId: company.id, value: 50000 } });
   expect(smallRes.ok()).toBeTruthy();
+  const small = await smallRes.json();
 
   const runRes = await page.request.post(`${apiBase}/ai/agents/gestor-comercial/run`, { headers: authHeaders, data: { mode: "real" } });
   expect(runRes.ok()).toBeTruthy();
   const { runId } = await runRes.json();
 
   const run = await pollRunUntilDone(page.request, authHeaders, runId);
-  expect(run.status).toBe("aguardando_aprovacao");
+  expect(run.status).toBe("concluido");
+  // O achado é sobre a oportunidade DOMINANTE: prova que o agente usou o `topConcentration` real.
+  expect((run.output?.actionArgs as { opportunityId?: string } | undefined)?.opportunityId).toBe(dominant.id);
 
-  await approveOnlyPendingIaItem(page);
+  // Aviso visível na tela do administrador (sino).
+  await page.goto("/app/approvals");
+  await page.getByRole("button", { name: /^Notificações/ }).click();
+  await expect(page.getByRole("menuitem", { name: /^Observação de IA \(gestor-comercial\)/ })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press("Escape");
 
-  const finalRun = await pollRunUntilDone(page.request, authHeaders, runId);
-  expect(finalRun.status).toBe("executado");
-  // Precisa ser a oportunidade DOMINANTE (95% do pipeline), não a pequena — prova que o agente
-  // usou o `topConcentration` real (ferramenta `list_open_opportunities_summary`), não um id ao acaso.
-  expect(finalRun.output?.markedAtRiskOpportunityId).toBe(dominant.id);
+  // Zero aprovação: a fila de IA vazia na tela e nenhuma aprovação na organização (nova).
+  await page.getByRole("tab", { name: "IA", exact: true }).click();
+  await expect(page.getByText("Nenhuma aprovação nesta fila")).toBeVisible({ timeout: 15_000 });
+  const approvalsRes = await page.request.get(`${apiBase}/approvals`, { headers: authHeaders });
+  expect(approvalsRes.ok()).toBeTruthy();
+  expect(await approvalsRes.json()).toHaveLength(0);
 
-  const dominantAfterRes = await page.request.get(`${apiBase}/opportunities/${dominant.id}`, { headers: authHeaders });
-  const dominantAfter = await dominantAfterRes.json();
-  expect(dominantAfter.risks.length).toBeGreaterThan(0);
+  for (const id of [dominant.id, small.id]) {
+    const oppRes = await page.request.get(`${apiBase}/opportunities/${id}`, { headers: authHeaders });
+    expect(oppRes.ok()).toBeTruthy();
+    expect((await oppRes.json()).risks).toHaveLength(0);
+  }
 });
 
 test("Reuniões extrai itens de ação reais de uma reunião real processada e propõe uma tarefa real por item (create_meeting_action_items)", async ({ page, request }) => {
