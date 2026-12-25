@@ -3,6 +3,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import type { Kysely, Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
+import { isOwnRowsProfile, resolveOwnRowsViewer } from "../../permissions/row-scope.js";
 import { CompaniesService } from "../../companies/companies.service.js";
 import { OpportunitiesService } from "../../opportunities/opportunities.service.js";
 import type {
@@ -52,17 +53,35 @@ export class ReadAiService {
     private readonly temporalClient: ReadAiTemporalClientService,
   ) {}
 
-  async listUnmatched(tenantContext: TenantContext, params: { limit: number; offset: number }) {
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+  /** Fila sem vínculo não tem dono e o texto é de cliente: só quem vê a organização. */
+  async listUnmatched(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: { limit: number; offset: number },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      if (!(await this.seesOrganization(trx, viewerEmail))) return [];
+      return trx
         .selectFrom("readai_meetings")
         .select(UNMATCHED_COLUMNS)
         .where("status", "=", "nao_associada")
         .orderBy("received_at", "desc")
         .limit(params.limit)
         .offset(params.offset)
-        .execute(),
+        .execute();
+    });
+  }
+
+  private async seesOrganization(trx: Transaction<Database>, email: string): Promise<boolean> {
+    const viewer = await resolveOwnRowsViewer(trx, email);
+    return viewer !== null && !isOwnRowsProfile(viewer);
+  }
+
+  private async assertSeesOrganization(tenantContext: TenantContext, viewerEmail: string) {
+    const sees = await withTenant(this.db, tenantContext, (trx) =>
+      this.seesOrganization(trx, viewerEmail),
     );
+    if (!sees) throw new NotFoundException("reunião do Read.ai não encontrada");
   }
 
   private async resolveViewerId(trx: Transaction<Database>, email: string): Promise<string> {
@@ -105,6 +124,7 @@ export class ReadAiService {
     id: string,
     dto: MatchReadaiMeetingDto,
   ) {
+    await this.assertSeesOrganization(tenantContext, viewerEmail);
     // Validação real de posse cross-módulo — mesmo padrão de `assertCompanyRef`/
     // `assertOpportunityRef` (`tasks.service.ts`): chama o serviço DONO, nunca a tabela direto.
     try {
@@ -275,7 +295,8 @@ export class ReadAiService {
     return applied;
   }
 
-  async discard(tenantContext: TenantContext, id: string) {
+  async discard(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    await this.assertSeesOrganization(tenantContext, viewerEmail);
     return withTenant(this.db, tenantContext, async (trx) => {
       const row = await trx
         .selectFrom("readai_meetings")

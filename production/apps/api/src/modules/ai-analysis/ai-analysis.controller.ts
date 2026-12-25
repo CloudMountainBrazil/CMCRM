@@ -137,8 +137,8 @@ export class AiAnalysisController {
   @ApiOperation({
     summary: "Análises agendadas da organização, com o resultado real da última execução.",
   })
-  listSchedules(@TenantCtx() tenantContext: TenantContext) {
-    return this.schedules.list(tenantContext);
+  listSchedules(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.schedules.list(tenantContext, viewerEmail);
   }
 
   @Post("schedules")
@@ -228,16 +228,20 @@ export class AiAnalysisController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Lista análises de IA reais salvas pela organização" })
-  list(@TenantCtx() tenantContext: TenantContext) {
-    return this.aiAnalysis.list(tenantContext);
+  list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.aiAnalysis.list(tenantContext, viewerEmail);
   }
 
   @Get("saved/:id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Reabre uma análise de IA real salva" })
-  getSaved(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.aiAnalysis.getSaved(tenantContext, id);
+  getSaved(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.aiAnalysis.getSaved(tenantContext, viewerEmail, id);
   }
 
   @Delete("saved/:id")

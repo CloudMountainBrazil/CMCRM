@@ -32,7 +32,7 @@ Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrad
 O Executivo Comercial abre a ficha das empresas que são suas e das que ainda não têm responsável (as ligadas à fila "Sem responsável" de oportunidades, que ele acessa). Pode ler; só o responsável edita, e na empresa sem responsável os botões de editar não aparecem. O Visualizador, que não acessa essa fila, abre só as próprias. A empresa de outra pessoa não aparece.
 2. Abra a empresa para ver contatos, oportunidades, histórico e documentos.
 3. Em **Pessoas**, cadastre os contatos e vincule cada um à empresa.
-4. **Grupos econômicos** agrupa empresas do mesmo conglomerado.
+4. **Grupos econômicos** agrupa empresas do mesmo conglomerado. Quem vê só a própria carteira encontra apenas os grupos em que tem empresa, e dentro deles apenas as suas empresas.
 
 A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
 

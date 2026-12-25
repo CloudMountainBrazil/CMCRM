@@ -174,3 +174,17 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 ## Saída (`POST /api/auth/logout`)
 
 Recebe o token de renovação, encerra a sessão local e responde 204 mesmo para token desconhecido. Se a sessão veio do CMIaM, encerra também as demais sessões locais do mesmo `sid` e enfileira o aviso de saída ao CMIaM, sem esperar a resposta. A tela chama antes `POST /api/auth/cmiam/logout` (token de acesso); quando ela já revogou a sessão, não há segundo aviso.
+
+## Recorte por carteira em análises, grupos econômicos e Read.ai (25/12/2026)
+
+Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam vendo tudo.
+
+| Rota | Para quem só vê o seu |
+|---|---|
+| `GET /ai-analysis/saved`, `saved/:id`, `schedules` | só o que a própria pessoa criou (`saved/:id` alheio: 404) |
+| `POST /ai-analysis/saved` | só execução própria (senão 404) |
+| `GET /economic-groups`, `/:id` | só grupo com empresa visível (mesmo recorte da lista de Empresas); dentro dele, só essas empresas, controladora visível e pessoas-chave visíveis |
+| `PATCH /economic-groups/:id`, empresas e pessoas-chave | mesmo recorte (404). Exceção: grupo ainda sem empresa, sem responsável alheio, aceita a primeira |
+| `GET /integrations/read-ai/unmatched` | lista vazia; `match` e `discard`: 404 |
+
+`PATCH /economic-groups/:id` sem campo nenhum responde 400. Os campos do próprio grupo (resumo, riscos, notas, faturamento estimado) aparecem para quem tem empresa nele.

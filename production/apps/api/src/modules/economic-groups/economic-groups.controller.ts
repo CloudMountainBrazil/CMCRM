@@ -68,8 +68,12 @@ export class EconomicGroupsController {
   @ApiOperation({
     summary: "Cria grupo econômico real. Restrito a perfis com permissão de escrita.",
   })
-  create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateEconomicGroupDto) {
-    return this.economicGroups.create(tenantContext, dto);
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateEconomicGroupDto,
+  ) {
+    return this.economicGroups.create(tenantContext, dto, viewerEmail);
   }
 
   @Patch(":id")
@@ -155,9 +159,10 @@ export class EconomicGroupsController {
   @ApiOperation({ summary: "Remove uma pessoa da lista de estratégicas do grupo" })
   removeKeyPerson(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Param("personId") personId: string,
   ) {
-    return this.economicGroups.removeKeyPerson(tenantContext, id, personId);
+    return this.economicGroups.removeKeyPerson(tenantContext, viewerEmail, id, personId);
   }
 }
