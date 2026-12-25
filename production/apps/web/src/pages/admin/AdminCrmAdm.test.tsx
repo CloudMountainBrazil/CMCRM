@@ -162,7 +162,11 @@ describe("CRM-ADM — Administração (HML58)", () => {
     expect(router.state.location.pathname).toBe("/app/admin");
   });
 
-  /** (c) modo managed x local. */
+  /**
+   * (c) modo managed x local.
+   * Limite de 15 s só nestes três (25/12/2026): a tela de usuários é lenta de montar no jsdom e
+   * passa dos 5 s padrão com a máquina cheia. Também lento na a233bbc4 (6,1 s sozinho).
+   */
   it("(c) managed: sem Convidar nem Editar acesso locais; texto em pt-BR e link para o CMIaM", async () => {
     servidor({ role: "org_admin", managed: true });
     await abrir("/app/admin/users");
@@ -175,7 +179,7 @@ describe("CRM-ADM — Administração (HML58)", () => {
     expect(screen.queryByRole("button", { name: "Convidar usuário" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar acesso" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Promover|Rebaixar)/ })).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("(c) managed: o acesso ao CMIaM é um botão com a logo oficial, mesmo destino, abre em nova aba", async () => {
     servidor({ role: "org_admin", managed: true });
@@ -187,7 +191,7 @@ describe("CRM-ADM — Administração (HML58)", () => {
     const logo = screen.getByRole("img", { name: "Logo do CMIaM" });
     expect(botao).toContainElement(logo);
     expect(logo.getAttribute("src")).toMatch(/cmiam-logo-light.*\.svg/);
-  });
+  }, 15_000);
 
   it("(c) local: igual a hoje — Convidar e Editar acesso presentes, sem aviso do CMIaM", async () => {
     servidor({ role: "org_admin", managed: false });
@@ -195,5 +199,5 @@ describe("CRM-ADM — Administração (HML58)", () => {
     expect(await screen.findByRole("button", { name: "Convidar usuário" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Editar acesso" }).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("aviso-gerido-cmiam")).not.toBeInTheDocument();
-  });
+  }, 15_000);
 });
