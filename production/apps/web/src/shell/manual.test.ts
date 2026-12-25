@@ -71,8 +71,11 @@ describe("o build do manual", () => {
     mkdirSync(join(fonte, "imagens"), { recursive: true });
     mkdirSync(join(fonte, "videos"), { recursive: true });
     for (const arquivo of arquivos) writeFileSync(join(fonte, arquivo), "x");
-    writeFileSync(join(fonte, "MANUAL_DO_USUARIO.md"), usuario);
-    writeFileSync(join(fonte, "MANUAL_DE_ADMINISTRACAO.md"), "# Adm\n\n## Pessoas {#pessoas}\n");
+    writeFileSync(join(fonte, "MANUAL_DO_USUARIO.md"), `<!-- capitulo: U -->\n${usuario}`);
+    writeFileSync(
+      join(fonte, "MANUAL_DE_ADMINISTRACAO.md"),
+      "<!-- capitulo: A -->\n# Adm\n\n## Pessoas {#pessoas}\n",
+    );
     const saida = join(fonte, "saida");
     const r = spawnSync(process.execPath, [GERADOR, "--fonte", fonte, "--saida", saida], {
       encoding: "utf8",

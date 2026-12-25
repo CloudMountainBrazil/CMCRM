@@ -158,7 +158,9 @@ async function responder<T>(path: string, rest: RequestInit, headers: Headers): 
   }
   sinalizarLicencaVerificada();
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  // `null` da API chega como 200 sem corpo; `response.json()` estouraria na tela.
+  const texto = await response.text();
+  return (texto ? JSON.parse(texto) : null) as T;
 }
 
 /**
