@@ -120,7 +120,7 @@ export function MessagesPage() {
       ) : threads.length === 0 ? (
         <EmptyState
           title="Nenhuma mensagem ainda"
-          description="A fila fica vazia até a primeira mensagem ser trocada com o Pré-vendas numa oportunidade."
+          description="A fila fica vazia até a primeira mensagem ser trocada com o CMPCP numa oportunidade."
         />
       ) : (
         <DataTable

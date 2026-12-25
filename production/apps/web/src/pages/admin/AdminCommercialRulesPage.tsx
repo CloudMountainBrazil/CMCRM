@@ -207,8 +207,8 @@ export function AdminCommercialRulesPage() {
             Permitir que quem solicitou a aprovação decida a própria
             <span className="mt-0.5 block text-text-muted">
               Desligado (padrão): quem pediu a aprovação de desconto nunca pode aprová-la ou
-              rejeitá-la — o servidor recusa com erro, mesmo para o Administrador da Organização.
-              Ligado, a decisão própria passa a ser aceita, mas continua exigindo justificativa.
+              rejeitá-la — o sistema não deixa, mesmo para o Administrador da Organização. Ligado, a
+              decisão própria passa a ser aceita, mas continua exigindo justificativa.
             </span>
           </span>
         </label>

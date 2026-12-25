@@ -229,7 +229,7 @@ describe("activities: timeline real, vínculo cross-módulo e recorte por perfil
       const createdByA = await request(appA.getHttpServer())
         .post("/activities")
         .set("Authorization", "Bearer fake-token")
-        .send({ kind: "nota", subject: "Nota do pré-vendas A" })
+        .send({ kind: "nota", subject: "Nota do CMPCP A" })
         .expect(201);
 
       const listB = await request(appB.getHttpServer())
@@ -347,7 +347,7 @@ describe("activities: timeline real, vínculo cross-módulo e recorte por perfil
     expect(res.body.personName).toBe("Pessoa Activities");
   });
 
-  it("update: atividade fora do escopo do pré-vendas é 404 real, edição não passa por SELECT sem recorte", async () => {
+  it("update: atividade fora do escopo do CMPCP é 404 real, edição não passa por SELECT sem recorte", async () => {
     const preVendasC = await createSyntheticUser(org, "pre-vendas-c@activities.test", "member");
     await assignProfileBySlug(org, preVendasC.id, "pre-vendas");
     const appC = await bootAppAs(preVendasC, org);

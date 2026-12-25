@@ -461,7 +461,7 @@ export function AiAnalysisPage() {
                   placeholder={
                     thread
                       ? "Ex.: agora só do último trimestre, separando por vendedor"
-                      : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
+                      : "Ex.: compare a taxa de ganho deste ano com o do ano passado, por trimestre"
                   }
                 />
               </Field>

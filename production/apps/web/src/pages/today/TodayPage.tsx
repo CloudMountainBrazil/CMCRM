@@ -475,7 +475,7 @@ function PendingSection({
         />
         <PendingCounter
           icon={Tag}
-          label="Pré-vendas"
+          label="CMPCP"
           count={pending.pendingOpportunityMessages.length}
           expanded={openPanel === "pendingOpportunityMessages"}
           controls="pendencias-painel-mensagens"
@@ -594,7 +594,7 @@ function PendingOpportunityMessagesList({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="type-eyebrow text-text-muted">Mensagens do Pré-vendas</h3>
+        <h3 className="type-eyebrow text-text-muted">Mensagens do CMPCP</h3>
         <span className="font-sans text-xs font-semibold text-text tabular-nums">
           {items.length}
         </span>
@@ -1024,7 +1024,7 @@ function FocusSection({
           {focus.accountsAtRisk.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
               className={EMPTY_INLINE}
-              title="Nenhum snapshot de saúde registrado"
+              title="Nenhuma medição de saúde registrada"
               description="A varredura diária de saúde de conta ainda não rodou nesta organização."
               action={
                 <Button variant="secondary" onClick={() => navigate({ to: "/app/companies" })}>

@@ -1223,7 +1223,7 @@ export class PresalesService {
       const quemPediu = solicitante.name ?? "Um vendedor";
       await this.avisar(trx, tenantContext.organizationId, lider.userId, {
         title: "Cancelamento de demanda aguardando sua aprovação",
-        body: `${quemPediu} pediu o cancelamento de uma demanda de pré-vendas: ${texto}`,
+        body: `${quemPediu} pediu o cancelamento de uma demanda do CMPCP: ${texto}`,
         opportunityId: demanda.opportunityId,
         sourceId: id,
       });
@@ -1323,7 +1323,7 @@ export class PresalesService {
           body: decisao.aprovado
             ? cancelamentoLocal
               ? `${quemDecidiu} aprovou o cancelamento; a demanda foi encerrada no CRM.`
-              : `${quemDecidiu} aprovou o cancelamento; o pré-vendas foi avisado.`
+              : `${quemDecidiu} aprovou o cancelamento; o CMPCP foi avisado.`
             : `${quemDecidiu} recusou o cancelamento${motivoDaRecusa}`,
           opportunityId: linha.opportunityId,
           sourceId: cancellationId,

@@ -234,7 +234,7 @@ function MessageComposer({
       <textarea
         value={draft}
         onChange={(event) => onDraftChange(event.target.value)}
-        placeholder="Escreva uma mensagem para o Pré-vendas…"
+        placeholder="Escreva uma mensagem para o CMPCP…"
         disabled={sending}
         className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
@@ -315,7 +315,7 @@ export function OpportunityMessagingPanel({ opportunityId }: { opportunityId?: s
 
       <div
         role="region"
-        aria-label="Mensagens com o Pré-vendas"
+        aria-label="Mensagens com o CMPCP"
         tabIndex={0}
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
       >

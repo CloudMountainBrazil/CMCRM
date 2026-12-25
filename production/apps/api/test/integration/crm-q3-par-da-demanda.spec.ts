@@ -115,7 +115,7 @@ describe("CRM-Q3 (a): a demanda pertence ao par que a carregou", () => {
     expect(legado.status).not.toBe(404);
   });
 
-  it("a demanda espelho criada pelo pré-vendas grava o pair_id do par", async () => {
+  it("a demanda espelho criada pelo CMPCP grava o pair_id do par", async () => {
     const empresa = await createSyntheticCompany(orgA, "Empresa espelho Q3");
     const chave = "idem-q3-espelho-0001";
     const r = await service.criarOportunidade(parA, orgA.id, chave, {

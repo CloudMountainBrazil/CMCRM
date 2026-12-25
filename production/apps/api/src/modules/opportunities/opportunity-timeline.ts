@@ -93,7 +93,7 @@ export function marcosDoNegocio(
         push(
           "criada",
           origem && ORIGEM_PRESALES.test(origem)
-            ? "Oportunidade criada pelo Pré-vendas"
+            ? "Oportunidade criada pelo CMPCP"
             : "Oportunidade criada",
           nomes.userName(str(depois.owner_user_id)) &&
             `Responsável: ${nomes.userName(str(depois.owner_user_id))}`,
@@ -140,9 +140,7 @@ export function marcosDoNegocio(
       if (l.action === "insert" && depois) {
         push(
           "proposta_criada",
-          str(depois.origin) === "presales"
-            ? `${rotulo} elaborada pelo Pré-vendas`
-            : `${rotulo} criada`,
+          str(depois.origin) === "presales" ? `${rotulo} elaborada pelo CMPCP` : `${rotulo} criada`,
         );
       } else if (l.action === "update" && antes && depois) {
         if (mudou(antes, depois, "status")) {

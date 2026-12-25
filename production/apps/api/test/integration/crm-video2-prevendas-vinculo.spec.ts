@@ -24,7 +24,7 @@ import {
 /**
  * CRM-VIDEO2 (D4). O CMPCP identifica quem assumiu o projeto em `actor`/`owner`. Quando esse id
  * (`crm_user_id`: o usuário do CRM ou a conta do CMIaM) é de usuário desta organização, a pessoa
- * vira o Pré-vendas da oportunidade — inclusive quando o evento chega DEPOIS da criação.
+ * vira o CMPCP da oportunidade — inclusive quando o evento chega DEPOIS da criação.
  */
 const par = {} as VerifiedPair;
 let contador = 0;
@@ -114,7 +114,7 @@ describe("CRM-VIDEO2 D4 — quem assume no CMPCP vira Pré-vendas da oportunidad
     await closeTestDbConnections();
   });
 
-  it("assigned com a conta do CMIaM (crm_user_id) grava o Pré-vendas depois da criação", async () => {
+  it("assigned com a conta do CMIaM (crm_user_id) grava o CMPCP depois da criação", async () => {
     const c = await criar("VIDEO2-A");
     expect(await presalesDe(c.crm_opportunity_id)).toBeNull();
     const r = await evento(c.demand_ref, "assigned", {

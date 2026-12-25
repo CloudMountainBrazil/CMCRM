@@ -49,7 +49,7 @@ async function dropTempDatabase(migratorUrl: string): Promise<void> {
 
 /**
  * CRM-SEED5 — a semente em modo "usuários do IdP" numa organização como a da demo 341: a equipe
- * "Comercial" já tem um gestor que NÃO é a gestora da semente (o pré-vendas), então a gestora não
+ * "Comercial" já tem um gestor que NÃO é a gestora da semente (o CMPCP), então a gestora não
  * enxerga a alçada nem as tarefas dos colegas. Antes do conserto a semente parava em "aprovação não
  * encontrada" (a gestora decidia a alçada) e, depois, em "tarefa não encontrada" (o dono da
  * oportunidade concluía a tarefa de outra pessoa). Agora decide a alçada quem pode (o Administrador,
@@ -169,7 +169,7 @@ describe("seed-demo: modo IdP com gestor de equipe que não é a gestora da seme
       await sql`update users set status = 'ativo' where id = ${convite.id}`.execute(migratorDb);
       if (def.chave === "presales") idPresales = convite.id;
     }
-    // Como na 341: o gestor da equipe é o pré-vendas, que não tem a capacidade de decidir alçada.
+    // Como na 341: o gestor da equipe é o CMPCP, que não tem a capacidade de decidir alçada.
     await usersTeams.updateTeam(ctxAdmin, equipeComercialId, { managerUserId: idPresales });
     rodada = await semearDemo(app, { organizacaoId: orgId });
   }, 900_000);

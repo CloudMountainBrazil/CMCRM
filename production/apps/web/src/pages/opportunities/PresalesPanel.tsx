@@ -101,7 +101,7 @@ const ESTADOS_DE_ENTREGA: Record<
   // afirmaria um envio que não houve. Faltava aqui desde a F6 — e a falta não era cosmética: o
   // `Record` é indexado pelo estado, e um estado sem entrada devolvia `undefined`, derrubando a
   // aba inteira ao ler `.variante`. A F7 achou porque passou a desenhar nesse mesmo cartão.
-  espelho: { rotulo: "Espelho do pré-vendas", variante: "inactive" },
+  espelho: { rotulo: "Espelho do CMPCP", variante: "inactive" },
 };
 
 const ESTADOS_DE_UPLOAD: Record<string, string> = {
@@ -231,7 +231,7 @@ function BotaoEnviarParaPreVendas({
   }
   return (
     <div>
-      <Button onClick={onAbrirFormulario}>Enviar para pré-vendas</Button>
+      <Button onClick={onAbrirFormulario}>Enviar para o CMPCP</Button>
     </div>
   );
 }
@@ -292,7 +292,7 @@ export function PresalesPanel({
             data-testid="presales-devolvida-banner"
           >
             <p className="font-sans type-aux text-warning">
-              O pré-vendas devolveu a demanda #{devolvidaAgora.sequence}
+              O CMPCP devolveu a demanda #{devolvidaAgora.sequence}
               {devolvidaAgora.remoteReturnedReason
                 ? `: ${devolvidaAgora.remoteReturnedReason}`
                 : "."}
@@ -345,7 +345,7 @@ export function PresalesPanel({
         {demandas.length === 0 ? (
           <EmptyState
             title="Nenhuma demanda enviada"
-            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado da entrega."
+            description="Quando esta oportunidade for enviada ao CMPCP, cada envio aparece aqui com o estado da entrega."
           />
         ) : (
           demandas.map((demanda) => (
@@ -491,9 +491,8 @@ function CartaoDaDemanda({
           className="font-sans type-aux text-text-soft"
           data-testid="presales-atualizacoes-pendentes"
         >
-          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
-          pré-vendas{demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}
-          .
+          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do CMPCP
+          {demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}.
         </p>
       ) : null}
 
@@ -597,9 +596,8 @@ export function CancelamentoDaDemanda({
           className="font-sans type-aux text-text-soft"
           data-testid="presales-atualizacoes-pendentes"
         >
-          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
-          pré-vendas{demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}
-          .
+          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do CMPCP
+          {demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}.
         </p>
       ) : null}
 
@@ -607,7 +605,7 @@ export function CancelamentoDaDemanda({
         <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
           <p className="font-sans type-aux text-text-soft">
             O cancelamento precisa de justificativa e da aprovação do seu líder direto. Nada é
-            mandado ao pré-vendas antes disso.
+            mandado ao CMPCP antes disso.
           </p>
           <textarea
             value={justificativa}
@@ -701,10 +699,10 @@ export function CancelamentoDaDemanda({
  * quem assumiu conclui — e entre a aprovação e a confirmação podem passar dias.
  */
 function estadoDoCancelamento(c: DemandaCancelamentoDto): string {
-  if (c.acknowledgedAt) return "confirmado pelo pré-vendas";
+  if (c.acknowledgedAt) return "confirmado pelo CMPCP";
   if (c.outcome === "cancellation_requested") return "aguardando quem assumiu encerrar";
-  if (c.sentAt) return "entregue ao pré-vendas";
-  return "a caminho do pré-vendas";
+  if (c.sentAt) return "entregue ao CMPCP";
+  return "a caminho do CMPCP";
 }
 
 function MedicaoDaDemanda({
@@ -728,7 +726,7 @@ function MedicaoDaDemanda({
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border-soft px-3 py-2">
       {prazo ? (
         <span className="font-sans type-aux text-text-soft">
-          Prazo do pré-vendas:{" "}
+          Prazo do CMPCP:{" "}
           <span className={prazo.vencido ? "text-danger" : "text-text"}>
             {formatarData(demanda.remoteDueAt)} · {prazo.texto}
           </span>
@@ -772,9 +770,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border-soft p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-sans text-xs font-semibold text-text-soft">
-          Projeto no pré-vendas
-        </span>
+        <span className="font-sans text-xs font-semibold text-text-soft">Projeto no CMPCP</span>
         <Badge variant={projeto.status === "completed" ? "success" : "inactive"}>
           {ROTULO_DO_STATUS_DO_PROJETO[projeto.status] ?? projeto.status}
         </Badge>
@@ -994,11 +990,11 @@ function HistoricoDeDevolucao({
   tentativasAnteriores: DemandaDto[];
 }) {
   return (
-    <SectionCard title="Devolvida pelo pré-vendas — revise e reenvie" density="compacta">
+    <SectionCard title="Devolvida pelo CMPCP — revise e reenvie" density="compacta">
       <p className="font-sans type-aux text-warning">
         {reeditando.remoteReturnedReason
           ? `Motivo: ${reeditando.remoteReturnedReason}`
-          : "O pré-vendas devolveu esta demanda sem motivo registrado."}
+          : "O CMPCP devolveu esta demanda sem motivo registrado."}
       </p>
       {tentativasAnteriores.length > 0 ? (
         <ul className="mt-2 flex flex-col gap-1" data-testid="presales-historico-tentativas">
@@ -1145,9 +1141,9 @@ function FormularioDeEnvio({
   const tentativasAnteriores = (demandasAnteriores ?? [])
     .slice()
     .sort((a, b) => a.sequence - b.sequence);
-  let rotuloDoBotaoEnviar = "Enviar para pré-vendas";
+  let rotuloDoBotaoEnviar = "Enviar para o CMPCP";
   if (enviando) rotuloDoBotaoEnviar = "Enviando…";
-  else if (reeditando) rotuloDoBotaoEnviar = "Reenviar para pré-vendas";
+  else if (reeditando) rotuloDoBotaoEnviar = "Reenviar para o CMPCP";
 
   return (
     <Dialog
@@ -1155,17 +1151,17 @@ function FormularioDeEnvio({
       onOpenChange={(aberto) => {
         if (!aberto) onFechar();
       }}
-      title={reeditando ? "Revisar e reenviar para pré-vendas" : "Enviar para pré-vendas"}
+      title={reeditando ? "Revisar e reenviar para o CMPCP" : "Enviar para o CMPCP"}
       description={
         reeditando
-          ? "O pré-vendas devolveu a demanda anterior. Revise a ficha abaixo e reenvie — o histórico de tentativas fica visível logo abaixo."
+          ? "O CMPCP devolveu a demanda anterior. Revise a ficha abaixo e reenvie — o histórico de tentativas fica visível logo abaixo."
           : // U-INT-14-cmcrm (QA F3, 09/11/2026, INT-013): esta frase afirmava que a IA leu o
             // texto mesmo quando `rascunho.caracteresLidos` é 0 (nenhum documento com texto
             // extraído, ou a extração falhou) — mesmo sinal que `InfoDoRascunho` já usa abaixo
             // para decidir se mostra "A IA leu N caracteres...".
             rascunho && rascunho.caracteresLidos > 0
-            ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
-            : "Preencha a ficha abaixo antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+            ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o CMPCP abre o projeto com o que estiver aqui."
+            : "Preencha a ficha abaixo antes de enviar — o CMPCP abre o projeto com o que estiver aqui."
       }
       className="max-w-[1200px]"
     >

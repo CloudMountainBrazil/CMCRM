@@ -204,9 +204,7 @@ describe("TodayPage — contador e painel de contas sem responsável", () => {
     // O 8º entra na contagem da central.
     expect(screen.getByText("12 itens esperam por você")).toBeInTheDocument();
     // Com 8 a conta fecha em pares: o 7º contador não ocupa mais as duas colunas do celular.
-    expect(screen.getByRole("button", { name: /Pré-vendas/ }).className).not.toContain(
-      "col-span-2",
-    );
+    expect(screen.getByRole("button", { name: /CMPCP/ }).className).not.toContain("col-span-2");
   });
 
   it("zero contas: o contador fica desabilitado, como os outros", async () => {

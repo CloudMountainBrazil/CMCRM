@@ -362,7 +362,7 @@ function RodapeRotativo({
     }
     const prazo = estadoDoPrazo(demanda.remoteDueAt);
     if (prazo) {
-      lista.push({ rotulo: "Prazo do pré-vendas", valor: prazo.texto });
+      lista.push({ rotulo: "Prazo do CMPCP", valor: prazo.texto });
     }
     const notaOuMotivo = ultimoEvento.note ?? ultimoEvento.reason;
     if (notaOuMotivo) {

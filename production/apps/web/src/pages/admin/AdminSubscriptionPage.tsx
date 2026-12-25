@@ -550,7 +550,7 @@ function notaDeLogs(aviso?: string): string[] {
 function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
   const inbox = resultado.inbox;
   const partes = [
-    "Sinal de vida enviado pelo processo em segundo plano.",
+    "Sinal de vida enviado.",
     `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"}.`,
   ];
   if (resultado.apiKeySource) {
@@ -622,9 +622,8 @@ function CartaoChave({
     <SectionCard bodyClassName="flex flex-col gap-3">
       <h4 className="type-card-title text-text">Chave da API do CMSaaS</h4>
       <p className="type-aux text-text-soft">
-        Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
-        — o processo em segundo plano (sinal de vida e IA governada) e o sistema (consumo de IA).
-        Ele relê a cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
+        Gravada cifrada no banco desta instalação e usada para o sinal de vida, a IA e o consumo. A
+        troca vale na hora, sem reiniciar nada.
       </p>
       <DataPanelGrid count={4}>
         <DataPanel
@@ -731,8 +730,7 @@ export function AdminSubscriptionPage() {
             </>
           ) : (
             <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
-              Nenhum sinal de vida chegou ainda do CMSaaS (o processo em segundo plano ainda não
-              rodou o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use
+              Ainda não há sinal de vida do CMSaaS. Confira se a instalação está registrada e use
               "Enviar sinal de vida agora", abaixo.
             </div>
           )}

@@ -240,7 +240,7 @@ export const ROTULO_DO_EVENTO: Record<NomeDeEvento, string> = {
 };
 
 /** O que a tela escreve para um nome que o contrato não conhece — nunca a chave crua. */
-export const ROTULO_DO_EVENTO_DESCONHECIDO = "Evento do pré-vendas";
+export const ROTULO_DO_EVENTO_DESCONHECIDO = "Evento do CMPCP";
 
 export function eventoConhecido(evento: string): evento is NomeDeEvento {
   return Object.hasOwn(ROTULO_DO_EVENTO, evento);

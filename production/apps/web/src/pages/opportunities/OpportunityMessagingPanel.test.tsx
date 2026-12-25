@@ -68,7 +68,7 @@ describe("OpportunityMessagingPanel", () => {
     downloadOpportunityMessageAttachmentMock.mockReset();
   });
 
-  it("renderiza mensagens existentes do comercial e do pré-vendas, visualmente distintas", async () => {
+  it("renderiza mensagens existentes do comercial e do CMPCP, visualmente distintas", async () => {
     getOpportunityMessagesMock.mockResolvedValue(
       buildThread({
         messages: [
@@ -149,7 +149,7 @@ describe("OpportunityMessagingPanel", () => {
       }),
     );
 
-    const textarea = screen.getByPlaceholderText("Escreva uma mensagem para o Pré-vendas…");
+    const textarea = screen.getByPlaceholderText("Escreva uma mensagem para o CMPCP…");
     await user.type(textarea, "Combinado, te retorno amanhã.");
     await user.click(screen.getByRole("button", { name: "Enviar" }));
 

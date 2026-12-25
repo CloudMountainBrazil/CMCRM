@@ -995,7 +995,7 @@ describe("OpportunityDetailPage", () => {
           id: "t2",
           at: "2026-12-14T10:00:00.000Z",
           kind: "criada",
-          title: "Oportunidade criada pelo Pré-vendas",
+          title: "Oportunidade criada pelo CMPCP",
           detail: null,
           actorName: null,
         },

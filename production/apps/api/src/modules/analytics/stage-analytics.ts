@@ -245,7 +245,7 @@ export function computeStageAnalytics(
         : {
             stageId: slowest.stageId,
             stageName: slowest.stageName,
-            reason: `entre as etapas com amostra suficiente, é a de maior permanência média: ${slowest.avgDaysCompleted!.toFixed(1)} dias (n=${slowest.sampleSize})`,
+            reason: `entre as etapas com amostra suficiente, é a de maior permanência média: ${slowest.avgDaysCompleted!.toFixed(1)} dias (amostra: ${slowest.sampleSize})`,
           };
   }
 

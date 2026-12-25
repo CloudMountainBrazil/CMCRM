@@ -84,7 +84,7 @@ describe("vertical nos formulários (0174)", () => {
       caracteresLidos: 0,
     } as unknown as presales.RascunhoDaFichaDto);
     render(<PresalesPanel opportunityId="o1" />);
-    fireEvent.click(await screen.findByRole("button", { name: /Enviar para pré-vendas/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Enviar para o CMPCP/ }));
     const atalho = await screen.findByRole("link", { name: "Cadastrar vertical" });
     expect(atalho.getAttribute("href")).toBe("/app/admin/verticals");
     await waitFor(() =>

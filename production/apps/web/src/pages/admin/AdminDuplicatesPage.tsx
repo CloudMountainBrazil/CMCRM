@@ -146,7 +146,7 @@ function CandidateList({
     return (
       <EmptyState
         title={`Nenhuma ${noun} duplicada encontrada`}
-        description="A heurística determinística (CNPJ/e-mail igual ou nome muito similar) não encontrou pares candidatos agora."
+        description="A conferência automática (CNPJ ou e-mail igual, ou nome muito parecido) não encontrou duplicados agora."
       />
     );
   }

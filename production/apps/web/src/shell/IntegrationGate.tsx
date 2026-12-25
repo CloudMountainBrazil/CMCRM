@@ -28,9 +28,9 @@ const COPY: Record<
   { title: string; body: string; integrationName: string }
 > = {
   messages: {
-    title: "Mensagens exige a integração com o CMPCP",
+    title: "As mensagens exigem a integração com o CMPCP",
     integrationName: "CMPCP",
-    body: "As mensagens trocadas com o Pré-vendas chegam aqui pela mesma integração que traz as propostas prontas. Habilite a integração em Administração > Integrações para liberar esta tela.",
+    body: "As mensagens trocadas com o CMPCP chegam aqui pela mesma integração que traz as propostas prontas. Habilite a integração em Administração > Integrações para liberar esta tela.",
   },
   proposals: {
     title: "Propostas exige a integração com o CMPCP",

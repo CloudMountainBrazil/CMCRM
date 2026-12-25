@@ -100,7 +100,7 @@ function como(perfil: { role: "member"; capabilities: readonly string[] }) {
 }
 
 describe("varredura do web — escrita só com a permissão da sessão (CRM-AUD2)", () => {
-  it("grupo oportunidades: produtos, promoção e mensagens ao Pré-vendas", async () => {
+  it("grupo oportunidades: produtos, promoção e mensagens ao CMPCP", async () => {
     const { OpportunityProductsPanel } =
       await import("../pages/opportunities/OpportunityProductsPanel.js");
     const { OpportunityMessagingPanel } =

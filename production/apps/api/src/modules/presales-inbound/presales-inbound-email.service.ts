@@ -29,9 +29,9 @@ import { KYSELY_DB } from "../../db/db.module.js";
  */
 
 const ASSUNTO: Record<string, string> = {
-  returned: "Demanda devolvida pelo pré-vendas",
+  returned: "Demanda devolvida pelo CMPCP",
   proposal_ready: "Proposta entregue pelo CMPCP",
-  cancellation_ack: "Cancelamento confirmado pelo pré-vendas",
+  cancellation_ack: "Cancelamento confirmado pelo CMPCP",
 };
 
 export interface AvisoDeMarcoForte {
@@ -96,14 +96,14 @@ export class PresalesInboundEmailService {
     // depois.
     const ip = await resolvePublicHost(alvo.conexao.smtp_host);
 
-    const assunto = `${ASSUNTO[aviso.evento] ?? "Novidade no pré-vendas"} — ${aviso.opportunityName}`;
+    const assunto = `${ASSUNTO[aviso.evento] ?? "Novidade no CMPCP"} — ${aviso.opportunityName}`;
     const linhas = [
       `Oportunidade: ${aviso.opportunityName}`,
       aviso.quem ? `Quem registrou: ${aviso.quem}` : null,
       aviso.motivo ? `Motivo: ${aviso.motivo}` : null,
     ].filter((l): l is string => l !== null);
     const saudacao = alvo.destinatario.name ? `Olá, ${alvo.destinatario.name}.` : "Olá.";
-    const titulo = ASSUNTO[aviso.evento] ?? "Novidade no pré-vendas";
+    const titulo = ASSUNTO[aviso.evento] ?? "Novidade no CMPCP";
     const fecho = "Abra a oportunidade no CMCRM para ver a timeline completa.";
     const listaTexto = linhas.map((l) => `- ${l}`).join("\n");
     const listaHtml = linhas.map((l) => `<li>${escaparHtml(l)}</li>`).join("");

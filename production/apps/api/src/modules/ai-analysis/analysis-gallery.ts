@@ -49,20 +49,20 @@ export const ANALYSIS_GALLERY: GalleryAnalysis[] = [
   },
   {
     key: "win_rate_trimestre",
-    title: "Win rate por trimestre",
+    title: "Taxa de ganho por trimestre",
     description: "Evolução da taxa de ganho ao longo do ano corrente.",
     group: "desempenho",
     prompt:
-      "Mostre a evolução do win rate por trimestre no ano corrente, com um gráfico de linha, e explique a tendência.",
+      "Mostre a evolução da taxa de ganho por trimestre no ano corrente, com um gráfico de linha, e explique a tendência.",
     requiredTools: ["query_win_rate_series"],
   },
   {
     key: "comparativo_anual",
     title: "Este ano contra o ano passado",
-    description: "Comparação real de win rate entre o ano corrente e o anterior.",
+    description: "Comparação real da taxa de ganho entre o ano corrente e o anterior.",
     group: "desempenho",
     prompt:
-      "Compare o win rate do ano corrente com o do ano anterior, mês a mês, e diga o que mudou de fato entre os dois períodos.",
+      "Compare a taxa de ganho do ano corrente com a do ano anterior, mês a mês, e diga o que mudou de fato entre os dois períodos.",
     requiredTools: ["query_win_rate_series"],
   },
   {

@@ -161,7 +161,7 @@ export async function verticalParaEnvio(
   if (!escolhida || (!escolhida.isActive && escolhida.id !== atual.verticalId)) {
     throw new UnprocessableEntityException({
       code: VERTICAL_REQUIRED,
-      message: `Escolha a vertical para enviar ao Pré-vendas. Opções: ${verticais
+      message: `Escolha a vertical para enviar ao CMPCP. Opções: ${verticais
         .filter((v) => v.isActive)
         .map((v) => v.name)
         .join(", ")}.`,

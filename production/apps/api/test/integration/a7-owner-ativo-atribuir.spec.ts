@@ -200,7 +200,7 @@ describe("A7: destino ativo + perfil do lote atribuir_responsavel", () => {
     expect(r.results[0]!.error).toMatch(/usuário ativo/);
     expect(await donoDe(idInativo)).toBe(admin.id);
 
-    // criar_tarefa em lote NÃO muda: o pré-vendas continua passando.
+    // criar_tarefa em lote NÃO muda: o CMPCP continua passando.
     const t = await analytics.bulkAction(tenantOf(org, presales), presales.email, {
       action: "criar_tarefa",
       entity: "opportunity",

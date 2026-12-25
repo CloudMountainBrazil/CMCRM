@@ -937,15 +937,15 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "assigned":
       return `Pré-vendas assumiu a demanda de ${oportunidade}`;
     case "reassigned":
-      return `A demanda de ${oportunidade} passou para outra pessoa no pré-vendas`;
+      return `A demanda de ${oportunidade} passou para outra pessoa no CMPCP`;
     case "in_analysis":
       return `A análise técnica de ${oportunidade} começou`;
     case "returned":
-      return `O pré-vendas devolveu a demanda de ${oportunidade}`;
+      return `O CMPCP devolveu a demanda de ${oportunidade}`;
     case "cancellation_ack":
       return `O cancelamento da demanda de ${oportunidade} foi confirmado`;
     case "completed":
-      return `O pré-vendas concluiu a demanda de ${oportunidade}`;
+      return `O CMPCP concluiu a demanda de ${oportunidade}`;
     case "proposal_ready":
       return tituloDaPropostaEntregue(oportunidade);
     case "sla_breached":

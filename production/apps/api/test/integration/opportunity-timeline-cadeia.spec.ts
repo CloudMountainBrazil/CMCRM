@@ -110,7 +110,7 @@ describe("OpportunitiesService.listTimeline — linha do tempo do negócio", () 
     ).id;
   }
 
-  it("mostra criação pelo Pré-vendas, etapa, proposta enviada/aceita, aprovação e ganho — só marcos de negócio", async () => {
+  it("mostra criação pelo CMPCP, etapa, proposta enviada/aceita, aprovação e ganho — só marcos de negócio", async () => {
     const id = await oportunidade(vendedor.id, "presales");
     const t = tenantOf(org, admin);
     await service.moveStage(t, admin.email, id, { stageId: etapaNegociacao });
@@ -171,9 +171,7 @@ describe("OpportunitiesService.listTimeline — linha do tempo do negócio", () 
         "ganha",
       ]),
     );
-    expect(items.find((i) => i.kind === "criada")?.title).toBe(
-      "Oportunidade criada pelo Pré-vendas",
-    );
+    expect(items.find((i) => i.kind === "criada")?.title).toBe("Oportunidade criada pelo CMPCP");
     expect(items.find((i) => i.kind === "proposta_enviada")).toMatchObject({
       title: "Proposta v1 enviada ao cliente",
       detail: expect.stringContaining("9.000"),

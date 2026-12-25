@@ -400,7 +400,7 @@ function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
           />
           {verticals.length === 0 ? (
             <p className="type-aux text-text-muted">
-              Nenhuma vertical cadastrada. Sem ao menos uma ativa, nada é enviado ao Pré-vendas.
+              Nenhuma vertical cadastrada. Sem ao menos uma ativa, nada é enviado ao CMPCP.
             </p>
           ) : (
             <Lista
