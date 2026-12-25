@@ -17,6 +17,10 @@ A senha temporária (de convite ou redefinição) vale por 24 horas e para uma �
 
 Quem esquece a senha pede a redefinição ao administrador. Não há recuperação por e-mail.
 
+## Sair
+
+Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrada aparece na hora; o aviso ao servidor segue em segundo plano. Em computador compartilhado, feche também o navegador: este passo não diz se o CMIaM vai pedir a senha de novo.
+
 ## Começar o dia: Meu Dia
 
 **Meu Dia** reúne o que pede ação hoje: agenda e tarefas, contas em risco, contas sem responsável, mensagens do pré-vendas e um ranking. A área "Onde intervir" aponta o que está parado. Clique num item para abrir o registro.

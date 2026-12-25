@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — botão "Sair" (25/12/2026)
+
+- "Sair" leva à tela de entrada na hora, sem esperar o servidor, também em tela parada (consertado, não conferido).
+- A saída apaga o que a aba guardou em memória (Meu Dia, prévias, permissão, licença e pedidos em andamento). Resposta atrasada da sessão encerrada não a regrava nem derruba a seguinte.
+
 ## Não publicado — erros de 502 a 504, reenvio de arquivo e motivo do documento (25/12/2026)
 
 - Em 502, 503 e 504, a frase escrita pelo produto volta a aparecer na tela. O 500, os textos padrão em inglês e detalhe técnico continuam fora.
