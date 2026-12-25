@@ -2,33 +2,17 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
-## Não publicado — Inteligência da conta respeita o alcance de cada pessoa (25/12/2026)
+## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
-- Números, riscos e novidades da conta contam só as oportunidades e tarefas que a pessoa já enxerga (consertado, não conferido).
-- A análise escrita pela IA, as execuções, a pergunta sobre a conta, o pedido de nova análise e as estimativas na lista de empresas ficam com quem enxerga todas as oportunidades da conta. Para os demais, a tela explica que a análise não está disponível para o perfil. Sem migração.
-- "O que mudou desde a última visita" mostra só as conversas, reuniões e documentos que a pessoa vê nos módulos Comunicações, Reuniões e Documentos, e a contagem de reuniões em 90 dias segue o mesmo recorte (consertado, não conferido).
+Consertado, ainda não conferido na tela.
 
-## Não publicado — dado de cliente no Meu Dia e na saída (25/12/2026)
-
-- **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
-- **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.
-- "Sair" com o acesso vencido encerra também a sessão do CMIaM: a saída pelo token de renovação avisa o login único, uma vez; com o CMIaM fora do ar a saída local acontece e o aviso fica na fila (consertado, não conferido; não medido contra um CMIaM real).
-- Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
-- Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
-- Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
-
-## Não publicado — homologação noturna (25/12/2026)
-
-- `homolog-zap` e `homolog-k6` entram pelo CMIaM, um login por papel, com a sessão renovada só no CMCRM; a conta de administrador é opcional. Sem IA desligada não há ataque ativo (consertado, não conferido).
-- `homolog-zap`: o scan usa a mesma porta em que o ZAP sobe (consertado, não conferido).
-- `homolog-zap` e `homolog-k6`: rodada que falha abre ou atualiza uma issue `[esteira-aviso]` por workflow.
-- `homolog-k6`: passa para 06:20 UTC e registra as falhas por rota e código HTTP. Metas inalteradas.
-- `homolog-zap` e `homolog-k6`: a rodada reprova se a entrada falhar, se nenhuma página interna for visitada (`/health` não conta) ou se a sessão cair no meio, e mostra a contagem.
-
-## Não publicado — abas CMPCP e Mensagens na oportunidade (25/12/2026)
-
-- As abas CMPCP e Mensagens e o atalho Mensagens voltam a aparecer quando a ligação com o CMPCP está ativa, com o interruptor de Propostas ligado ou não (consertado, não conferido).
-- Sem a ligação ativa, a oportunidade que já tem demanda enviada mostra as duas abas só para leitura, sem enviar, reenviar nem cancelar. Sem ligação e sem demanda, as abas não aparecem.
+- **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
+- **Ações da IA recentes.** A lista e o botão "Desfazer" mostram só ações sobre registros que você pode ver.
+- **Análises de IA, grupos econômicos e reuniões do Read.ai.** Quem trabalha com a própria carteira deixa de ver o que é de outras pessoas. Agendar uma análise passa a pedir a mesma permissão de pedi-la na hora.
+- **Meu Dia.** Foco, fechamentos vencidos, gráfico por origem e "Contas em risco" mostram só os seus negócios e empresas, e os da sua equipe quando você é gestor.
+- **Sair.** Encerra também a sessão do login único, mesmo que o seu acesso já tenha vencido.
+- **Abas CMPCP e Mensagens.** Voltam à oportunidade quando a ligação com o CMPCP está ativa. Sem a ligação, a oportunidade com demanda já enviada mostra as duas só para leitura.
+- **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

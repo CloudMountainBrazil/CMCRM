@@ -200,3 +200,9 @@ Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam 
 `PATCH /economic-groups/:id` sem campo nenhum responde 400. Os campos do próprio grupo (resumo, riscos, notas, faturamento estimado) aparecem para quem tem empresa nele.
 
 `POST /ai-analysis/schedules` e `toggle` com `enabled: true` aplicam a trava do pedido direto (403). A varredura (`analysis-schedule-sweep.ts`) repete a conferência na hora de rodar: desliga o agendamento (`pulado_sem_permissao`) e notifica o dono.
+
+**Correção (25/12):** em análises salvas, agendamentos e fila do Read.ai o critério é o recorte de oportunidade (`org-wide-viewer.ts`): pré-vendas e gestor comercial também só veem o que é seu, e nada da fila. A tabela acima, com Executivo e Visualizador, vale só para grupos econômicos.
+
+## Ações da IA recentes: recorte (25/12/2026)
+
+`GET /ai-actions` e `POST /ai-actions/:id/undo` seguem, por tipo de registro, a regra da lista dona (tarefa, oportunidade, lead, pessoa, objeção). Tipo fora dessa lista não aparece para quem tem recorte. Entrada fora do recorte responde 404 no desfazer. Pessoa e objeção só são recortadas para Executivo Comercial e Visualizador (`row-scope.ts`).
