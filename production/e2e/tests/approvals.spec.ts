@@ -98,7 +98,12 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await page.getByRole("button", { name: "Criar proposta" }).click();
   await expect(page.getByText(/Proposta v1 · R\$\s*95,00/)).toBeVisible();
 
-  const proposalV1Card = page.locator("div.rounded-ds.border").filter({ hasText: "Proposta v1" });
+  // O cartão não tem papel nem nome acessível: é o bloco mais interno com o título e a ação dele.
+  const proposalV1Card = page
+    .locator("div")
+    .filter({ hasText: "Proposta v1" })
+    .filter({ has: page.getByRole("button", { name: "Marcar como enviada" }) })
+    .last();
   await proposalV1Card.getByRole("button", { name: "Marcar como enviada" }).click();
   // Nenhuma fila real criada — direto para "Enviada", nunca "Aguardando aprovação".
   await expect(page.getByText(/Proposta v1.*Enviada/)).toBeVisible();
@@ -119,7 +124,12 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   // 100*0,70 + 100*0,60 = 130,00 — total calculado pelo backend a partir do desconto solicitado.
   await expect(page.getByText(/Proposta v2 · R\$\s*130,00/)).toBeVisible();
 
-  const proposalV2Card = page.locator("div.rounded-ds.border").filter({ hasText: "Proposta v2" });
+  // O cartão não tem papel nem nome acessível: é o bloco mais interno com o título e a ação dele.
+  const proposalV2Card = page
+    .locator("div")
+    .filter({ hasText: "Proposta v2" })
+    .filter({ has: page.getByRole("button", { name: "Marcar como enviada" }) })
+    .last();
   await proposalV2Card.getByRole("button", { name: "Marcar como enviada" }).click();
   await expect(page.getByText(/desconto acima do limite da organização/)).toBeVisible();
   await expect(page.getByText(/Proposta v2.*Aguardando aprovação/)).toBeVisible();
@@ -131,7 +141,8 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await expect(page.getByText(/Desconto acima do limite — Proposta v2/)).toBeVisible();
 
   const approvalCard = page.getByText(/Desconto acima do limite — Proposta v2/).locator("../../..");
-  const itemRows = approvalCard.locator("div.rounded-ds.border").filter({ hasText: "%" });
+  // Linha do item: dois níveis acima do rótulo ("… — desconto de N% solicitado").
+  const itemRows = approvalCard.getByText(/desconto de \d+% solicitado/).locator("xpath=../..");
   await expect(itemRows).toHaveCount(2);
 
   /**
@@ -282,7 +293,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   const vendedorUser = (await inviteVendedor.json()) as { id: string; temporaryPassword: string };
 
   // O gestor real da equipe do vendedor — a peça central da Fase 8 (D30).
-  const usersRes = await request.get(`${apiBase}/users`, { headers: adminHeaders });
+  const usersRes = await request.get(`${apiBase}/users?includeInactive=true`, { headers: adminHeaders });
   const users = (await usersRes.json()) as Array<{ id: string; email: string }>;
   const gestorUserId = users.find((u) => u.email === gestorEmail)!.id;
 

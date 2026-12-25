@@ -88,7 +88,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
   });
   expect(trocaDeGestor.ok(), await trocaDeGestor.text()).toBeTruthy();
 
-  const usuarios = await request.get(`${apiBase}/users`, { headers: auth });
+  const usuarios = await request.get(`${apiBase}/users?includeInactive=true`, { headers: auth });
   expect(usuarios.ok(), await usuarios.text()).toBeTruthy();
   const lista = (await usuarios.json()) as { items?: Array<{ id: string; email: string }> } | Array<{ id: string; email: string }>;
   const todos = Array.isArray(lista) ? lista : (lista.items ?? []);

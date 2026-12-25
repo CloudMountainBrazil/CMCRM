@@ -118,7 +118,7 @@ function cnpjValido(seed: number): string {
 }
 
 async function idDoAdmin(request: APIRequestContext, token: string): Promise<string> {
-  const resposta = await request.get(`${apiBase}/users`, { headers: authed(token) });
+  const resposta = await request.get(`${apiBase}/users?includeInactive=true`, { headers: authed(token) });
   expect(resposta.ok(), await resposta.text()).toBeTruthy();
   const corpo = (await resposta.json()) as
     | { id: string; email: string }[]

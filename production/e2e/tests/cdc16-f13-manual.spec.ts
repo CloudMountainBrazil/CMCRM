@@ -123,7 +123,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
     data: { managerUserId: gerenteId },
   });
 
-  const usuarios = await request.get(`${apiBase}/users`, { headers: auth });
+  const usuarios = await request.get(`${apiBase}/users?includeInactive=true`, { headers: auth });
   const lista = (await usuarios.json()) as { items?: Array<{ id: string; email: string }> } | Array<{ id: string; email: string }>;
   const todos = Array.isArray(lista) ? lista : (lista.items ?? []);
   const meuId = todos.find((u) => u.email === adminEmail)?.id as string;

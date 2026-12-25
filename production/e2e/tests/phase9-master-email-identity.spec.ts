@@ -103,7 +103,7 @@ test("e-mail mestre nasce com o fundador do tenant, é visível na Administraç�
   const linhaAdminA = page.getByRole("row", { name: new RegExp(adminNameA) });
   await expect(linhaAdminA.getByText("E-mail mestre")).toBeVisible();
 
-  const listaA = await request.get(`${apiBase}/users`, {
+  const listaA = await request.get(`${apiBase}/users?includeInactive=true`, {
     headers: { Authorization: `Bearer ${tokenAdminA}` },
   });
   expect(listaA.ok()).toBeTruthy();
@@ -135,7 +135,7 @@ test("e-mail mestre nasce com o fundador do tenant, é visível na Administraç�
   await expect(page.locator("code")).toBeVisible();
   await page.getByRole("button", { name: "Concluir" }).click();
 
-  const listaA2 = await request.get(`${apiBase}/users`, {
+  const listaA2 = await request.get(`${apiBase}/users?includeInactive=true`, {
     headers: { Authorization: `Bearer ${tokenAdminA}` },
   });
   const usersA2 = (await listaA2.json()) as Array<{ id: string; email: string; role: string }>;

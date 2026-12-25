@@ -60,7 +60,7 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
   const token = await tokenDoNavegador(page);
 
   const usuarios = (await (
-    await request.get(`${apiBase}/users`, { headers: authed(token) })
+    await request.get(`${apiBase}/users?includeInactive=true`, { headers: authed(token) })
   ).json()) as { id: string; email: string }[];
   const eu = usuarios.find((u) => u.email === adminEmail);
   expect(eu, "o admin recém-criado não aparece em GET /users").toBeTruthy();
