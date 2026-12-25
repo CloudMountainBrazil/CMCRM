@@ -1360,3 +1360,11 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - `POST /ai/autonomy/automatic-executions`: caminho de ensaio do contrato de ação automática; o gatilho real é a rota interna do worker.
 - `POST /privacy/anonymize`: a tela faz o mesmo em dois passos registrados (pedido e execução).
 - Moeda e idioma em `PATCH /organizations/me/operational-settings`: nada no produto lê essas colunas, por isso a tela não as oferece.
+
+## Achados em defeitos-admin-2412 (24/12/2026)
+
+- Read.ai: "Janela de comparação" e "Fonte de análise preferida" são gravadas e nenhum código as lê.
+- Esquecimento: a resposta espera a ocultação na trilha (3 a 6 min com 148 mil linhas). Cresce com a trilha.
+- CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
+- Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.
+

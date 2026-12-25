@@ -27,6 +27,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Corrigido: nomes de campo em inglês na comparação de duplicatas; mesclagens recentes podem ser desfeitas depois de sair da tela.
 - Corrigido: os agentes de IA não liam a base de conhecimento.
 - Corrigido: o esquecimento terminava em erro numa trilha grande (a ocultação tinha 2 minutos; agora 30). Se um pedido ficou pendente, execute de novo.
+- Corrigido: a comparação de duplicatas mostrava códigos e identificadores; a Subscrição, o código dos módulos; a Autonomia, notas de desenvolvimento; as Atualizações, o nome interno do banco.
 - Corrigido: o cartão Read.ai mostrava os valores internos da fonte de análise; agora é uma lista.
 - Confirmação antes de definir o e-mail mestre, reativar usuário e descartar reunião.
 - Publicação: trocar `api`, `web` e `worker` juntos. Sem migração própria.

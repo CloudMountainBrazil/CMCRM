@@ -30,6 +30,13 @@ import {
   type PlatformMessageDto,
 } from "../../api/platform-operations.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { rotuloDe } from "../../shared/rotulos.js";
+
+/** Módulos que o CMSaaS licencia; código novo sai como texto legível. */
+const MODULO_LABEL: Record<string, string> = {
+  base: "CRM",
+  integracao_crm_presales: "Integração com o CMPCP (pré-vendas)",
+};
 
 /**
  * `/app/admin/subscription` — Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3).
@@ -219,7 +226,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
                 key={m}
                 className="type-badge rounded border border-border bg-mist px-2 py-0.5 text-accent"
               >
-                {m}
+                {rotuloDe(MODULO_LABEL, m)}
               </span>
             ))
           ) : (
