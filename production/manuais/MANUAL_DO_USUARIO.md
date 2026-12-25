@@ -121,6 +121,7 @@ O lead não se converte sem empresa cadastrada.
 | Nome | Colégio Horizonte Azul | é como a equipe vai procurar |
 | Razão social | Colégio Horizonte Azul Ltda | nome do contrato |
 | Domínio | horizonteazul.example | o que vem depois do @ no e-mail deles |
+| Tipo | Prospecto (já vem escolhido) | ainda não comprou |
 | Setor | Educação | separa a carteira nos filtros |
 | Status do relacionamento | Em prospecção | ainda não é cliente |
 | Responsável | Diego Matos Pereira | quem cuida da conta |
@@ -384,13 +385,13 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 2](#p-d
 1. No negócio, clique na aba com o logotipo do **CMPCP**.
 2. Clique em **Enviar para o CMPCP**.
 3. Espere. A IA lê os documentos e propõe a ficha. A janela diz quantos caracteres leu. Se a IA não estiver disponível, a janela avisa em amarelo, mostra os documentos do mesmo jeito e você preenche a ficha à mão.
-4. Confira campo por campo e complete:
+4. Confira campo por campo e complete. São obrigatórios o título, a vertical, a descrição, o prazo de entrega, a validade da proposta e a orientação de marca:
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
 | **Título** | Câmeras e controle de acesso nos dois prédios | vem do negócio; o projeto nasce com ele |
 | **Vertical** | Educação | obrigatória no envio; fica gravada também no negócio |
-| **Subvertical** | Escolas particulares | diz o tipo de cliente |
+| **Subvertical** | Escolas particulares | opcional; diz o tipo de cliente |
 | **Descrição** | 24 câmeras nos dois prédios e controle de acesso nas 3 portarias, com instalação antes do ano letivo. | é o resumo que o pré-vendas lê primeiro |
 | **Prazo de entrega** | 13/01/2027 | a direção se reúne em 15/01; a proposta chega antes |
 | **Validade da proposta** | 29/01/2027 | duas semanas depois da reunião |
