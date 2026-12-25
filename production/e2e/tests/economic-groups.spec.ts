@@ -70,8 +70,7 @@ test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remove
 
   // 3. Vincula as 2 empresas reais (escrita real em `companies.economic_group_id` via CompaniesService).
   for (const name of [companyAName, companyBName]) {
-    await page.getByRole("combobox", { name: "Selecionar empresa para vincular" }).click();
-    await page.getByRole("option", { name }).click();
+    await page.getByRole("combobox", { name: "Selecionar empresa para vincular" }).selectOption({ label: name });
     await page.getByRole("button", { name: "Vincular" }).click();
     await expect(page.getByText(`Empresas do grupo (${[companyAName, companyBName].indexOf(name) + 1})`)).toBeVisible();
   }
@@ -79,8 +78,7 @@ test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remove
   await expect(page.getByText(companyBName)).toBeVisible();
 
   // 4. Marca a pessoa real da empresa A como estratégica.
-  await page.getByRole("combobox", { name: "Selecionar pessoa estratégica" }).click();
-  await page.getByRole("option", { name: "Comprador E2E" }).click();
+  await page.getByRole("combobox", { name: "Selecionar pessoa estratégica" }).selectOption({ label: "Comprador E2E" });
   await page.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText("Pessoas estratégicas (1)")).toBeVisible();
   await expect(page.getByText("Comprador E2E")).toBeVisible();

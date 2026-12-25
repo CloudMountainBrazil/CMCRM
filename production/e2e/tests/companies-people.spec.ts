@@ -81,6 +81,8 @@ test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando 
   await page.getByRole("button", { name: "Importar" }).click();
   const smallCsv = `nome,segmento\nImportada E2E A ${stamp},Distribuição\nImportada E2E B ${stamp},Varejo\n`;
   await page.locator('input[type="file"]').setInputFiles({ name: "carteira.csv", mimeType: "text/csv", buffer: Buffer.from(smallCsv, "utf-8") });
+  // O arquivo primeiro vira prévia (nada gravado); gravar é o segundo passo.
+  await page.getByRole("button", { name: "Confirmar importação" }).click();
   await expect(page.getByText("2 empresa(s) importada(s) de verdade.")).toBeVisible();
   await page.getByRole("button", { name: "Concluir" }).click();
   await page.getByPlaceholder("Buscar empresa…").fill(`Importada E2E A ${stamp}`);

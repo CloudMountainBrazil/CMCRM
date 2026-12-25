@@ -136,6 +136,8 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
 
   // Critério central da fase (doc 10 §3): decisão real na fila de Aprovações muda o estado
   // real da proposta associada — não um `useState` local como no protótipo.
+  // A 1280 px o menu lateral fica na gaveta (abaixo de 1520 px).
+  await page.getByRole("button", { name: "Abrir menu" }).click();
   await page.getByRole("link", { name: "Aprovações" }).click();
   await page.waitForURL(/\/app\/approvals$/);
   await expect(page.getByText(/Desconto acima do limite — Proposta v2/)).toBeVisible();
@@ -158,14 +160,17 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
    * aprovado e um capado** — que é exatamente o que "aprovação parcial" no título deste teste
    * promete e que era impossível antes.
    */
+  // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+  await itemRows.filter({ hasText: "30%" }).getByPlaceholder(/Justificativa da decisão/).fill("Dentro da alçada");
   await itemRows.filter({ hasText: "30%" }).getByRole("button", { name: "Aprovar" }).click();
-  await expect(itemRows.filter({ hasText: "30%" }).getByText("Aprovado")).toBeVisible();
+  await expect(itemRows.filter({ hasText: "30%" }).getByText("Aprovado", { exact: true })).toBeVisible();
 
   // Rejeitar capa de volta ao teto de AUTO-APROVAÇÃO (15%, a faixa automática), nunca cancela o
   // item. Capar no teto da faixa em que ele caiu deixaria o desconto ainda pendente de aprovação
   // depois de uma rejeição, o que não é rejeitar.
+  await itemRows.filter({ hasText: "40%" }).getByPlaceholder(/Justificativa da decisão/).fill("Acima do limite");
   await itemRows.filter({ hasText: "40%" }).getByRole("button", { name: "Rejeitar" }).click();
-  await expect(itemRows.filter({ hasText: "40%" }).getByText("Rejeitado")).toBeVisible();
+  await expect(itemRows.filter({ hasText: "40%" }).getByText("Rejeitado", { exact: true })).toBeVisible();
 
   // Efeito real no dado (doc 10 §3): nenhum item mais pendente -> proposta finalizada sozinha
   // para "Enviada". O item aprovado MANTÉM os 30% pedidos; o rejeitado é capado a 15%.
@@ -388,7 +393,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
     `${apiBase}/approvals/${approvalId}/items/${itemId}`,
     {
       headers: { Authorization: `Bearer ${outroGestorToken}` },
-      data: { decision: "aprovado" },
+      data: { decision: "aprovado", justification: "Decisão do teste" },
     },
   );
   expect(outroGestorReject.status()).toBe(403);
@@ -409,7 +414,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   const gestorToken = await obterAccessToken(gestorPage);
   const gestorApprove = await request.patch(`${apiBase}/approvals/${approvalId}/items/${itemId}`, {
     headers: { Authorization: `Bearer ${gestorToken}` },
-    data: { decision: "aprovado" },
+    data: { decision: "aprovado", justification: "Decisão do teste" },
   });
   expect(gestorApprove.ok(), await gestorApprove.text()).toBeTruthy();
   await gestorContext.close();
