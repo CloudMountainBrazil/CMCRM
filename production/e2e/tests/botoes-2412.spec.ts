@@ -27,7 +27,7 @@ function sql(comando: string): string {
       "-U",
       "cmcrm_migrator",
       "-d",
-      "cmcrm_test",
+      process.env.CMCRM_E2E_PG_DB ?? "cmcrm_test",
       "-Atq",
       "-v",
       "ON_ERROR_STOP=1",
