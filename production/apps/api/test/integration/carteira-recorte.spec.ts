@@ -8,6 +8,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { AiAnalysisModule } from "../../src/modules/ai-analysis/ai-analysis.module.js";
+import { CompaniesModule } from "../../src/modules/companies/companies.module.js";
 import { EconomicGroupsModule } from "../../src/modules/economic-groups/economic-groups.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { IntegrationsModule } from "../../src/modules/integrations/integrations.module.js";
@@ -150,6 +151,7 @@ describe("carteira: vendedor x administradora por rota", () => {
         EventEmitterModule.forRoot(),
         DbModule,
         AiAnalysisModule,
+        CompaniesModule,
         EconomicGroupsModule,
         IntegrationsModule,
       ],
@@ -262,4 +264,75 @@ describe("carteira: vendedor x administradora por rota", () => {
       expect((await as(quem).post("/ai-analysis/schedules").send(corpo)).status).toBe(403);
     }
   });
+
+  const grupoDe = async (companyId: string) =>
+    (
+      await getMigratorDb()
+        .selectFrom("companies")
+        .select("economic_group_id")
+        .where("id", "=", companyId)
+        .executeTakeFirstOrThrow()
+    ).economic_group_id;
+
+  it("empresa, edição: vendedor não entra em grupo alheio; responde como inexistente", async () => {
+    const url = `/companies/${ids.minha}`;
+    await as(admin).patch(url).send({ economicGroupId: null });
+    const alheio = await as(vendedor).patch(url).send({ economicGroupId: ids.grupoAlheio });
+    const nada = await as(vendedor).patch(url).send({ economicGroupId: randomUUID() });
+    expect(alheio.status).toBe(400);
+    expect([alheio.status, alheio.body.message]).toEqual([nada.status, nada.body.message]);
+    expect(await grupoDe(ids.minha)).toBeNull();
+    expect((await as(vendedor).get(`/economic-groups/${ids.grupoAlheio}`)).status).toBe(404);
+  });
+
+  it("empresa, criação: vendedor não nasce em grupo alheio; administradora sim", async () => {
+    const corpo = { name: "Nova no alheio", economicGroupId: ids.grupoAlheio };
+    expect((await as(vendedor).post("/companies").send(corpo)).status).toBe(400);
+    expect((await as(admin).post("/companies").send(corpo)).status).toBe(201);
+    const url = `/companies/${ids.alheia}`;
+    for (const economicGroupId of [ids.grupoAlheio, ids.misto]) {
+      expect((await as(admin).patch(url).send({ economicGroupId })).status).toBe(200);
+    }
+  });
+
+  it("grupo vazio: quem criou o vê, vincula e tira; outro vendedor não o vê", async () => {
+    const criado = await as(vendedor).post("/economic-groups").send({ name: "Meu vazio" });
+    expect(criado.status).toBe(201);
+    expect(nomes((await as(vendedor).get("/economic-groups")).body)).toContain("Meu vazio");
+    expect((await as(vendedor).get(`/economic-groups/${criado.body.id}`)).status).toBe(200);
+    const outro = await createSyntheticUser(org, `v2-${org.id.slice(0, 8)}@c.test`, "member");
+    await assignProfileBySlug(org, outro.id, "executivo-comercial");
+    expect(nomes((await as(outro).get("/economic-groups")).body)).toEqual([]);
+    expect((await as(outro).get(`/economic-groups/${criado.body.id}`)).status).toBe(404);
+    const url = `/companies/${ids.minha}`;
+    const vincula = await as(vendedor).patch(url).send({ economicGroupId: criado.body.id });
+    expect(vincula.status).toBe(200);
+    expect((await as(vendedor).patch(url).send({ economicGroupId: null })).status).toBe(200);
+    expect(await grupoDe(ids.minha)).toBeNull();
+  });
+
+  it("holding: grupo alheio não recebe o vendedor; holding nova agrupa", async () => {
+    const db = getMigratorDb();
+    const { controlling_company_id } = await db
+      .selectFrom("economic_groups")
+      .select("controlling_company_id")
+      .where("id", "=", ids.grupoAlheio)
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable("companies")
+      .set({ tax_id: "11222333000181", cnpj_root: "11222333" })
+      .where("id", "=", controlling_company_id as string)
+      .execute();
+    const cadastro = (holdingCnpj: string, name: string) =>
+      as(vendedor)
+        .post("/economic-groups/from-cnpj")
+        .send({ company: { name }, holdingCnpj, holdingName: `${name} H`, groupName: name });
+    const alheia = await cadastro("11222333000181", "Filha da alheia");
+    expect(alheia.status).toBe(201);
+    expect(alheia.body.group).toBeNull();
+    expect(await grupoDe(alheia.body.company.id)).toBeNull();
+    const nova = await cadastro("45723174000110", "Filha da nova");
+    expect(nova.status).toBe(201);
+    expect(await grupoDe(nova.body.company.id)).toBe(nova.body.group.id);
+  }, 60000);
 });

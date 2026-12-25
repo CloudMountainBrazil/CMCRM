@@ -192,3 +192,5 @@ Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam 
 `POST /ai-analysis/schedules` e `toggle` com `enabled: true` aplicam a trava do pedido direto (403). A varredura (`analysis-schedule-sweep.ts`) repete a conferência na hora de rodar: desliga o agendamento (`pulado_sem_permissao`) e notifica o dono.
 
 **Correção (25/12):** em análises salvas, agendamentos e fila do Read.ai o critério é o recorte de oportunidade (`org-wide-viewer.ts`): pré-vendas e gestor comercial também só veem o que é seu, e nada da fila. A tabela acima, com Executivo e Visualizador, vale só para grupos econômicos.
+
+Grupo econômico da empresa (25/12/2026): em `POST /api/companies` e `PATCH /api/companies/:id`, quem só vê a própria carteira só põe a empresa em grupo que enxerga ou em grupo vazio sem responsável nem controladora alheios; fora disso, 400 `grupo econômico não encontrado`, igual ao grupo inexistente. Tirar do grupo segue permitido. Em `POST /api/economic-groups/from-cnpj`, se a holding já tem grupo fora dessa regra, a empresa é criada sem grupo e a resposta traz `group: null`. O grupo vazio aparece para quem o criou (autor lido da trilha).
