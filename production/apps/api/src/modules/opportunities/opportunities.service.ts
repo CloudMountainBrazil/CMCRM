@@ -49,7 +49,7 @@ import {
   type OpportunityViewerScope,
 } from "../permissions/opportunity-scope.js";
 import { ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL } from "../proposals/presales-estado.js";
-import { opportunityTextMatch } from "./opportunity-text-search.js";
+import { opportunityTextMatch, todasAsPalavras } from "./opportunity-text-search.js";
 import { filtroDeVertical, resolverEscolha } from "../verticals/vertical-choice.js";
 
 /**
@@ -229,7 +229,10 @@ export class OpportunitiesService {
         builder = builder.where(opportunityTextMatch(trimmed));
       }
 
-      const rows = await builder.orderBy("opportunities.created_at", "desc").limit(500).execute();
+      const emOrdem = builder.orderBy("opportunities.created_at", "desc").limit(500);
+      // Quem casa com todas as palavras vem sozinho; o aproximado só quando ninguém casa.
+      const exatas = trimmed ? await emOrdem.where(todasAsPalavras(trimmed)).execute() : [];
+      const rows = exatas.length > 0 ? exatas : await emOrdem.execute();
       // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
       // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
       const customFieldsByEntityId = await loadCustomFieldListColumns(

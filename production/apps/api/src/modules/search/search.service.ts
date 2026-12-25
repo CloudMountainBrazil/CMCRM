@@ -4,7 +4,7 @@ import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile, resolveOwnerRowCondition } from "../permissions/row-scope.js";
-import { opportunityTextMatch } from "../opportunities/opportunity-text-search.js";
+import { opportunityTextMatch, todasAsPalavras } from "../opportunities/opportunity-text-search.js";
 
 interface ViewerScope {
   userId: string;
@@ -218,6 +218,7 @@ export class SearchService {
     if (scopeCondition) builder = builder.where(scopeCondition);
 
     const rows = await builder
+      .orderBy(todasAsPalavras(q), "desc")
       .orderBy(
         sql`ts_rank(opportunities.search_vector, websearch_to_tsquery('portuguese', ${q}))`,
         "desc",
