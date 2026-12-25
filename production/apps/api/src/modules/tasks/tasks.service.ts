@@ -18,6 +18,7 @@ import type { UpdateTaskDto } from "./dto/update-task.dto.js";
 import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { tarefaForaDeArquivado } from "../permissions/fora-de-arquivado.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -230,7 +231,9 @@ export class TasksService {
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
-      if (!filter.includeArchived) builder = builder.where("tasks.archived_at", "is", null);
+      if (!filter.includeArchived) {
+        builder = builder.where("tasks.archived_at", "is", null).where(tarefaForaDeArquivado);
+      }
       if (filter.companyId) builder = builder.where("tasks.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
@@ -541,7 +544,8 @@ export class TasksService {
           .where("tasks.assignee_user_id", "=", viewer.userId)
           .where("tasks.status", "in", OPEN_STATUSES)
           // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some de Meu Dia.
-          .where("tasks.archived_at", "is", null);
+          .where("tasks.archived_at", "is", null)
+          .where(tarefaForaDeArquivado);
 
       const overdue = await base()
         .where("tasks.due_at", "is not", null)
