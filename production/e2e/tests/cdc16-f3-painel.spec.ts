@@ -183,7 +183,7 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
 
   // ---- 3. A tela ------------------------------------------------------------------------------
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
 
   // O painel do projeto: status, dono, escopo e riscos, com a severidade visível.
   await expect(page.getByText("Projeto no pré-vendas")).toBeVisible({ timeout: 20_000 });
@@ -229,7 +229,7 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
   // captura a página larga espremida — foi assim que a F1 quase deu por boa uma tabela cortada.
   await page.setViewportSize({ width: 390, height: 1800 });
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Projeto no pré-vendas")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Janela de migração de 4 horas por unidade")).toBeVisible();
   await page.screenshot({ path: "capturas-cdc16-f3/painel-e-timeline-390.png", fullPage: true });

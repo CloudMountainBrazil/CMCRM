@@ -36,7 +36,7 @@ describe("avaliarEstadoDoPar", () => {
   it("não integrado sem chave nenhuma", () => {
     const resultado = avaliarEstadoDoPar(estado({ hasKey: false, keyRemovedAt: null }));
     expect(resultado.integrado).toBe(false);
-    expect(resultado.motivo).toContain("Nenhum par com o PreSales está declarado");
+    expect(resultado.motivo).toContain("Nenhum par com o CMPCP está declarado");
   });
 
   it("não integrado quando a chave foi revogada (par desfeito no CMSaaS)", () => {
@@ -72,6 +72,6 @@ describe("avaliarEstadoDoPar", () => {
   it("não integrado, motivo honesto quando o par nunca foi verificado", () => {
     const resultado = avaliarEstadoDoPar(estado({ queueEnabled: null, verifyError: null }));
     expect(resultado.integrado).toBe(false);
-    expect(resultado.motivo).toBe("O par ainda não foi verificado contra o PreSales.");
+    expect(resultado.motivo).toBe("O par ainda não foi verificado contra o CMPCP.");
   });
 });

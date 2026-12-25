@@ -184,15 +184,15 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
         crossEnvironment: false,
         baseUrlConfigured: false,
         integrado: false,
-        motivo: "Nenhum par com o PreSales está declarado no CMSaaS para esta instalação.",
+        motivo: "Nenhum par com o CMPCP está declarado no CMSaaS para esta instalação.",
       }),
     });
   });
 
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Não integrado")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Nenhum par com o PreSales está declarado")).toBeVisible();
+  await expect(page.getByText("Nenhum par com o CMPCP está declarado")).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar para pré-vendas" })).toHaveCount(0);
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/01-oportunidade-aba-presales-nao-pareado.png`,
@@ -201,7 +201,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
 
   await page.unroute("**/api/presales/status");
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 20_000 });
 
   // =================================================================================================
@@ -362,7 +362,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   // =================================================================================================
   await page.setViewportSize({ width: 1440, height: 2400 });
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Projeto no pré-vendas")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("presales-resumo-da-proposta")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Em análise", { exact: true }).first()).toBeVisible();
@@ -426,7 +426,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   // aguardando o líder direto. Não é preciso completar a aprovação para o manual.
   // =================================================================================================
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByRole("button", { name: "Cancelar demanda" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Cancelar demanda" }).click();
   const formularioCancelamento = page.getByTestId("presales-form-cancelamento");

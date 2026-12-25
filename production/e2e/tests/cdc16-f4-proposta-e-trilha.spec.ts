@@ -73,7 +73,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   // Antes de qualquer coisa, e numa organização RECÉM-CRIADA: nenhuma integração foi habilitada
   // aqui. Se o catálogo abrir, é porque o gate saiu de verdade.
   await page.goto("/app/products");
-  await expect(page.getByText("Produtos e Propostas exigem a integração Pre-Sales")).toHaveCount(0);
+  await expect(page.getByText("Produtos e Propostas exigem a integração com o CMPCP")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Produtos", level: 1 })).toBeVisible();
 
   const produto = await request.post(`${apiBase}/products`, {
@@ -192,7 +192,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   await page.goto(`/app/opportunities/${opportunityId}`);
   await page.getByRole("tab", { name: "Propostas" }).click();
 
-  await expect(page.getByText("Pre-Sales", { exact: true }).first()).toBeVisible({
+  await expect(page.getByRole("tabpanel").getByText("CMPCP", { exact: true }).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText(/Proposta v1/)).toBeVisible();
@@ -203,7 +203,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   await page.getByRole("button", { name: "Ver origem e composição" }).click();
   const origem = page.getByTestId("proposta-origem-presales");
   await expect(origem).toBeVisible({ timeout: 15_000 });
-  await expect(origem).toContainText("Entregue pelo Pre-Sales");
+  await expect(origem).toContainText("Entregue pelo CMPCP");
   await expect(origem).toContainText("entregue ao CRM");
   // O carimbo da aprovação de lá, e a frase que diz que a alçada daqui não a reabre.
   await expect(origem).toContainText("Aprovação final por Marina Alves");
@@ -239,7 +239,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   // De quanto para quanto, por extenso: é a mudança que a trilha existe para mostrar.
   await expect(trilha).toContainText("980.000,00");
   await expect(trilha).toContainText("1.250.000,00");
-  await expect(trilha).toContainText("proposta do Pre-Sales");
+  await expect(trilha).toContainText("proposta do CMPCP");
   await expect(trilha).toContainText("Marina Alves");
   // E o card de Detalhes comerciais mostra o valor JÁ corrigido — a trilha explica esse número.
   await expect(page.getByText("Detalhes comerciais")).toBeVisible();

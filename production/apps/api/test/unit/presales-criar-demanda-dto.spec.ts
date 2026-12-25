@@ -44,7 +44,7 @@ describe("POST /presales/opportunities/:id/demands — validação da ficha (ACH
       { type: "body", metatype: CriarDemandaDto },
     )) as CriarDemandaDto;
     expect(faltamNaFicha(corpo.sheet)).toContain(
-      "orientação de marca (valor fora da lista aceita pelo PreSales)",
+      "orientação de marca (valor fora da lista aceita pelo CMPCP)",
     );
   });
 });

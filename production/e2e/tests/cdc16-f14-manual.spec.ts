@@ -94,7 +94,7 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   // CAPTURA 01 — tira de abas da oportunidade (para ver o destaque visual da aba PreSales)
   // =================================================================================================
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await expect(page.getByRole("tab", { name: /PreSales/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("tab", { name: /CMPCP/ })).toBeVisible({ timeout: 20_000 });
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/01-tira-de-abas.png`,
     fullPage: false,
@@ -104,7 +104,7 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   // =================================================================================================
   // CAPTURA 02 — formulário "Enviar para pré-vendas"
   // =================================================================================================
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   // F14 (2ª rodada do feedback do dono): o card "Integração com o PreSales" saiu da oportunidade —
   // mora agora em Administração → Integrações → PreSales (captura 04, abaixo). Aqui só resta o
   // botão, que só aparece no modo integrado (D07) — é a prova indireta de que o par está ativo.
@@ -197,7 +197,7 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   // =================================================================================================
   await page.setViewportSize({ width: 1440, height: 2000 });
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByTestId("presales-barra-de-fase")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Em análise", { exact: true }).first()).toBeVisible();
   await page.screenshot({
@@ -209,7 +209,7 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   // CAPTURA 04 — Administração → Integrações → PreSales: o card relocado (2ª rodada do feedback)
   // =================================================================================================
   await page.goto("/app/admin/integrations");
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/04-admin-integracoes-presales.png`,

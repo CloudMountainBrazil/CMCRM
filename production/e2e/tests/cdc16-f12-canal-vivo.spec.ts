@@ -122,7 +122,7 @@ test("a aba PreSales atualiza sozinha quando um evento chega depois da entrega, 
 
   // ---- 2. A ABA JÁ ABERTA, no estado pós-entrega — nenhum evento de ciclo ainda ----------------
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   // "Na fila, sem dono" aparece duas vezes de propósito: o badge do cartão (já existia desde a
   // F1) e o badge novo da FaseBar (F12) — os dois lendo o mesmo `remoteStatus`, cada um no seu
   // lugar. `.first()` desambigua sem perder a asserção real.
@@ -176,7 +176,7 @@ test("a aba PreSales atualiza sozinha quando um evento chega depois da entrega, 
 
   await page.setViewportSize({ width: 390, height: 1600 });
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Em análise", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: "capturas-cdc16-f12/canal-vivo-390.png", fullPage: true });
 });
