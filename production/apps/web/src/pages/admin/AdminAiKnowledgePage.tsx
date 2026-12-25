@@ -169,7 +169,7 @@ export function AdminAiKnowledgePage() {
       active="ia-conhecimento"
       title="Conhecimento"
       publishTitle
-      description="Base de conhecimento corporativo curado — fica pronta para grounding; hoje nenhum agente consulta este conteúdo."
+      description="Base de conhecimento corporativo curado — hoje nenhum agente consulta este conteúdo."
     >
       <div
         role="status"

@@ -19,6 +19,17 @@ const FUSOS = [
   "America/Noronha",
 ];
 
+const NOME_DO_FUSO: Record<string, string> = {
+  "America/Sao_Paulo": "Brasília (São Paulo)",
+  "America/Manaus": "Manaus",
+  "America/Cuiaba": "Cuiabá",
+  "America/Rio_Branco": "Rio Branco",
+  "America/Belem": "Belém",
+  "America/Fortaleza": "Fortaleza",
+  "America/Recife": "Recife",
+  "America/Noronha": "Fernando de Noronha",
+};
+
 /**
  * As configurações operacionais que o produto de fato lê: prazos do aviso e da redistribuição de
  * oportunidade parada, contagem em dias úteis, fuso e o teto de tamanho de arquivo.
@@ -100,10 +111,7 @@ function Operacao({
             aria-label="Fuso horário"
             value={fuso}
             onValueChange={setFuso}
-            options={fusos.map((f) => ({
-              value: f,
-              label: f.replace("America/", "").replace("_", " "),
-            }))}
+            options={fusos.map((f) => ({ value: f, label: NOME_DO_FUSO[f] ?? f }))}
           />
         </Field>
       </Grade>

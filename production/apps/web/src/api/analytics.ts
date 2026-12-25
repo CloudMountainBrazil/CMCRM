@@ -429,7 +429,7 @@ export interface ForecastDto {
   currency: string;
   actualValue: number | null;
   attainmentRatio: number | null;
-  status: "sem_dado" | "atingida" | "no_caminho" | "em_risco";
+  status: "sem_dado" | "atingida" | "no_caminho" | "em_risco" | "nao_iniciada";
   isSnapshot: boolean;
   sourceNote: string | null;
   childrenCount: number;

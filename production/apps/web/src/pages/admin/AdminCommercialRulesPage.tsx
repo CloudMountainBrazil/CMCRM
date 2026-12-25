@@ -194,7 +194,7 @@ export function AdminCommercialRulesPage() {
         {/*
           U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): o
           solicitante de uma aprovação de desconto não decide a própria, a não ser que esta
-          exceção esteja ligada. Desligada (padrão), o servidor recusa com 409 sem olhar para
+          exceção esteja ligada. Desligada (padrão), o pedido é recusado sem olhar para
           quem decide — ligar aqui não dispensa a justificativa obrigatória na decisão.
         */}
         <label className="flex items-start gap-2.5">

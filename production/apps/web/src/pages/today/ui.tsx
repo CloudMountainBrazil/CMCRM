@@ -875,75 +875,94 @@ export function PipelineFunnelChart({
   const layers = [0.65, 0.825, 1];
 
   return (
-    <div
-      className={`relative w-full select-none ${className ?? ""}`}
-      // Defeito medido (dono, 13/10): a proporção "12 / 1" dava 72px de altura num cartão
-      // de 237px — a comentário antigo já dizia "190px pra funil/origem/briefing" mas a
-      // proporção nunca entregava isso. "3 / 1" repõe ~190px na largura real do cartão
-      // (~590px a 1850px de tela); `minHeight: 9rem` (144px) é o piso no mobile, onde a
-      // largura encolhe e "3 / 1" sozinho ficaria raso demais para o texto caber.
-      style={{ aspectRatio: "3 / 1", minHeight: "9rem" }}
-    >
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full overflow-visible"
-        viewBox={`0 0 ${REF_W} ${REF_H}`}
+    <>
+      <ul className="flex flex-col gap-1.5 sm:hidden" aria-label="Funil por etapa">
+        {stages.map((stage) => (
+          <li key={stage.key} className="flex flex-col gap-1">
+            <span className="flex items-baseline justify-between gap-2 type-aux">
+              <span className="min-w-0 break-words text-text-muted">{stage.label}</span>
+              <span className="whitespace-nowrap font-medium text-text tabular-nums">
+                {formatValue(stage.value)}
+              </span>
+            </span>
+            <span className="h-1.5 rounded-full bg-mist">
+              <span
+                className="block h-full rounded-full bg-accent"
+                style={{ width: `${Math.round((stage.value / max) * 100)}%` }}
+              />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div
+        className={`relative w-full select-none max-sm:hidden ${className ?? ""}`}
+        // Defeito medido (dono, 13/10): a proporção "12 / 1" dava 72px de altura num cartão
+        // de 237px — a comentário antigo já dizia "190px pra funil/origem/briefing" mas a
+        // proporção nunca entregava isso. "3 / 1" repõe ~190px na largura real do cartão
+        // (~590px a 1850px de tela); `minHeight: 9rem` (144px) é o piso no mobile, onde a
+        // largura encolhe e "3 / 1" sozinho ficaria raso demais para o texto caber.
+        style={{ aspectRatio: "3 / 1", minHeight: "9rem" }}
       >
-        <defs>
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full overflow-visible"
+          viewBox={`0 0 ${REF_W} ${REF_H}`}
+        >
+          <defs>
+            {stages.map((stage, index) => {
+              const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
+              const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+              return (
+                <linearGradient
+                  key={stage.key}
+                  id={`${gradientBaseId}-${index}`}
+                  x1="0"
+                  x2="1"
+                  y1="0"
+                  y2="0"
+                >
+                  <stop offset="0%" stopColor={from} />
+                  <stop offset="100%" stopColor={to} />
+                </linearGradient>
+              );
+            })}
+          </defs>
           {stages.map((stage, index) => {
-            const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
-            const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+            const normStart = norms[index] ?? 0;
+            const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
+            const x = (segW + FUNNEL_GAP_PCT) * index;
+            const dimmed = hoveredIndex !== null && hoveredIndex !== index;
             return (
-              <linearGradient
-                key={stage.key}
-                id={`${gradientBaseId}-${index}`}
-                x1="0"
-                x2="1"
-                y1="0"
-                y2="0"
-              >
-                <stop offset="0%" stopColor={from} />
-                <stop offset="100%" stopColor={to} />
-              </linearGradient>
+              <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
+                {layers.map((escala, camada) => (
+                  <path
+                    key={camada}
+                    d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
+                    transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
+                    fill={
+                      camada === layers.length - 1
+                        ? `url(#${gradientBaseId}-${index})`
+                        : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
+                    }
+                    opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
+                  />
+                ))}
+              </g>
             );
           })}
-        </defs>
-        {stages.map((stage, index) => {
-          const normStart = norms[index] ?? 0;
-          const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
-          const x = (segW + FUNNEL_GAP_PCT) * index;
-          const dimmed = hoveredIndex !== null && hoveredIndex !== index;
-          return (
-            <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
-              {layers.map((escala, camada) => (
-                <path
-                  key={camada}
-                  d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
-                  transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
-                  fill={
-                    camada === layers.length - 1
-                      ? `url(#${gradientBaseId}-${index})`
-                      : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
-                  }
-                  opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
-                />
-              ))}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
-        {stages.map((stage, index) => {
-          const pct = Math.round((stage.value / max) * 100);
-          return (
-            <div
-              key={stage.key}
-              className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
-              onMouseEnter={() => setHoveredIndex(index)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
-            >
-              {/* Defeito medido (dono, 13/10, 1ª rodada): o texto ficava direto sobre o
+        </svg>
+        <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
+          {stages.map((stage, index) => {
+            const pct = Math.round((stage.value / max) * 100);
+            return (
+              <div
+                key={stage.key}
+                className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
+                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
+              >
+                {/* Defeito medido (dono, 13/10, 1ª rodada): o texto ficava direto sobre o
                  gradiente colorido do segmento — `text-text`/`text-text-muted` têm
                  contraste pensado para fundo `bg-surface`, não para uma faixa que muda de
                  cor por estágio. Chip opaco (`bg-surface`) atrás do texto garante AA com
@@ -956,23 +975,24 @@ export function PipelineFunnelChart({
                  segmento mais estreito. `min-w-0` no item (acima) + `max-w-full truncate`
                  no chip fazem o texto cortar com reticência dentro do próprio segmento, em
                  vez de vazar — sem tocar no FORMATO do número. */}
-              <span className="flex h-[max(18%,1.75rem)] w-full items-end justify-center">
-                <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-body text-text shadow-sm">
-                  {formatValue(stage.value)}
+                <span className="flex h-[max(18%,1.75rem)] w-full items-end justify-center">
+                  <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-body text-text shadow-sm">
+                    {formatValue(stage.value)}
+                  </span>
                 </span>
-              </span>
-              <span className="whitespace-nowrap rounded-full bg-text px-3 py-1 font-sans type-badge text-surface shadow-sm">
-                {pct}%
-              </span>
-              <span className="flex h-[max(18%,1.5rem)] w-full items-start justify-center">
-                <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
-                  {stage.label}
+                <span className="whitespace-nowrap rounded-full bg-text px-3 py-1 font-sans type-badge text-surface shadow-sm">
+                  {pct}%
                 </span>
-              </span>
-            </div>
-          );
-        })}
+                <span className="flex h-[max(18%,1.5rem)] w-full items-start justify-center">
+                  <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
+                    {stage.label}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

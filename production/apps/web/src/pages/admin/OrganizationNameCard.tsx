@@ -79,8 +79,8 @@ export function OrganizationNameCard({
             ) : null}
           </div>
           <p className="font-sans type-aux text-text-muted">
-            Só o nome de exibição muda; o identificador técnico (slug) continua o mesmo. Cada
-            mudança fica registrada na trilha de auditoria.
+            Só o nome de exibição muda; o código interno da organização não muda. Cada mudança fica
+            registrada na trilha de auditoria.
           </p>
         </>
       ) : (

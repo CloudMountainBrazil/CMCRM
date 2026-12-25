@@ -301,7 +301,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
             </Button>
           }
           title={`Remover ${team.name}?`}
-          description="A equipe é apagada. Só é possível remover uma equipe sem membros ativos — o servidor recusa caso contrário."
+          description="A equipe é apagada. Só é possível remover uma equipe sem membros ativos . Com membros ativos, a remoção é recusada."
           open={confirmingRemove}
           onOpenChange={setConfirmingRemove}
         >

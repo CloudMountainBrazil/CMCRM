@@ -362,7 +362,7 @@ export function AdminCustomFieldsPage() {
           </Field>
           {!editing ? (
             <Field
-              label="Chave (identificador estável, minúsculo, sem espaço)"
+              label="Código do campo (minúsculo, sem espaço; não muda depois)"
               htmlFor="cf-key"
               largura="metade"
             >
