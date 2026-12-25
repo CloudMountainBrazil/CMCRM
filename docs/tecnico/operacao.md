@@ -20,6 +20,10 @@ Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `qu
 
 `homolog-zap` roda às 05:00 UTC e `homolog-k6` às 06:20 UTC. Os horários valem a partir do que está na `master`. Quando um dos dois falha, o passo final abre ou atualiza a issue `[esteira-aviso] <workflow> falhou (CMCRM)`, com a rodada, o passo e a hora. A issue não se fecha sozinha. Se a falha for no próprio checkout, ou se o job estourar o tempo ou for cancelado, o aviso pode não sair. O `homolog-k6` registra a contagem das falhas por rota e código HTTP.
 
+Os dois entram com senha local, numa organização sem CMIaM: **a entrada pelo CMIaM não é coberta**, e o log diz isso. A rodada reprova se o login falhar ou se algum papel não visitar página interna depois do login (`/health` não conta). Antes de tocar na demonstração, o passo `autoteste` prova os dois casos num servidor local (`scripts/ci/teste_esteira_homolog.py zap|k6`).
+
+Em 25/12/2026 a demonstração só tem uma organização, em modo `managed`, que recusa senha local: enquanto não houver organização sem CMIaM com as contas da varredura, as duas rodadas reprovam na entrada.
+
 ## Saúde
 
 | Verificação | Rota | Significado |

@@ -79,6 +79,9 @@ jobs:
           echo "d9a91fcee7eb70193324a53c9cc142a359c63b63eeb6b8a050f13d9fa442c5ee  /tmp/k6.tgz" | sha256sum -c -
           tar xzf /tmp/k6.tgz -C /tmp && install -m 755 /tmp/k6-v0.55.2-linux-amd64/k6 /usr/local/bin/k6
           k6 version
+      - name: Autoteste (login errado e zero páginas internas ficam vermelhos)
+        id: autoteste
+        run: python3 scripts/ci/teste_esteira_homolog.py k6
       - name: k6 (carga baixa, só leitura)
         id: k6_carga
         env:

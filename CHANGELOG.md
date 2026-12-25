@@ -7,6 +7,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - `homolog-zap`: o scan usa a mesma porta em que o ZAP sobe (consertado, não conferido).
 - `homolog-zap` e `homolog-k6`: rodada que falha abre ou atualiza uma issue `[esteira-aviso]` por workflow.
 - `homolog-k6`: passa para 06:20 UTC e registra as falhas por rota e código HTTP. Metas inalteradas.
+- `homolog-zap` e `homolog-k6`: a rodada reprova se a entrada falhar ou se nenhuma página interna for visitada depois do login (`/health` não conta), mostra a contagem e declara que a entrada pelo CMIaM não é coberta (consertado, não conferido).
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

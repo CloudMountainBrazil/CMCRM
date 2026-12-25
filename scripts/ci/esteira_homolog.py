@@ -188,7 +188,8 @@ def falhou():
         f"A rodada de {check} **falhou**.", "",
         f"- Rodada: {limpa(os.environ.get('ESTEIRA_RUN_URL', ''))}",
         f"- Passo que falhou: {', '.join(ruins) or 'não identificado (ver o log da rodada)'}",
-        f"- Hora do aviso: {hora}", "",
+        f"- Hora do aviso: {hora}",
+        *(["- Cobertura: entrada pelo CMIaM não coberta."] if check != "homolog-front" else []), "",
         "Esta issue é atualizada a cada rodada que falha. Rodada boa não a fecha: feche depois do conserto."])
     api = Forgejo()
     try:

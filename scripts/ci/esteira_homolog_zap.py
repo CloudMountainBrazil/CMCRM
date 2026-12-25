@@ -32,7 +32,12 @@ ORIG = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(BASE))
 API = os.environ["ZAP_API"].rstrip("/")
 KEY = os.environ["ZAP_KEY"]
 LOGIN = {"caminho": "/api/auth/login", "campo_usuario": "email", "campo_senha": "password", "campo_token": "token", **cfg.get("login", {})}
-rel = {"check": "homolog-zap", "rodou": False, "achados": [], "resumo": []}
+# Vai para o log mesmo quando a rodada falha: o que esta varredura NÃO prova.
+NAO_COBERTA = "entrada pelo CMIaM não coberta (login por senha local, organização sem CMIaM)"
+# Respondem 2xx sem sessão: não provam que o login deu acesso a nada.
+PUBLICAS = {"/health", "/ready"}
+rel = {"check": "homolog-zap", "rodou": False, "achados": [], "resumo": [NAO_COBERTA]}
+print(NAO_COBERTA, flush=True)
 
 
 def zap(caminho, **params):
@@ -208,11 +213,16 @@ def por_papel(papel, p):
         raise RuntimeError(f"ZAP tocou {len(fora)} URL(s) fora da allowlist")
     alem_login = sorted({urllib.parse.urlsplit(u).path for u in urls} - {"/", "/login"})
     autenticadas = [s for s, c in medidas.items() if 200 <= c < 300]
+    vistas = {urllib.parse.urlsplit(u).path for u in urls}
+    internas = [s for s in autenticadas if s not in PUBLICAS and urllib.parse.urlsplit(BASE + s).path in vistas]
+    linha = f"{papel}: páginas internas visitadas depois do login: {len(internas)}"
+    rel["resumo"].append(linha)
+    print(linha, flush=True)
     rel["resumo"].append(f"{papel}: sementes autenticadas 2xx {len(autenticadas)}/{len(sementes)} "
                          f"(status: {', '.join(f'{s}={c}' for s, c in medidas.items())})")
     rel["resumo"].append(f"{papel}: URLs vistas pelo ZAP além de /login: {len(alem_login)}: {', '.join(alem_login[:40])}")
-    if not autenticadas or not alem_login:
-        raise RuntimeError(f"cobertura autenticada NÃO provada para o papel {papel}")
+    if not internas:
+        raise RuntimeError(f"páginas internas visitadas depois do login: 0 (papel {papel})")
 
     n429 = len(zap("search/view/messagesByResponseRegex", regex=r"(?m)^HTTP/[0-9.]+ 429", baseurl=ORIG, start="0", count="500")["messagesByResponseRegex"])
     total = int(zap("core/view/numberOfMessages")["numberOfMessages"])
