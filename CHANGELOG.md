@@ -4,11 +4,28 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — telas de trabalho (25/12/2026, crm-trab3-2512)
 
+- Celular: a aba aberta em Integrações fica inteira à vista.
+- Empresas: o selo não quebra em duas linhas; "SOW" vira "Nossa fatia".
+- Oportunidades: o alerta de risco sempre traz texto; o detalhe explica de onde vem o nível; a aba "Stakeholders" passa a se chamar "Envolvidos"; o cartão de campos personalizados vazio diz que não há campo configurado.
+- Relatórios: o funil passa a se chamar "Valor por etapa do funil" e diz a base dos percentuais.
+- Produtos e Propostas: preço e total com o valor exato.
+- Meu Dia: contadores zerados legíveis.
+- Tarefas: "Editar" fica no mesmo lugar em todas as linhas.
+
+## Não publicado — telas de trabalho (25/12/2026, crm-trab3-2512)
+
 - Meu Dia: o período das metas mostrava o ano 2001; agora mostra o ano certo.
 - Kanban: as iniciais e o nome do cartão são do responsável; o pré-vendas aparece rotulado.
 - Relatórios e Oportunidades: com mais de um funil, a tela diz que o gráfico de funil e o Kanban mostram só o funil padrão e que os totais somam todos.
 - Imagem do web: os arquivos ficam legíveis pelo nginx (o logo do CMPCP podia sair quebrado).
 - Análise de IA: perda que sobe sai em vermelho; com o mês anterior zerado, o selo diz "novo" em vez de 100%.
+## Não publicado — aparência e texto da Administração (25/12/2026, crm-admin3-2512)
+
+- No celular, a trilha de auditoria vira cartões e os filtros empilham; a aba e a seção abertas ficam à vista.
+- "Carregando…" escrito e anunciado ao leitor de tela.
+- Campos de Conhecimento, Verticais e Execuções ganharam rótulo visível.
+- Regras comerciais usa a largura da tela, com texto reescrito para quem usa.
+- Textos ajustados em Saúde do Sistema, Atualizações, Autonomia, Integrações e na aba "Dados e marca" (antes "Dados e branding").
 
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 

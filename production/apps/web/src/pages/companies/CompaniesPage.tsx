@@ -1215,7 +1215,7 @@ export function CompaniesPage() {
        * o rótulo "sem estimativa" — NUNCA "0%"/um nível fabricado.
        */
       id: "estimativas",
-      header: "SOW / Poder de compra",
+      header: "Nossa fatia e poder de compra",
       /*
        * Obra F2 UIF, achado 5 (revisão de interface independente, 29/10/2026): este cabeçalho
        * tinha ordenação própria em memória (TanStack, só a página carregada) COMPETINDO com o
@@ -1243,7 +1243,7 @@ export function CompaniesPage() {
         return (
           <div className="flex flex-col gap-1 type-aux">
             <span className={sowPercent === null ? "text-text-muted" : "text-text"}>
-              SOW: {sowPercent === null ? "Sem estimativa" : formatPercentFromPoints(sowPercent)}
+              Nossa fatia: {sowPercent === null ? "Sem estimativa" : formatPercentFromPoints(sowPercent)}
             </span>
             {company.purchasingPowerLevel === null ? (
               <span className="text-text-muted">Poder de compra: sem estimativa</span>

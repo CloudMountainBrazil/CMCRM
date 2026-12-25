@@ -92,7 +92,11 @@ function StatusLine({
       <span
         className={`font-sans text-xs font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}
       >
-        ⚠ {textoDaIA(opportunity.risks?.join(" · ") ?? "Risco identificado")}
+        ⚠{" "}
+        {textoDaIA(
+          opportunity.risks?.join(" · ") ||
+            (riskLevel === "alto" ? "Risco alto" : "Negócio pede atenção"),
+        )}
       </span>
     );
   }

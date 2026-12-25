@@ -59,7 +59,7 @@ export const GRUPOS: AdminGroup[] = [
     description: "Saúde e identidade da instalação",
     pages: [
       { section: "saude-do-sistema", tab: "Saúde do Sistema", path: "/app/admin/system-health" },
-      { section: "organizacao", tab: "Dados e branding", path: "/app/admin/organization" },
+      { section: "organizacao", tab: "Dados e marca", path: "/app/admin/organization" },
     ],
   },
   {

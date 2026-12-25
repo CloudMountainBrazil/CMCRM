@@ -1067,7 +1067,11 @@ function OverviewTab({
             </div>
           ))
         ) : (
-          <CardEmpty>Nenhum risco registrado no momento.</CardEmpty>
+          <CardEmpty>
+            {riskLevel === "alto" || riskLevel === "atencao"
+              ? "O nível vem de sinais do negócio, como prazo e próxima ação. Os motivos estão em Relatórios, em Negócios em risco."
+              : "Nenhum risco registrado no momento."}
+          </CardEmpty>
         )}
       </AccountCard>
     </div>
@@ -2020,7 +2024,7 @@ export function OpportunityDetailPage() {
           },
           {
             value: "stakeholders",
-            label: "Stakeholders",
+            label: "Envolvidos",
             icon: <Users />,
             // F2 do programa CMCRM: candidatos automáticos (todo contato da empresa) +
             // confirmação explícita por clique — nunca inclusão silenciosa.

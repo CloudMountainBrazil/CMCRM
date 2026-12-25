@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import {
-  Badge,
   Button,
   DataPanel,
   DataPanelGrid,
@@ -139,9 +138,7 @@ export function AdminOrganizationPage() {
       setTestResult(result.text);
     } catch (err) {
       setTestError(
-        err instanceof ApiError
-          ? err.message
-          : "Não foi possível completar a chamada de IA governada.",
+        err instanceof ApiError ? err.message : "Não foi possível completar o teste da IA.",
       );
     } finally {
       setTesting(false);
@@ -197,7 +194,6 @@ export function AdminOrganizationPage() {
       <SectionCard bodyClassName="flex flex-col gap-2">
         <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
           Dados do cliente, plano e contrato
-          <Badge variant="inactive">movido</Badge>
         </h4>
         <p className="font-sans type-aux text-text-soft">
           Nome de exibição, cidade, logo, plano, módulos, vigência do contrato, status da licença e
@@ -267,7 +263,7 @@ export function AdminOrganizationPage() {
           )}
 
           <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
-            <Field label="Testar chamada de IA governada" htmlFor="test-ai-prompt">
+            <Field label="Testar a IA" htmlFor="test-ai-prompt">
               <Input
                 id="test-ai-prompt"
                 type="text"
@@ -281,7 +277,7 @@ export function AdminOrganizationPage() {
               disabled={testing}
               onClick={() => void handleTestAiProxy()}
             >
-              {testing ? "Chamando…" : "Testar chamada de IA governada"}
+              {testing ? "Chamando…" : "Testar a IA"}
             </Button>
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (

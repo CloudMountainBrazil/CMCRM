@@ -348,7 +348,9 @@ export function CustomFieldsDetailSection({
   const visible = definitions
     .filter((definition) => definition.showInDetail)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  if (visible.length === 0) return null;
+  if (visible.length === 0) {
+    return <p className="font-sans type-aux text-text-muted">Nenhum campo personalizado configurado.</p>;
+  }
 
   return (
     <div className="flex flex-col gap-3">

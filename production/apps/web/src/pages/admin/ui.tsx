@@ -1,4 +1,5 @@
 import { celula } from "../../shared/celula.js";
+import { useSempreAVista } from "./useSempreAVista.js";
 import { useEffect, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
@@ -660,7 +661,8 @@ export function EmptyState({ title, description }: { title: string; description:
  */
 export function SkeletonStack({ widths = ["30%", "70%", "50%"] }: { widths?: string[] } = {}) {
   return (
-    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+    <div className="flex max-w-[420px] flex-col gap-2.5" role="status">
+      <span className="type-aux text-text-muted">Carregando…</span>
       {widths.map((width, index) => (
         <div key={index} className="skeleton-line" style={{ width }} />
       ))}
@@ -894,9 +896,13 @@ export function Tabs({
    */
   wrap?: boolean;
 }) {
-  const [, setUncontrolledValue] = useState<string | undefined>(
+  const [uncontrolledValue, setUncontrolledValue] = useState<string | undefined>(
     () => defaultValue ?? items[0]?.value,
   );
+  // A aba aberta fica à vista mesmo na borda da faixa que rola (390 px).
+  const activeValue = value ?? uncontrolledValue;
+  const activeRef = useRef<HTMLButtonElement>(null);
+  useSempreAVista(activeRef, activeValue);
   const rootProps =
     value !== undefined && onValueChange !== undefined
       ? { value, onValueChange }
@@ -943,6 +949,7 @@ export function Tabs({
         {items.map((item) => (
           <RadixTabs.Trigger
             key={item.value}
+            ref={item.value === activeValue ? activeRef : undefined}
             value={item.value}
             className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >

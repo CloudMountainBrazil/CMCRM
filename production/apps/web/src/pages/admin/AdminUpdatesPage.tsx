@@ -51,8 +51,7 @@ function formatDateTimeBR(iso: string | null): string {
  * "há 4 minutos", não "há 250 segundos". A precisão de segundo não ajuda ninguém a decidir, e
  * uma tela que exibe 1.847 segundos obriga o leitor a fazer a conta que a tela deveria ter feito.
  */
-function descreverIdade(segundos: number | null): string {
-  if (segundos === null) return "nunca conferido";
+function descreverIdade(segundos: number): string {
   if (segundos < 60) return "há menos de um minuto";
   const minutos = Math.floor(segundos / 60);
   if (minutos < 60) return `há ${minutos} minuto${minutos === 1 ? "" : "s"}`;
@@ -60,6 +59,12 @@ function descreverIdade(segundos: number | null): string {
   if (horas < 24) return `há ${horas} hora${horas === 1 ? "" : "s"}`;
   const dias = Math.floor(horas / 24);
   return `há ${dias} dia${dias === 1 ? "" : "s"}`;
+}
+
+function fraseDaConferencia(segundos: number | null, em: string | null): string {
+  if (segundos === null) return "Esta instalação ainda não conferiu se há versão nova.";
+  const quando = em ? ` (${formatDateTimeBR(em)})` : "";
+  return `Última conferência ${descreverIdade(segundos)}${quando}.`;
 }
 
 /**
@@ -232,8 +237,7 @@ export function AdminUpdatesPage() {
               </DataPanelGrid>
 
               <p className="font-sans type-aux text-text-muted" data-testid="idade-da-informacao">
-                Última conferência {descreverIdade(status.conferidoHaSegundos)}
-                {status.conferidoEm ? ` (${formatDateTimeBR(status.conferidoEm)})` : ""}.
+                {fraseDaConferencia(status.conferidoHaSegundos, status.conferidoEm)}
               </p>
 
               {status.ultimoHeartbeatOk === false && (

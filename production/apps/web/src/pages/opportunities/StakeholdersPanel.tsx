@@ -227,7 +227,7 @@ export function StakeholdersPanel({ opportunityId }: StakeholdersPanelProps) {
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2">
         <h3 className="font-sans text-xs font-semibold text-text-soft">
-          Stakeholders confirmados ({stakeholders.length})
+          Envolvidos confirmados ({stakeholders.length})
         </h3>
         {stakeholders.length === 0 ? (
           <EmptyState

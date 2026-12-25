@@ -41,8 +41,8 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 ## Conduzir uma oportunidade
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.
-2. Abra a oportunidade. As abas são: Visão geral, Stakeholders, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales e Histórico.
-3. Registre quem decide e quem influencia em **Stakeholders**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito.
+2. Abra a oportunidade. As abas são: Visão geral, Envolvidos, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales e Histórico.
+3. Registre quem decide e quem influencia em **Envolvidos**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito.
 4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa. Uma oportunidade ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo da oportunidade, e a aba **Histórico** passa a mostrar, em "Reaberturas", como ela estava (ganha ou perdida, com o motivo da perda), quem reabriu e quando. Mover para a etapa em que ela já está não é aceito. A aba Histórico mostra, a todo perfil que vê a oportunidade, a **Linha do tempo do negócio**: criação (inclusive pelo Pré-vendas), mudança de etapa, proposta enviada, aprovações, aceite ou recusa do cliente, ganho ou perda e troca de responsável, cada uma com data e quem agiu. A trilha técnica de alterações, campo a campo, é só do Administrador da Organização; sem linha do tempo para mostrar, os demais perfis veem o aviso "Restrito ao Administrador da Organização" (acesso restrito).
 5. Acompanhe o valor em **Visão geral**: a Trilha de valor registra quem mudou, quando e de quanto.
 

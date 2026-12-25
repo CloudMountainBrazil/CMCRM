@@ -103,7 +103,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "list_my_pipeline_gaps",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Resumo e briefing — automático e informativo.",
+    baselineActionLabel: "Resumo e preparação de reunião — automático e informativo.",
     realExecutionSupport: "full",
   },
   {
@@ -144,7 +144,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "inteligencia-oportunidade",
     name: "Inteligência de Oportunidade",
     description:
-      "Saúde da oportunidade, riscos, stakeholders, objeções, dados ausentes, plano de avanço, recomendação de estágio, explicação da probabilidade.",
+      "Saúde da oportunidade, riscos, pessoas envolvidas, objeções, dados ausentes, plano de avanço, recomendação de estágio, explicação da probabilidade.",
     targetTypes: ["opportunity"],
     skills: ["avaliar-saude-da-oportunidade", "explicar-probabilidade"],
     tools: ["get_opportunity", "list_opportunity_activities"],
@@ -185,7 +185,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "query_pipeline_hygiene",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Resumo e briefing — automático e informativo.",
+    baselineActionLabel: "Resumo e preparação de reunião — automático e informativo.",
     realExecutionSupport: "full",
   },
   {

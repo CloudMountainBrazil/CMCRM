@@ -324,7 +324,12 @@ export function TasksPage() {
                 >
                   Concluir
                 </Button>
-              ) : null}
+              ) : (
+                // Guarda o lugar: "Editar" não muda de posição entre as linhas.
+                <span aria-hidden="true" className="invisible px-2.5 py-1 type-button-sm">
+                  Concluir
+                </span>
+              )}
               {/* CRM-L5: editar título e descrição (mesma permissão de concluir e arquivar). */}
               {!task.archivedAt ? (
                 <EditTaskDialog

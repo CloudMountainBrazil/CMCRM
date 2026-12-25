@@ -493,7 +493,10 @@ function ReportsPageConteudo() {
         empresas cadastradas.
       </p>
       {overview.funnel.length > 0 ? (
-        <SectionCard title="Funil de conversão">
+        <SectionCard title="Valor por etapa do funil">
+          <p className="font-sans type-aux text-text-muted">
+            Percentuais sobre a etapa de maior valor. Não são taxa de conversão.
+          </p>
           {overview.funnelPipelineName ? (
             <p className="font-sans type-aux text-text-muted">
               Só o funil {overview.funnelPipelineName}. Os totais acima somam todos os funis.

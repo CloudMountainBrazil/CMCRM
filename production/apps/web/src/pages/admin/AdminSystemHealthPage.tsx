@@ -323,7 +323,7 @@ function GraficoDeArea({ serie }: { serie: { tempo: string; valor: number }[] })
   if (serie.length === 0) {
     return (
       <p className="flex h-32 items-center justify-center type-aux text-text-soft">
-        Sem leitura ainda.
+        Sem leitura ainda. A tela atualiza sozinha a cada minuto.
       </p>
     );
   }
@@ -392,7 +392,7 @@ function ListaDeServicos({ servicos }: { servicos: ServicoDeHardwareDto[] }) {
   if (servicos.length === 0) {
     return (
       <p className="flex h-32 items-center justify-center type-aux text-text-soft">
-        Nenhum serviço monitorado.
+        Nenhum serviço informado ainda. A tela atualiza sozinha a cada minuto.
       </p>
     );
   }
