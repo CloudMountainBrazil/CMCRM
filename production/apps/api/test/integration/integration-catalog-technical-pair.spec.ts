@@ -39,7 +39,9 @@ describe("IntegrationCatalogService.getCatalog — technicalPair (CMCRM-035)", (
     expect(presales).toBeDefined();
     expect(presales?.technicalPair).not.toBeNull();
     expect(presales?.technicalPair?.integrated).toBe(false);
-    expect(presales?.technicalPair?.motivo).toContain("Nenhuma ligação com o CMPCP foi criada no CMSaaS para esta instalação");
+    expect(presales?.technicalPair?.motivo).toContain(
+      "Nenhuma ligação com o CMPCP foi criada no CMSaaS para esta instalação",
+    );
   });
 
   it("entradas que não são 'presales' continuam com technicalPair null (conceito exclusivo do par PreSales)", async () => {
