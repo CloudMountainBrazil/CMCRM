@@ -52,6 +52,11 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   // Administração antes de qualquer proposta — não fabricado no teste, lido de verdade.
   await page.goto("/app/admin/commercial-rules");
   await expect(page.locator("#discount-approval-threshold")).toHaveValue("15");
+  // Aqui o mesmo Administrador pede e decide. Por padrão isso é recusado (D-AUTOAPROVACAO, 08/11);
+  // a organização liga a exceção na própria tela. A justificativa continua obrigatória.
+  await page.locator("#discount-self-decision-allowed").check();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByText("Salvo.")).toBeVisible();
 
   /*
    * O passo que HAVIA aqui — habilitar a integração Pre-Sales para poder abrir `/app/products` —

@@ -192,6 +192,7 @@ test("funções que faltavam, pela tela", async ({ page, request }) => {
          values ('${id}', '${org}', '${randomUUID()}', '${randomUUID()}', 1, 'opportunity.won', '\\x7b7d', repeat('a', 64), 'rejected', 3, '422', now())`);
     await page.goto("/app/admin/integrations");
     await page.getByRole("tab", { name: "Outras integrações" }).click();
+    await page.getByRole("button", { name: "Ver motivo" }).click();
     await page.getByRole("button", { name: "Retomar envio" }).click();
     await expect(page.getByRole("button", { name: "Retomar envio" })).toHaveCount(0);
     expect(sql(`select state from cmpex_outbox where id = '${id}'`)).not.toBe("rejected");
