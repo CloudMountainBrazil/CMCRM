@@ -94,7 +94,13 @@ export class CmiamLogoutOutboxService implements OnApplicationBootstrap, OnModul
     await withTenant(this.db, { organizationId }, (trx) =>
       trx
         .insertInto("iam_logout_outbox")
-        .values({ organization_id: organizationId, cmiam_sid: cmiamSid })
+        .values({
+          organization_id: organizationId,
+          cmiam_sid: cmiamSid,
+          // Relógio do Node, o mesmo que o drenador usa para ler. Com o `now()` do banco (padrão da
+          // coluna), um banco adiantado fazia o `kick` pular o aviso até a volta seguinte.
+          next_attempt_at: new Date().toISOString(),
+        })
         .onConflict((oc) => oc.columns(["organization_id", "cmiam_sid"]).doNothing())
         .execute(),
     );

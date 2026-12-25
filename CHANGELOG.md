@@ -14,6 +14,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Texto escrito pela IA sai sem nome de campo, identificador ou data no formato de máquina.
 - Alçadas com rótulo em todo campo; Análise de IA cabe na janela; cadastro de empresa com quatro campos por linha; indicadores e funil legíveis no celular; CMPCP nas frases.
 - Manual com índice por capítulo. Semente de demonstração corrigida (lead descartado leva motivo).
+- Sair com o login único: o aviso de saída ao CMIaM é gravado com o mesmo relógio que o envia; com o banco adiantado em relação à aplicação, ele só saía na volta seguinte.
 
 ## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)
 
