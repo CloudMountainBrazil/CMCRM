@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — ficha do CMPCP com a IA fora (25/12/2026, crm-proposta-2512)
+
+- "Enviar para o CMPCP": quando a IA não monta a ficha, a janela mostra o motivo, lista os documentos da oportunidade e deixa preencher à mão e enviar. Antes, a lista vinha vazia e o botão não acendia.
+
 ## Não publicado — defeitos achados ao escrever o manual e nas comparações (25/12/2026, crm-defeitos-2412)
 
 - Entrada: a tela repete sozinha a consulta do modo de entrada do CMIaM; se continuar falhando, diz o que houve e oferece "Tentar de novo".
