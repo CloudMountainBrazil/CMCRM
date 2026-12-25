@@ -6,9 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { aplicarChaveDaLicenca } from "db";
+import { aplicarChaveDaLicenca, createPool } from "db";
 import { config } from "dotenv";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
@@ -40,6 +40,26 @@ let modo: Modo = "ok";
 const demandas = new Set<string>();
 const arquivos = new Set<string>();
 let servidor: Server;
+
+// A linha única de `platform_presales_pair` é disputada com outros specs que rodam em paralelo no
+// mesmo banco: mesma trava de sessão (e mesma chave) de u-int-17-heartbeat.spec.ts. Ela dura um
+// teste de cada vez, para o outro spec não esperar o arquivo inteiro.
+const LOCK_INSTALACAO = 7144001;
+let conexaoDoLock: Awaited<ReturnType<ReturnType<typeof createPool>["connect"]>> | undefined;
+let travado = false;
+async function travarInstalacao() {
+  await conexaoDoLock!.query("select pg_advisory_lock($1)", [LOCK_INSTALACAO]);
+  travado = true; // só depois de obtida: sem a trava, não se apaga a linha
+}
+async function apagarParESoltarInstalacao() {
+  if (!travado) return;
+  travado = false;
+  try {
+    await getAppDb().deleteFrom("platform_presales_pair").where("id", "=", "singleton").execute();
+  } finally {
+    await conexaoDoLock!.query("select pg_advisory_unlock($1)", [LOCK_INSTALACAO]);
+  }
+}
 
 describe("envio ao CMPCP que não se perde", () => {
   let env: TestWorkflowEnvironment;
@@ -92,23 +112,27 @@ describe("envio ao CMPCP que não se perde", () => {
     opportunityId = await createSyntheticOpportunity(org, companyId, stage, "Envio");
     await mkdir(path.join(raiz, org.id), { recursive: true });
     await writeFile(path.join(raiz, org.id, "edital.pdf"), conteudo);
+    env = await TestWorkflowEnvironment.createTimeSkipping();
+    conexaoDoLock = await createPool(process.env.MIGRATOR_DATABASE_URL!, 1).connect();
+  }, 300_000);
+
+  beforeEach(async () => {
+    await travarInstalacao();
     await aplicarChaveDaLicenca(getAppDb(), {
       pair_key: "fleet_pair_TESTE_dddddddddddddddddddddddddddddddddddddddd",
       environment: "development",
     });
-    env = await TestWorkflowEnvironment.createTimeSkipping();
-  }, 300_000);
-
-  beforeEach(() => {
     modo = "ok";
     demandas.clear();
     arquivos.clear();
   });
 
+  afterEach(apagarParESoltarInstalacao);
+
   afterAll(async () => {
+    conexaoDoLock?.release();
     await env?.teardown();
     await new Promise((ok) => servidor.close(ok));
-    await getAppDb().deleteFrom("platform_presales_pair").where("id", "=", "singleton").execute();
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
     await rm(raiz, { recursive: true, force: true });
