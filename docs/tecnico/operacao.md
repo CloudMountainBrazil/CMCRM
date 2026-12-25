@@ -18,6 +18,16 @@ A imagem do web tem dois estágios (`Dockerfile.web`): Node, pnpm e `node_module
 
 Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `quality-pr.yml`, `pr-extra.yml`, `trivy-image.yml` (varredura de imagens), `build-sign-api.yml`, `build-sign-web.yml` e `build-sign-worker.yml` (build e assinatura), `staging-health.yml`, e as homologações `homolog-zap.yml`, `homolog-k6.yml` e `homolog-front.yml` (em modo aviso). O CI roda no Forgejo. O GitHub é só espelho e não executa Actions.
 
+`homolog-zap` roda às 05:00 UTC e `homolog-k6` às 06:20 UTC. Os horários valem a partir do que está na `master`. Quando um dos dois falha, o passo final abre ou atualiza a issue `[esteira-aviso] <workflow> falhou (CMCRM)`, com a rodada, o passo e a hora. A issue não se fecha sozinha. Se a falha for no próprio checkout, ou se o job estourar o tempo ou for cancelado, o aviso pode não sair. O `homolog-k6` registra a contagem das falhas por rota e código HTTP.
+
+Os dois entram pelo CMIaM, como uma pessoa: `start` no CMCRM, `authorize` e login no CMIaM, volta e `callback` no CMCRM (`scripts/ci/esteira_homolog_entrada.py`). É um login por papel em cada rodada. Depois dele a sessão é renovada só no CMCRM, o ZAP não alcança o CMIaM e ninguém chama logout. A sessão fica em `.sessao.json` (0600), apagada no fim.
+
+A conta comum (`ZAP_USER_USER`, `ZAP_USER_PASS`) é obrigatória. A de administrador (`ZAP_ADMIN_USER`, `ZAP_ADMIN_PASS`) é opcional. Sem ela, o relatório declara "páginas de administração não cobertas", a foto da configuração não é tirada e a IA da demonstração não é desligada. Se a IA estiver ligada ou não puder ser confirmada desligada, o ZAP só rastreia e faz a varredura passiva, sem ataque ativo, e registra o aviso. Credencial de administrador preenchida que não entra reprova a rodada.
+
+A rodada reprova se a entrada falhar, se algum papel não visitar página interna (`/health` não conta) ou se a sessão cair no meio. O passo `autoteste` prova esses casos contra um CMCRM e um CMIaM falsos (`scripts/ci/teste_esteira_homolog.py zap|k6`).
+
+Para rodar: `ZAP_BASE_URL` é a origem canônica do CMCRM (a mesma de `CMIAM_REDIRECT_URI`) com `/api`; a origem do CMIaM vem de `.esteira/homolog.json` (`login.cmiam_origem`); runner que não resolve os nomes usa as variáveis `ESTEIRA_ALVO_IP` e `ESTEIRA_CMIAM_IP`.
+
 ## Saúde
 
 | Verificação | Rota | Significado |

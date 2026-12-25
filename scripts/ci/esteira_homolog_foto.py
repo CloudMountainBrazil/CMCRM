@@ -23,6 +23,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import esteira_homolog_entrada as entrada  # noqa: E402
+
 
 def falha(msg):
     print(f"FALHA DE VERIFICAÇÃO: {msg}")
@@ -39,7 +42,6 @@ if not rotas:
 BASE = os.environ.get("ZAP_BASE_URL", "").rstrip("/")
 if urllib.parse.urlsplit(BASE).scheme not in ("http", "https"):
     falha("ZAP_BASE_URL ausente ou inválida (secret do repositório)")
-LOGIN = {"caminho": "/api/auth/login", "campo_usuario": "email", "campo_senha": "password", "campo_token": "token", **cfg.get("login", {})}
 
 SEGREDO = re.compile(r"(api_?key|secret|password|senha|hash|access_?token|refresh_?token|^token$|credential_?value)", re.I)
 TEMPO = re.compile(r"(_at|At|_date|Date)$|^(last|ultim|updated|created)", re.I)
@@ -98,15 +100,10 @@ def recorte(lista, campos):
 
 
 def entrar():
-    p = cfg["papeis"]["admin"]
-    usuario, senha = os.environ.get(p["user_env"]), os.environ.get(p["pass_env"])
-    if not usuario or not senha:
-        falha("credencial do papel admin ausente")
-    st, corpo = http("POST", LOGIN["caminho"], {LOGIN["campo_usuario"]: usuario, LOGIN["campo_senha"]: senha})
-    token = (corpo or {}).get(LOGIN["campo_token"]) if st == 200 else None
-    if not token:
-        falha(f"login do admin falhou (HTTP {st})")
-    return token
+    try:
+        return entrada.token("admin")
+    except entrada.Falha as e:
+        falha(str(e))
 
 
 def ler(token, nome, path, campos):
@@ -114,6 +111,13 @@ def ler(token, nome, path, campos):
     if st == 0 or st >= 500 or st == 429:
         falha(f"foto da rota {nome} sem resposta utilizável (HTTP {st}); a configuração não pôde ser provada")
     return {"http": st, "itens": limpa(recorte(itens(corpo), campos)) if 200 <= st < 300 else None}
+
+
+def sem_admin():
+    try:
+        return "admin" not in entrada.le()
+    except entrada.Falha as e:
+        falha(str(e))
 
 
 def tirar():
@@ -157,6 +161,9 @@ def chaves_div(a, b, pref=""):
     return [pref or "(valor)"] if a != b else []
 
 
+if sem_admin():
+    print(f"{entrada.ADMIN_FORA}: sem foto da configuração")
+    sys.exit(0)
 foto = tirar()
 resumo(foto, ACAO)
 if ACAO == "antes":

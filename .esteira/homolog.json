@@ -1,13 +1,12 @@
 {
  "produto": "cmcrm",
  "login": {
-  "caminho": "/auth/login",
-  "campo_usuario": "email",
-  "campo_senha": "senha",
-  "campo_token": "accessToken"
+  "via": "cmiam",
+  "cmiam_origem": "https://iam.demo.cloudmountain.com.br:9442"
  },
  "papeis": {
   "admin": {
+   "opcional": true,
    "user_env": "ZAP_ADMIN_USER",
    "pass_env": "ZAP_ADMIN_PASS"
   },
@@ -138,7 +137,7 @@
    "/ai/org-settings"
   ],
   "spider_na_origem": true,
-  "excluir_ascan": ["/ai", "/ai-knowledge", "/permission-profiles", "/approval-tiers", "/users", "/teams", "/organizations", "/integrations", "/password-policy", "/platform-operations", "/custom-field-definitions"],
+  "excluir_ascan": ["/auth", "/ai", "/ai-knowledge", "/permission-profiles", "/approval-tiers", "/users", "/teams", "/organizations", "/integrations", "/password-policy", "/platform-operations", "/custom-field-definitions"],
   "threads": 2,
   "atraso_ms": 200,
   "max_min": 15,

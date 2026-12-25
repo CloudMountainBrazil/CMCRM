@@ -850,6 +850,11 @@ O `proxy_pass http://api:3000` literal faz o nginx resolver o nome só na subida
 - **Causa**: o job `ports` sorteava portas em 20000-59999, faixa que inclui as efêmeras do Linux (32768-60999). Com a porta em uso por uma conexão de saída, o Postgres registra `could not bind IPv4 address`, segue só em IPv6 e no socket, e o `pg_isready` sem `-h` aprova pelo socket. Reproduzido na .110 com a mesma porta.
 - **Conserto**: sorteio em 20000-32767 (também o `ZAP_PORT` do `homolog-zap`) e `pg_isready -h 127.0.0.1`.
 
+## Homologação noturna (25/12/2026): porta do ZAP calculada em dois lugares
+- **Sintoma** (rodada 8350): o ZAP subiu, e o scan recebeu `Connection refused`.
+- **Causa**: o conserto da porta efêmera mudou só a linha que sobe o ZAP; a que monta `ZAP_API` manteve a fórmula antiga.
+- **Conserto**: a porta é calculada uma vez e passa aos outros passos por `GITHUB_ENV`. Falha da rodada agora abre issue.
+
 ## Demo (23/12/2026): proxy não voltava depois de reiniciar o servidor
 - **Sintoma**: 502 na demo; `cmcrm-dedicated-proxy` em `Exited (0)` com `restart: unless-stopped`, os outros 7 de pé. O mesmo de 07/12 (C-CRM-OPS-02).
 - **Causa**: o `postrotate` rodava `docker kill --signal=USR1`. O Docker grava `HasBeenManuallyStopped=true` em qualquer `docker kill`, e `unless-stopped` não religa contêiner assim marcado. Medido no Docker 29.10.2: `false` antes, `true` depois do `kill`, `false` depois de `docker exec ... nginx -s reopen`.

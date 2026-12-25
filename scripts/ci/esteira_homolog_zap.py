@@ -5,11 +5,13 @@ Uso: esteira_homolog_zap.py CONFIG.json SAIDA.json
 Env: ZAP_API (ex. http://zap:8080), ZAP_KEY, ZAP_BASE_URL (único alvo), e as variáveis de
 usuário/senha que o CONFIG nomeia. Nada disso é impresso.
 
-Autenticação: login por API por papel (config `login`: caminho, campos e campo do token; padrão
-POST /api/auth/login {email,password} -> token); o token entra como cabeçalho
+Autenticação: a sessão de cada papel vem do passo de entrada pelo CMIaM (esteira_homolog_entrada.py);
+o access token entra como cabeçalho
 Authorization em todo pedido do ZAP (regra do replacer), numa sessão nova por papel.
 Allowlist: contexto só com a origem de ZAP_BASE_URL, modo `protect` (o ZAP não ataca fora do
 contexto) e qualquer semente de outra origem aborta o run.
+A sessão é renovada só no CMCRM; se cair no meio, a rodada reprova. Sem IA desligada não há ataque
+ativo. Nada de logout nem de CMIaM no contexto.
 Cobertura: para cada semente o driver mede o status com o token (prova de que a sessão autentica)
 e lista as URLs que o ZAP viu. Papel sem NENHUMA URL autenticada além de /login = não rodou.
 """
@@ -23,6 +25,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import esteira_homolog_entrada as entrada  # noqa: E402
+
 cfg = json.load(open(sys.argv[1], encoding="utf-8"))
 zcfg = cfg["zap"]
 BASE = os.environ["ZAP_BASE_URL"].rstrip("/")
@@ -31,7 +36,9 @@ if urllib.parse.urlsplit(BASE).scheme not in ("http", "https") or not urllib.par
 ORIG = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(BASE))
 API = os.environ["ZAP_API"].rstrip("/")
 KEY = os.environ["ZAP_KEY"]
-LOGIN = {"caminho": "/api/auth/login", "campo_usuario": "email", "campo_senha": "password", "campo_token": "token", **cfg.get("login", {})}
+FORA_DA_SESSAO = r".*/(logout|auth/).*"  # o scan não entra, não renova e não sai da sessão
+# Respondem 2xx sem sessão: não provam que o login deu acesso a nada.
+PUBLICAS = {"/health", "/ready"}
 rel = {"check": "homolog-zap", "rodou": False, "achados": [], "resumo": []}
 
 
@@ -114,13 +121,16 @@ def limite_do_alvo():
     return {"req_s": req_s, "limite": lim, "janela_s": jan}
 
 
-def esperar(estado, espera_max_s, rotulo, pausa=None, retoma=None):
+def esperar(estado, espera_max_s, rotulo, pausa=None, retoma=None, vigiar=None):
     """Espera o scan acabar. Com ORC, governa o ritmo: se o ZAP enviou mais do que o orçamento permite, pausa o scan até o
     orçamento alcançar o consumo e retoma (o ZAP não lê Retry-After nem limite de taxa)."""
     ini = time.time()
     base = int(zap("core/view/numberOfMessages")["numberOfMessages"])
-    pausas = 0
+    pausas, visto = 0, time.time()
     while time.time() - ini < espera_max_s:
+        if vigiar and time.time() - visto >= 60:
+            vigiar()
+            visto = time.time()
         p = int(estado())
         if p >= 100:
             if pausas:
@@ -138,46 +148,32 @@ def esperar(estado, espera_max_s, rotulo, pausa=None, retoma=None):
     raise RuntimeError(f"{rotulo} passou de {espera_max_s}s")
 
 
-def por_papel(papel, p):
-    usuario, senha = os.environ.get(p["user_env"]), os.environ.get(p["pass_env"])
-    if not usuario or not senha:
-        raise RuntimeError(f"credencial do papel {papel} ausente")
-    st, corpo = http("POST", BASE + LOGIN["caminho"], {LOGIN["campo_usuario"]: usuario, LOGIN["campo_senha"]: senha})
-    token = json.loads(corpo or b"{}").get(LOGIN["campo_token"]) if st == 200 else None
-    if not token:
-        raise RuntimeError(f"login do papel {papel} falhou (HTTP {st})")
-
-    # Sessão limpa, só o contexto do alvo, cabeçalho do papel, modo protect.
-    zap("core/action/newSession", overwrite="true")
-    zap("core/action/setMode", mode="protect")
-    ctx = f"esteira-{papel}"
-    zap("context/action/newContext", contextName=ctx)
-    zap("context/action/includeInContext", contextName=ctx, regex=re.escape(ORIG) + "/.*")
-    zap("context/action/excludeFromContext", contextName=ctx, regex=".*/(logout|auth/login|auth/refresh).*")
-    zap("context/action/setContextInScope", contextName=ctx, booleanInScope="true")
+def regra(papel, token):
     zap("replacer/action/addRule", description=f"esteira-{papel}", enabled="true", matchType="REQ_HEADER",
         matchRegex="false", matchString="Authorization", replacement=f"Bearer {token}")
 
-    sementes = [s for s in zcfg["sementes"] if not s.startswith(LOGIN["caminho"])]
-    medidas = {}
-    for s in sementes:
-        url = BASE + s
-        if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(BASE).netloc:
-            raise RuntimeError("semente fora da allowlist")
-        medidas[s] = http("GET", url, token=token)[0]
-        zap("core/action/accessUrl", url=url, followRedirects="true")
-    global ORC
-    if N429["vencido"]:
-        raise RuntimeError(f"alvo seguiu respondendo 429 após esperar o Retry-After ({N429['vencido']} semente(s)); cobertura do papel {papel} não provada")
-    ORC = limite_do_alvo()
-    if ORC:
-        zap("spider/action/setOptionThreadCount", Integer="1")
-    sid = zap("spider/action/scan", url=(ORIG if zcfg.get("spider_na_origem") else BASE) + "/", contextName=ctx, recurse="true", maxChildren=str(zcfg.get("max_filhos", 50)))["scan"]
-    esperar(lambda: zap("spider/view/status", scanId=sid)["status"], 600, "spider",
-            lambda: zap("spider/action/pause", scanId=sid), lambda: zap("spider/action/resume", scanId=sid))
-    for s in sementes:  # o spider zera o estado de atividade; semente de novo garante o nó na árvore
-        zap("core/action/accessUrl", url=BASE + s, followRedirects="true")
 
+def vigia(papel, ref, atual):
+    """Sessão que cai no meio reprova. Renova no CMCRM antes de vencer e troca o cabeçalho do ZAP."""
+    if not ref:
+        return
+    st = http("GET", BASE + ref, token=atual["token"])[0]
+    if st in (401, 403):
+        raise RuntimeError(f"a sessão do papel {papel} caiu no meio (HTTP {st})")
+    novo = entrada.token(papel)
+    if novo != atual["token"]:
+        zap("replacer/action/removeRule", description=f"esteira-{papel}")
+        regra(papel, novo)
+        atual["token"] = novo
+
+
+def ataque_ativo(papel, ctx, vigiar):
+    st, corpo = http("GET", BASE + "/ai/org-settings", token=entrada.token(papel))
+    if st != 200 or json.loads(corpo or b"{}").get("aiEnabled") is not False:
+        linha = f"{papel}: ataque ativo NÃO rodado (IA da demo ligada ou não confirmada desligada); só rastreio e varredura passiva"
+        rel.setdefault("avisos", []).append(linha)
+        print(linha, flush=True)
+        return
     zap("ascan/action/setOptionThreadPerHost", Integer=str(1 if ORC else zcfg.get("threads", 2)))
     zap("ascan/action/setOptionDelayInMs", Integer=str(zcfg.get("atraso_ms", 200)))
     zap("ascan/action/setOptionMaxScanDurationInMins", Integer=str(zcfg.get("max_min", 15)))
@@ -189,6 +185,7 @@ def por_papel(papel, p):
     zap("ascan/action/clearExcludedFromScan")
     for pref in excl:
         zap("ascan/action/excludeFromScan", regex=re.escape(BASE) + re.escape(pref) + r"(/.*|\?.*)?")
+    zap("ascan/action/excludeFromScan", regex=FORA_DA_SESSAO)
     ativas = zap("ascan/view/excludedFromScan")["excludedFromScan"]
     if len(ativas) < len(excl):
         raise RuntimeError(f"ZAP aceitou {len(ativas)} de {len(excl)} exclusões do ataque ativo")
@@ -198,7 +195,50 @@ def por_papel(papel, p):
     ctx_id = zap("context/view/context", contextName=ctx)["context"]["id"]
     aid = zap("ascan/action/scan", contextId=str(ctx_id), recurse="true")["scan"]
     esperar(lambda: zap("ascan/view/status", scanId=aid)["status"], (zcfg.get("max_min", 15) + 5) * 60, "ascan",
-            lambda: zap("ascan/action/pause", scanId=aid), lambda: zap("ascan/action/resume", scanId=aid))
+            lambda: zap("ascan/action/pause", scanId=aid), lambda: zap("ascan/action/resume", scanId=aid), vigiar)
+
+
+def por_papel(papel):
+    token = entrada.token(papel)
+
+    # Sessão limpa, só o contexto do alvo, cabeçalho do papel, modo protect.
+    zap("core/action/newSession", overwrite="true")
+    zap("core/action/setMode", mode="protect")
+    ctx = f"esteira-{papel}"
+    zap("context/action/newContext", contextName=ctx)
+    zap("context/action/includeInContext", contextName=ctx, regex=re.escape(ORIG) + "/.*")
+    zap("context/action/excludeFromContext", contextName=ctx, regex=FORA_DA_SESSAO)
+    zap("context/action/setContextInScope", contextName=ctx, booleanInScope="true")
+    regra(papel, token)
+    iam = entrada.origem(cfg["login"]["cmiam_origem"])
+    zap("core/action/excludeFromProxy", regex=re.escape(iam) + ".*")
+    zap("spider/action/excludeFromScan", regex=FORA_DA_SESSAO)
+
+    sementes = [s for s in zcfg["sementes"] if not s.startswith("/auth/")]
+    medidas = {}
+    for s in sementes:
+        url = BASE + s
+        if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(BASE).netloc:
+            raise RuntimeError("semente fora da allowlist")
+        medidas[s] = http("GET", url, token=token)[0]
+        zap("core/action/accessUrl", url=url, followRedirects="true")
+    global ORC
+    if N429["vencido"]:
+        raise RuntimeError(f"alvo seguiu respondendo 429 após esperar o Retry-After ({N429['vencido']} semente(s)); cobertura do papel {papel} não provada")
+    ORC = limite_do_alvo()
+    autenticadas = [s for s, c in medidas.items() if 200 <= c < 300]
+    ref = next((s for s in autenticadas if s not in PUBLICAS), None)
+    atual = {"token": token}
+    vigiar = lambda: vigia(papel, ref, atual)  # noqa: E731
+    if ORC:
+        zap("spider/action/setOptionThreadCount", Integer="1")
+    sid = zap("spider/action/scan", url=(ORIG if zcfg.get("spider_na_origem") else BASE) + "/", contextName=ctx, recurse="true", maxChildren=str(zcfg.get("max_filhos", 50)))["scan"]
+    esperar(lambda: zap("spider/view/status", scanId=sid)["status"], 600, "spider",
+            lambda: zap("spider/action/pause", scanId=sid), lambda: zap("spider/action/resume", scanId=sid), vigiar)
+    for s in sementes:  # o spider zera o estado de atividade; semente de novo garante o nó na árvore
+        zap("core/action/accessUrl", url=BASE + s, followRedirects="true")
+
+    ataque_ativo(papel, ctx, vigiar)
     zap("pscan/action/enableAllScanners")
     esperar(lambda: 100 if int(zap("pscan/view/recordsToScan")["recordsToScan"]) == 0 else 0, 300, "pscan")
 
@@ -207,12 +247,17 @@ def por_papel(papel, p):
     if fora:
         raise RuntimeError(f"ZAP tocou {len(fora)} URL(s) fora da allowlist")
     alem_login = sorted({urllib.parse.urlsplit(u).path for u in urls} - {"/", "/login"})
-    autenticadas = [s for s, c in medidas.items() if 200 <= c < 300]
+    vistas = {urllib.parse.urlsplit(u).path for u in urls}
+    internas = [s for s in autenticadas if s not in PUBLICAS and urllib.parse.urlsplit(BASE + s).path in vistas]
+    linha = f"{papel}: páginas internas visitadas depois do login: {len(internas)}"
+    rel["resumo"].append(linha)
+    print(linha, flush=True)
     rel["resumo"].append(f"{papel}: sementes autenticadas 2xx {len(autenticadas)}/{len(sementes)} "
                          f"(status: {', '.join(f'{s}={c}' for s, c in medidas.items())})")
     rel["resumo"].append(f"{papel}: URLs vistas pelo ZAP além de /login: {len(alem_login)}: {', '.join(alem_login[:40])}")
-    if not autenticadas or not alem_login:
-        raise RuntimeError(f"cobertura autenticada NÃO provada para o papel {papel}")
+    if not internas:
+        raise RuntimeError(f"páginas internas visitadas depois do login: 0 (papel {papel})")
+    vigia(papel, ref, atual)
 
     n429 = len(zap("search/view/messagesByResponseRegex", regex=r"(?m)^HTTP/[0-9.]+ 429", baseurl=ORIG, start="0", count="500")["messagesByResponseRegex"])
     total = int(zap("core/view/numberOfMessages")["numberOfMessages"])
@@ -242,8 +287,14 @@ def por_papel(papel, p):
 
 
 try:
-    for papel, p in cfg["papeis"].items():
-        por_papel(papel, p)
+    sessoes = entrada.le()
+    if not sessoes:
+        raise RuntimeError("nenhuma sessão: a rodada não entrou")
+    if entrada.cobertura(cfg, sessoes):
+        rel["resumo"].append(entrada.cobertura(cfg, sessoes))
+        print(entrada.cobertura(cfg, sessoes), flush=True)
+    for papel in sessoes:
+        por_papel(papel)
     rel["rodou"] = True
 except Exception as e:  # o motivo vai para o veredito; sem segredo (token nunca entra em mensagem)
     rel["motivo"] = f"{type(e).__name__}: {str(e)[:150]}"
