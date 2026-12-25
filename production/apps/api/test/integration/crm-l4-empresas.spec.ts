@@ -278,7 +278,7 @@ describe("CRM-L4 item 2: sugestão de vínculo econômico ignora empresa arquiva
       .where("id", "=", arquivada)
       .execute();
 
-    const semAtiva = await service.analyzeCnpj(tenantOf(org, user), CNPJ);
+    const semAtiva = await service.analyzeCnpj(tenantOf(org, user), user.email, CNPJ);
     expect(semAtiva.verdict).toBe("sem-vinculo");
     expect(semAtiva.sameRootCompanies).toEqual([]);
 
@@ -290,7 +290,7 @@ describe("CRM-L4 item 2: sugestão de vínculo econômico ignora empresa arquiva
       .set({ cnpj_root: "33000167" })
       .where("id", "=", ativa)
       .execute();
-    const comAtiva = await service.analyzeCnpj(tenantOf(org, user), CNPJ);
+    const comAtiva = await service.analyzeCnpj(tenantOf(org, user), user.email, CNPJ);
     expect(comAtiva.verdict).toBe("mesma-empresa");
     expect(comAtiva.sameRootCompanies.map((c) => c.id)).toEqual([ativa]);
   });

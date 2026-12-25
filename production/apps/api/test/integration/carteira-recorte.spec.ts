@@ -5,10 +5,12 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import type { ExecutionContext } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { AiAnalysisModule } from "../../src/modules/ai-analysis/ai-analysis.module.js";
+import { CnpjEnrichmentService } from "../../src/modules/cnpj-enrichment/cnpj-enrichment.service.js";
 import { CompaniesModule } from "../../src/modules/companies/companies.module.js";
+import { CompaniesService } from "../../src/modules/companies/companies.service.js";
 import { EconomicGroupsModule } from "../../src/modules/economic-groups/economic-groups.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { IntegrationsModule } from "../../src/modules/integrations/integrations.module.js";
@@ -21,6 +23,7 @@ import {
   createSyntheticUser,
   deleteSyntheticOrg,
   getMigratorDb,
+  tenantOf,
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
@@ -393,4 +396,118 @@ describe("carteira: vendedor x administradora por rota", () => {
     },
     60000,
   );
+
+  // Furo 11 (QUALITY, 25/12): CNPJ digitado não pode contar ao vendedor o que é de outra carteira.
+  describe("furo 11: duplicidade de CNPJ fora da carteira", () => {
+    const RAIZ_FORA =
+      "Já existe empresa com esta raiz de CNPJ, fora da sua carteira; fale com o gestor.";
+    const CNPJ_FORA =
+      "já existe uma empresa com este CNPJ, fora da sua carteira; fale com o gestor";
+    const SOCIO = "***123456**";
+    const alheio = "24681357000140";
+    const filialAlheia = "24681357000221";
+    let segredo: string;
+
+    async function empresa(name: string, taxId: string, owner: string, socios: unknown[] = []) {
+      const id = await createSyntheticCompany(org, name);
+      await getMigratorDb()
+        .updateTable("companies")
+        .set({
+          owner_user_id: owner,
+          tax_id: taxId,
+          cnpj_root: taxId.slice(0, 8),
+          partners: JSON.stringify(socios),
+        })
+        .where("id", "=", id)
+        .execute();
+      return id;
+    }
+    function receita(partners: unknown[] = []) {
+      const fonte = app.get(CnpjEnrichmentService, { strict: false });
+      vi.spyOn(fonte, "lookup").mockImplementation(
+        async (cnpj) => ({ cnpj: cnpj.replace(/\D/g, ""), partners }) as never,
+      );
+      vi.spyOn(fonte, "tryEnrich").mockResolvedValue(null);
+    }
+    const analisa = async (quem: SyntheticUser, cnpj: string) => {
+      const res = await as(quem).post("/companies/cnpj-analysis").send({ cnpj });
+      expect(res.status).toBe(201);
+      return res.body;
+    };
+    const semSegredo = (body: unknown) => {
+      expect(JSON.stringify(body)).not.toContain("Segredo");
+      expect(JSON.stringify(body)).not.toContain(segredo);
+    };
+
+    beforeAll(async () => {
+      const socio = { kind: "pessoa-fisica", name: "Sócia", document: SOCIO };
+      segredo = await empresa("Segredo SA", alheio, admin.id, [socio]);
+    });
+
+    it.each([
+      ["mesmo CNPJ", alheio],
+      ["mesma raiz", filialAlheia],
+    ])("análise, %s: vendedor recebe aviso sem nome nem id", async (_caso, cnpj) => {
+      receita();
+      const corpo = await analisa(vendedor, cnpj);
+      expect(corpo).toMatchObject({
+        verdict: "mesma-empresa",
+        explanation: RAIZ_FORA,
+        sameRootCompanies: [],
+      });
+      semSegredo(corpo);
+      expect((await analisa(admin, cnpj)).sameRootCompanies[0].id).toBe(segredo);
+    });
+
+    it("análise: sugestão por sócio e holding não citam empresa alheia", async () => {
+      receita([{ kind: "pessoa-fisica", name: "Sócia", document: SOCIO }]);
+      const porSocio = await analisa(vendedor, "35792468000140");
+      expect(porSocio).toMatchObject({ verdict: "sem-vinculo", personSuggestions: [] });
+      semSegredo(porSocio);
+      expect((await analisa(admin, "35792468000140")).verdict).toBe("sugestao-por-pessoa-fisica");
+
+      receita([{ kind: "pessoa-juridica-nacional", name: "Mãe", document: "24681357" }]);
+      const porHolding = await analisa(vendedor, "35792468000140");
+      expect(porHolding.holding.existingCompanyId).toBeNull();
+      semSegredo(porHolding);
+      expect((await analisa(admin, "35792468000140")).holding.existingCompanyId).toBe(segredo);
+    });
+
+    it("análise: na mesma raiz, o vendedor vê só a sua, sem contar a alheia", async () => {
+      receita();
+      await empresa("Segredo matriz", "46813579000102", admin.id);
+      const minha = await empresa("Filial minha", "46813579000293", vendedor.id);
+      const corpo = await analisa(vendedor, "46813579000102");
+      expect(corpo.sameRootCompanies.map((c: { id: string }) => c.id)).toEqual([minha]);
+      expect(JSON.stringify(corpo)).not.toContain("Segredo");
+    });
+
+    it("cadastro e edição: 409 sem nome nem id; a administradora recebe os dois", async () => {
+      receita();
+      const corpo = { name: "Repetida", taxId: alheio };
+      for (const res of [
+        await as(vendedor).post("/companies").send(corpo),
+        await as(vendedor).patch(`/companies/${ids.minha}`).send({ taxId: alheio }),
+      ]) {
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe(CNPJ_FORA);
+        semSegredo(res.body);
+      }
+      const doAdmin = await as(admin).post("/companies").send(corpo);
+      expect(doAdmin.body).toMatchObject({ existingCompanyId: segredo });
+      expect(doAdmin.body.message).toContain("Segredo SA");
+    });
+
+    it("importação CSV: a linha repetida não leva nome nem id", async () => {
+      const servico = app.get(CompaniesService, { strict: false });
+      const importa = (quem: SyntheticUser) =>
+        servico.importCsv(tenantOf(org, quem), `nome,cnpj\nRepetida,${alheio}\n`, {
+          dryRun: true,
+          viewerEmail: quem.email,
+        });
+      const doVendedor = await importa(vendedor);
+      expect(doVendedor.skipped).toEqual([{ row: 2, reason: CNPJ_FORA }]);
+      expect((await importa(admin)).skipped[0]?.existingCompanyId).toBe(segredo);
+    });
+  });
 });
