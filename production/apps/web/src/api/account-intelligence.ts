@@ -130,6 +130,8 @@ export interface AccountGeneratedSections {
 
 export interface AccountIntelligencePanelDto {
   facts: AccountFacts;
+  /** Preenchido quando o perfil não recebe o texto da IA desta conta. */
+  aiUnavailableReason?: string | null;
   generated: {
     sections: AccountGeneratedSections;
     evidence: string | null;

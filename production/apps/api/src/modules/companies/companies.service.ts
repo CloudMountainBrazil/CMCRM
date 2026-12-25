@@ -20,6 +20,7 @@ import {
 import { withTenant, type Database, type TenantContext } from "db";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveWholeAccountCondition } from "../permissions/account-visibility.js";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
 import {
   completenessTrend,
@@ -257,6 +258,10 @@ export class CompaniesService {
       ? await this.accountIntelligence.viewerHasAiGovernance(tenantContext, viewerEmail)
       : false;
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
+      // Estimativas da IA (e o filtro/ordem por elas) só de conta que a pessoa vê inteira.
+      const wholeAccount = viewerEmail
+        ? await resolveWholeAccountCondition(trx, viewerEmail, sql.ref("companies.id"))
+        : null;
       let builder = trx
         .selectFrom("companies")
         .leftJoin("users", "users.id", "companies.owner_user_id")
@@ -265,11 +270,10 @@ export class CompaniesService {
         // continuar na lista, com as colunas de estimativa vindas `null` do join — é
         // exatamente o sinal que materializa "sem estimativa" sem precisar de um `CASE`
         // adicional para o caso "nunca gerado".
-        .leftJoin(
-          "account_intelligence_snapshots",
-          "account_intelligence_snapshots.company_id",
-          "companies.id",
-        )
+        .leftJoin("account_intelligence_snapshots", (join) => {
+          const on = join.onRef("account_intelligence_snapshots.company_id", "=", "companies.id");
+          return wholeAccount ? on.on(wholeAccount) : on;
+        })
         .select([
           "companies.id",
           "companies.name",

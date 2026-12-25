@@ -809,6 +809,50 @@ export function useAccountIntelligencePanelData(companyId: string): AccountIntel
   return { panel, loading, busy, error, notice, handleGenerate, pollRun, setError, setNotice };
 }
 
+/** Estado da análise e o botão que custa; sem o alcance da conta inteira, só a explicação. */
+function AnalysisHeader({
+  unavailable,
+  generated,
+  cache,
+  running,
+  onGenerate,
+}: {
+  unavailable: string | null;
+  generated: AccountIntelligencePanelDto["generated"];
+  cache: AccountIntelligencePanelDto["cache"];
+  running: boolean;
+  onGenerate: () => void;
+}) {
+  if (unavailable) {
+    return (
+      <SectionCard bodyClassName="flex flex-col gap-1">
+        <span className="type-card-title text-text">Análise de IA</span>
+        <span className="font-sans type-aux text-text-muted">{unavailable}</span>
+      </SectionCard>
+    );
+  }
+  return (
+    <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <span className="type-card-title text-text">{cacheStatusLabel(Boolean(generated))}</span>
+        <span className="font-sans type-aux text-text-muted">
+          {generated
+            ? describeGeneration(generated)
+            : "Os números abaixo são calculados pelo sistema e não dependem de IA."}
+        </span>
+        {cache.isStale && cache.staleLabel ? (
+          <span className="font-sans type-aux text-warning">{cache.staleLabel}</span>
+        ) : null}
+      </div>
+      <ComEscrita>
+        <Button onClick={onGenerate} disabled={running}>
+          {generateButtonLabel(running, Boolean(generated))}
+        </Button>
+      </ComEscrita>
+    </SectionCard>
+  );
+}
+
 export function AccountIntelligencePanel({ company }: { company: CompanyDetailDto }) {
   const { panel, loading, busy, error, notice, handleGenerate, pollRun, setError, setNotice } =
     useAccountIntelligencePanelData(company.id);
@@ -920,28 +964,18 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
   const tone = HEALTH_TONE[facts.health.severity];
   const sections = generated?.sections;
   const running = busy || run?.status === "em_execucao";
+  const aiUnavailable = panel.aiUnavailableReason ?? null;
 
   return (
     <div className="flex flex-col gap-4">
       {/* ─────────────────────────── cabeçalho: estado do cache e o botão que custa ───────── */}
-      <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="type-card-title text-text">{cacheStatusLabel(Boolean(generated))}</span>
-          <span className="font-sans type-aux text-text-muted">
-            {generated
-              ? describeGeneration(generated)
-              : "Os números abaixo são calculados pelo sistema e não dependem de IA."}
-          </span>
-          {cache.isStale && cache.staleLabel ? (
-            <span className="font-sans type-aux text-warning">{cache.staleLabel}</span>
-          ) : null}
-        </div>
-        <ComEscrita>
-          <Button onClick={handleGenerate} disabled={running}>
-            {generateButtonLabel(running, Boolean(generated))}
-          </Button>
-        </ComEscrita>
-      </SectionCard>
+      <AnalysisHeader
+        unavailable={aiUnavailable}
+        generated={generated}
+        cache={cache}
+        running={running}
+        onGenerate={handleGenerate}
+      />
 
       {notice ? (
         <p className="rounded-lg border border-border bg-warning-bg px-4 py-2.5 type-body text-text">
@@ -955,7 +989,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
         de IA" ANTES do único conteúdo real da tela (saúde, riscos, o que mudou). Um cartão só,
         dizendo o que a geração acrescenta, é mais honesto e devolve a tela ao que ela tem.
       */}
-      {!sections ? (
+      {!sections && !aiUnavailable ? (
         <SectionCard
           title="O que a análise de IA acrescenta"
           headingLevel={3}
@@ -1005,15 +1039,17 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
           objectionBusyId={objectionBusyId}
           onStatusChange={handleObjectionStatus}
         />
-        <ComEscrita>
-          <AskCard
-            question={question}
-            onQuestionChange={setQuestion}
-            asking={asking}
-            onSubmit={handleAsk}
-            answer={answer}
-          />
-        </ComEscrita>
+        {aiUnavailable ? null : (
+          <ComEscrita>
+            <AskCard
+              question={question}
+              onQuestionChange={setQuestion}
+              asking={asking}
+              onSubmit={handleAsk}
+              answer={answer}
+            />
+          </ComEscrita>
+        )}
         <WhitespaceCard facts={facts} />
         <BenchmarkCard facts={facts} />
       </div>

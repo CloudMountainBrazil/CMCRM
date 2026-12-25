@@ -10,6 +10,7 @@ import {
 import type { Kysely } from "kysely";
 import { peekBudgetUsage, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { ACCOUNT_AI_UNAVAILABLE, seesWholeAccount } from "../permissions/account-visibility.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -260,6 +261,14 @@ export class AiAgentsService {
 
     if (dto.targetType && dto.targetId) {
       await this.assertTargetInScope(tenantContext, viewerEmail, dto.targetType, dto.targetId);
+      // O disparo genérico é outro caminho para a mesma análise da conta: mesma regra.
+      const targetId = dto.targetId;
+      if (agentKey === "inteligencia-conta" && dto.targetType === "company") {
+        const whole = await withTenant(this.db, tenantContext, (trx) =>
+          seesWholeAccount(trx, viewerEmail, targetId),
+        );
+        if (!whole) throw new ForbiddenException(ACCOUNT_AI_UNAVAILABLE);
+      }
     }
 
     /**

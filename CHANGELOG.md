@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — Inteligência da conta respeita o alcance de cada pessoa (25/12/2026)
+
+- Números, riscos e novidades da conta contam só as oportunidades e tarefas que a pessoa já enxerga (consertado, não conferido).
+- A análise escrita pela IA, as execuções, a pergunta sobre a conta, o pedido de nova análise e as estimativas na lista de empresas ficam com quem enxerga todas as oportunidades da conta. Para os demais, a tela explica que a análise não está disponível para o perfil. Sem migração.
+- "O que mudou desde a última visita" mostra só as conversas, reuniões e documentos que a pessoa vê nos módulos Comunicações, Reuniões e Documentos, e a contagem de reuniões em 90 dias segue o mesmo recorte (consertado, não conferido).
+
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.

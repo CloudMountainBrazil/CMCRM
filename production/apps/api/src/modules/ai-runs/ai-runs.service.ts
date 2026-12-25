@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { seesWholeAccount } from "../permissions/account-visibility.js";
 
 export interface CreateAiRunInput {
   agentKey: string;
@@ -190,6 +191,35 @@ export class AiRunsService {
       if (filter.targetType) builder = builder.where("ai_runs.target_type", "=", filter.targetType);
       if (filter.targetId) builder = builder.where("ai_runs.target_id", "=", filter.targetId);
       return builder.orderBy("ai_runs.created_at", "desc").limit(200).execute();
+    });
+  }
+
+  /**
+   * Trace entregue a uma pessoa: execução da análise de conta guarda o texto gerado com TODOS os
+   * negócios, então sai sem conteúdo para quem não vê a conta inteira.
+   */
+  async withoutHiddenAccountAi<
+    T extends { agentKey: string; targetType: string | null; targetId: string | null },
+  >(tenantContext: TenantContext, viewerEmail: string, runs: T[]): Promise<T[]> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const whole = new Map<string, boolean>();
+      const out: T[] = [];
+      for (const run of runs) {
+        if (run.agentKey !== "inteligencia-conta" || run.targetType !== "company") {
+          out.push(run);
+          continue;
+        }
+        const id = run.targetId;
+        if (id !== null && !whole.has(id)) {
+          whole.set(id, await seesWholeAccount(trx, viewerEmail, id));
+        }
+        out.push(
+          id !== null && whole.get(id)
+            ? run
+            : { ...run, inputSnapshot: null, output: null, evidence: null, errorMessage: null },
+        );
+      }
+      return out;
     });
   }
 

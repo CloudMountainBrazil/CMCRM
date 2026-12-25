@@ -1,7 +1,15 @@
-import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { ACCOUNT_AI_UNAVAILABLE, seesWholeAccount } from "../permissions/account-visibility.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { ABANDONED_JOB_WINDOW_MS } from "../jobs/jobs.service.js";
 import { AccountIntelligenceTemporalClientService } from "./account-intelligence-temporal-client.service.js";
@@ -70,6 +78,8 @@ export function derivePurchasingPowerLevel(output: Record<string, unknown>): str
 
 export interface AccountIntelligencePanelDto {
   facts: AccountFacts;
+  /** Preenchido quando a pessoa não recebe o texto da IA; a tela mostra esta frase. */
+  aiUnavailableReason: string | null;
   generated: {
     sections: unknown;
     evidence: string | null;
@@ -136,6 +146,18 @@ export class AccountIntelligenceService {
     });
   }
 
+  /** Texto, execuções e geração nova: só para quem enxerga todas as oportunidades da conta. */
+  async assertSeesWholeAccount(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ): Promise<void> {
+    const whole = await withTenant(this.db, tenantContext, (trx) =>
+      seesWholeAccount(trx, viewerEmail, companyId),
+    );
+    if (!whole) throw new ForbiddenException(ACCOUNT_AI_UNAVAILABLE);
+  }
+
   /**
    * Painel completo da aba Inteligência — **leitura pura, custo zero**.
    *
@@ -155,8 +177,28 @@ export class AccountIntelligenceService {
      * "ver o trace de execução e o custo"), e o painel os entregava a qualquer autenticado.
      */
     const canSeeAiCost = await this.viewerHasAiGovernance(tenantContext, viewerEmail);
-    const facts = await this.facts.collect(tenantContext, companyId, viewerUserId);
+    const facts = await this.facts.collect(
+      tenantContext,
+      companyId,
+      viewerUserId,
+      new Date(),
+      viewerEmail,
+    );
     if (viewerUserId) await this.facts.touchVisit(tenantContext, companyId, viewerUserId);
+
+    const whole = await withTenant(this.db, tenantContext, (trx) =>
+      seesWholeAccount(trx, viewerEmail, companyId),
+    );
+    if (!whole) {
+      return {
+        // O relógio de eventos cobre a conta inteira: não sai para quem não a vê inteira.
+        facts: { ...facts, watermarkAt: null },
+        aiUnavailableReason: ACCOUNT_AI_UNAVAILABLE,
+        generated: null,
+        cache: { isStale: false, staleReason: null, staleLabel: null, ageHours: null },
+        run: null,
+      };
+    }
 
     const snapshot = await withTenant(this.db, tenantContext, async (trx) =>
       trx
@@ -187,6 +229,7 @@ export class AccountIntelligenceService {
     if (!snapshot) {
       return {
         facts,
+        aiUnavailableReason: null,
         generated: null,
         cache: {
           isStale: true,
@@ -218,6 +261,7 @@ export class AccountIntelligenceService {
 
     return {
       facts,
+      aiUnavailableReason: null,
       generated: {
         sections: snapshot.sections,
         evidence: snapshot.evidence,
@@ -305,6 +349,10 @@ export class AccountIntelligenceService {
     company: AccountIntelligenceCompanyRef,
     triggerType: "manual" | "automatico" = "manual",
   ) {
+    // O gatilho automático alimenta o cache da conta; quem não a vê inteira continua sem lê-lo.
+    if (triggerType === "manual") {
+      await this.assertSeesWholeAccount(tenantContext, viewerEmail, company.id);
+    }
     const latest = await this.getLatest(tenantContext, company.id);
     if (latest && Date.now() - new Date(latest.createdAt).getTime() < COOLDOWN_MS) {
       throw new HttpException(
@@ -369,6 +417,7 @@ export class AccountIntelligenceService {
     company: AccountIntelligenceCompanyRef,
     question: string,
   ) {
+    await this.assertSeesWholeAccount(tenantContext, viewerEmail, company.id);
     const actorId = await this.resolveActorId(tenantContext, viewerEmail);
     const facts = await this.facts.collect(tenantContext, company.id, actorId);
     const run = await this.aiRuns.create(tenantContext, {

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { AccountHealthMetrics, Database, TenantContext } from "db";
 import { withTenant } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -11,6 +11,14 @@ import {
 import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { assessAccountHealth, type AccountHealthVerdict } from "./account-health.js";
 import { somaNaMoedaBase, valorNaMoedaBase } from "../shared/moeda.js";
+import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
+import { resolveTaskRowCondition } from "../permissions/task-scope.js";
+import { resolveCommunicationRowCondition } from "../communications/communication-scope.js";
+import { resolveMeetingRowCondition } from "../meetings/meeting-scope.js";
+import { resolveDocumentRowCondition } from "../documents/document-scope.js";
 
 /**
  * Mesmo algoritmo (limiares e abreviação) de `formatCurrencyBRL` em
@@ -48,6 +56,23 @@ function formatCurrencyBRLParaFatos(value: number): string {
  * devolveria listas inteiras para contar no processo da API — exatamente o custo que o §2 pede
  * para evitar ao criar o endpoint agregador.
  */
+
+/** Recorte de quem está olhando. `null` = sem recorte (perfil vê tudo, ou fatos para a geração). */
+interface FactsScope {
+  opportunities: RawBuilder<boolean> | null;
+  tasks: RawBuilder<boolean> | null;
+  communications: RawBuilder<boolean> | null;
+  meetings: RawBuilder<boolean> | null;
+  documents: RawBuilder<boolean> | null;
+}
+
+const NO_SCOPE: FactsScope = {
+  opportunities: null,
+  tasks: null,
+  communications: null,
+  meetings: null,
+  documents: null,
+};
 
 const SILENT_DAYS = 14;
 const STALE_STAGE_DAYS = 21;
@@ -157,22 +182,36 @@ export class AccountFactsService {
     companyId: string,
     viewerUserId: string | null,
     now = new Date(),
+    /** Informado = números, riscos e novidades saem recortados pelo alcance desta pessoa. */
+    viewerEmail?: string,
   ): Promise<AccountFacts> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const scope = viewerEmail ? await this.resolveScope(trx, viewerEmail) : NO_SCOPE;
       const company = await this.loadCompany(trx, companyId);
-      const metrics = await this.collectMetrics(trx, company, now);
+      const metrics = await this.collectMetrics(trx, company, now, scope);
       const health = assessAccountHealth(metrics);
       const [risks, watermarkAt] = await Promise.all([
-        this.collectRisks(trx, company, metrics, now),
+        this.collectRisks(trx, company, metrics, now, scope),
         this.readWatermark(trx, companyId),
       ]);
       const [digest, whitespace, benchmark] = await Promise.all([
-        this.buildDigest(trx, companyId, viewerUserId),
-        this.buildWhitespace(trx, companyId),
-        this.buildBenchmark(trx, company, metrics, now),
+        this.buildDigest(trx, companyId, viewerUserId, scope),
+        this.buildWhitespace(trx, companyId, scope),
+        this.buildBenchmark(trx, company, metrics, now, scope),
       ]);
       return { health: { ...health, metrics }, risks, digest, whitespace, benchmark, watermarkAt };
     });
+  }
+
+  private async resolveScope(trx: Transaction<Database>, viewerEmail: string): Promise<FactsScope> {
+    const viewer = await resolveOpportunityViewer(trx, viewerEmail);
+    return {
+      opportunities: (await resolveOpportunityScopeCondition(trx, viewer)) ?? null,
+      tasks: await resolveTaskRowCondition(trx, viewerEmail),
+      communications: await resolveCommunicationRowCondition(trx, viewer),
+      meetings: await resolveMeetingRowCondition(trx, viewer),
+      documents: await resolveDocumentRowCondition(trx, viewer),
+    };
   }
 
   /** Só as métricas — usado pela varredura diária que grava `account_health_snapshots`. */
@@ -208,6 +247,7 @@ export class AccountFactsService {
     trx: Transaction<Database>,
     company: CompanyRow,
     now: Date,
+    scope: FactsScope = NO_SCOPE,
   ): Promise<AccountHealthMetrics> {
     const staleCutoff = new Date(now.getTime() - STALE_STAGE_DAYS * DAY_MS);
     const twelveMonthsAgo = new Date(now.getTime() - 365 * DAY_MS);
@@ -245,6 +285,7 @@ export class AccountFactsService {
         .where("opportunities.deleted_at", "is", null)
         // CMPEX F7 (A1): aditivo fora de contagem e valor de ganhos.
         .where("opportunities.kind", "=", "standard")
+        .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
         .execute(),
       trx
         .selectFrom("company_people")
@@ -293,6 +334,7 @@ export class AccountFactsService {
         .where("company_id", "=", company.id)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some do painel.
         .where("archived_at", "is", null)
+        .$if(scope.tasks !== null, (qb) => qb.where(scope.tasks!))
         .execute(),
       trx
         .selectFrom("meetings")
@@ -300,6 +342,7 @@ export class AccountFactsService {
         .where("company_id", "=", company.id)
         .where("scheduled_at", ">=", ninetyDaysAgo)
         .where("archived_at", "is", null)
+        .$if(scope.meetings !== null, (qb) => qb.where(scope.meetings!))
         .execute(),
       trx
         .selectFrom("activities")
@@ -360,6 +403,7 @@ export class AccountFactsService {
     company: CompanyRow,
     metrics: AccountHealthMetrics,
     now: Date,
+    scope: FactsScope,
   ): Promise<AccountRisk[]> {
     const risks: AccountRisk[] = [];
 
@@ -451,6 +495,7 @@ export class AccountFactsService {
       .where("opportunities.company_id", "=", company.id)
       .where("opportunities.status", "=", "aberta")
       .where("opportunities.deleted_at", "is", null)
+      .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
       .execute();
 
     for (const opportunity of openOpportunities) {
@@ -514,6 +559,7 @@ export class AccountFactsService {
     trx: Transaction<Database>,
     companyId: string,
     viewerUserId: string | null,
+    scope: FactsScope,
   ): Promise<AccountDigest> {
     if (viewerUserId === null) {
       return { since: null, isFirstVisit: true, entries: [] };
@@ -540,6 +586,7 @@ export class AccountFactsService {
           .select(["id", "channel", "last_message_at as at", "last_message_preview as preview"])
           .where("company_id", "=", companyId)
           .where("last_message_at", ">", since)
+          .$if(scope.communications !== null, (qb) => qb.where(scope.communications!))
           .orderBy("last_message_at", "desc")
           .limit(10)
           .execute(),
@@ -561,6 +608,7 @@ export class AccountFactsService {
           .where("opportunities.company_id", "=", companyId)
           .where("opportunities.deleted_at", "is", null)
           .where("opportunity_stage_history.changed_at", ">", since)
+          .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
           .orderBy("opportunity_stage_history.changed_at", "desc")
           .limit(10)
           .execute(),
@@ -570,6 +618,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("deleted_at", "is", null)
           .where((eb) => eb.or([eb("created_at", ">", since), eb("updated_at", ">", since)]))
+          .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
           .orderBy("updated_at", "desc")
           .limit(10)
           .execute(),
@@ -590,6 +639,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("updated_at", ">", since)
           .where("archived_at", "is", null)
+          .$if(scope.meetings !== null, (qb) => qb.where(scope.meetings!))
           .orderBy("scheduled_at", "desc")
           .limit(10)
           .execute(),
@@ -599,6 +649,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("status", "=", "concluida")
           .where("completed_at", ">", since)
+          .$if(scope.tasks !== null, (qb) => qb.where(scope.tasks!))
           .where("archived_at", "is", null)
           .orderBy("completed_at", "desc")
           .limit(10)
@@ -609,6 +660,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("created_at", ">", since)
           .where("archived_at", "is", null)
+          .$if(scope.documents !== null, (qb) => qb.where(scope.documents!))
           .orderBy("created_at", "desc")
           .limit(10)
           .execute(),
@@ -727,6 +779,7 @@ export class AccountFactsService {
   private async buildWhitespace(
     trx: Transaction<Database>,
     companyId: string,
+    scope: FactsScope,
   ): Promise<AccountWhitespace> {
     const gate = await trx
       .selectFrom("integration_settings")
@@ -760,6 +813,7 @@ export class AccountFactsService {
       .where("proposals.archived_at", "is", null)
       // CRM-DISC: rascunho descartado no Pre-Sales não é oferta.
       .where("proposals.presales_discarded_at", "is", null)
+      .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
       .execute();
 
     const purchased = new Map<string, string>();
@@ -814,6 +868,7 @@ export class AccountFactsService {
     company: CompanyRow,
     metrics: AccountHealthMetrics,
     now: Date,
+    scope: FactsScope,
   ): Promise<AccountBenchmark> {
     const criteria = company.businessSize
       ? `setor ${company.sector ?? "não informado"} e porte ${company.businessSize}`
@@ -843,6 +898,7 @@ export class AccountFactsService {
         .select(["company_id as companyId", "status", "value", "currency"])
         .where("company_id", "in", peerIds)
         .where("deleted_at", "is", null)
+        .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
         .execute(),
       trx
         .selectFrom("company_people")
