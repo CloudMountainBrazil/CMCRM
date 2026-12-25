@@ -65,12 +65,27 @@ const botao = (p, nome) => p.getByRole("button", { name: nome }).first();
 const popup = (p) => p.getByRole("dialog").last();
 
 async function foto(p, nome, largura) {
+  // Página inteira: a rolagem do app é interna; a janela cresce o que faltar antes da foto.
+  const janelaAtual = p.viewportSize();
+  const falta = await p.evaluate(() =>
+    Math.max(
+      0,
+      ...[...document.querySelectorAll('[data-testid="page-viewport"], .formulario-corpo')].map(
+        (el) => el.scrollHeight - el.clientHeight,
+      ),
+    ),
+  );
+  if (falta > 0) {
+    await p.setViewportSize({ ...janelaAtual, height: janelaAtual.height + Math.min(falta, 12000) });
+    await p.waitForTimeout(400);
+  }
   await p.screenshot({
     path: path.join(SAIDA, `${nome}-${largura}.png`),
     fullPage: true,
     animations: "disabled",
   });
   const sobra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (falta > 0) await p.setViewportSize(janelaAtual);
   const janela = await popup(p)
     .boundingBox({ timeout: 500 })
     .catch(() => null);
