@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)
+
+- Celular: o Meu Dia deixou de ter uma área em branco abaixo do conteúdo; o funil de Relatórios mostra todas as etapas com os nomes; os filtros ocupam a largura da tela; a Retenção vira cartões com as ações à vista; a aba e o grupo abertos da Administração ficam visíveis; valores não quebram em duas linhas.
+- "Em risco" usa uma regra só em Oportunidades, Relatórios e Grupos econômicos (pelo menos um alerta). Oportunidades destaca quantas são críticas ou altas.
+- O total de Empresas não conta mais as arquivadas, igual à lista.
+- Textos em português simples (licença, autonomia, privacidade, retenção, consumo, integrações); o produto de pré-vendas aparece como CMPCP, com o logo, nas telas de Integrações.
+- O código da instalação é copiado por um botão, sem aparecer na tela. O campo de arquivo é do produto, em português.
+- Liberar acesso temporário fica desabilitado, com o motivo, enquanto o CMIaM está no ar.
+- Capturas num comando: `production/manuais/capturas/telas.sh`.
+
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
 
 Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:

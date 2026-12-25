@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
@@ -121,7 +121,7 @@ export function AdminLayout({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <nav
           aria-label="Navegação de Administração"
-          className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
+          className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
         >
           {grupos.map((group) => (
             <AdminNavPill
@@ -156,7 +156,7 @@ export function AdminLayout({
             </div>
           </div>
         </aside>
-        <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-page-bg p-3 sm:p-4 lg:p-5">
+        <div className="relative mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-page-bg p-3 sm:p-4 lg:p-5">
           <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -233,8 +233,14 @@ function AdminNavPill({
   active: boolean;
   onNavigate: () => void;
 }) {
+  // No celular o menu é uma linha que rola: o grupo aberto tem de nascer à vista.
+  const pilula = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (active) pilula.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [active]);
   return (
     <a
+      ref={pilula}
       href="#"
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
@@ -255,7 +261,7 @@ function AdminNavPill({
  * Integrações, Dados e retenção, Duplicatas, Consumo de IA), para os dois níveis não se
  * confundirem na mesma tela.
  */
-function AdminGroupTabs({
+export function AdminGroupTabs({
   pages,
   activeSection,
   onNavigate,
@@ -264,6 +270,11 @@ function AdminGroupTabs({
   activeSection: AdminSection;
   onNavigate: (path: string) => void;
 }) {
+  // A 390 px a faixa rola de lado: a aba aberta tem de nascer à vista.
+  const abaAtiva = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    abaAtiva.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [activeSection]);
   return (
     <nav
       aria-label="Abas do grupo"
@@ -275,6 +286,7 @@ function AdminGroupTabs({
         return (
           <a
             key={page.section}
+            ref={active ? abaAtiva : undefined}
             href={page.path}
             role="tab"
             aria-current={active ? "page" : undefined}

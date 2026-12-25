@@ -442,7 +442,7 @@ function PipelineCard({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="type-card-title text-text">{pipeline.name}</span>
           {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
           {/*
@@ -464,7 +464,7 @@ function PipelineCard({
                 label: `Recebe: ${DEAL_TYPE_LABEL[key]}`,
               })),
             ]}
-            className="w-56"
+            className="w-56 max-w-full"
           />
         </div>
         <div className="flex items-center gap-1.5">

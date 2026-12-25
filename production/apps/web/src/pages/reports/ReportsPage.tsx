@@ -477,7 +477,10 @@ function ReportsPageConteudo() {
           label="Ganho (etapa Ganha)"
           value={formatarTotaisPorMoeda(overview.wonValueByCurrency, overview.wonValue)}
         />
-        <StatTile label="Oportunidades em risco" value={String(overview.riskyOpportunitiesCount)} />
+        <StatTile
+          label="Oportunidades em risco (com algum alerta)"
+          value={String(overview.riskyOpportunitiesCount)}
+        />
         <StatTile label="Tarefas atrasadas" value={String(overview.overdueTasksCount)} />
       </div>
       <p className="font-sans type-aux text-text-muted">

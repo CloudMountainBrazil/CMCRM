@@ -11,7 +11,7 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 import { Acoes, Grade } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
-import { Dialog, Field, Select, Textarea } from "./ui.js";
+import { Button, Dialog, Field, Select, Textarea } from "./ui.js";
 
 function Resultado({ resultado }: { resultado: GrantResultDto }) {
   return (
@@ -103,19 +103,44 @@ function Formulario({
 }
 
 /** O que mostrar depende do servidor: contingência fechada, pedido novo ou segunda assinatura. */
+function Fechar({ onFechar }: { onFechar: () => void }) {
+  return (
+    <div className="flex justify-end pt-3">
+      <Button variant="secondary" onClick={onFechar}>
+        Fechar
+      </Button>
+    </div>
+  );
+}
+
 function Conteudo(alvo: Alvo) {
   const situacao = useAsyncData<GrantStatusDto>(getGrantStatus, []);
   const [resultado, setResultado] = useState<GrantResultDto | null>(null);
-  if (resultado) return <Resultado resultado={resultado} />;
+  if (resultado) {
+    return (
+      <>
+        <Resultado resultado={resultado} />
+        <Fechar onFechar={alvo.onFechar} />
+      </>
+    );
+  }
   if (situacao.error) {
-    return <InlineError message="Não foi possível consultar a liberação temporária." />;
+    return (
+      <>
+        <InlineError message="Não foi possível consultar a liberação temporária." />
+        <Fechar onFechar={alvo.onFechar} />
+      </>
+    );
   }
   if (!situacao.data) return <p className="type-aux text-text-muted">Consultando…</p>;
   if (!situacao.data.open) {
     return (
-      <p className="type-aux text-text">
-        Só há liberação temporária com o CMIaM fora do ar. Agora a entrada é pelo CMIaM.
-      </p>
+      <>
+        <p className="type-aux text-text">
+          Só há liberação temporária com o CMIaM fora do ar. Agora a entrada é pelo CMIaM.
+        </p>
+        <Fechar onFechar={alvo.onFechar} />
+      </>
     );
   }
   const pendenteId = situacao.data.pending.find((p) => p.localUserId === alvo.userId)?.id;

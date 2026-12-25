@@ -99,7 +99,9 @@ export function PageHeader({ pageTitle }: { pageTitle: string }) {
           <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
-      {subtitle ? <p className="truncate font-sans text-xs text-text-muted">{subtitle}</p> : null}
+      {subtitle ? (
+        <p className="font-sans text-xs text-text-muted md:truncate">{subtitle}</p>
+      ) : null}
     </div>
   );
 }
@@ -156,7 +158,9 @@ export function PageViewport({ pageTitle, children }: { pageTitle: string; child
     <div
       data-testid="page-viewport"
       className={
-        fills ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"
+        fills
+          ? "relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          : "relative min-h-0 flex-1 overflow-y-auto"
       }
     >
       <PageHeader pageTitle={pageTitle} />

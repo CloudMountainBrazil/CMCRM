@@ -564,7 +564,7 @@ export function UnassignedOpportunitiesPage() {
   if (!podeAtribuirSemDono(user)) {
     return (
       <EmptyState
-        title="🔒 Sem acesso a esta fila"
+        title="Sem acesso a esta fila"
         description="A fila de oportunidades sem responsável é do Administrador, do Executivo, do Gestor e do Diretor Comercial."
       />
     );

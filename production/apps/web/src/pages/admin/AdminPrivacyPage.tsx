@@ -61,27 +61,24 @@ export function AdminPrivacyPage() {
       description="O que os agentes de IA podem acessar, e a memória que guardaram."
     >
       <SectionCard
-        title="Regras estruturais reais"
+        title="Regras que sempre valem"
         headingLevel={3}
         bodyClassName="flex flex-col gap-2"
       >
         <ul className="list-disc pl-4 font-sans type-aux text-text-soft">
           <li>
-            Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver
-            "Agentes e skills") — nenhum SQL irrestrito.
+            Cada agente só usa as ferramentas liberadas para ele (ver "Agentes e skills") e não
+            consulta o banco de dados por conta própria.
           </li>
           <li>
-            O escopo de dado é sempre herdado da entidade associada (lead/oportunidade/empresa),
-            validado pelo serviço responsável pelo módulo — nunca um agente lê dados de outra
-            organização.
+            Cada agente só vê os dados do registro em que está trabalhando (lead, oportunidade ou
+            empresa), nunca os de outra organização.
           </li>
           <li>
-            Nenhum agente herda automaticamente permissão de Administrador — ações que exigem
-            aprovação passam pela fila de Aprovações, categoria "IA".
+            Nenhum agente ganha permissão de Administrador: o que exige aprovação passa pela fila de
+            Aprovações, categoria "IA".
           </li>
-          <li>
-            Toda execução gera um registro de auditoria (ver "Auditoria de IA" e "Execuções").
-          </li>
+          <li>Tudo o que a IA faz fica registrado (ver "Auditoria de IA" e "Execuções").</li>
         </ul>
       </SectionCard>
 

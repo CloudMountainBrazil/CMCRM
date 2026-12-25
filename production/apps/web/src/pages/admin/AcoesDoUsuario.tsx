@@ -38,6 +38,8 @@ interface Contexto {
   /** Conta vinculada: é desativada, removida e reativada no CMIaM; a sem vínculo, aqui (CRM-L14). */
   noCmiam: boolean;
   podeAdministrar: boolean;
+  /** CMIaM no ar: a liberação temporária não vale, e a ação nem começa. */
+  liberacaoIndisponivel: boolean;
   abrir: (dialogo: Dialogo) => void;
   definirMestre: () => void;
   reativar: () => void;
@@ -90,9 +92,12 @@ function itensDoMenu(c: Contexto): Item[] {
   if (c.noCmiam) {
     if (!inativo) {
       itens.push({
-        rotulo: "Liberar acesso temporário",
+        rotulo: c.liberacaoIndisponivel
+          ? "Liberar acesso temporário (só com o CMIaM fora do ar)"
+          : "Liberar acesso temporário",
         acao: () => c.abrir("liberar"),
         ...soAdmin(c.podeAdministrar),
+        ...(c.liberacaoIndisponivel ? { disabled: true } : {}),
       });
     }
     return itens;
@@ -188,8 +193,10 @@ function DialogosDoUsuario({
  */
 export function AcoesDoUsuario({
   cmiamUrl,
+  liberacaoIndisponivel = false,
   ...props
 }: Props & {
+  liberacaoIndisponivel?: boolean;
   /** Não nulo = identidade no CMIaM: as ações que o servidor recusa (409) nem aparecem. */
   cmiamUrl: string | null;
 }) {
@@ -225,6 +232,7 @@ export function AcoesDoUsuario({
     gerido,
     noCmiam,
     podeAdministrar,
+    liberacaoIndisponivel,
     executando,
     abrir: setActive,
     definirMestre: () =>

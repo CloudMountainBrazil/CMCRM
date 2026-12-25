@@ -595,3 +595,57 @@ form.formulario > .formulario-acoes {
 .formulario .cnpj-campo > :nth-child(n + 3) {
   flex-basis: 100%;
 }
+
+/* Filtros de lista no celular: um por linha, todos com a largura da tela. */
+@media (width < 40rem) {
+  .barra-de-filtros div {
+    width: 100%;
+  }
+  .barra-de-filtros :is(input[type="search"], input[inputmode], select, button[role="combobox"]) {
+    width: 100%;
+  }
+}
+
+/*
+ * Retenção no celular: cada linha da tabela vira um cartão, com as ações à vista. Feito só em
+ * folha, para não mexer nas linhas da tabela.
+ */
+@media (width < 48rem) {
+  .retencao-cartoes :is(table, tbody, tr, td) {
+    display: block;
+    width: auto;
+  }
+  .retencao-cartoes thead {
+    display: none;
+  }
+  .retencao-cartoes td {
+    white-space: normal;
+  }
+  .retencao-cartoes td > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .retencao-cartoes.prazos td:nth-child(2)::before {
+    content: "Prazo (dias): ";
+  }
+  .retencao-cartoes.pedidos td:nth-child(3)::before {
+    content: "Registrado em: ";
+  }
+  .retencao-cartoes.pedidos td:nth-child(4)::before {
+    content: "Executado em: ";
+  }
+}
+
+/*
+ * Número digitado fora de um formulário também tem borda de campo (contraste, WCAG 1.4.11). Em
+ * `base`, para a classe de quem usa o campo continuar mandando.
+ */
+@layer base {
+  input.campo-numero {
+    height: 34px;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.5rem;
+    background: var(--surface);
+  }
+}

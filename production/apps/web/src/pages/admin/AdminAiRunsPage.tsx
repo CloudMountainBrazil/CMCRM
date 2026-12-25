@@ -287,7 +287,7 @@ export function AdminAiRunsPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="ia-execucoes" title="Execuções (trace)" publishTitle>
+      <AdminLayout active="ia-execucoes" title="Execuções" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -296,7 +296,7 @@ export function AdminAiRunsPage() {
   return (
     <AdminLayout
       active="ia-execucoes"
-      title="Execuções (trace)"
+      title="Execuções"
       publishTitle
       description="Registro de cada execução de agente — a simulação não chama a IA; o teste real chama a IA sem criar aprovação nem efeito; o modo real segue o fluxo normal."
     >

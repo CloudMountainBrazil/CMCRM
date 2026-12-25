@@ -21,6 +21,7 @@ describe("liberação temporária", () => {
     abrir();
     expect(await screen.findByText(/Só há liberação temporária/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Liberar" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Fechar" }).at(-1)).toHaveTextContent("Fechar");
   });
 
   it("com pedido pendente, aprova e mostra o código uma vez", async () => {

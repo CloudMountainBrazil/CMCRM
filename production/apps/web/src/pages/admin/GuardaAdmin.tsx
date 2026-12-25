@@ -46,11 +46,11 @@ export function GuardaAdmin() {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         <EmptyState
-          title="🔒 Sem acesso a esta área"
+          title="Sem acesso a esta área"
           description={exigenciaEmPalavras(secao)}
           action={
             <Button variant="secondary" onClick={() => navigate({ to: "/app/today" })}>
-              Voltar ao painel
+              Voltar ao Meu Dia
             </Button>
           }
         />

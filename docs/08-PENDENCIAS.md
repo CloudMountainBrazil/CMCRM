@@ -1360,3 +1360,11 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - `POST /ai/autonomy/automatic-executions`: caminho de ensaio do contrato de ação automática; o gatilho real é a rota interna do worker.
 - `POST /privacy/anonymize`: a tela faz o mesmo em dois passos registrados (pedido e execução).
 - Moeda e idioma em `PATCH /organizations/me/operational-settings`: nada no produto lê essas colunas, por isso a tela não as oferece.
+
+## Telas igualadas: o que ficou (24/12/2026, telas-crm-2412)
+
+- O nome antigo "Pre-Sales" continua em propostas, funil da pré-venda, trilha, avisos e mensagens de erro (cerca de 100 frases; parte é gravada no banco e lida por `proposals/format.ts`). Trocado só em Integrações e nas telas de bloqueio.
+- O selo de risco no cartão e na ficha da oportunidade ainda usa a regra antiga de dois sinais (`pages/opportunities/format.ts`), diferente da contagem.
+- Quando quase toda oportunidade tem algum alerta, "Em risco" separa pouco. Subir o corte para "críticas ou altas" é decisão do dono.
+- `telas.sh` não foi executado; roda na junção, com as imagens dela. Não cobre aprovação de liberação temporária, retomada ao CMPEX nem aviso de canal interno.
+

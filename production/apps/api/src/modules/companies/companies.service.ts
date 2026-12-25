@@ -467,7 +467,8 @@ export class CompaniesService {
           count(*) filter (where owner_user_id is not null) as with_owner,
           count(*) filter (where enriched_at is not null) as enriched
         from companies
-        ${ownerScope ? sql`where ${ownerScope}` : sql``}
+        where companies.archived_at is null
+        ${ownerScope ? sql`and ${ownerScope}` : sql``}
       `.execute(trx);
       const row = result.rows[0];
       return {

@@ -412,7 +412,7 @@ export function AdminIntegrationsPage() {
           },
           {
             value: "presales",
-            label: "PreSales",
+            label: "CMPCP",
             icon: <ArrowLeftRight />,
             /*
              * F14 (feedback do dono, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):

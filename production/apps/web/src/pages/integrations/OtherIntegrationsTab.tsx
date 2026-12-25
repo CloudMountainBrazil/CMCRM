@@ -101,7 +101,7 @@ function TechnicalPairBadge({
   return (
     <span title={technicalPair.integrated ? undefined : (technicalPair.motivo ?? undefined)}>
       <Badge variant={technicalPair.integrated ? "success" : "warning"}>
-        Par técnico: {technicalPair.integrated ? "integrado" : "não integrado"}
+        Ligação com o CMPCP: {technicalPair.integrated ? "ativa" : "inativa"}
       </Badge>
     </span>
   );
@@ -158,6 +158,14 @@ function IntegrationCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
+          {entry.key === "presales" ? (
+            /* logo oficial, sobre branco nos dois temas: não se recolore */
+            <img
+              src="/brand/cmpcp.svg"
+              alt="CloudMountain CMPCP"
+              className="h-9 w-fit rounded bg-white p-1"
+            />
+          ) : null}
           <span className="type-card-title text-text">{entry.name}</span>
           <span className="font-sans type-aux text-text-soft">{entry.description}</span>
         </div>

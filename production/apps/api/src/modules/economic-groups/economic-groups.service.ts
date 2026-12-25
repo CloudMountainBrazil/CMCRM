@@ -6,6 +6,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { ActivitiesService } from "../activities/activities.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { DocumentsService } from "../documents/documents.service.js";
+import { contarEmRisco } from "../analytics/risk-assessment.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
@@ -189,9 +190,11 @@ export class EconomicGroupsService {
       (opportunity) => opportunity.status === "ganha",
     );
     const wonPipelineValue = somaNaMoedaBase(wonOpportunities);
-    const riskyOpportunitiesCount = openOpportunities.filter(
-      (opportunity) => (opportunity.risks?.length ?? 0) > 0 || !opportunity.nextAction,
-    ).length;
+    const riskyOpportunitiesCount = contarEmRisco(
+      openOpportunities,
+      await this.opportunities.listStageTransitions(tenantContext, viewerEmail),
+      new Date(),
+    );
     const lastActivityAt = groupActivities[0]?.occurredAt ?? null;
 
     return {

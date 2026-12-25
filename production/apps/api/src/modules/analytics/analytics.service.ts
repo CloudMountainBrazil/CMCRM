@@ -25,9 +25,8 @@ import {
 import { countTrend, notaDaSerie } from "./registry-summary.js";
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { computeStageAnalytics, type StageTransitionLike } from "./stage-analytics.js";
-import { STALE_STAGE_DAYS } from "./risk-assessment.js";
+import { avaliarAbertas, contarEmRisco, STALE_STAGE_DAYS } from "./risk-assessment.js";
 import {
-  assessOpportunityRisk,
   QUALITY_ISSUE_CATALOG,
   SEVERITY_ORDER,
   type QualityIssueKind,
@@ -179,13 +178,15 @@ export class AnalyticsService {
   ) {}
 
   async pipelineOverview(tenantContext: TenantContext, viewerEmail: string) {
-    const [allOpportunities, allTasks, allCompanies, allPipelines, allUsers] = await Promise.all([
-      this.opportunities.list(tenantContext, viewerEmail),
-      this.tasks.list(tenantContext, viewerEmail, {}),
-      this.companies.list(tenantContext, undefined, undefined, viewerEmail),
-      this.pipelines.list(tenantContext),
-      this.usersTeams.listUsers(tenantContext),
-    ]);
+    const [allOpportunities, allTasks, allCompanies, allPipelines, allUsers, transitions] =
+      await Promise.all([
+        this.opportunities.list(tenantContext, viewerEmail),
+        this.tasks.list(tenantContext, viewerEmail, {}),
+        this.companies.list(tenantContext, undefined, undefined, viewerEmail),
+        this.pipelines.list(tenantContext),
+        this.usersTeams.listUsers(tenantContext),
+        this.opportunities.listStageTransitions(tenantContext, viewerEmail),
+      ]);
     const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
     const funnel: PipelineFunnelStageDto[] = defaultPipeline
       ? buildPipelineFunnel(allOpportunities, defaultPipeline.stages)
@@ -196,9 +197,7 @@ export class AnalyticsService {
     const openPipelineValue = somaNaMoedaBase(openOpportunities);
     const wonOpportunities = allOpportunities.filter((o) => o.stageType === "ganha");
     const wonValue = somaNaMoedaBase(wonOpportunities);
-    const riskyOpportunitiesCount = openOpportunities.filter(
-      (o) => opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction }) !== "baixo",
-    ).length;
+    const riskyOpportunitiesCount = contarEmRisco(openOpportunities, transitions, new Date());
 
     // Comparado com `new Date()` real no momento da chamada (nunca uma data fixa de fixture —
     // achado de placeholder do protótipo, não repetido em produção, doc 10 §3 desta fase).
@@ -344,36 +343,17 @@ export class AnalyticsService {
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
     const now = new Date();
 
-    const lastTransitionByOpportunity = new Map<string, Date>();
-    for (const t of transitions) {
-      lastTransitionByOpportunity.set(t.opportunityId, new Date(t.changedAt));
-    }
-
     let ownerTeamById: Map<string, string | null> | undefined;
     if (teamId) {
       const users = await this.usersTeams.listUsers(tenantContext);
       ownerTeamById = new Map(users.map((u) => [u.id, u.teamId]));
     }
 
-    const items = openOpportunities
-      .filter(
-        (o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false),
-      )
-      .map((o) => {
-        const lastMove = lastTransitionByOpportunity.get(o.id) ?? null;
-        const daysInStage = lastMove ? (now.getTime() - lastMove.getTime()) / 86_400_000 : null;
-        const assessment = assessOpportunityRisk(
-          {
-            risks: o.risks,
-            nextAction: o.nextAction,
-            expectedCloseDate: o.expectedCloseDate,
-            value: o.value,
-            daysInStage,
-            lastContactAt: o.lastContactAt,
-            ownerUserId: o.ownerUserId,
-          },
-          now,
-        );
+    const doRecorte = openOpportunities.filter(
+      (o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false),
+    );
+    const items = avaliarAbertas(doRecorte, transitions, now)
+      .map(({ oportunidade: o, daysInStage, avaliacao: assessment }) => {
         return {
           id: o.id,
           name: o.name,

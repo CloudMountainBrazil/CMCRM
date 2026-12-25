@@ -158,7 +158,7 @@ describe("CRM-ADM — Administração (HML58)", () => {
   it("(b) /app/admin para perfil sem nenhuma seção diz que não há acesso", async () => {
     servidor({ role: "member" });
     await abrir("/app/admin");
-    expect(await screen.findByText("🔒 Sem acesso à Administração")).toBeInTheDocument();
+    expect(await screen.findByText("Sem acesso à Administração")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/app/admin");
   });
 

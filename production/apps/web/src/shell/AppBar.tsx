@@ -566,7 +566,7 @@ export function AppBar({
                           {notification.title}
                         </span>
                         {notification.body ? (
-                          <span className="truncate font-sans text-xs text-text-muted">
+                          <span className="break-words font-sans text-xs text-text-muted">
                             {notification.body}
                           </span>
                         ) : null}

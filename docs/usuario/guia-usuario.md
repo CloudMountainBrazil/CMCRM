@@ -77,6 +77,8 @@ A análise de documentos e as sugestões de IA aparecem nas oportunidades e em *
 
 ## Relatórios
 
+**Em risco** é a oportunidade aberta com pelo menos um alerta: sem próxima ação, sem data prevista ou com data vencida, parada na etapa há 21 dias, sem contato há 14, sem responsável ou com risco anotado. O número é o mesmo em Oportunidades e em Relatórios; quando muitas têm alerta, comece pelas "críticas ou altas".
+
 **Relatórios** reúne os painéis (inclui "Pipeline em risco") e **Qualidade dos dados** aponta cadastros incompletos. Quem tem a permissão de relatórios vê os dois.
 
 ## Sua conta
