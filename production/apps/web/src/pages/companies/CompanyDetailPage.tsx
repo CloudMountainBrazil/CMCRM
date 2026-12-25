@@ -165,6 +165,8 @@ export function CompanyIntelligenceOverview({
       <h3 className="type-card-title text-text">Inteligência da conta</h3>
       {generated ? (
         <p className="font-sans type-aux text-text-muted">{describeGeneration(generated)}</p>
+      ) : panel.aiUnavailableReason ? (
+        <p className="type-body text-text-soft">{panel.aiUnavailableReason}</p>
       ) : (
         <p className="rounded-lg border border-border bg-warning-bg px-3.5 py-2.5 type-body text-text">
           Sem análise ainda — gere a análise de IA na{" "}

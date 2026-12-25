@@ -292,6 +292,7 @@ export class CompaniesController {
     @Param("runId", ParseUUIDPipe) runId: string,
   ) {
     await this.companies.findById(tenantContext, id, viewerEmail);
+    await this.accountIntelligence.assertSeesWholeAccount(tenantContext, viewerEmail, id);
     const result = await this.accountIntelligence.consolidateRun(tenantContext, id, runId);
     const run = result.run;
     if (!run) return null;

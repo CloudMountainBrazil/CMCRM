@@ -170,3 +170,12 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 
 - `GET /analytics/pipeline-overview` (visão do funil): `funnelPipelineName` traz o nome do funil do gráfico quando há mais de um; senão é `null`.
 - `GET /ai-analysis/suggestions`: `good` diz se a variação é boa; `changePct` é `null` quando o mês anterior é zero.
+
+## Inteligência da conta: alcance (25/12/2026)
+
+- `GET /companies/:id/intelligence`: `facts` sai recortado pelo alcance de oportunidades e tarefas de quem pede.
+- Quem não enxerga todas as oportunidades não excluídas da conta recebe `generated: null`, `run: null`, `facts.watermarkAt: null` e `aiUnavailableReason`.
+- Para essa pessoa, `POST .../intelligence/generate`, `POST .../intelligence/ask`, `GET .../intelligence/runs/:runId` e `POST /ai-agents/inteligencia-conta/run` (alvo empresa) respondem 403.
+- `GET /ai-runs` e `GET /ai-runs/:id` devolvem essas execuções sem entrada, saída, evidência e erro.
+- `GET /companies`: `sowPercent`, `purchasingPowerLevel` e demais campos da análise vêm nulos (e não entram nos filtros).
+- O recorte de tarefas está em `modules/permissions/task-scope.ts`, cópia do de `TasksService`, com teste de paridade.

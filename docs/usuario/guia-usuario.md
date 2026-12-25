@@ -157,3 +157,7 @@ No rodapé, **Manual do usuário** abre o manual em outra aba. No menu da pessoa
 ## Aprovações que você mesmo pediu
 
 O pedido que você fez não conta como pendência sua e não tem botão: a tela diz quem vai decidir. Só muda se a organização ligar "Permitir que quem solicitou a aprovação decida a própria", em Regras comerciais.
+
+## Inteligência da conta: o que cada pessoa vê
+
+Os números, os riscos e as novidades consideram o que o seu perfil pode consultar. A análise escrita pela IA reúne a conta inteira e só aparece para quem tem acesso completo a ela. Se ela não estiver disponível para o seu perfil, a aba mostra essa informação.
