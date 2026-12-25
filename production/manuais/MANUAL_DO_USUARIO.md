@@ -44,14 +44,14 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 - O menu muda com a largura da tela. Em tela larga, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, como a das imagens, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
 - Para abrir um negócio em tela cheia: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Só o clique no cartão abre um resumo ao lado, sem os botões **Avançar**, **Ganhar** e **Perder**.
-<!-- modo:sem-cmpcp -->
-- A ficha do negócio mostra as abas **CMPCP** e **Mensagens** mesmo sem a integração. Deixe as duas de lado: elas só servem quando há um pré-vendas ligado ao CMCRM.
-<!-- /modo -->
 
 | Processo | Começa quando | Termina com |
 | --- | --- | --- |
 | [1. Do interessado à oportunidade](#p-interessado) | alguém pede preço | negócio qualificado, com quem decide e próximo passo |
 | [2. Proposta, desconto e aprovação](#p-desconto) | é hora de dar preço | proposta enviada |
+<!-- modo:com-cmpcp -->
+| [2, com pré-vendas. A proposta feita no CMPCP](#p-prevendas) | o negócio precisa de projeto técnico | proposta aprovada, mandada ao cliente |
+<!-- /modo -->
 | [3. Negociar, ganhar ou perder](#p-fechar) | o cliente tem a proposta | negócio ganho ou perdido |
 | [4. O dia do vendedor](#p-dia) | começa o expediente | nada vencido e o negócio do dia escolhido |
 | [5. O gestor](#p-gestor) | toda semana | aprovações, cobranças, contas e metas em dia |
@@ -238,7 +238,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 ## Processo 2: proposta, desconto e aprovação {#p-desconto}
 
 <!-- modo:com-cmpcp -->
-> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas (CMPCP) é aprovada lá e não passa pela alçada do CMCRM.
+> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas tem o seu próprio caminho: veja a [proposta feita no CMPCP](#p-prevendas).
 <!-- /modo -->
 
 **Quando acontece:** você já sabe o que o cliente precisa e vai dar o preço.
@@ -334,6 +334,210 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 - **"aprovação de desconto acima do teto está desligada nesta organização":** só dá para rejeitar. O administrador liga em Regras comerciais.
 - **"já existe uma aprovação pendente para esta proposta":** espere a decisão.
 
+<!-- modo:com-cmpcp -->
+## Processo 2, com pré-vendas: a proposta feita no CMPCP {#p-prevendas}
+
+**Quando acontece:** o negócio precisa de projeto técnico. Quem monta o preço e a proposta é o pré-vendas, no CMPCP.
+
+**Quem participa:** no CMCRM, o vendedor (Diego) e a líder dele (Mariana). No CMPCP, a engenheira de pré-vendas (Marina Duarte) e quem aprova (Rafael Teixeira, Gerente Comercial).
+
+**Precisa estar pronto:**
+
+- o negócio aberto, depois do [processo 1](#p-interessado);
+- a ligação com o CMPCP ativa (o Administrador confere em **Integrações**);
+- a vertical cadastrada (**Educação**, com **Escolas particulares**);
+- pelo menos um documento do cliente para anexar.
+
+**Resultado:** a proposta chega ao negócio aprovada, com PDF, e o vendedor a envia ao cliente.
+
+**O caminho:**
+
+| Ordem | Quem | Onde | O que faz |
+| --- | --- | --- | --- |
+| 1 | Diego | CMCRM | anexa o pedido do cliente |
+| 2 | Diego | CMCRM | envia o negócio ao pré-vendas |
+| 3 | Marina | CMPCP | assume a demanda e abre o projeto |
+| 4 | Marina e Diego | os dois | conversam sobre o que falta |
+| 5 | Marina | CMPCP | analisa, faz o preço e gera a proposta |
+| 6 | Rafael | CMPCP | aprova |
+| 7 | Marina ou Rafael | CMPCP | libera e envia ao CMCRM |
+| 8 | Diego | CMCRM | baixa o PDF e manda ao cliente |
+
+Use este processo **ou** a proposta montada no próprio CMCRM ([processo 2](#p-desconto)), nunca os dois para o mesmo preço.
+
+### Passo 1: anexar o pedido do cliente {#p2c-anexar}
+
+1. Abra o negócio em tela cheia e a aba **Documentos**.
+2. Arraste o arquivo para **Arraste documentos aqui ou clique para escolher**. No caso: **Pedido-Colegio-Horizonte-Azul.pdf**, com os dois prédios, as 24 câmeras e as 3 portarias.
+3. Espere o arquivo ficar disponível. Antes disso, ele passa pelo antivírus e tem o texto lido.
+
+<!-- IMAGEM: **[PRINT: p2c-01-documento.png | Pedido do cliente anexado]** · tela: negócio, aba Documentos; pessoa: Diego; estado: o PDF do caso já disponível, ponto marcado no nome do arquivo -->
+
+**Por quê:** sem documento não há envio. É dele que o pré-vendas parte, e é dele que a IA tira o rascunho da ficha.
+
+**Regra:** cada documento tem no máximo 300 páginas. Arquivo reprovado no antivírus não vai.
+
+### Passo 2: enviar ao pré-vendas {#p2c-enviar}
+
+1. No negócio, clique na aba com o logotipo do **CMPCP**.
+2. Clique em **Enviar para o CMPCP**.
+3. Espere. A IA lê os documentos e propõe a ficha. A janela diz quantos caracteres leu.
+4. Confira campo por campo e complete:
+
+| Campo | No caso | Por quê |
+| --- | --- | --- |
+| **Título** | Câmeras e controle de acesso nos dois prédios | vem do negócio; o projeto nasce com ele |
+| **Vertical** | Educação | obrigatória no envio; fica gravada também no negócio |
+| **Subvertical** | Escolas particulares | diz o tipo de cliente |
+| **Descrição** | 24 câmeras nos dois prédios e controle de acesso nas 3 portarias, com instalação antes do ano letivo. | é o resumo que o pré-vendas lê primeiro |
+| **Prazo de entrega** | 13/01/2027 | a direção se reúne em 15/01; a proposta chega antes |
+| **Validade da proposta** | 29/01/2027 | duas semanas depois da reunião |
+| **Orientação de marca** | Neutro entre fabricantes | o cliente não pediu marca |
+| **Modalidade de compra** | Compra direta | é escola particular, sem licitação |
+| **Subtipo / critério** | em branco | só quando há um critério de julgamento |
+| **Idioma de saída** | Português | idioma da análise |
+| **Idioma da proposta** | Português | idioma do documento do cliente |
+| **O que você precisa da pré-venda** | Dimensionar câmeras, gravador e as 3 portarias e devolver a proposta até 13/01. | diz o que se espera e até quando |
+| **Trecho que sustenta a orientação de marca** | em branco | só quando o cliente escreveu a exigência |
+| **Margem (%)** | em branco | opcional; vai para quem assumir e não é gravada no negócio |
+
+5. Em **Documentos que vão junto**, deixe marcado o pedido do cliente.
+6. Leia **O que viaja, e o que não viaja**: vão a empresa, os dados do negócio, a ficha, os documentos marcados com o texto deles e o seu nome. **Nenhum contato pessoal vai**: nem pessoas da empresa, nem e-mail, nem telefone.
+7. Clique em **Enviar para o CMPCP**.
+
+<!-- IMAGEM: **[PRINT: p2c-02-ficha.png | Ficha de envio preenchida]** · tela: janela Enviar para o CMPCP; pessoa: Diego; estado: todos os campos do caso, documento marcado, botão marcado -->
+<!-- IMAGEM: **[PRINT: p2c-03-demanda.png | Demanda 1 entregue e na fila]** · tela: negócio, aba CMPCP; pessoa: Diego; estado: cartão "Demanda #1", selos Entregue e Na fila, sem responsável -->
+
+**O que o sistema faz:**
+
+- cria a **Demanda #1** neste negócio e grava quem enviou e quando;
+- grava a vertical no negócio;
+- leva o negócio para **Qualificação**, se ele estiver antes dela. O negócio nunca volta de etapa. No caso ele já está em **Diagnóstico** e fica lá;
+- entrega em segundo plano. O selo passa por **Aguardando entrega**, **Entregando** e **Entregue**.
+
+A entrega e o trabalho são coisas diferentes: o cartão mostra os dois selos. **Entregue** quer dizer que chegou; **Na fila, sem responsável**, que ninguém assumiu ainda.
+
+**Se algo der errado:**
+
+| O que aparece | Causa | Como sair |
+| --- | --- | --- |
+| "Este CRM ainda não está integrado com o CMPCP" | a ligação não está ativa | o Administrador resolve em **Administração**, **Integrações**, **CMPCP** |
+| "Faltam: ..." e o botão apagado | campo ou documento sem preencher | preencha o que a linha lista |
+| "Antes de enviar é preciso ter uma vertical cadastrada." | não há vertical | o Administrador cadastra em **Verticais** |
+| "a IA não conseguiu ler o edital agora (...) — preencha a ficha manualmente" | a IA falhou | feche e tente mais tarde. Hoje, sem o rascunho, a janela não lista os documentos e o botão não acende |
+| "a leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada)" | falta a chave da instalação | chame o Administrador; vale a mesma limitação acima |
+| "estes documentos ainda não podem ser enviados: ..." | arquivo ainda em processamento, reprovado ou com falha | espere, ou anexe outro |
+| "não foi possível iniciar a entrega em segundo plano — use Reenviar" | o serviço de entrega está parado | clique em **Reenviar**. É a mesma demanda, não cria outra |
+| selo **Falhou** com o erro | o CMPCP não recebeu | resolva o que o erro diz e clique em **Reenviar** |
+
+### Passo 3: o pré-vendas assume e abre o projeto {#p2c-assumir}
+
+Este passo é no CMPCP. O detalhe está no manual dele.
+
+1. Marina abre o **Início** do CMPCP, em **Novas demandas**, e clica em **Detalhes**.
+2. Clica em **Assumir e abrir projeto**. O projeto nasce com a ficha e os documentos de Diego.
+
+<!-- IMAGEM: **[PRINT: p2c-04-cmpcp-fila.png | Demanda na fila do pré-vendas]** · tela: CMPCP, Início, detalhes da demanda; pessoa: Marina; estado: antes de assumir, botão Assumir e abrir projeto marcado -->
+
+**No CMCRM, sozinho:**
+
+- o cartão mostra **Assumida** e **Quem assumiu: Marina Duarte**;
+- Marina passa a ver este negócio no CMCRM, como **Pré-vendas**;
+- o negócio vai para **Diagnóstico**, se estiver antes;
+- aparece o quadro **Projeto no CMPCP**, com a situação e o link **Abrir no CMPCP**.
+
+<!-- IMAGEM: **[PRINT: p2c-05-assumida.png | Demanda assumida no CMCRM]** · tela: negócio, aba CMPCP; pessoa: Diego; estado: selo Assumida, funil com Enviada e Assumida acesas, projeto visível -->
+
+**Se o pré-vendas devolver** (falta informação): o sino avisa "O CMPCP devolveu a demanda de ..." com o motivo. Na aba CMPCP, clique em **Revisar e reenviar**, corrija a ficha e clique em **Reenviar para o CMPCP**. Nasce a **Demanda #2**; a primeira fica no histórico com o motivo.
+
+**Se você desistir antes da proposta:**
+
+1. Clique em **Cancelar demanda**, escreva o motivo (pelo menos 10 letras) e clique em **Pedir cancelamento**.
+2. Nada vai ao CMPCP ainda. O pedido vai à **líder** do vendedor (Mariana). Sem equipe ou sem gestor, vai a um administrador. Ninguém aprova o próprio pedido.
+3. Mariana abre a aba CMPCP e clica em **Aprovar cancelamento** ou em **Recusar**.
+4. Aprovado, o CMPCP é avisado. Se alguém já assumiu, a demanda só fica **Cancelada** quando essa pessoa encerrar.
+
+Erros deste caminho: "já existe um pedido de cancelamento aguardando decisão nesta demanda" (espere); "só o líder direto que o pedido nomeou, ou um administrador, pode decidir"; "não há o que cancelar" (a demanda não chegou, foi devolvida, cancelada ou concluída).
+
+### Passo 4: conversar com o pré-vendas {#p2c-conversar}
+
+1. Marina pergunta pelo CMPCP: "As 3 portarias têm ponto de energia e rede?"
+2. No negócio, Diego abre a aba **Mensagens**, lê, escreve a resposta e clica em **Enviar**: "Confirmei com Renata: as 3 têm energia e rede."
+3. Se precisar, anexe um arquivo à mensagem. O pré-vendas, por enquanto, manda só texto.
+
+<!-- IMAGEM: **[PRINT: p2c-06-conversa.png | Pergunta de Marina e resposta de Diego]** · tela: negócio, aba Mensagens; pessoa: Diego; estado: as duas mensagens do caso -->
+
+A conversa fica no negócio. O menu **Mensagens** mostra todas, com **Aguardando sua resposta** ou **Respondida**. Escreva aqui, e não só por telefone: quem pegar o negócio depois lê o combinado.
+
+**Mudou o negócio depois do envio?** Valor, etapa, perda e reabertura vão sozinhos para o pré-vendas como atualização. O trabalho de lá não é sobrescrito: quem assumiu decide o que aproveitar, e o cartão conta as atualizações "aguardando decisão do CMPCP".
+
+### Passo 5: análise, preço e proposta {#p2c-proposta}
+
+Este trabalho é no CMPCP. Em resumo:
+
+1. Marina roda a análise por IA e revisa requisitos, riscos e lista de materiais.
+2. Na precificação, usa os mesmos cinco itens: 24 câmeras, 1 gravador, 1 controladora, 3 leitores e 40 horas de instalação, com **18% de desconto só nas câmeras**. Total do caso: **R$ 93.208,00**, com preços que já incluem os impostos.
+3. Gera a proposta no Estúdio.
+
+Desconto abaixo do preço mínimo pede justificativa lá. A alçada de desconto do CMCRM **não** vale para esta proposta.
+
+No CMCRM, Diego acompanha pelo funil da demanda: **Enviada**, **Assumida**, **Em análise**, **Análise por IA**, **Requisitos revisados**, **Precificação**, **Proposta gerada**, **Aprovada internamente**, **Entregue pelo CMPCP**, **Decisão do cliente** e **Concluída**. A aba também mostra o prazo do CMPCP, quando configurado.
+
+### Passo 6: a aprovação {#p2c-aprovar}
+
+Também no CMPCP.
+
+1. Quem tem a permissão envia a proposta para o fluxo de aprovação. De fábrica, o Engenheiro de Pré-Vendas **não** tem; envia o Gerente Comercial, o Administrador ou um perfil criado com ela.
+2. Rafael aprova a etapa dele. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
+
+<!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 93.208,00 aguardando a etapa dele, botão de aprovar marcado -->
+
+**Se Rafael recusar:** ele escreve o motivo e o que mudar. O CMCRM avisa "A proposta de ... foi recusada". Marina reabre, corrige e nasce a versão seguinte. O cliente não recebeu nada.
+
+### Passo 7: a proposta volta {#p2c-voltar}
+
+1. No CMPCP, quem tem a permissão clica em **Liberar Versão Final** e depois em **Enviar ao CMCRM**.
+2. No CMCRM, o sino avisa **Proposta entregue pelo CMPCP**, com a versão e o valor. O aviso vai ao dono do negócio e a quem enviou a demanda.
+3. Abra o aviso, ou a aba **Propostas** do negócio.
+
+<!-- IMAGEM: **[PRINT: p2c-08-aviso.png | Aviso de proposta entregue]** · tela: sino; pessoa: Diego; estado: aviso "Proposta entregue pelo CMPCP" com Versão 1 e R$ 93.208,00 -->
+<!-- IMAGEM: **[PRINT: p2c-09-proposta.png | Proposta do CMPCP na aba Propostas]** · tela: negócio, aba Propostas; pessoa: Diego; estado: versão 1, selos CMPCP e Entregue pelo CMPCP, botão Baixar proposta (PDF) marcado, origem aberta -->
+
+**O que o sistema faz:**
+
+- grava a proposta com itens, condições, validade e PDF. Item cujo código existe no catálogo é ligado ao produto; os outros entram soltos;
+- quando a proposta está aprovada, o **valor do negócio passa a ser o dela** (no caso, de R$ 86.400,00 para R$ 93.208,00) e a **Trilha de valor** registra quem aprovou. Proposta só técnica não mexe no valor;
+- leva o negócio para **Proposta Enviada**, se estiver antes. Isso acontece já na aprovação, mesmo que você ainda não tenha mandado nada ao cliente.
+
+A situação mostrada acompanha o CMPCP:
+
+| Situação | O que quer dizer |
+| --- | --- |
+| Rascunho, Em revisão no CMPCP | ainda em elaboração |
+| Em aprovação no CMPCP | esperando quem aprova |
+| Reprovada no CMPCP | recusada internamente |
+| Aprovada no CMPCP | aprovada, ainda não entregue |
+| Entregue pelo CMPCP | pronta para você mandar ao cliente |
+
+**Você não edita, não descarta e não reaprova esta proposta no CMCRM.** Se tentar, o sistema responde "esta proposta veio do CMPCP". Mudança de preço ou escopo é versão nova, feita lá.
+
+### Passo 8: mandar ao cliente {#p2c-cliente}
+
+1. Na proposta, clique em **Baixar proposta (PDF)**.
+2. Confira cliente, itens, valor, pagamento e validade.
+3. Mande o arquivo a Renata pelo seu e-mail. **Nem o CMCRM nem o CMPCP mandam a proposta ao cliente.**
+4. Registre em **Atividades** que mandou, e quando.
+5. Siga para a negociação ([processo 3](#p-fechar)).
+
+### Decisões neste processo {#p2c-decisoes}
+
+- **O cliente pede mais desconto:** escreva em **Mensagens** o que ele pediu. Marina faz a versão nova no CMPCP, ela é aprovada de novo e chega como registro novo. As versões anteriores continuam na lista.
+- **O cliente aceita:** quem registra o aceite é o CMPCP, por quem aprova propostas. O CMCRM avisa "O cliente aceitou a proposta de ..."; o aviso abre a janela de ganho, e **você confirma**. Nada vira ganho sozinho.
+- **O cliente recusa:** a recusa é registrada no CMPCP, com o motivo, e o CMCRM avisa. Marque o negócio como **Perdida** quando for o caso.
+- **A proposta não chega no prazo:** o sino avisa que o prazo venceu. Fale pela aba **Mensagens**.
+- **A demanda parece parada:** clique em **Atualizar estado**.
+<!-- /modo -->
+
 ## Processo 3: negociar, ganhar ou perder {#p-fechar}
 
 **Quando acontece:** o cliente está com a proposta.
@@ -349,6 +553,10 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 1. Avançar para **Negociação**, com próxima ação e data prevista.
 2. Se o cliente pedir mais, fazer nova versão da proposta.
 3. Registrar o aceite, corrigir o valor e marcar como ganho. Ou marcar como perdido, com o motivo.
+
+<!-- modo:com-cmpcp -->
+**Se a proposta veio do CMPCP**, três coisas mudam: a versão nova é feita lá; o aceite e a recusa do cliente são registrados lá, sem os botões **Marcar como aceita** e **Marcar como recusada**; e o valor do negócio já foi atualizado sozinho. Veja as [decisões do processo](#p2c-decisoes).
+<!-- /modo -->
 
 ### Passo 1: entrar em negociação {#p3-negociacao}
 
@@ -1486,64 +1694,48 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 
 ## Como faço para enviar um negócio ao pré-vendas? {#enviar-presales}
 
-**Para que serve:** pedir à equipe de pré-vendas a análise e a proposta.
+**Para que serve:** pedir à equipe de pré-vendas a análise e a proposta. O caso completo está no [processo com pré-vendas](#p-prevendas).
 
 **Quem pode:** quem altera dados.
 
-1. Antes, anexe o edital ou o pedido do cliente na aba **Documentos**.
-2. Abra a aba **CMPCP** do negócio.
-3. Clique em **Enviar para pré-vendas**.
-4. Preencha a ficha. São obrigatórios: vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra e pelo menos 1 documento.
-5. Marque os documentos que vão junto.
-6. Confira o quadro **O que viaja, e o que não viaja**. Contatos pessoais não são enviados.
-7. Clique em **Enviar para pré-vendas**.
+1. Anexe o edital ou o pedido do cliente na aba **Documentos**.
+2. Abra a aba do **CMPCP** no negócio.
+3. Clique em **Enviar para o CMPCP**.
+4. Confira a ficha que a IA propôs. São obrigatórios: título, vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra e pelo menos 1 documento.
+5. Marque os documentos que vão junto e clique em **Enviar para o CMPCP**.
 
 **Depois:** a demanda aparece na mesma aba, com o andamento de cada passo.
 
-**O que pode dar errado:**
-
-- *A tela lista o que falta* na linha que começa com "Faltam:". Preencha cada item.
-- *Não há vertical.* Peça ao administrador para cadastrar.
-- *"Este CRM ainda não está integrado com o CMPCP".* Só quem administra resolve.
-
-<!-- IMAGEM: **[PRINT: enviar-presales.png | Ficha de envio ao pré-vendas]** -->
-<!-- VIDEO: **[VIDEO: presales.mp4 | Enviar ao pré-vendas e receber a proposta | capa: enviar-presales.png | legenda: presales.vtt]** -->
+**O que pode dar errado:** veja a [tabela de erros do envio](#p2c-enviar).
 
 ## Como faço para acompanhar ou cancelar uma demanda? {#demanda}
 
 Para acompanhar:
 
-1. Abra o negócio e a aba **CMPCP**.
+1. Abra o negócio e a aba do **CMPCP**.
 2. Clique em **Atualizar estado**.
 3. Para ver o projeto no outro sistema, clique em **Abrir no CMPCP**.
 
 Para cancelar:
 
 1. Clique em **Cancelar demanda**.
-2. Escreva a justificativa e clique em **Pedir cancelamento**.
-3. Seu líder direto abre a mesma aba e clica em **Aprovar cancelamento**.
+2. Escreva a justificativa, com pelo menos 10 letras, e clique em **Pedir cancelamento**.
+3. Seu líder direto abre a mesma aba e clica em **Aprovar cancelamento** ou em **Recusar**.
 
 **Depois:** nada é mandado ao pré-vendas antes da aprovação do líder.
 
-**Para recusar um cancelamento:** o líder clica em **Recusar** no pedido.
-
 **Se o envio falhou ou está pendente:** clique em **Reenviar**.
 
-**Se o pré-vendas devolver:** a aba mostra "Devolvida pelo pré-vendas". Corrija a ficha e clique em **Reenviar para pré-vendas**.
+**Se o pré-vendas devolver:** clique em **Revisar e reenviar**, corrija a ficha e clique em **Reenviar para o CMPCP**.
 
 ## Como faço para receber a proposta do pré-vendas? {#receber-proposta}
 
-1. Quando o aviso chegar no sino, abra o negócio.
+1. Quando o aviso **Proposta entregue pelo CMPCP** chegar no sino, abra o negócio.
 2. Abra a aba **Propostas**.
 3. Clique em **Baixar proposta (PDF)**.
-4. Envie ao cliente.
+4. Envie ao cliente pelo seu e-mail.
 
-**Depois:** a proposta aparece como entregue pelo CMPCP, com itens e versão. O menu **Propostas** lista todas.
-
-**O que vai e volta**
-
-- **Vai:** a empresa, os dados do negócio, a ficha, os documentos marcados e o seu nome.
-- **Volta:** o andamento, as mensagens e a proposta pronta em PDF.
+**Depois:** o menu **Propostas** lista todas.
 
 > **Atenção:** essa proposta não se edita nem se aprova no CMCRM. Mudança de preço ou escopo vira uma versão nova no CMPCP. O aceite do cliente também é registrado lá.
 
@@ -1553,9 +1745,9 @@ Para cancelar:
 2. Escreva a mensagem. Se quiser, anexe um arquivo.
 3. Clique em **Enviar**.
 
-Para baixar um anexo recebido, clique nele.
+Para baixar um anexo, clique nele, depois da verificação de segurança.
 
-No menu **Mensagens** você vê as conversas de todos os seus negócios, marcadas como **Aguardando sua resposta** ou **Respondida**.
+No menu **Mensagens** você vê as conversas, marcadas como **Aguardando sua resposta** ou **Respondida**.
 
 **O que pode dar errado:** *"Não foi possível enviar a mensagem."* Tente de novo. Se continuar, avise o administrador.
 
@@ -1846,4 +2038,4 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 | Forecast | Previsão de vendas |
 | Copiloto | Assistente de IA que responde perguntas |
 | CMIaM | Sistema de acesso e senhas da empresa |
-| CMPCP, CMPCP, pré-vendas | Sistema e equipe que preparam a proposta técnica |
+| CMPCP, pré-vendas | Sistema e equipe que preparam a proposta técnica |
