@@ -139,3 +139,7 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 ## Manual de administração
 
 Quem vê a **Administração** tem no rodapé o link **Manual de administração**.
+
+## Responsável pelo pedido de titular
+
+Em Administração, Dados e retenção, Pedidos de titular: escolha o responsável ao registrar o pedido, ou na coluna Responsável enquanto ele estiver pendente.

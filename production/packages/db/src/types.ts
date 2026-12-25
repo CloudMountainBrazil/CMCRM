@@ -652,6 +652,7 @@ export interface DataSubjectRequestsTable {
   status: ColumnType<string, string | undefined, string>;
   requested_by_user_id: string | null;
   executed_by_user_id: string | null;
+  responsible_user_id: ColumnType<string | null, string | null | undefined, string | null>;
   executed_at: ColumnType<Date, string | null | undefined, string | null> | null;
   notes: string | null;
   result: ColumnType<unknown, string | null | undefined, string | null> | null;

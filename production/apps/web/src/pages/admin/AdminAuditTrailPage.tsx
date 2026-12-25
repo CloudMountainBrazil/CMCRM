@@ -47,6 +47,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "privacy.forget": "Esquecimento executado",
   "privacy.anonymize": "Anonimização de contato",
   "privacy.subject_export": "Arquivo do titular preparado",
+  "privacy.request_assigned": "Responsável do pedido definido",
   "privacy.subject_delivered": "Entrega ao titular registrada",
   "cmpex.outbox.discarded": "Desistência de envio ao CMPEX",
   // CRM-FINAL1 D7: a entrada pelo CMIaM (`auth.cmiam.<evento>`, nome montado no código, por isso a
@@ -332,6 +333,7 @@ export const FIELD_LABEL: Record<string, string> = {
   removed_by_user_id: "Removido por",
   changed_by_user_id: "Alterado por",
   executed_by_user_id: "Executado por",
+  responsible_user_id: "Responsável",
   performed_by_user_id: "Realizado por",
   confirmed_by_user_id: "Confirmado por",
   deactivated_by_user_id: "Desativado por",

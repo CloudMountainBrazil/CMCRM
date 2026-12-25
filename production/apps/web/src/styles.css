@@ -635,6 +635,9 @@ form.formulario > .formulario-acoes {
     content: "Prazo: ";
   }
   .retencao-cartoes.pedidos td:nth-child(5)::before {
+    content: "Responsável: ";
+  }
+  .retencao-cartoes.pedidos td:nth-child(6)::before {
     content: "Concluído: ";
   }
 }

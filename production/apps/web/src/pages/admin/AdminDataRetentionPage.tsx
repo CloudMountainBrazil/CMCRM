@@ -2,11 +2,13 @@ import { InputDeNumero } from "../../shared/Formulario.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, SectionCard, SkeletonStack, Tabs } from "./ui.js";
+import { Select, Badge, Button, EmptyState, SectionCard, SkeletonStack, Tabs } from "./ui.js";
+import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { Archive, FileDown, FileUser } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
 import {
+  assignDataSubjectRequest,
   executeDataSubjectRequest,
   listDataSubjectRequests,
   listRetentionPolicies,
@@ -69,6 +71,7 @@ export function AdminDataRetentionPage() {
   // refetch desmontava a página inteira e o `Tabs` voltava para a primeira aba — depois de
   // salvar uma política ou registrar um pedido, o administrador era jogado de volta ao começo.
   const [loaded, setLoaded] = useState(false);
+  const [usuarios, setUsuarios] = useState<UserDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, number | string | null>>({});
@@ -79,6 +82,12 @@ export function AdminDataRetentionPage() {
   const [esquecer, setEsquecer] = useState<DataSubjectRequestDto | null>(null);
   const [atender, setAtender] = useState<DataSubjectRequestDto | null>(null);
   const { pedir, dialogo } = useConfirmacao();
+
+  useEffect(() => {
+    listUsers({ assignable: true })
+      .then(setUsuarios)
+      .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,6 +170,16 @@ export function AdminDataRetentionPage() {
     setSweepResult(null);
     setSweepResult(await runRetentionSweep(senha));
     refetch();
+  }
+
+  async function atribuir(request: DataSubjectRequestDto, userId: string) {
+    setError(null);
+    try {
+      await assignDataSubjectRequest(request.id, userId);
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível definir o responsável.");
+    }
   }
 
   async function recusar(request: DataSubjectRequestDto) {
@@ -344,6 +363,7 @@ export function AdminDataRetentionPage() {
                           <th className="px-3 py-2 type-th text-text-muted">Tipo</th>
                           <th className="px-3 py-2 type-th text-text-muted">Registrado</th>
                           <th className="px-3 py-2 type-th text-text-muted">Prazo</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Responsável</th>
                           <th className="px-3 py-2 type-th text-text-muted">Concluído</th>
                           <th className="px-3 py-2 type-th text-text-muted">Status</th>
                           <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
@@ -372,6 +392,19 @@ export function AdminDataRetentionPage() {
                               </td>
                               <td className="px-3 py-2 text-text-muted">
                                 <PrazoDoPedidoNaLista pedido={request} />
+                              </td>
+                              <td className="px-3 py-2 text-text-muted">
+                                {request.status === "pendente" ? (
+                                  <Select
+                                    aria-label={`Responsável pelo pedido de ${request.subjectLabel}`}
+                                    value={request.responsibleUserId ?? ""}
+                                    placeholder="Sem responsável"
+                                    onValueChange={(value) => void atribuir(request, value)}
+                                    options={usuarios.map((u) => ({ value: u.id, label: u.name }))}
+                                  />
+                                ) : (
+                                  (request.responsibleName ?? "Sem responsável")
+                                )}
                               </td>
                               <td className="px-3 py-2 text-text-muted">
                                 {formatDate(request.executedAt)}

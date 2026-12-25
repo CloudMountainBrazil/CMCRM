@@ -27,6 +27,8 @@ export interface DataSubjectRequestDto {
   createdAt: string;
   requestedByName: string | null;
   executedByName?: string | null;
+  responsibleUserId?: string | null;
+  responsibleName?: string | null;
 }
 
 export interface RetentionSweepResultDto {
@@ -68,8 +70,13 @@ export function createDataSubjectRequest(payload: {
   subjectType: "pessoa" | "lead";
   subjectId: string;
   notes?: string;
+  responsibleUserId?: string;
 }): Promise<DataSubjectRequestDto> {
   return apiPost("/privacy/data-subject-requests", payload);
+}
+
+export function assignDataSubjectRequest(id: string, responsibleUserId: string): Promise<unknown> {
+  return apiPost(`/privacy/data-subject-requests/${id}/responsible`, { responsibleUserId });
 }
 
 export function executeDataSubjectRequest(

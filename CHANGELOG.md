@@ -5,6 +5,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 
 - Entram Administração (crm-admin2-2512, migração 0181), ficha do CMPCP com a IA fora (crm-proposta-2512), relógio do aviso de saída ao CMIaM e testes de tela.
+- Pedido de titular tem responsável: escolhido ao registrar ou na lista enquanto pendente (migrações 0182 e 0183).
+- Esteira: a varredura de imagem passa a usar a etiqueta `imagem`.
 - Esteira: versão nova só cancela a antiga em PR; main e build-sign não se cancelam.
 
 ## Não publicado — ficha do CMPCP com a IA fora (25/12/2026, crm-proposta-2512)

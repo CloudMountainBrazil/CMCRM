@@ -1,9 +1,10 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
+import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { createDataSubjectRequest } from "../../api/privacy.js";
 import { Acoes } from "../../shared/Formulario.js";
 
@@ -31,9 +32,18 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
   const [selectedPersonId, setSelectedPersonId] = useState("");
   const [kind, setKind] = useState<"acesso" | "esquecimento" | "portabilidade" | "">("");
   const [notes, setNotes] = useState("");
+  const [usuarios, setUsuarios] = useState<UserDto[]>([]);
+  const [responsavel, setResponsavel] = useState("");
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    listUsers({ assignable: true })
+      .then(setUsuarios)
+      .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
+  }, [open]);
 
   async function handleSearch() {
     setSearching(true);
@@ -60,12 +70,14 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
         subjectType: "pessoa",
         subjectId: selectedPersonId,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(responsavel ? { responsibleUserId: responsavel } : {}),
       });
       setOpen(false);
       setQuery("");
       setResults([]);
       setSelectedPersonId("");
       setNotes("");
+      setResponsavel("");
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível registrar o pedido.");
@@ -132,6 +144,15 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
           </Field>
         ) : null}
         {kind ? <p className="col-span-full type-aux text-text-soft">{O_QUE_FAZ[kind]}</p> : null}
+        <Field label="Responsável (opcional)" htmlFor="dsr-responsavel" largura="metade">
+          <Select
+            id="dsr-responsavel"
+            value={responsavel}
+            placeholder="Escolha quem atende"
+            onValueChange={setResponsavel}
+            options={usuarios.map((u) => ({ value: u.id, label: u.name }))}
+          />
+        </Field>
         <Field label="Observações (opcional)" htmlFor="dsr-notes" largura="inteiro">
           <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>

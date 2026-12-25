@@ -20,4 +20,15 @@ export class CreateDataSubjectRequestDto {
   @IsString()
   @MaxLength(500)
   notes?: string;
+
+  @ApiProperty({ required: false, description: "Usuário ativo que vai atender o pedido." })
+  @IsOptional()
+  @IsUUID()
+  responsibleUserId?: string;
+}
+
+export class AssignDataSubjectRequestDto {
+  @ApiProperty({ description: "Usuário ativo que vai atender o pedido." })
+  @IsUUID()
+  responsibleUserId!: string;
 }

@@ -21,7 +21,10 @@ import { AuditEventService } from "../audit/audit-event.service.js";
 import { TenantExportJobService } from "./tenant-export-job.service.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
-import { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
+import {
+  AssignDataSubjectRequestDto,
+  CreateDataSubjectRequestDto,
+} from "./dto/create-data-subject-request.dto.js";
 import { RejectDataSubjectRequestDto } from "./dto/reject-data-subject-request.dto.js";
 import { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
@@ -214,6 +217,26 @@ export class PrivacyController {
     @Body() dto: CreateDataSubjectRequestDto,
   ) {
     return this.privacy.createDataSubjectRequest(tenantContext, dto);
+  }
+
+  @Post("data-subject-requests/:id/responsible")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Define o responsável por um pedido pendente." })
+  async assignRequest(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: AssignDataSubjectRequestDto,
+  ) {
+    const pedido = await this.privacy.assignDataSubjectRequest(
+      tenantContext,
+      id,
+      dto.responsibleUserId,
+    );
+    await this.registrar(tenantContext, "privacy.request_assigned", "data_subject_requests", id, {
+      responsavel: dto.responsibleUserId,
+    });
+    return pedido;
   }
 
   @Post("data-subject-requests/:id/execute")

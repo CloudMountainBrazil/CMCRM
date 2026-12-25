@@ -158,6 +158,11 @@ export class PrivacyService {
           "data_subject_requests.requested_by_user_id",
         )
         .leftJoin("users as executor", "executor.id", "data_subject_requests.executed_by_user_id")
+        .leftJoin(
+          "users as responsible",
+          "responsible.id",
+          "data_subject_requests.responsible_user_id",
+        )
         .select([
           "data_subject_requests.id",
           "data_subject_requests.kind",
@@ -171,6 +176,8 @@ export class PrivacyService {
           "data_subject_requests.created_at as createdAt",
           "requester.name as requestedByName",
           "executor.name as executedByName",
+          "data_subject_requests.responsible_user_id as responsibleUserId",
+          "responsible.name as responsibleName",
         ])
         .orderBy("data_subject_requests.created_at", "desc")
         .limit(200)
@@ -186,6 +193,8 @@ export class PrivacyService {
   async createDataSubjectRequest(tenantContext: TenantContext, dto: CreateDataSubjectRequestDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const subjectLabel = await this.resolveSubjectLabel(trx, dto.subjectType, dto.subjectId);
+      if (dto.responsibleUserId)
+        await this.exigirUsuarioAtivo(trx, tenantContext, dto.responsibleUserId);
       return trx
         .insertInto("data_subject_requests")
         .values({
@@ -197,6 +206,7 @@ export class PrivacyService {
           status: "pendente",
           requested_by_user_id: tenantContext.actorUserId ?? null,
           notes: dto.notes ?? null,
+          responsible_user_id: dto.responsibleUserId ?? null,
         })
         .returning([
           "id",
@@ -208,6 +218,38 @@ export class PrivacyService {
         ])
         .executeTakeFirstOrThrow();
     });
+  }
+
+  /** Define quem atende um pedido ainda pendente. */
+  async assignDataSubjectRequest(tenantContext: TenantContext, requestId: string, userId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.exigirUsuarioAtivo(trx, tenantContext, userId);
+      const atualizado = await trx
+        .updateTable("data_subject_requests")
+        .set({ responsible_user_id: userId })
+        .where("id", "=", requestId)
+        .where("organization_id", "=", tenantContext.organizationId)
+        .where("status", "=", "pendente")
+        .returning(["id", "responsible_user_id as responsibleUserId"])
+        .executeTakeFirst();
+      if (!atualizado) throw new NotFoundException("Pedido pendente não encontrado.");
+      return atualizado;
+    });
+  }
+
+  private async exigirUsuarioAtivo(
+    trx: Transaction<Database>,
+    tenantContext: TenantContext,
+    userId: string,
+  ): Promise<void> {
+    const usuario = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .where("organization_id", "=", tenantContext.organizationId)
+      .where("status", "=", "ativo")
+      .executeTakeFirst();
+    if (!usuario) throw new BadRequestException("Escolha como responsável um usuário ativo.");
   }
 
   /**
