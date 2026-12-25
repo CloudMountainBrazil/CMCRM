@@ -2,6 +2,18 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — ajustes médios das telas (25/12/2026, crm-volta-2512)
+
+- Celular: a aba aberta em Integrações fica inteira à vista.
+- Empresas: o selo não quebra em duas linhas; "SOW" vira "Nossa fatia".
+- Oportunidades: o alerta de risco sempre traz texto; o detalhe explica de onde vem o nível; a aba "Stakeholders" passa a se chamar "Envolvidos"; o cartão de campos personalizados vazio diz que não há campo configurado.
+- Relatórios: o funil passa a se chamar "Valor por etapa do funil" e diz a base dos percentuais.
+- Produtos e Propostas: preço e total com o valor exato.
+- Meu Dia: contadores zerados legíveis.
+- Tarefas: "Editar" fica no mesmo lugar em todas as linhas.
+- Meu Dia: o carregamento diz "Carregando…" e respeita a margem da tela.
+- Tarefas, Produtos e etapas do funil: o leitor de tela informa de qual linha é cada "Editar".
+
 ## Não publicado — teste de recurso retirado (25/12/2026)
 
 - Removido `communications-queue.spec.ts`: testava o webhook do WhatsApp Cloud API, retirado por decisão do dono em `b9049ae2` (F5, 29/08/2026).

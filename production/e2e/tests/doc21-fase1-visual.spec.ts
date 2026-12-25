@@ -301,7 +301,7 @@ test(`capturas doc 21 fase 1 (${rotulo})`, async ({ page, request }) => {
 
   // ── Prova 2: o funil, nas duas telas em que ele aparece ──────────────────────
   await page.goto("/app/reports?tab=visao-geral");
-  const funilRelatorios = cartao("Funil de conversão");
+  const funilRelatorios = cartao("Valor por etapa do funil");
   await expect(funilRelatorios).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(2500); // o funil tem física de spring; sem isso a captura pega o meio
   await funilRelatorios.screenshot({ path: `${OUT}/2-funil-relatorios.png` });

@@ -331,7 +331,7 @@ function PendingCounter({
       // antes, pros 7 contadores caberem no orcamento de 128px da Central de pendencias. Com o
       // 8º contador (so para quem atende a fila de contas sem dono) a grade vira 2 linhas no
       // tablet (`md:grid-cols-4`): 2 x 56px = 112px, ainda dentro do mesmo orcamento.
-      className={`flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default disabled:opacity-50 ${className ?? ""}`}
+      className={`flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default ${className ?? ""}`}
     >
       {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): abaixo de `md` a grade tem só 2 colunas
        * (mais larga por célula) — rótulos como "Recomendações de IA"/"Fechamentos atrasados"
@@ -344,7 +344,9 @@ function PendingCounter({
           {label}
         </span>
       </span>
-      <span className="type-kpi text-text tabular-nums">{unavailable ? "—" : count}</span>
+      <span className={`type-kpi tabular-nums ${count === 0 ? "text-text-muted" : "text-text"}`}>
+        {unavailable ? "—" : count}
+      </span>
     </button>
   );
 }
@@ -1701,7 +1703,13 @@ export function TodayPage() {
     }
   }
 
-  if (loading) return <SkeletonStack />;
+  if (loading) {
+    return (
+      <div className={PAGE_FRAME}>
+        <SkeletonStack className="lg:col-span-12" />
+      </div>
+    );
+  }
   if (!data) {
     /*
      * Fase 8 do doc 19: era um `EmptyState` solto, sem moldura e sem cabeçalho — a rota

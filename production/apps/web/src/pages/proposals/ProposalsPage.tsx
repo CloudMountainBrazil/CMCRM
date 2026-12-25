@@ -15,7 +15,7 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatCount } from "../../shared/number.js";
 import { formatCloseDate } from "../opportunities/format.js";
 import { formatEventDateTimeLong } from "../../shared/datetime.js";
-import { formatCurrencyBRL } from "../../shared/currency.js";
+import { formatCurrencyExactBRL } from "../../shared/currency.js";
 import {
   listAllProposals,
   archiveProposal,
@@ -171,7 +171,10 @@ export function ProposalsPage() {
       meta: { align: "right" },
       cell: ({ row }) => (
         <span>
-          {formatCurrencyBRL(proposalTotalValueNumber(row.original), row.original.currency)}
+          {formatCurrencyExactBRL(
+            proposalTotalValueNumber(row.original),
+            row.original.currency ?? "BRL",
+          )}
         </span>
       ),
     },
