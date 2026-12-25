@@ -239,4 +239,14 @@ describe("carteira: vendedor x administradora por rota", () => {
     );
     expect((await as(admin).post(`${base}/discard`)).status).toBeLessThan(300);
   });
+
+  it("análise agendada: criar e religar passam pela trava do pedido direto", async () => {
+    const corpo = { name: "nova", prompt: "faturamento do mês", cadence: "diaria" };
+    expect((await as(vendedor).post("/ai-analysis/schedules").send(corpo)).status).toBe(403);
+    expect((await as(admin).post("/ai-analysis/schedules").send(corpo)).status).toBeLessThan(300);
+    const meu = (await as(vendedor).get("/ai-analysis/schedules")).body[0].id as string;
+    const toggle = `/ai-analysis/schedules/${meu}/toggle`;
+    expect((await as(vendedor).post(toggle).send({ enabled: false })).status).toBeLessThan(300);
+    expect((await as(vendedor).post(toggle).send({ enabled: true })).status).toBe(403);
+  });
 });

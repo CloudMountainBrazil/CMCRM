@@ -698,6 +698,7 @@ const SCHEDULE_STATUS: Record<string, string> = {
   disparado: "disparada",
   pulado_orcamento: "pulada (orçamento de IA estourado)",
   pulado_ia_desligada: "pulada (IA desligada)",
+  pulado_sem_permissao: "desligada (sem acesso aos números da organização)",
 };
 
 function SideCard({

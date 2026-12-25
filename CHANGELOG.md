@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — dado de cliente no Meu Dia e na saída (25/12/2026)
 
+- **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
 - **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.
 - "Sair" com o acesso vencido encerra também a sessão do CMIaM: a saída pelo token de renovação avisa o login único, uma vez; com o CMIaM fora do ar a saída local acontece e o aviso fica na fila (consertado, não conferido; não medido contra um CMIaM real).
 - Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).

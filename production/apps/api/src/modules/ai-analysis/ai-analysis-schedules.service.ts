@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
 
 export type ScheduleCadence = "diaria" | "semanal" | "mensal";
@@ -43,7 +44,10 @@ const MAX_SCHEDULES_PER_ORG = 20;
  */
 @Injectable()
 export class AiAnalysisSchedulesService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(AiAgentsService) private readonly aiAgents: AiAgentsService,
+  ) {}
 
   async list(tenantContext: TenantContext, viewerEmail: string): Promise<AnalysisScheduleDto[]> {
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
@@ -92,6 +96,7 @@ export class AiAnalysisSchedulesService {
     if (!CADENCES.includes(input.cadence as ScheduleCadence)) {
       throw new BadRequestException(`cadência inválida: ${input.cadence}`);
     }
+    await this.aiAgents.assertCanRequest(tenantContext, viewerEmail, "analise-ia");
     return withTenant(this.db, tenantContext, async (trx) => {
       const total = await trx
         .selectFrom("ai_analysis_schedules")
@@ -134,6 +139,13 @@ export class AiAnalysisSchedulesService {
     id: string,
     enabled: boolean,
   ) {
+    if (enabled) {
+      await withTenant(this.db, tenantContext, (trx) =>
+        this.assertOwnSchedule(trx, viewerEmail, id),
+      );
+      // Religar é pedir de novo.
+      await this.aiAgents.assertCanRequest(tenantContext, viewerEmail, "analise-ia");
+    }
     await withTenant(this.db, tenantContext, async (trx) => {
       await this.assertOwnSchedule(trx, viewerEmail, id);
       await trx

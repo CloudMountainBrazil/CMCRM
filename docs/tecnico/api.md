@@ -188,3 +188,5 @@ Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam 
 | `GET /integrations/read-ai/unmatched` | lista vazia; `match` e `discard`: 404 |
 
 `PATCH /economic-groups/:id` sem campo nenhum responde 400. Os campos do próprio grupo (resumo, riscos, notas, faturamento estimado) aparecem para quem tem empresa nele.
+
+`POST /ai-analysis/schedules` e `toggle` com `enabled: true` aplicam a trava do pedido direto (403). A varredura (`analysis-schedule-sweep.ts`) repete a conferência na hora de rodar: desliga o agendamento (`pulado_sem_permissao`) e notifica o dono.

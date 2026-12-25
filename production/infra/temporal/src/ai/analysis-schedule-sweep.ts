@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { currentBudgetUsage, withScheduler, withTenant, type Database } from "db";
 
 /**
@@ -19,6 +19,7 @@ export interface AnalysisScheduleSweepResult {
   due: number;
   triggered: Array<{ scheduleId: string; runId: string; organizationId: string; prompt: string; requestedByUserEmail: string }>;
   skippedBudget: number;
+  skippedPermission: number;
   errors: string[];
 }
 
@@ -50,7 +51,7 @@ export async function runAnalysisScheduleSweep(
   db: Kysely<Database>,
   now = new Date(),
 ): Promise<AnalysisScheduleSweepResult> {
-  const result: AnalysisScheduleSweepResult = { due: 0, triggered: [], skippedBudget: 0, errors: [] };
+  const result: AnalysisScheduleSweepResult = { due: 0, triggered: [], skippedBudget: 0, skippedPermission: 0, errors: [] };
 
   const organizations = await withScheduler(db, async (trx) =>
     trx.selectFrom("organizations").select(["id"]).execute(),
@@ -83,6 +84,12 @@ export async function runAnalysisScheduleSweep(
         const blocked = !settings?.aiEnabled || (budget > 0 && usage >= budget);
 
         for (const schedule of due) {
+          if (!(await podePedirAnalise(trx, schedule.createdByUserId))) {
+            result.skippedPermission += 1;
+            await desligarSemPermissao(trx, organization.id, schedule, now);
+            continue;
+          }
+
           if (blocked) {
             result.skippedBudget += 1;
             await trx
@@ -149,4 +156,63 @@ export async function runAnalysisScheduleSweep(
   }
 
   return result;
+}
+
+/** Perfis com recorte de oportunidades: espelho de `resolveOpportunityScopeCondition` (API). */
+const PERFIS_COM_RECORTE = ["executivo-comercial", "visualizador", "gestor-comercial", "pre-vendas"];
+
+/**
+ * A mesma trava do pedido direto (`AiAgentsService.assertCanRequest`), conferida NA HORA DE RODAR:
+ * relatórios e visão da organização inteira. Sem dono, desligado ou sem perfil: não roda.
+ */
+async function podePedirAnalise(trx: Transaction<Database>, userId: string | null) {
+  if (!userId) return false;
+  const user = await trx
+    .selectFrom("users")
+    .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+    .select([
+      "users.role",
+      "users.status",
+      "permission_profiles.slug as slug",
+      "permission_profiles.data_scope as dataScope",
+      "permission_profiles.capabilities as capabilities",
+    ])
+    .where("users.id", "=", userId)
+    .executeTakeFirst();
+  if (!user || user.status !== "ativo") return false;
+  if (user.role === "org_admin") return true;
+  const capabilities = Array.isArray(user.capabilities) ? (user.capabilities as string[]) : [];
+  return (
+    capabilities.includes("reports.view") &&
+    user.dataScope === "legacy" &&
+    !PERFIS_COM_RECORTE.includes(user.slug ?? "")
+  );
+}
+
+/** Desliga (para avisar uma vez só) e avisa o dono do agendamento. */
+async function desligarSemPermissao(
+  trx: Transaction<Database>,
+  organizationId: string,
+  schedule: { id: string; name: string; createdByUserId: string | null },
+  now: Date,
+) {
+  await trx
+    .updateTable("ai_analysis_schedules")
+    .set({ enabled: false, last_run_at: now.toISOString(), last_run_status: "pulado_sem_permissao" })
+    .where("id", "=", schedule.id)
+    .execute();
+  if (!schedule.createdByUserId) return;
+  await trx
+    .insertInto("notifications")
+    .values({
+      organization_id: organizationId,
+      user_id: schedule.createdByUserId,
+      kind: "analise_agendada_sem_permissao",
+      title: `Análise agendada desligada: ${schedule.name}`,
+      body: "Seu perfil não dá acesso aos números da organização, que esta análise lê. Ela não vai mais rodar.",
+      route: "/app/ai-analysis",
+      source_table: "ai_analysis_schedules",
+      source_id: schedule.id,
+    })
+    .execute();
 }
