@@ -4,6 +4,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
+- **Esquecimento (LGPD) alcança o resto do texto** (consertado, não conferido): textos da IA, reuniões (transcrição e resumo), copiloto, demanda guardada do CMPCP, título de tarefa e demais colunas. A prévia e o resultado dizem onde trocou, quantas vezes e onde pode ter ficado. Com homônimo, o nome não é trocado nos textos (só e-mail e telefone), com aviso. A trilha de auditoria não é alterada. Sem migração.
+
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.
 
 ## Não publicado — botão "Sair" (25/12/2026)

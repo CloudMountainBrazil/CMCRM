@@ -49,6 +49,12 @@ export function EsquecimentoDialog({
           <Grupo titulo="Será eliminado" itens={p.elimina} />
           <Grupo titulo="Será anonimizado" itens={p.anonimiza} />
           <Grupo titulo="Fica guardado, e por quê" itens={p.guarda} />
+          {p.podeFicar?.length ? (
+            <Grupo
+              titulo="Pode continuar aparecendo"
+              itens={p.podeFicar.map((item) => ({ item, quantidade: null }))}
+            />
+          ) : null}
         </>
       )}
     />
