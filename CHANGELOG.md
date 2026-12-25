@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — homologação noturna (25/12/2026)
+
+- `homolog-zap`: o scan usa a mesma porta em que o ZAP sobe (consertado, não conferido).
+- `homolog-zap` e `homolog-k6`: rodada que falha abre ou atualiza uma issue `[esteira-aviso]` por workflow.
+- `homolog-k6`: passa para 06:20 UTC e registra as falhas por rota e código HTTP. Metas inalteradas.
+
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.

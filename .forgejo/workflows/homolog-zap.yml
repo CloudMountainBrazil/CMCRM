@@ -47,6 +47,7 @@ jobs:
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual
+        id: checkout_manual
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -58,23 +59,27 @@ jobs:
           git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Alvo (allowlist ZAP_BASE_URL)
+        id: alvo_allowlist
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
         run: python3 -I scripts/ci/esteira_homolog.py alvo
       - name: Foto da configuração ANTES (só leitura, mesmo usuário admin)
+        id: foto_da_configuracao_antes
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_foto.py antes .esteira/homolog.json .foto-config.json
       - name: Desligar a IA da demo (janela)
+        id: desligar_a_ia
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_ia.py desligar .esteira/homolog.json .ia-estado.json
       - name: Subir o ZAP (zap-stable 2.16.1, container irmão limitado)
+        id: subir_o_zap
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
@@ -85,7 +90,9 @@ jobs:
           # O job roda com network=host no DinD (config-leve.yaml): /etc/hostname do job = hostname do DinD, nao ha container
           # com esse id dentro dele, entao `docker network connect` falha ("No such container"). O ZAP tambem usa a rede
           # do host do DinD, preso a 127.0.0.1, em porta e nome por run (capacity 2 + 3 repos as 05:00 UTC).
+          # Porta calculada só aqui; o passo do scan a lê de GITHUB_ENV.
           ZAP_PORT=$((20000 + GITHUB_RUN_ID % 12768))
+          echo "ZAP_PORT=$ZAP_PORT" >> "$GITHUB_ENV"
           docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 3g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
             zaproxy/zap-stable@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
             zap.sh -daemon -Xmx2g -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
@@ -96,6 +103,7 @@ jobs:
           done
           curl -fsS "http://127.0.0.1:${ZAP_PORT}/JSON/core/view/version/?apikey=$(cat .zapkey)" >/dev/null || { echo "FALHA DE VERIFICAÇÃO: ZAP não subiu"; docker logs "zap-${GITHUB_RUN_ID}" | tail -20; exit 1; }
       - name: Scan autenticado por papel
+        id: scan_autenticado
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
@@ -104,19 +112,22 @@ jobs:
           ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
         run: |
           set -eu
-          ZAP_API="http://127.0.0.1:$((30000 + GITHUB_RUN_ID % 20000))" ZAP_KEY="$(cat .zapkey)" python3 -I scripts/ci/esteira_homolog_zap.py .esteira/homolog.json .homolog-rel.json
+          ZAP_API="http://127.0.0.1:${ZAP_PORT}" ZAP_KEY="$(cat .zapkey)" python3 -I scripts/ci/esteira_homolog_zap.py .esteira/homolog.json .homolog-rel.json
       - name: Relatório e veredito (ESTEIRA_MODO)
+        id: relatorio_e_veredito
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 -I scripts/ci/esteira_homolog.py relatorio .homolog-rel.json
       - name: Derrubar o ZAP
+        id: derrubar_o_zap
         if: always()
         run: |
           docker exec "zap-${GITHUB_RUN_ID}" sh -c 'echo "ZAP memoria: pico=$(cat /sys/fs/cgroup/memory.peak) bytes, limite=$(cat /sys/fs/cgroup/memory.max), oom_kill=$(grep oom_kill /sys/fs/cgroup/memory.events)"; echo "ZAP cgroup (bytes): $(grep -E "^(anon|file|kernel|slab|sock|shmem) " /sys/fs/cgroup/memory.stat | tr "\n" " ")"; P=$(pgrep java | head -1); echo "ZAP java: $(grep -E "^(VmHWM|RssAnon|RssFile)" /proc/$P/status | tr -s " \t" " " | tr "\n" " ")"; JC=$(dirname $(readlink -f $(which java)))/jcmd; $JC $P GC.heap_info 2>&1 | head -6' 2>&1 || true
           docker rm -f "zap-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true
           rm -f .zapkey
       - name: Religar a IA da demo (sempre, mesmo se o scan falhar)
+        id: religar_a_ia
         if: always()
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
@@ -124,9 +135,17 @@ jobs:
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_ia.py religar .esteira/homolog.json .ia-estado.json
       - name: Foto da configuração DEPOIS e comparação (falha se algo mudou)
+        id: foto_da_configuracao_depois
         if: always()
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_foto.py depois .esteira/homolog.json .foto-config.json
+      - name: Avisar que a rodada falhou (issue esteira-aviso)
+        if: failure()
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ESTEIRA_PASSOS: ${{ toJSON(steps) }}
+        run: python3 -I scripts/ci/esteira_homolog.py falhou homolog-zap

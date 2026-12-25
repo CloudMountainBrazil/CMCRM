@@ -5,6 +5,7 @@
 // Linha de base: sem metas no arquivo, o run só MEDE (p95 por endpoint) e propõe meta = base + 20%.
 import http from "k6/http";
 import { check, sleep, fail } from "k6";
+import { Counter } from "k6/metrics";
 
 const todo = JSON.parse(open(__ENV.CONFIG));
 const cfg = todo.k6;
@@ -15,11 +16,17 @@ while (BASE.endsWith("/")) BASE = BASE.slice(0, -1);
 const nomes = cfg.endpoints.map((e) => e.nome);
 const LOGIN = Object.assign({ caminho: "/api/auth/login", campo_usuario: "email", campo_senha: "password", campo_token: "token" }, todo.login || {});
 
+// Falhas (status fora de 2xx/3xx) contadas por rota e código HTTP; 0 = sem resposta (rede/timeout).
+const falhasHttp = new Counter("falhas_http");
+const CODIGOS = [0];
+for (let c = 400; c < 600; c++) CODIGOS.push(c);
+
 // Um thresholds sempre-verdadeiro por endpoint força o k6 a calcular o submétrico no resumo.
 const thresholds = { http_req_failed: ["rate<=1"] };
 for (const n of nomes) {
   thresholds[`http_req_duration{endpoint:${n}}`] = ["p(95)>=0"];
   thresholds[`http_req_failed{endpoint:${n}}`] = ["rate>=0"];
+  for (const c of CODIGOS) thresholds[`falhas_http{endpoint:${n},codigo:${c}}`] = ["count>=0"];
 }
 
 export const options = {
@@ -45,6 +52,7 @@ export function setup() {
 export default function (tokens) {
   for (const e of cfg.endpoints) {
     const r = http.get(BASE + e.path, { headers: { Authorization: `Bearer ${tokens[e.papel]}` }, tags: { endpoint: e.nome } });
+    if (r.status < 200 || r.status >= 400) falhasHttp.add(1, { endpoint: e.nome, codigo: String(r.status) });
     check(r, { [`${e.nome} 2xx`]: (x) => x.status >= 200 && x.status < 300 });
   }
   sleep(cfg.pausa_s);
@@ -63,6 +71,16 @@ export function handleSummary(data) {
   else rel.motivo = `k6 sem medição completa (${Object.keys(p95).length}/${nomes.length} endpoints, ${total} requisições)`;
   rel.resumo.push(`VUs ${cfg.vus}, duração ${cfg.duracao}, ${total} requisições, taxa de falha ${(falhas * 100).toFixed(2)}%`);
   rel.resumo.push("p95 (ms): " + nomes.map((n) => `${n}=${p95[n]}`).join(", "));
+  const porCodigo = [];
+  for (const n of nomes) {
+    for (const c of CODIGOS) {
+      const qtd = data.metrics[`falhas_http{endpoint:${n},codigo:${c}}`]?.values.count;
+      if (qtd) porCodigo.push(`${n} HTTP ${c}=${qtd}`);
+    }
+  }
+  const linhaFalhas = "falhas por rota e código HTTP: " + (porCodigo.join(", ") || "nenhuma");
+  rel.resumo.push(linhaFalhas);
+  console.log(linhaFalhas); // sai no log mesmo se a medição ficar incompleta
   const pm = metas.p95_ms || null;
   if (!pm) {
     const meta = {};

@@ -5,6 +5,7 @@ Uso:
     esteira_homolog.py alvo                 # a allowlist: o alvo é só ZAP_BASE_URL e ele responde
     esteira_homolog.py addhost              # `--add-host NOME:IP` do alvo (ESTEIRA_ALVO_IP), p/ container irmão
     esteira_homolog.py relatorio REL.json   # converte o relatório do scanner em aviso/bloqueio
+    esteira_homolog.py falhou CHECK         # rodada que falhou: abre/atualiza a issue de falha do CHECK
 
 REL.json = {"check": "homolog-zap", "rodou": true, "achados": ["..."], "resumo": ["..."]}
   rodou   : o scanner terminou de verdade (cobertura provada). Falso/ausente = FALHA em QUALQUER modo.
@@ -25,6 +26,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 
 ROTULO = "esteira-aviso"
 MAX_ACHADOS = 100
@@ -170,6 +172,34 @@ class Forgejo:
         return f"issue #{nova['number']} criada", lid is not None
 
 
+def falhou():
+    """Uma issue de falha por workflow (título fixo, atualizada a cada rodada que falha). Só rodada,
+    passos que falharam (id do workflow) e hora: nada de segredo, alvo ou conta."""
+    check = sys.argv[2] if len(sys.argv) > 2 else ""
+    if check not in CHECKS:
+        falha(f"check desconhecido: {limpa(check, 30)}")
+    try:
+        passos = json.loads(os.environ.get("ESTEIRA_PASSOS", "") or "{}")
+        ruins = [limpa(k, 60) for k, v in passos.items() if v.get("outcome") == "failure"]
+    except (ValueError, AttributeError):
+        ruins = []
+    hora = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+    corpo = "\n".join([
+        f"A rodada de {check} **falhou**.", "",
+        f"- Rodada: {limpa(os.environ.get('ESTEIRA_RUN_URL', ''))}",
+        f"- Passo que falhou: {', '.join(ruins) or 'não identificado (ver o log da rodada)'}",
+        f"- Hora do aviso: {hora}", "",
+        "Esta issue é atualizada a cada rodada que falha. Rodada boa não a fecha: feche depois do conserto."])
+    api = Forgejo()
+    try:
+        res, _ = api.registra(f"[{ROTULO}] {check} falhou ({os.environ['GITHUB_REPOSITORY'].split('/')[-1]})", corpo)
+    except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
+        motivo = f"HTTP {e.code} em {api.ultima}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+        falha(f"falha NÃO registrada na issue do Forgejo ({motivo})")
+    print(f"falha registrada: {res}")
+    return 0
+
+
 def relatorio():
     if len(sys.argv) < 3:
         falha("uso: esteira_homolog.py relatorio REL.json")
@@ -232,4 +262,6 @@ if __name__ == "__main__":
         sys.exit(addhost())
     if cmd == "relatorio":
         sys.exit(relatorio())
+    if cmd == "falhou":
+        sys.exit(falhou())
     falha("uso: esteira_homolog.py alvo | relatorio REL.json")

@@ -18,6 +18,8 @@ A imagem do web tem dois estágios (`Dockerfile.web`): Node, pnpm e `node_module
 
 Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `quality-pr.yml`, `pr-extra.yml`, `trivy-image.yml` (varredura de imagens), `build-sign-api.yml`, `build-sign-web.yml` e `build-sign-worker.yml` (build e assinatura), `staging-health.yml`, e as homologações `homolog-zap.yml`, `homolog-k6.yml` e `homolog-front.yml` (em modo aviso). O CI roda no Forgejo. O GitHub é só espelho e não executa Actions.
 
+`homolog-zap` roda às 05:00 UTC e `homolog-k6` às 06:20 UTC. Os horários valem a partir do que está na `master`. Quando um dos dois falha, o passo final abre ou atualiza a issue `[esteira-aviso] <workflow> falhou (CMCRM)`, com a rodada, o passo e a hora. A issue não se fecha sozinha. Se a falha for no próprio checkout, ou se o job estourar o tempo ou for cancelado, o aviso pode não sair. O `homolog-k6` registra a contagem das falhas por rota e código HTTP.
+
 ## Saúde
 
 | Verificação | Rota | Significado |

@@ -3,8 +3,8 @@
 # scripts/ci/esteira_homolog.py, scripts/ci/esteira_homolog_k6.js, .esteira/homolog.json e as METAS do produto
 # em .esteira/k6-metas.json (templates/scripts e templates/homolog).
 #
-# SÓ de madrugada, carga baixa (decisão do dono, 30/11/2026): agenda diária 03:00 em Brasília = 06:00 UTC
-# (cron do Forgejo é UTC), uma hora depois do ZAP (02:00) para não somar carga nas demos. VUs baixos
+# SÓ de madrugada, carga baixa (decisão do dono, 30/11/2026): agenda diária 03:20 em Brasília = 06:20 UTC
+# (cron do Forgejo é UTC), depois do ZAP (02:00) e fora do minuto do k6 dos outros produtos, para não somar carga nas demos. VUs baixos
 # (homolog.json: 2 VUs, 3 min, só GET). Nada de carga em produção: o único alvo é ZAP_BASE_URL (a demo).
 #
 # META = linha de base medida + 20%. O arquivo .esteira/k6-metas.json guarda `p95_ms` por endpoint. Enquanto
@@ -16,7 +16,7 @@ name: homolog-k6
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "20 6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,6 +40,7 @@ jobs:
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual (imagem sem Node.js)
+        id: checkout_manual
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -51,23 +52,27 @@ jobs:
           git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Alvo (allowlist ZAP_BASE_URL)
+        id: alvo_allowlist
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
         run: python3 -I scripts/ci/esteira_homolog.py alvo
       - name: Foto da configuração ANTES (só leitura, mesmo usuário admin)
+        id: foto_da_configuracao_antes
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_foto.py antes .esteira/homolog.json .foto-config.json
       - name: Desligar a IA da demo (janela)
+        id: desligar_a_ia
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_ia.py desligar .esteira/homolog.json .ia-estado.json
       - name: Instalar k6 0.55.2 (sha256 pinado — falha fechado)
+        id: instalar_k6
         run: |
           set -eu
           curl -fsSL --max-time 120 -o /tmp/k6.tgz https://github.com/grafana/k6/releases/download/v0.55.2/k6-v0.55.2-linux-amd64.tar.gz
@@ -75,6 +80,7 @@ jobs:
           tar xzf /tmp/k6.tgz -C /tmp && install -m 755 /tmp/k6-v0.55.2-linux-amd64/k6 /usr/local/bin/k6
           k6 version
       - name: k6 (carga baixa, só leitura)
+        id: k6_carga
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
@@ -87,11 +93,13 @@ jobs:
             -e METAS="$GITHUB_WORKSPACE/.esteira/k6-metas.json" -e SAIDA="$GITHUB_WORKSPACE/.homolog-rel.json" \
             scripts/ci/esteira_homolog_k6.js
       - name: Relatório e veredito (ESTEIRA_MODO)
+        id: relatorio_e_veredito
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 -I scripts/ci/esteira_homolog.py relatorio .homolog-rel.json
       - name: Religar a IA da demo (sempre, mesmo se o scan falhar)
+        id: religar_a_ia
         if: always()
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
@@ -99,9 +107,17 @@ jobs:
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_ia.py religar .esteira/homolog.json .ia-estado.json
       - name: Foto da configuração DEPOIS e comparação (falha se algo mudou)
+        id: foto_da_configuracao_depois
         if: always()
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_foto.py depois .esteira/homolog.json .foto-config.json
+      - name: Avisar que a rodada falhou (issue esteira-aviso)
+        if: failure()
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ESTEIRA_PASSOS: ${{ toJSON(steps) }}
+        run: python3 -I scripts/ci/esteira_homolog.py falhou homolog-k6
