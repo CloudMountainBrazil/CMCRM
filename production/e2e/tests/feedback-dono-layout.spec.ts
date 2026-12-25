@@ -164,16 +164,24 @@ test("F01/F02/F04: o funil não corta rótulo, ocupa a página, e os gráficos f
         el.textContent?.includes("Previsão de fechamento por mês"),
       );
       const card = titulo?.closest("section,div[class*='rounded']") as HTMLElement | null;
-      const chart = card?.querySelector("[data-slot='chart']") as HTMLElement | null;
+      const chart = card?.querySelector(".recharts-responsive-container") as HTMLElement | null;
       const r = chart?.getBoundingClientRect();
-      return r ? { altura: r.height, largura: r.width, janela: window.innerHeight } : null;
+      return r && card
+        ? {
+            altura: r.height,
+            largura: r.width,
+            cartao: card.getBoundingClientRect().width,
+            janela: window.innerHeight,
+          }
+        : null;
     });
     expect(grafico, "gráfico de previsão não encontrado").toBeTruthy();
     // O relato: "está enorme, completamente desproporcional". Antes: 811px de altura a 1920.
     expect(grafico!.altura).toBeLessThanOrEqual(360);
     expect(grafico!.altura).toBeLessThan(grafico!.janela * 0.6);
-    // E não estica na horizontal quando há pouca categoria.
-    expect(grafico!.largura).toBeLessThanOrEqual(grafico!.altura * 2 + 1);
+    // Ocupa a largura do cartão, sem estourar (decisão posterior ao relato: 39ab6abe, 12/10).
+    expect(grafico!.largura).toBeGreaterThan(grafico!.cartao * 0.9);
+    expect(grafico!.largura).toBeLessThanOrEqual(grafico!.cartao);
 
     // ---- F04
     await page.goto("/app/calendar");

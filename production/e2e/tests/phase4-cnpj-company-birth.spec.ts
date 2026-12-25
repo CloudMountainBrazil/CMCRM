@@ -193,10 +193,22 @@ test("empresa nasce completa a partir do CNPJ, e o grupo econômico só nasce qu
   // ======================================================================================
   // 5. A empresa nasce COM o grupo, e a holding entra como cabeça
   // ======================================================================================
-  const nascimento = await page.request.post(`${apiBase}/economic-groups/from-cnpj`, {
+  // Nome é obrigatório na API e na tela ("Informe o nome."): vazio é 400.
+  const semNome = await page.request.post(`${apiBase}/economic-groups/from-cnpj`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       company: { name: "", taxId: SEARA, type: "prospect" },
+      holdingCnpj: seara.body.holding!.cnpjMatriz,
+      groupName: "Grupo sem nome de empresa",
+    },
+  });
+  expect(semNome.status()).toBe(400);
+
+  const nascimento = await page.request.post(`${apiBase}/economic-groups/from-cnpj`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      // como a tela envia: nome preenchido com a razão social do CNPJ
+      company: { name: seara.body.enrichment.legalName!, taxId: SEARA, type: "prospect" },
       holdingCnpj: seara.body.holding!.cnpjMatriz,
       holdingName: seara.body.holding!.legalName,
       groupName: `Grupo ${seara.body.holding!.legalName}`,
@@ -208,7 +220,7 @@ test("empresa nasce completa a partir do CNPJ, e o grupo econômico só nasce qu
     group: { id: string; name: string; controllingCompanyId: string | null };
     holdingCompanyId: string;
   };
-  // Nome vazio no cadastro + CNPJ real = a empresa nasce com a RAZÃO SOCIAL como nome.
+  // A empresa nasce com a RAZÃO SOCIAL como nome (nome vazio → razão social é provado na tela, passo 10).
   expect(criado.company.name).toBe("SEARA ALIMENTOS LTDA");
   expect(criado.company.economicGroupId).toBe(criado.group.id);
   expect(criado.group.controllingCompanyId).toBe(criado.holdingCompanyId);

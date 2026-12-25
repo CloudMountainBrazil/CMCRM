@@ -110,7 +110,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail, Outlook e WhatsApp: reage à 1ª mensagem de uma conversa nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais. Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead quando encontra sinal concreto de oportunidade.",
+      "Gmail e Outlook: reage à 1ª mensagem de uma conversa nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais. Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead quando encontra sinal concreto de oportunidade.",
     targetTypes: ["lead", "company"],
     skills: [
       "resumir-thread",
@@ -125,7 +125,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "list_recent_communications",
     ],
     baselineAutonomy: "aprovacao_antes_envio",
-    baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio.",
+    baselineActionLabel: "Rascunho de e-mail — aprovação antes do envio.",
     realExecutionSupport: "full",
   },
   {

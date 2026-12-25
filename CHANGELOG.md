@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — causas das falhas dos testes de tela (25/12/2026, crm-causas-2512)
+
+- Consumo de IA, recorte "Por tarefa": as chamadas de agente e avulsas entravam no total e sumiam das linhas; agora ficam na linha "Sem tarefa (agentes e outras chamadas)", e duas origens da mesma pessoa somam em vez de uma apagar a outra (consertado, não conferido).
+- Agente de comunicação: o texto na tela de agentes deixa de citar WhatsApp, removido em 29/08/2026.
+- Testes de tela: seletores dos cartões e do gráfico conforme o web atual; cadastro por CNPJ com o nome preenchido, como a tela envia.
+
 ## Não publicado — link do copiloto e testes de tela (25/12/2026, crm-testes67-2512)
 
 - Copiloto: o link para a oportunidade aparecia cru e sem o destino; a limpeza de identificadores do texto da IA deixou de mexer no endereço dos links (consertado, não conferido).
