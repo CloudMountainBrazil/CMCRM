@@ -47,3 +47,17 @@ export function requesterLabel(approval: ApprovalDto): string {
 export function formatApprovalDate(iso: string): string {
   return formatEventDateTime(iso);
 }
+
+const aDecidir = (a: ApprovalDto) => a.status === "pendente" || a.status === "parcial";
+
+/**
+ * Pendentes antes dos decididos. O pedido que a pessoa acabou de decidir fica onde estava:
+ * descendo para o fim, ela não via o resultado do próprio clique.
+ */
+export function ordenarFila(
+  approvals: ApprovalDto[],
+  decididosAgora: ReadonlySet<string>,
+): ApprovalDto[] {
+  const noTopo = (a: ApprovalDto) => aDecidir(a) || decididosAgora.has(a.id);
+  return [...approvals.filter(noTopo), ...approvals.filter((a) => !noTopo(a))];
+}

@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
@@ -110,16 +111,28 @@ export class ApprovalsService {
   }
 
   private selectListBuilder(trx: Transaction<Database>) {
-    return trx
-      .selectFrom("approvals")
-      .leftJoin("users as requester", "requester.id", "approvals.requested_by_user_id")
-      .select(APPROVAL_COLUMNS);
+    return (
+      trx
+        .selectFrom("approvals")
+        .leftJoin("users as requester", "requester.id", "approvals.requested_by_user_id")
+        // O cartão diz o cliente e o negócio — "Proposta v1" sozinho não dizia o que se decidia.
+        .leftJoin("opportunities as negocio", "negocio.id", "approvals.related_opportunity_id")
+        .leftJoin("companies as cliente", (j) =>
+          j.on(
+            sql<boolean>`cliente.id = coalesce(negocio.company_id, approvals.related_company_id)`,
+          ),
+        )
+        .select(APPROVAL_COLUMNS)
+        .select(["negocio.name as opportunityName", "cliente.name as companyName"])
+    );
   }
 
   private selectItems(trx: Transaction<Database>, approvalId: string) {
     return trx
       .selectFrom("approval_items")
+      .leftJoin("users as decisor", "decisor.id", "approval_items.decided_by_user_id")
       .select(ITEM_COLUMNS)
+      .select("decisor.name as decidedByUserName")
       .where("approval_items.approval_id", "=", approvalId)
       .orderBy("approval_items.created_at", "asc");
   }
@@ -320,8 +333,9 @@ export class ApprovalsService {
     const items = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("approval_items")
+        .leftJoin("users as decisor", "decisor.id", "approval_items.decided_by_user_id")
         .select(ITEM_COLUMNS)
-        .select("approval_items.approval_id as approvalId")
+        .select(["approval_items.approval_id as approvalId", "decisor.name as decidedByUserName"])
         .where(
           "approval_items.approval_id",
           "in",
