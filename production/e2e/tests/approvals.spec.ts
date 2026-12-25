@@ -14,19 +14,16 @@ import { resumoDePropostaEsperado } from "./helpers/resumo-proposta.js";
  * o desconto pedido), outro rejeitado (capado de volta ao limite real) — prova que a decisão
  * muda o valor real da proposta (`total_value` recalculado pelo backend), não só um rótulo.
  */
-const stamp = Date.now();
-const adminEmail = `admin@fase9-aprovacoes-e2e-${stamp}.test`;
-const adminPassword = E2E_TEST_PASSWORD;
-const orgDisplayName = `Fase9 Aprovacoes E2E ${stamp}`;
-const companyName = `Empresa Aprovacoes E2E ${stamp}`;
-const opportunityName = `Oportunidade Aprovacoes E2E ${stamp}`;
-const productCode = `PRD-F9-E2E-${stamp}`;
-const productName = `Produto Aprovações E2E ${stamp}`;
+const apiBaseFase9 = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
-test("aprovação automática abaixo do limite, escalonamento acima com decisão real e aprovação parcial real com efeito real no dado", async ({ page, request }) => {
-  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
+/** Organização própria de cada caso, com o Administrador já na tela. */
+async function abrirOrganizacao(page: import("@playwright/test").Page, request: import("@playwright/test").APIRequestContext, caso: string) {
+  const stamp = Date.now();
+  const adminEmail = `admin@fase9-${caso}-e2e-${stamp}.test`;
+  const orgDisplayName = `Fase9 Aprovacoes ${caso} E2E ${stamp}`;
+  const bootstrapResponse = await request.post(`${apiBaseFase9}/organizations/bootstrap`, {
     data: {
-      admin: { nomeCompleto: "Admin Fase9 Aprovações E2E", email: adminEmail, senha: adminPassword },
+      admin: { nomeCompleto: "Admin Fase9 Aprovações E2E", email: adminEmail, senha: E2E_TEST_PASSWORD },
       organization: {
         nomeExibicao: orgDisplayName,
         razaoSocial: `${orgDisplayName} Ltda`,
@@ -39,8 +36,17 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
     },
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
+  return {
+    companyName: `Empresa Aprovacoes E2E ${stamp}`,
+    opportunityName: `Oportunidade Aprovacoes E2E ${stamp}`,
+    productCode: `PRD-F9-E2E-${stamp}`,
+    productName: `Produto Aprovações E2E ${stamp}`,
+  };
+}
 
-  await primeiroAcesso(page, adminEmail, adminPassword);
+test("aprovação automática abaixo do limite envia direto, sem fila", async ({ page, request }) => {
+  const { companyName, opportunityName, productCode, productName } = await abrirOrganizacao(page, request, "auto");
 
   // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
   // percentual único (`organizations.discount_approval_threshold_percent`, default 10%) pela escada
@@ -52,12 +58,6 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   // Administração antes de qualquer proposta — não fabricado no teste, lido de verdade.
   await page.goto("/app/admin/commercial-rules");
   await expect(page.locator("#discount-approval-threshold")).toHaveValue("15");
-  // Aqui o mesmo Administrador pede e decide. Por padrão isso é recusado (D-AUTOAPROVACAO, 08/11);
-  // a organização liga a exceção na própria tela. A justificativa continua obrigatória.
-  await page.locator("#discount-self-decision-allowed").check();
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByText("Salvo.")).toBeVisible();
-
   /*
    * O passo que HAVIA aqui — habilitar a integração Pre-Sales para poder abrir `/app/products` —
    * saiu na F4 do doc 16 (D37). O catálogo de produtos é do CRM e não é sincronizado com o
@@ -113,6 +113,54 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   // Nenhuma fila real criada — direto para "Enviada", nunca "Aguardando aprovação".
   await expect(page.getByText(/Proposta v1.*Enviada/)).toBeVisible();
   await expect(page.getByText("Aguardando aprovação")).not.toBeVisible();
+});
+
+test("escalonamento acima do limite com decisão real e aprovação parcial com efeito real no dado", async ({ page, request }) => {
+  const { companyName, opportunityName, productCode, productName } = await abrirOrganizacao(page, request, "parcial");
+
+  // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
+  // percentual único (`organizations.discount_approval_threshold_percent`, default 10%) pela escada
+  // de faixas de `approval_tiers`, e o bootstrap semeia a escada aprovada pelo dono do produto
+  // (0-15 automático / 15-30 Gestor / 30-50 Diretor) — uma organização nova não tem histórico de
+  // teto a preservar. Organizações que JÁ existiam mantiveram o teto que praticavam (migration
+  // 0042 ancora a faixa 1 no valor real de cada uma), de propósito: semear 15 nelas faria passarem
+  // a auto-aprovar descontos que exigiam aprovação. Confirmado na tela de
+  // Administração antes de qualquer proposta — não fabricado no teste, lido de verdade.
+  await page.goto("/app/admin/commercial-rules");
+  await expect(page.locator("#discount-approval-threshold")).toHaveValue("15");
+  // Aqui o mesmo Administrador pede e decide. Por padrão isso é recusado (D-AUTOAPROVACAO, 08/11);
+  // a organização liga a exceção na própria tela. A justificativa continua obrigatória.
+  await page.locator("#discount-self-decision-allowed").check();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByText("Salvo.")).toBeVisible();
+
+  // Preparo pela API: produto, empresa, oportunidade e a v1 (5%) já enviada. O caminho dela pela
+  // tela é o caso acima.
+  const token = await obterAccessToken(page);
+  expect(token).toBeTruthy();
+  const headers = { Authorization: `Bearer ${token}` };
+  async function criar(caminho: string, data: Record<string, unknown>) {
+    const resposta = await request.post(`${apiBaseFase9}${caminho}`, { headers, data });
+    expect(resposta.ok(), await resposta.text()).toBeTruthy();
+    return resposta.json();
+  }
+  const sessao = await request.get(`${apiBaseFase9}/session`, { headers });
+  expect(sessao.ok(), await sessao.text()).toBeTruthy();
+  const usuarios = await request.get(`${apiBaseFase9}/users?includeInactive=true`, { headers });
+  const [admin] = (await usuarios.json()) as Array<{ id: string }>;
+  const produto = await criar("/products", { code: productCode, name: productName, referencePrice: 100 });
+  const empresa = await criar("/companies", { name: companyName });
+  const oportunidade = await criar("/opportunities", { name: opportunityName, companyId: empresa.id, ownerUserId: admin!.id });
+  const primeira = await criar("/proposals", {
+    opportunityId: oportunidade.id,
+    items: [{ productId: produto.id, quantity: 1, discountPercent: 5 }],
+  });
+  const envio = await criar("/approvals/proposal-submissions", { proposalId: primeira.id });
+  expect(envio.requiresApproval).toBe(false);
+
+  await page.goto(`/app/opportunities/${oportunidade.id}`);
+  await page.getByRole("tab", { name: "Propostas" }).click();
+  await expect(page.getByText(/Proposta v1.*Enviada/)).toBeVisible();
 
   // --- Proposta v2: 2 itens ACIMA do limite (30% e 40%) — escalonamento real. ---
   await page.getByRole("button", { name: "+ Proposta" }).click();

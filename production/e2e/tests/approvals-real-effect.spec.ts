@@ -47,6 +47,8 @@ async function approveOnlyPendingIaItem(page: import("@playwright/test").Page) {
   await page.goto("/app/approvals");
   await page.getByRole("tab", { name: "IA", exact: true }).click();
   await expect(page.locator("p.italic").first()).toBeVisible({ timeout: 15_000 });
+  // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+  await page.getByPlaceholder(/Justificativa da decisão/).fill("Decisão do teste");
   await page.getByRole("button", { name: "Aprovar" }).click();
   await expect(page.getByText("Aprovado")).toBeVisible({ timeout: 15_000 });
 }

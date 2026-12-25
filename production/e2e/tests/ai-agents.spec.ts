@@ -64,6 +64,8 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   // Evidência real (doc 00 §5 regra 8: "evidência antes de afirmação") — parágrafo itálico real, não fabricado no teste.
   await expect(page.locator("p.italic").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Aprovar" })).toBeVisible();
+  // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+  await page.getByPlaceholder(/Justificativa da decisão/).fill("Decisão do teste");
   await page.getByRole("button", { name: "Aprovar" }).click();
   await expect(page.getByText("Aprovado")).toBeVisible({ timeout: 15_000 });
 

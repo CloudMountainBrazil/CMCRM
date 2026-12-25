@@ -181,7 +181,8 @@ async function decideApproval(
   });
   const response = await request.patch(`${API}/approvals/${approvalId}/items/${itemId}`, {
     headers,
-    data: { status: "aprovado" },
+    // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+    data: { decision: "aprovado", justification: "Decisão do teste" },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
 }
