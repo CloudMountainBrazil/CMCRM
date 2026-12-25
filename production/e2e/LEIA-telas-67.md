@@ -1,0 +1,1 @@
+telas-67 na esteira (PARADO em 25/12 por ordem do DIRETOR): falta escrever .forgejo/workflows/telas-67.yml (CONTRATO-67), medir a memória livre do runner (a pilha do montar.sh declara ~8 GB de teto) e gravar o segredo CMSAAS_DEV_KEY, que depende de autorização.
