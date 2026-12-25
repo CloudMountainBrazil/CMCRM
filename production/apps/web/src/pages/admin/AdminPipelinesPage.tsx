@@ -579,6 +579,7 @@ function PipelineCard({
                   variant="ghost"
                   className="px-2.5 py-1 type-button-sm"
                   disabled={busy}
+                  aria-description={stage.name}
                   onClick={() => onEditStage(stage)}
                 >
                   Editar

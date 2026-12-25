@@ -72,7 +72,9 @@ describe("TasksPage — editar título e descrição (CRM-L5)", () => {
       description: "Fechar o orçamento de dezembro",
     });
     render(<TasksPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    const editar = await screen.findByRole("button", { name: "Editar" });
+    expect(editar).toHaveAttribute("aria-description", tarefa.title);
+    fireEvent.click(editar);
 
     fireEvent.change(screen.getByLabelText("Título"), {
       target: { value: "Ligar para a Acme hoje" },

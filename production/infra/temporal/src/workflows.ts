@@ -343,11 +343,15 @@ export interface DocumentProcessingWorkflowResult {
 export async function documentProcessingWorkflow(
   input: DocumentProcessingWorkflowInput,
 ): Promise<DocumentProcessingWorkflowResult> {
+  // O veredito do antivírus sobrevive a uma falha posterior (extração, IA): sem isso um arquivo
+  // limpo saía como "não verificado" e não podia ser baixado nem enviado ao CMPCP.
+  let veredito: "clean" | "infected" | "error" = "error";
   try {
     const scan = await scanDocumentActivity({
       organizationId: input.organizationId,
       storageKey: input.storageKey,
     });
+    veredito = scan.verdict;
     if (scan.verdict !== "clean") {
       await persistDocumentResultActivity({
         organizationId: input.organizationId,
@@ -435,7 +439,7 @@ export async function documentProcessingWorkflow(
       organizationId: input.organizationId,
       documentId: input.documentId,
       status: "falha",
-      scanVerdict: "error",
+      scanVerdict: veredito,
       errorMessage: realActivityErrorMessage(err),
     });
     throw err;

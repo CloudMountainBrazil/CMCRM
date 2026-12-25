@@ -350,7 +350,7 @@ test(`provas doc 21 fase 2 (${rotulo})`, async ({ page, request }) => {
 
   // ── Prova 2: as quatro telas, com a variação na cor certa ────────────────────
   const cartao = (titulo: string) =>
-    page.getByText(titulo, { exact: true }).locator('xpath=ancestor::*[@data-slot="kpi-row"][1]');
+    page.getByText(titulo, { exact: true }).locator("xpath=../.."); // rótulo → cartão → faixa
 
   await page.setViewportSize({ width: 1440, height: 1100 });
   for (const tela of [
@@ -377,7 +377,7 @@ test(`provas doc 21 fase 2 (${rotulo})`, async ({ page, request }) => {
   await page.goto("/app/pipeline");
   const semProb = page
     .getByText("Sem probabilidade", { exact: true })
-    .locator('xpath=ancestor::*[@data-slot="kpi-card"][1]');
+    .locator("..");
   await expect(semProb).toBeVisible({ timeout: 30_000 });
   const variacaoQueCaiEVerde = semProb.locator(".text-success");
   await expect(variacaoQueCaiEVerde).toBeVisible();
@@ -386,7 +386,7 @@ test(`provas doc 21 fase 2 (${rotulo})`, async ({ page, request }) => {
   await page.goto("/app/companies");
   const enriquecidas = page
     .getByText("Enriquecidas", { exact: true })
-    .locator('xpath=ancestor::*[@data-slot="kpi-card"][1]');
+    .locator("..");
   await expect(enriquecidas).toBeVisible({ timeout: 30_000 });
   const quedaQueEVermelha = enriquecidas.locator(".text-danger");
   await expect(quedaQueEVermelha).toBeVisible();

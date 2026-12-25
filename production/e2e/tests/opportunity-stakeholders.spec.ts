@@ -71,7 +71,7 @@ test("candidato automático, confirmação explícita, card confirmado e desconf
   await page.getByRole("button", { name: "Abrir 360" }).click();
   await page.waitForURL(/\/app\/opportunities\/[0-9a-f-]+$/);
 
-  await page.getByRole("tab", { name: "Stakeholders" }).click();
+  await page.getByRole("tab", { name: "Envolvidos" }).click();
 
   // Candidato automático: o contato da empresa aparece SEM confirmação nenhuma — zero
   // stakeholder confirmado ainda.
@@ -107,7 +107,7 @@ test("candidato automático, confirmação explícita, card confirmado e desconf
   // Critério "tudo persistido": recarrega (estado local do React descartado) e confirma que
   // o vínculo sobreviveu — veio de volta via GET /stakeholders real, não de memória do browser.
   await page.reload();
-  await page.getByRole("tab", { name: "Stakeholders" }).click();
+  await page.getByRole("tab", { name: "Envolvidos" }).click();
   await expect(
     page.getByTestId("stakeholder-confirmed-card").filter({ hasText: personName }),
   ).toBeVisible();

@@ -11,7 +11,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Badge, Select, type BadgeVariant } from "./ui.js";
-import { formatCurrencyBRL } from "../opportunities/format.js";
+import { formatCurrencyExactBRL } from "../../shared/currency.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { CreateProductDialog } from "./CreateProductDialog.js";
 import { EditProductDialog } from "./EditProductDialog.js";
@@ -95,7 +95,7 @@ export function ProductsPage() {
       accessorFn: (product) => productReferencePriceNumber(product),
       meta: { align: "right" },
       cell: ({ row }) => (
-        <span>{formatCurrencyBRL(productReferencePriceNumber(row.original))}</span>
+        <span>{formatCurrencyExactBRL(productReferencePriceNumber(row.original))}</span>
       ),
     },
     {

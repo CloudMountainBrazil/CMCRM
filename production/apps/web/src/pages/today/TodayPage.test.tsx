@@ -520,6 +520,13 @@ describe("TodayPage", () => {
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
   });
+
+  it("enquanto carrega, diz que está carregando", () => {
+    getTodayOverviewMock.mockReset().mockReturnValue(new Promise(() => {}));
+    renderWithPageChrome(<TodayPage />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando…");
+  });
 });
 
 /**

@@ -76,6 +76,8 @@ export function EditTaskDialog({
           className="px-2.5 py-1 type-button-sm"
           disabled={desabilitado}
           title={dica}
+          // Diz ao leitor de tela qual linha; o nome continua "Editar".
+          aria-description={tarefa.title}
         >
           Editar
         </Button>

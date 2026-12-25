@@ -975,6 +975,7 @@ function DocumentosParaEnviar({
               : "sem texto extraído"}
           </span>
           {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
+          {doc.aviso ? <span className="text-warning">— {doc.aviso}</span> : null}
         </label>
       ))}
     </div>
