@@ -9,7 +9,7 @@ import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { AuthService } from "../../src/modules/auth/auth.service.js";
@@ -500,6 +500,18 @@ describe("M3-2: saída global do login único", () => {
         });
       } finally {
         if (!server.listening) await ouvir();
+      }
+    });
+
+    it("aviso recém-enfileirado sai na primeira volta, mesmo com o relógio do banco à frente", async () => {
+      const sid = `sid-${randomUUID()}`;
+      // O Node 2 s atrás do banco: quem grava e quem lê `next_attempt_at` tem de ser o mesmo relógio.
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 2000 });
+      try {
+        await outbox.enqueue(org.id, sid);
+        expect(await outbox.drainOrganization(org.id)).toEqual({ sent: 1, retried: 0, expired: 0 });
+      } finally {
+        vi.useRealTimers();
       }
     });
 

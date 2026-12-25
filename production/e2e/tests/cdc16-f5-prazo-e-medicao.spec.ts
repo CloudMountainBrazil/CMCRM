@@ -195,7 +195,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
 
   // ---- 3. A tela da oportunidade RÁPIDA: prazo em dia, tempo contra a média ---------------------
   await page.goto(`/app/opportunities/${oppRapida}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
 
   await expect(page.getByText(/Prazo do pré-vendas/)).toBeVisible({ timeout: 20_000 });
   // O prazo está EM DIA: a palavra é "faltam", e não "vencido". Afirmar só que o texto "Prazo do
@@ -221,7 +221,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
 
   // ---- 4. A oportunidade LENTA: o prazo vencido, dito como tal ---------------------------------
   await page.goto(`/app/opportunities/${oppLenta}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText(/Prazo do pré-vendas/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Prazo do pré-vendas:.*vencido há/)).toBeVisible();
   // O emblema, e não só o texto: é ele que faz o vendedor ver de relance qual demanda atrasou.
@@ -240,7 +240,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
   // espremida, e foi assim que a F1 quase deu por boa uma tabela cortada.
   await page.setViewportSize({ width: 390, height: 2000 });
   await page.goto(`/app/opportunities/${oppLenta}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText(/Prazo do pré-vendas/)).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: "capturas-cdc16-f5/prazo-vencido-390.png", fullPage: true });
 });

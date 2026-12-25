@@ -153,8 +153,8 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
 
   // E a tela do catálogo abre de verdade, sem gate — não basta o item de menu existir.
   await page.goto("/app/products");
-  await expect(page.getByText("Produtos e Propostas exigem a integração Pre-Sales")).toHaveCount(0);
-  await expect(page.getByText("Propostas exige a integração Pre-Sales")).toHaveCount(0);
+  await expect(page.getByText("Produtos e Propostas exigem a integração com o CMPCP")).toHaveCount(0);
+  await expect(page.getByText("Propostas exige a integração com o CMPCP")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   await page.goto("/app/admin/integrations");
@@ -163,11 +163,11 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   const presalesCard = page.getByTestId("integration-catalog-presales");
   // O aviso deixou de prometer sincronização de catálogo (que foi decidido NÃO fazer, D23) e passou
   // a dizer o que é verdade: o par se declara no CMSaaS, e este campo só libera a tela.
-  await expect(presalesCard).toContainText("Este campo não liga a integração");
-  await expect(presalesCard).toContainText("não é sincronizado com o Pre-Sales");
+  await expect(presalesCard).toContainText("Aqui você só libera a tela de Propostas");
+  await expect(presalesCard).toContainText("não é enviado ao CMPCP");
   await expect(presalesCard).toContainText("Habilitar (libera o item de menu Propostas)");
   // O texto antigo não pode ter sobrado em lugar nenhum da tela.
-  await expect(presalesCard).not.toContainText("A sincronização com o Pre-Sales ainda não existe");
+  await expect(presalesCard).not.toContainText("A sincronização com o CMPCP ainda não existe");
 
   // Reabre "Vendas" nesta página: o `goto` para /app/admin/integrations remontou o TopNav e
   // fechou o menu que abrimos antes. Abrir ANTES de salvar mantém o painel no ar enquanto o

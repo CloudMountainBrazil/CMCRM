@@ -76,7 +76,7 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
 
   // ---- 1. O estado do par, na tela -----------------------------------------------------------
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
 
   await expect(page.getByRole("heading", { name: "Integração com o PreSales" })).toBeVisible();
 
@@ -145,7 +145,7 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   // uma faixa de 25px e o relato virar "a tela quebrou no celular".
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Entregue")).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: "capturas-cdc16-f2/demanda-entregue-390.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });

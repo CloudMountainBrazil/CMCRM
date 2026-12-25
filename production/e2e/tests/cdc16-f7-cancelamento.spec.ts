@@ -151,7 +151,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
 
   // ---- A TELA ---------------------------------------------------------------------------------
   await page.goto(`/app/opportunities/${opportunityId}`);
-  await page.getByRole("tab", { name: "PreSales" }).click();
+  await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText(`Edital para cancelar F7 ${stamp}`).first()).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("button", { name: "Cancelar demanda" }).click();
@@ -203,7 +203,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
     .poll(
       async () => {
         await page.reload();
-        await page.getByRole("tab", { name: "PreSales" }).click();
+        await page.getByRole("tab", { name: "CMPCP" }).click();
         const texto = await page.getByTestId("presales-cancelamento-decidido").textContent();
         return texto ?? "";
       },

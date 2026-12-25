@@ -150,7 +150,7 @@ test("o comercial vê a oportunidade que o pré-vendas criou sem dono, e a adota
   await expect(linha).toBeVisible({ timeout: 20_000 });
   // O emblema é o que separa "veio do pré-vendas" de "cadastro esquecido pela metade" — as duas
   // espécies convivem nesta fila e pedem conversas diferentes.
-  await expect(linha.getByText("Pre-Sales")).toBeVisible();
+  await expect(linha.getByText("CMPCP")).toBeVisible();
   await expect(linha.getByText(`Prefeitura do edital F6 ${stamp}`)).toBeVisible();
 
   /*
