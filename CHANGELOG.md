@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — soma do Consumo de IA por tarefa (25/12/2026)
+
+- Consumo de IA, recorte "Por tarefa": as chamadas de agente e avulsas entravam no total e sumiam das linhas; agora ficam na linha "Sem tarefa (agentes e outras chamadas)", e duas origens da mesma pessoa somam em vez de uma apagar a outra (consertado, não conferido).
+
 ## Não publicado — envio ao CMPCP que se perdia sem aviso (25/12/2026)
 
 - Entrega que esgota as tentativas passa de "Entregando" para "Falhou", com o motivo e o botão "Reenviar".

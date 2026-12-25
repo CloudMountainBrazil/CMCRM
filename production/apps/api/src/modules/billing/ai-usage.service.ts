@@ -111,7 +111,7 @@ export interface AiUsageDto {
 const ROTULO_SEM_CHAVE: Record<AiUsageGroupBy, string> = {
   user: "Automático (sem pessoa)",
   agent: "Sem agente declarado",
-  task: "Sem tarefa declarada",
+  task: "Sem tarefa (agentes e outras chamadas)",
   trigger: "Sem gatilho declarado",
   provider: "Provedor não registrado",
 };
@@ -237,13 +237,8 @@ export class AiUsageService {
               linhasRemotasCruas.map((l) => l.key),
             )
           : new Map<string, string>();
-      const linhasRemotas = linhasRemotasCruas
-        .map((linha) => normalizarLinhaRemota(groupBy, linha, idsPorNome))
-        .filter((linha): linha is CmsaasUsageRow => linha !== null);
-
       const acumulados = new Map<string, Acumulado>();
-
-      for (const linha of linhasRemotas) {
+      for (const linha of linhasFaturadas(groupBy, linhasRemotasCruas, idsPorNome)) {
         acumulados.set(chaveDoMapa(linha.key), {
           key: linha.key,
           billedCostUsd: Number(linha.billed_cost_usd ?? 0),
@@ -464,13 +459,10 @@ function chaveDoMapa(key: string | null): string {
  * - `groupBy === "user"`: troca o NOME que o CMSaaS manda (`actorRef`) pelo id local
  *   equivalente, quando `idsPorNome` resolveu um unico usuario para aquele nome -- sem isto a
  *   mesma pessoa abre uma linha por ator remoto E outra por execucao local (CMCRM-036).
- * - `groupBy === "task"`: o `task_type` que o CMSaaS recebe nao e so tarefa de sistema -- o
- *   roteamento de modelo por agente (`callModel`, `agent-runtime.ts`) reusa o proprio
- *   `agentKey` como `task_type`, sem o prefixo `sistema:` que as tarefas de sistema levam.
- *   Linha sem o prefixo e agente fazendo roteamento de modelo, nao tarefa, e e descartada
- *   deste recorte (`null`) -- era o que fazia "Por tarefa" listar agente com execucao local
- *   sempre vazia (CMCRM-057). Linha COM o prefixo tem o prefixo retirado, para casar com a
- *   mesma convencao que `lerLocais()` ja aplica no lado local.
+ * - `groupBy === "task"`: o `task_type` que o CMSaaS recebe nao e so tarefa de sistema (agente
+ *   usa o proprio `agentKey`, e ha chamada avulsa como `analise-ia`). Linha sem o prefixo
+ *   `sistema:` nao e tarefa (CMCRM-057), mas E dinheiro faturado: vai para a linha sem tarefa,
+ *   para o recorte fechar com o total. Linha COM o prefixo perde o prefixo, como em `lerLocais()`.
  *
  * Exportada para o teste unitario poder exercitar as duas causas sem subir banco nem rede.
  */
@@ -478,10 +470,10 @@ export function normalizarLinhaRemota(
   groupBy: AiUsageGroupBy,
   linha: CmsaasUsageRow,
   idsPorNome: Map<string, string>,
-): CmsaasUsageRow | null {
+): CmsaasUsageRow {
   if (groupBy === "task") {
     if (linha.key === null) return linha;
-    if (!linha.key.startsWith("sistema:")) return null;
+    if (!linha.key.startsWith("sistema:")) return { ...linha, key: null };
     return { ...linha, key: linha.key.slice("sistema:".length) };
   }
   if (groupBy === "user" && linha.key !== null) {
@@ -489,6 +481,34 @@ export function normalizarLinhaRemota(
     if (id) return { ...linha, key: id };
   }
   return linha;
+}
+
+/** As linhas faturadas do recorte, já canonicalizadas. */
+export function linhasFaturadas(
+  groupBy: AiUsageGroupBy,
+  linhas: CmsaasUsageRow[],
+  idsPorNome: Map<string, string>,
+): CmsaasUsageRow[] {
+  // Duas linhas remotas podem cair na mesma chave: somam, nunca uma apaga a outra.
+  const porChave = new Map<string, CmsaasUsageRow>();
+  for (const crua of linhas) {
+    const linha = normalizarLinhaRemota(groupBy, crua, idsPorNome);
+    const id = chaveDoMapa(linha.key);
+    const soma = porChave.get(id);
+    porChave.set(
+      id,
+      soma
+        ? {
+            key: linha.key,
+            calls: Number(soma.calls ?? 0) + Number(linha.calls ?? 0),
+            input_tokens: Number(soma.input_tokens ?? 0) + Number(linha.input_tokens ?? 0),
+            output_tokens: Number(soma.output_tokens ?? 0) + Number(linha.output_tokens ?? 0),
+            billed_cost_usd: Number(soma.billed_cost_usd ?? 0) + Number(linha.billed_cost_usd ?? 0),
+          }
+        : linha,
+    );
+  }
+  return [...porChave.values()];
 }
 
 interface Janela {
@@ -573,7 +593,7 @@ function montarNotas(
   }
   if (groupBy === "task") {
     notas.push(
-      "No recorte por tarefa, as execuções registradas localmente cobrem só as de sistema (transcrição, briefing, OCR, embeddings) — as de agente aparecem no recorte por agente.",
+      "No recorte por tarefa, as execuções registradas localmente cobrem só as de sistema (transcrição, briefing, OCR, embeddings) — as de agente aparecem no recorte por agente, e o valor faturado delas fica na linha sem tarefa.",
     );
   }
   if (origemDoCiclo === "mes-corrente") {
