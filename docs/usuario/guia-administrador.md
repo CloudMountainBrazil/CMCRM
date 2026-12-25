@@ -120,6 +120,15 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 - **Integrações › Outras integrações:** vendas que o CMPEX recusou aparecem com "Retomar envio".
 - **Saúde do Sistema:** o aviso sobre o processamento em segundo plano é resolvido por quem instalou.
 
+
+## Ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026)
+
+- **Expurgo e esquecimento:** a tela mostra o que será apagado ou anonimizado e o que fica guardado. Confirme quem é: digite a senha, ou, se entra pelo CMIaM, entre de novo e faça a ação em até 10 minutos. A ação é irreversível.
+- **Pedido de acesso ou portabilidade:** em **Pedidos de titular**, clique em **Atender**, prepare e baixe o arquivo, confira, entregue e registre a resposta. O prazo é de 15 dias.
+- **Envio travado ao CMPEX:** em **Outras integrações**, no cartão **Vendas a enviar ao CMPEX**, clique em **Ver motivo** e escolha **Tentar de novo** ou **Desistir…**.
+- **Duplicatas:** uma mesclagem pode ser desfeita depois, em **Mesclagens recentes**.
+- **Base de conhecimento:** os agentes leem as entradas não arquivadas.
+
 ## Manual de administração
 
 Quem vê a **Administração** tem no rodapé o link **Manual de administração**.

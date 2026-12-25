@@ -39,6 +39,12 @@ export const ACTION_LABEL: Record<string, string> = {
   "platform.update.schedule_cancelled": "Agendamento de atualização cancelado",
   // CRM-F (G-04): eventos explícitos que ainda saíam com a chave crua.
   "privacy.subject_purge": "Eliminação de titular (LGPD)",
+  "privacy.retention_run": "Expurgo executado à mão",
+  "privacy.forget": "Esquecimento executado",
+  "privacy.anonymize": "Anonimização de contato",
+  "privacy.subject_export": "Arquivo do titular preparado",
+  "privacy.subject_delivered": "Entrega ao titular registrada",
+  "cmpex.outbox.discarded": "Desistência de envio ao CMPEX",
   // CRM-FINAL1 D7: a entrada pelo CMIaM (`auth.cmiam.<evento>`, nome montado no código, por isso a
   // varredura de rótulos não a via) saía como "Evento do sistema".
   "auth.cmiam.login": "Entrada pelo CMIaM",

@@ -1,3 +1,4 @@
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -40,6 +41,7 @@ export function AdminReadAiUnmatchedPage() {
   const [error, setError] = useState<string | null>(null);
   const [resolving, setResolving] = useState<ResolvingState | null>(null);
   const [discardingId, setDiscardingId] = useState<string | null>(null);
+  const [descartar, setDescartar] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -191,7 +193,7 @@ export function AdminReadAiUnmatchedPage() {
                     variant="secondary"
                     className="px-2.5 py-1 type-button-sm"
                     disabled={discardingId === meeting.id}
-                    onClick={() => void handleDiscard(meeting.id)}
+                    onClick={() => setDescartar(meeting.id)}
                   >
                     {discardingId === meeting.id ? "Descartando…" : "Descartar"}
                   </Button>
@@ -284,6 +286,15 @@ export function AdminReadAiUnmatchedPage() {
           ))}
         </div>
       )}
+      {descartar ? (
+        <ConfirmarDialog
+          titulo="Descartar esta reunião"
+          texto="Ela sai da fila e não é ligada a nenhuma empresa. Não há como trazer de volta pela tela."
+          rotulo="Descartar"
+          onConfirmar={() => handleDiscard(descartar)}
+          onFechar={() => setDescartar(null)}
+        />
+      ) : null}
     </AdminLayout>
   );
 }

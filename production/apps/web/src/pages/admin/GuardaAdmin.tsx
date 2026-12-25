@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useUsuarioDaSessao } from "../../shell/useSession.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { SessaoResolvidaContext } from "../../shell/ShellDataContext.js";
 import { Button, EmptyState, SkeletonStack } from "../../shell/ui.js";
 import {
   exigenciaEmPalavras,
@@ -21,7 +22,7 @@ import {
  * o servidor vai recusar.
  */
 export function GuardaAdmin() {
-  const { user, loading, erro } = useUsuarioDaSessao();
+  const { user, cmiamAdminUrl, loading, erro } = useUsuarioDaSessao();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
@@ -59,8 +60,10 @@ export function GuardaAdmin() {
   }
 
   return (
-    <UsuarioDaAdministracao.Provider value={user}>
-      <Outlet />
-    </UsuarioDaAdministracao.Provider>
+    <SessaoResolvidaContext.Provider value={{ user, cmiamAdminUrl: cmiamAdminUrl ?? null }}>
+      <UsuarioDaAdministracao.Provider value={user}>
+        <Outlet />
+      </UsuarioDaAdministracao.Provider>
+    </SessaoResolvidaContext.Provider>
   );
 }

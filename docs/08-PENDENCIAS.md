@@ -1368,3 +1368,10 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - Quando quase toda oportunidade tem algum alerta, "Em risco" separa pouco. Subir o corte para "críticas ou altas" é decisão do dono.
 - `telas.sh` não foi executado; roda na junção, com as imagens dela. Não cobre aprovação de liberação temporária, retomada ao CMPEX nem aviso de canal interno.
 
+## Achados em defeitos-admin-2412 (24/12/2026)
+
+- Read.ai: "Janela de comparação" e "Fonte de análise preferida" são gravadas e nenhum código as lê.
+- Esquecimento: a resposta espera a ocultação na trilha (3 a 6 min com 148 mil linhas). Cresce com a trilha.
+- CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
+- Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.
+

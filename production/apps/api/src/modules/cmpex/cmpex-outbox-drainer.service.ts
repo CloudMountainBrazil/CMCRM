@@ -47,6 +47,12 @@ const MAX_RODADAS = 20;
 const TIMEOUT_MS = 10_000;
 const DEFAULT_INTERVAL_MS = 30_000;
 
+/** Parado: recusado, pausado, ou na fila depois de já ter falhado. */
+function travado(evento: { state: string; attempts: unknown }): boolean {
+  if (evento.state === "rejected" || evento.state === "paused") return true;
+  return evento.state === "pending" && Number(evento.attempts) > 0;
+}
+
 export function cmpexBackoffMs(failedAttempts: number): number {
   return Math.min(BASE_DELAY_MS * 2 ** Math.max(0, failedAttempts - 1), MAX_DELAY_MS);
 }
@@ -206,6 +212,7 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
                 receipt: JSON.stringify({ status: "accepted", protocolo: resultado.protocolo }),
               })
               .where("id", "=", row.id)
+              .where("state", "=", "pending")
               .execute();
           } else if (resultado.tipo === "rejeitado") {
             await trx
@@ -216,6 +223,7 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
                 attempts: Number(row.attempts) + 1,
               })
               .where("id", "=", row.id)
+              .where("state", "=", "pending")
               .execute();
           } else {
             const attempts = Number(row.attempts) + 1;
@@ -227,6 +235,7 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
                 next_attempt_at: new Date(now.getTime() + cmpexBackoffMs(attempts)).toISOString(),
               })
               .where("id", "=", row.id)
+              .where("state", "=", "pending")
               .execute();
           }
         });
@@ -288,10 +297,10 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
     return withTenant(this.db, { organizationId }, async (trx) => {
       const alvo = await trx
         .selectFrom("cmpex_outbox")
-        .select(["id", "opportunity_id", "state"])
+        .select(["id", "opportunity_id", "state", "attempts"])
         .where("id", "=", outboxId)
         .executeTakeFirst();
-      if (!alvo || (alvo.state !== "rejected" && alvo.state !== "paused")) return null;
+      if (!alvo || !travado(alvo)) return null;
       const r = await trx
         .updateTable("cmpex_outbox")
         .set({
@@ -303,6 +312,42 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
         .where("id", "=", alvo.id)
         .execute();
       return { retomados: Number(r[0]?.numUpdatedRows ?? 0) };
+    });
+  }
+
+  /**
+   * Desistência explícita de um envio travado: o aviso sai da fila sem ser entregue e os próximos
+   * da mesma venda seguem. Os bytes não mudam; o recibo guarda que foi desistência, o motivo e quem
+   * foi. Quem chama grava a linha de auditoria ANTES (obrigatória).
+   */
+  async desistir(
+    organizationId: string,
+    outboxId: string,
+    motivo: string,
+    por: string | null,
+  ): Promise<{ desistido: true } | null> {
+    return withTenant(this.db, { organizationId }, async (trx) => {
+      const alvo = await trx
+        .selectFrom("cmpex_outbox")
+        .select(["id", "state", "attempts"])
+        .where("id", "=", outboxId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!alvo || !travado(alvo)) return null;
+      await trx
+        .updateTable("cmpex_outbox")
+        .set({
+          state: "sent",
+          receipt: JSON.stringify({
+            status: "discarded",
+            motivo,
+            por,
+            em: new Date().toISOString(),
+          }),
+        })
+        .where("id", "=", alvo.id)
+        .execute();
+      return { desistido: true as const };
     });
   }
 }

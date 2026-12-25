@@ -1,0 +1,299 @@
+import { createHash } from "node:crypto";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import type { EntregarPedidoDto } from "./dto/confirmacao.dto.js";
+
+export interface SecaoDoTitular {
+  titulo: string;
+  registros: Array<Array<{ campo: string; valor: string }>>;
+}
+
+export interface ArquivoDoTitular {
+  nome: string;
+  tipo: string;
+  conteudo: string;
+  sha256: string;
+  secoes: SecaoDoTitular[];
+}
+
+type Linha = Record<string, unknown>;
+
+function texto(valor: unknown): string {
+  if (valor === null || valor === undefined) return "";
+  if (valor instanceof Date) return valor.toISOString();
+  if (Array.isArray(valor)) return valor.map(texto).join(", ");
+  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+  return String(valor);
+}
+
+/** Uma linha do banco vira pares "rótulo: valor", na ordem dos rótulos e sem os vazios. */
+function registro(linha: Linha, rotulos: Record<string, string>) {
+  return Object.entries(rotulos)
+    .map(([chave, campo]) => ({ campo, valor: texto(linha[chave]) }))
+    .filter((par) => par.valor !== "");
+}
+
+function secao(titulo: string, linhas: Linha[], rotulos: Record<string, string>): SecaoDoTitular {
+  return { titulo, registros: linhas.map((l) => registro(l, rotulos)).filter((r) => r.length > 0) };
+}
+
+function escapar(valor: string): string {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function ficha(registro: SecaoDoTitular["registros"][number]): string {
+  const linhas = registro.map(
+    (p) => "<dt>" + escapar(p.campo) + "</dt><dd>" + escapar(p.valor) + "</dd>",
+  );
+  return "<dl>" + linhas.join("") + "</dl>";
+}
+
+export function paginaDoTitular(titulo: string, secoes: SecaoDoTitular[]): string {
+  const corpo = secoes
+    .map((s) => {
+      const registros = s.registros.length
+        ? s.registros.map(ficha).join("")
+        : "<p>Nada registrado.</p>";
+      return `<h2>${escapar(s.titulo)}</h2>${registros}`;
+    })
+    .join("");
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapar(titulo)}</title><style>body{font-family:sans-serif;max-width:56rem;margin:2rem auto;padding:0 1rem}dt{font-weight:bold}dd{margin:0 0 .4rem;white-space:pre-wrap}dl{border-bottom:1px solid #ccc}</style></head><body><h1>${escapar(titulo)}</h1>${corpo}</body></html>`;
+}
+
+/**
+ * Pedido de acesso ou portabilidade (LGPD, art. 18, II e V) até o fim: preparar o arquivo,
+ * conferir, entregar e registrar a resposta. Acesso sai em página legível; portabilidade, em JSON.
+ */
+@Injectable()
+export class AtendimentoTitularService {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  private async pedidoAberto(trx: Transaction<Database>, id: string) {
+    const pedido = await trx
+      .selectFrom("data_subject_requests")
+      .select(["id", "kind", "subject_type", "subject_id", "status", "result"])
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (!pedido?.subject_id) throw new NotFoundException("pedido não encontrado");
+    if (pedido.kind === "esquecimento") {
+      throw new BadRequestException("pedido de esquecimento não gera arquivo");
+    }
+    if (pedido.status !== "pendente") {
+      throw new BadRequestException("pedido já foi concluído ou rejeitado");
+    }
+    return { ...pedido, subject_id: pedido.subject_id };
+  }
+
+  async preparar(
+    tenantContext: TenantContext,
+    pedidoId: string,
+    agora = new Date(),
+  ): Promise<ArquivoDoTitular> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const pedido = await this.pedidoAberto(trx, pedidoId);
+      const secoes =
+        pedido.subject_type === "pessoa"
+          ? await this.pessoa(trx, pedido.subject_id)
+          : await this.lead(trx, pedido.subject_id);
+      const portabilidade = pedido.kind === "portabilidade";
+      const titulo = portabilidade ? "Portabilidade dos seus dados" : "Seus dados pessoais";
+      const conteudo = portabilidade
+        ? JSON.stringify({ formato: "cmcrm-titular", versao: 1, geradoEm: agora, secoes }, null, 2)
+        : paginaDoTitular(titulo, secoes);
+      const sha256 = createHash("sha256").update(conteudo).digest("hex");
+      const nome = `${portabilidade ? "portabilidade" : "acesso"}-${agora.toISOString().slice(0, 10)}-${pedidoId.slice(0, 8)}.${portabilidade ? "json" : "html"}`;
+      await trx
+        .updateTable("data_subject_requests")
+        .set({
+          result: JSON.stringify({ preparado: { em: agora.toISOString(), arquivo: nome, sha256 } }),
+        })
+        .where("id", "=", pedidoId)
+        .execute();
+      return {
+        nome,
+        tipo: portabilidade ? "application/json" : "text/html",
+        conteudo,
+        sha256,
+        secoes,
+      };
+    });
+  }
+
+  async entregar(tenantContext: TenantContext, pedidoId: string, dto: EntregarPedidoDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const pedido = await this.pedidoAberto(trx, pedidoId);
+      const anterior = (
+        typeof pedido.result === "string" ? JSON.parse(pedido.result) : pedido.result
+      ) as { preparado?: unknown } | null;
+      if (!anterior?.preparado) {
+        throw new BadRequestException("prepare e confira o arquivo antes de registrar a entrega");
+      }
+      const agora = new Date().toISOString();
+      return trx
+        .updateTable("data_subject_requests")
+        .set({
+          status: "concluido",
+          executed_at: agora,
+          executed_by_user_id: tenantContext.actorUserId ?? null,
+          result: JSON.stringify({
+            preparado: anterior.preparado,
+            entrega: { em: agora, forma: dto.forma, resposta: dto.resposta.trim() },
+          }),
+        })
+        .where("id", "=", pedidoId)
+        .returning(["id", "status", "executed_at as executedAt"])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  private async conversas(
+    trx: Transaction<Database>,
+    pessoaId: string | null,
+    emails: string[],
+    telefones: string[],
+  ): Promise<SecaoDoTitular> {
+    if (!pessoaId && emails.length + telefones.length === 0) {
+      return { titulo: "Mensagens trocadas", registros: [] };
+    }
+    const linhas = await trx
+      .selectFrom("communications")
+      .innerJoin(
+        "communication_messages",
+        "communication_messages.communication_id",
+        "communications.id",
+      )
+      .select([
+        "communications.subject as assunto",
+        "communication_messages.direction",
+        "communication_messages.created_at",
+        "communication_messages.from_address",
+        "communication_messages.body",
+      ])
+      .where((eb) => {
+        const ou = [];
+        if (pessoaId) ou.push(eb("communications.person_id", "=", pessoaId));
+        if (emails.length > 0) ou.push(eb("communications.contact_email", "in", emails));
+        if (telefones.length > 0) ou.push(eb("communications.contact_phone", "in", telefones));
+        return eb.or(ou);
+      })
+      .orderBy("communication_messages.created_at")
+      .execute();
+    return secao("Mensagens trocadas", linhas, {
+      created_at: "Quando",
+      assunto: "Assunto",
+      direction: "Sentido",
+      from_address: "De",
+      body: "Texto",
+    });
+  }
+
+  private async campos(
+    trx: Transaction<Database>,
+    entidade: "person" | "lead",
+    id: string,
+  ): Promise<SecaoDoTitular> {
+    const linhas = await trx
+      .selectFrom("custom_field_values as v")
+      .innerJoin("custom_field_definitions as d", "d.id", "v.field_definition_id")
+      .select(["d.label", "v.value_text", "v.value_number", "v.value_date", "v.value_boolean"])
+      .where("v.entity_type", "=", entidade)
+      .where("v.entity_id", "=", id)
+      .execute();
+    return {
+      titulo: "Outras informações do cadastro",
+      registros: linhas
+        .map((l) => ({
+          campo: l.label,
+          valor: texto(l.value_text ?? l.value_number ?? l.value_date ?? l.value_boolean),
+        }))
+        .filter((p) => p.valor !== "")
+        .map((p) => [p]),
+    };
+  }
+
+  private async pessoa(trx: Transaction<Database>, id: string): Promise<SecaoDoTitular[]> {
+    const p = await trx.selectFrom("people").selectAll().where("id", "=", id).executeTakeFirst();
+    if (!p) throw new NotFoundException("pessoa não encontrada");
+    if (p.anonymized_at) throw new BadRequestException("os dados desta pessoa já foram eliminados");
+    const empresas = await trx
+      .selectFrom("company_people as cp")
+      .innerJoin("companies as c", "c.id", "cp.company_id")
+      .select(["c.name", "cp.title", "cp.department", "cp.is_current"])
+      .where("cp.person_id", "=", id)
+      .execute();
+    const negocios = await trx
+      .selectFrom("opportunity_stakeholders as s")
+      .innerJoin("opportunities as o", "o.id", "s.opportunity_id")
+      .select(["o.name", "s.role"])
+      .where("s.person_id", "=", id)
+      .execute();
+    const atividades = await trx
+      .selectFrom("activities")
+      .select(["occurred_at", "kind", "subject", "notes"])
+      .where("person_id", "=", id)
+      .orderBy("occurred_at")
+      .execute();
+    return [
+      secao("Cadastro", [p as unknown as Linha], {
+        name: "Nome",
+        emails: "E-mails",
+        phones: "Telefones",
+        title: "Cargo",
+        department: "Departamento",
+        birth_date: "Nascimento",
+        linkedin_url: "Perfil profissional",
+        photo_url: "Foto",
+        language: "Idioma",
+        timezone: "Fuso horário",
+        preferred_channel: "Canal preferido",
+        joined_company_at: "Entrada na empresa",
+        influence: "Influência",
+        decision_role: "Papel na decisão",
+        decision_level: "Nível de decisão",
+        stance: "Posição",
+        relationship_strength: "Força do relacionamento",
+        enrichment_source: "Origem de dados complementares",
+        notes: "Observações",
+      }),
+      secao("Empresas", empresas, {
+        name: "Empresa",
+        title: "Cargo",
+        department: "Departamento",
+        is_current: "Vínculo atual",
+      }),
+      secao("Negócios", negocios, { name: "Negócio", role: "Papel" }),
+      await this.conversas(trx, id, p.emails ?? [], p.phones ?? []),
+      secao("Atividades", atividades, {
+        occurred_at: "Quando",
+        kind: "Tipo",
+        subject: "Assunto",
+        notes: "Anotações",
+      }),
+      await this.campos(trx, "person", id),
+    ];
+  }
+
+  private async lead(trx: Transaction<Database>, id: string): Promise<SecaoDoTitular[]> {
+    const l = await trx.selectFrom("leads").selectAll().where("id", "=", id).executeTakeFirst();
+    if (!l) throw new NotFoundException("lead não encontrado");
+    if (l.anonymized_at)
+      throw new BadRequestException("os dados deste contato já foram eliminados");
+    return [
+      secao("Cadastro", [l as unknown as Linha], {
+        contact_name: "Nome",
+        channel_handle: "Contato",
+        origin: "Origem",
+        message: "Mensagem enviada",
+        created_at: "Recebido em",
+      }),
+      await this.conversas(trx, null, [l.channel_handle], [l.channel_handle]),
+      await this.campos(trx, "lead", id),
+    ];
+  }
+}

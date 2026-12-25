@@ -125,3 +125,17 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 - `GET /api/approvals/pending-count` → `{ count }`: pendentes que o usuário enxerga, pelo mesmo recorte de `GET /api/approvals`. Só exige sessão.
 - `GET /api/platform-operations/status` traz `heartbeat_failures` e `heartbeat_failing_since`.
 - `POST /api/platform-operations/force-heartbeat` sem rede responde `ok: false` com a mensagem, em vez de erro 500.
+
+## Ações sem volta, pedidos de titular e envios ao CMPEX (24/12/2026)
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /privacy/confirmacao` | Como confirmar a identidade nesta sessão: `senha` ou CMIaM recente (10 min). |
+| `GET /privacy/retention/preview` | Quantos registros o expurgo apagaria, por tipo. |
+| `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
+| `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |
+| `POST /privacy/data-subject-requests/:id/deliver` | Registra forma e resposta da entrega e conclui o pedido. |
+| `POST /integrations/cmpex/outbox/:id/discard` | Desiste do envio, com motivo (10 a 500 letras). |
+| `GET /entity-merges` | Mesclagens recentes. |
+
+Expurgo, esquecimento e `POST /privacy/anonymize` recebem `senha` no corpo (conta local) e recusam com 403 e `code` `REAUTH_REQUIRED`, `WRONG_PASSWORD` ou `IDENTITY_UNCONFIRMED`. Sessão de contingência é recusada.

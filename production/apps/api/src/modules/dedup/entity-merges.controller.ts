@@ -1,4 +1,4 @@
-import { Controller, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -12,6 +12,14 @@ import { DedupService } from "./dedup.service.js";
 @Controller("entity-merges")
 export class EntityMergesController {
   constructor(@Inject(DedupService) private readonly dedup: DedupService) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Mesclagens recentes que ainda podem ser desfeitas" })
+  recentes(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.dedup.recentes(tenantContext, viewerEmail);
+  }
 
   @Post(":id/undo")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)

@@ -1,3 +1,4 @@
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { useState } from "react";
 import { InlineError } from "../../shared/InlineError.js";
 import { ApiError } from "../../api/client.js";
@@ -206,6 +207,7 @@ export function AcoesDoUsuario({
   const [active, setActive] = useState<Dialogo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [executando, setExecutando] = useState(false);
+  const [perguntar, setPerguntar] = useState<"mestre" | "reativar" | null>(null);
 
   if (user.status === "removido") {
     return <span className="type-aux text-text-muted">—</span>;
@@ -235,9 +237,8 @@ export function AcoesDoUsuario({
     liberacaoIndisponivel,
     executando,
     abrir: setActive,
-    definirMestre: () =>
-      void executar(() => setMasterEmail(user.id), "Não foi possível definir o e-mail mestre."),
-    reativar: () => void executar(() => reactivateUser(user.id), "Não foi possível reativar."),
+    definirMestre: () => setPerguntar("mestre"),
+    reativar: () => setPerguntar("reativar"),
   });
 
   return (
@@ -274,6 +275,26 @@ export function AcoesDoUsuario({
         ) : null}
       </div>
       {erro ? <InlineError message={erro} className="type-aux" /> : null}
+      {perguntar === "mestre" ? (
+        <ConfirmarDialog
+          titulo={`Definir ${user.name} como e-mail mestre`}
+          texto="Com o CMIaM fora do ar, a tela de entrada passa a pedir o e-mail e a senha desta conta. A conta mestre anterior deixa de ser."
+          rotulo="Definir como mestre"
+          onConfirmar={() =>
+            executar(() => setMasterEmail(user.id), "Não foi possível definir o e-mail mestre.")
+          }
+          onFechar={() => setPerguntar(null)}
+        />
+      ) : null}
+      {perguntar === "reativar" ? (
+        <ConfirmarDialog
+          titulo={`Reativar ${user.name}`}
+          texto="A pessoa volta a ter acesso com o perfil que tinha. A carteira transferida não volta sozinha."
+          rotulo="Reativar"
+          onConfirmar={() => executar(() => reactivateUser(user.id), "Não foi possível reativar.")}
+          onFechar={() => setPerguntar(null)}
+        />
+      ) : null}
       <DialogosDoUsuario
         {...props}
         gerido={gerido}

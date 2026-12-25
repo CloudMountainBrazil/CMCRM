@@ -54,8 +54,10 @@ const { recordErasureActivity, readErasureLedgerActivity } = proxyActivities<typ
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
+// A ocultação varre a trilha inteira da organização: medido 4 min com 148 mil linhas. Curto
+// demais, o Temporal sobrepõe tentativas sobre a mesma trilha e o esquecimento termina em erro.
 const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
+  startToCloseTimeout: "30 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 

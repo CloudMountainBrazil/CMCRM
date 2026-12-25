@@ -1110,6 +1110,7 @@ Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas,
 
 Prova pela tela no DEV, com login real e API, web e worker temporários. Roteiro e saídas no dossiê `cmcrm-ci/completo-2412/PASSO-A-PASSO.md`.
 
+
 ## 24/12/2026: manual e link no rodapé (manual-link-2412)
 
 No `.110`: typecheck do web; 54 testes (`manual`, `JobsFooter`, `AppBar`, `AppShellLayout`); imagem do web construída; `/manuais/` 200 e inexistente 404 com a CSP de produção; navegador a 390 px com API simulada (rodapé visível, "Ajuda desta tela" abre `#tela-tarefas`, busca, sem erro de CSP) e ampliar imagem por teclado. Sem publicação; suíte completa não rodada.
@@ -1121,3 +1122,19 @@ No `.110`: typecheck do web; 54 testes (`manual`, `JobsFooter`, `AppBar`, `AppSh
 - Amostra de botões citados conferida na tela pelo nome exato.
 - Teste da área (`src/shell`): 78 aprovados; `manual.test.ts` 14 aprovados depois da última correção; tipos do web sem erro. Suíte completa não rodada.
 - Não coberto: modo CMIaM ligado, e-mail, aprovações, pré-vendas e as telas que a `crm-completo-2412` está mudando (sem imagem ainda). Vídeos não produzidos.
+
+
+## defeitos-admin-2412 (24/12/2026)
+
+No DEV (`.110`), login real pelo CMIaM, dados fictícios `DA2412`:
+
+- Expurgo: prévia aberta e cancelada. Nada foi expurgado (nenhum prazo ligado).
+- Esquecimento de titular fictício: prévia, confirmação de identidade e conclusão pela tela em 163 s (148 mil linhas de trilha).
+- Acesso: arquivo preparado, baixado, entrega registrada, pedido concluído.
+- CMPEX: envio travado, motivo, tentar de novo e desistir com motivo (1850 claro, 390 escuro).
+- Duplicatas: comparar, mesclar, recarregar e desfazer.
+- Carregamento: sem aviso de restrição com a API atrasada em 4 s.
+- Largura: nenhuma tela da Administração estoura em 1850 nem em 390.
+
+O navegador de teste roda num contêiner: no próprio `.110`, o Chromium derruba requisições longas quando outro contêiner sobe (`ERR_NETWORK_CHANGED`).
+

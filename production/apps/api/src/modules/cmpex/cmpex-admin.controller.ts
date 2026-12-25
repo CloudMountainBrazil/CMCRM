@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -18,6 +19,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { CmpexOutboxDrainerService } from "./cmpex-outbox-drainer.service.js";
+import { DesistirDoEnvioDto } from "./desistir-do-envio.dto.js";
 
 /**
  * CMPEX F7, K1-CRM-B (C2) — a leitura da fila e a RETOMADA de evento rejeitado. Só administrador da
@@ -42,20 +44,23 @@ export class CmpexAdminController {
   async estado(@TenantCtx() tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const itens = await trx
-        .selectFrom("cmpex_outbox")
+        .selectFrom("cmpex_outbox as o")
+        .leftJoin("opportunities as op", "op.id", "o.opportunity_id")
         .select([
-          "id",
-          "event_type",
-          "opportunity_id",
-          "revision",
-          "state",
-          "attempts",
-          "last_error_code",
-          "delivered_at",
-          "occurred_at",
+          "o.id",
+          "o.event_type",
+          "o.opportunity_id",
+          "op.name as opportunity_name",
+          "o.revision",
+          "o.state",
+          "o.attempts",
+          "o.last_error_code",
+          "o.delivered_at",
+          "o.occurred_at",
+          "o.next_attempt_at",
         ])
-        .where("state", "<>", "sent")
-        .orderBy("seq", "asc")
+        .where("o.state", "<>", "sent")
+        .orderBy("o.seq", "asc")
         .limit(200)
         .execute();
       return {
@@ -83,7 +88,40 @@ export class CmpexAdminController {
       { obrigatorio: true },
     );
     const r = await this.drenador.retomar(tenantContext.organizationId, id);
-    if (!r) throw new NotFoundException("evento não encontrado ou não está rejeitado/pausado");
+    if (!r) throw new NotFoundException("este envio não está travado");
+    return r;
+  }
+
+  @Post(":id/discard")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Desiste de um envio travado, com motivo (auditado)" })
+  async desistir(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: DesistirDoEnvioDto,
+  ) {
+    await this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      {
+        action: "cmpex.outbox.discarded",
+        entityTable: "cmpex_outbox",
+        entityId: id,
+        detalhes: { motivo: dto.motivo.trim() },
+      },
+      { obrigatorio: true },
+    );
+    const r = await this.drenador.desistir(
+      tenantContext.organizationId,
+      id,
+      dto.motivo.trim(),
+      tenantContext.actorUserId ?? null,
+    );
+    if (!r) throw new NotFoundException("este envio não está travado");
     return r;
   }
 }
