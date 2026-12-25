@@ -1,6 +1,7 @@
 import {
   getActiveUser,
   esquecerSessao,
+  epocaDaSessao,
   CODIGO_CONTA_DESATIVADA,
   registrarContaDesativada,
 } from "../auth/sessao.js";
@@ -144,13 +145,15 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
 }
 
 async function responder<T>(path: string, rest: RequestInit, headers: Headers): Promise<T> {
+  const epoca = epocaDaSessao();
   const response = await buscar(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
       message?: string | string[];
       code?: string;
     };
-    redirecionarSeForGateDeSessao(response.status, body);
+    // Recusa de um pedido da sessão já encerrada não vale para quem entrou depois.
+    if (epoca === epocaDaSessao()) redirecionarSeForGateDeSessao(response.status, body);
     sinalizarBloqueioDeLicenca(response.status, body);
     const message = mensagemDeErro(
       rest.method ?? "GET",
@@ -175,6 +178,11 @@ async function responder<T>(path: string, rest: RequestInit, headers: Headers): 
 const getsEmAndamento = new Map<string, Promise<unknown>>();
 let gravando = 0;
 const ouvintesDeGravacao = new Set<() => void>();
+
+/** Na saída: quem entrar em seguida não pega carona em pedido da sessão anterior. */
+export function esquecerPedidosEmAndamento(): void {
+  getsEmAndamento.clear();
+}
 
 /** Avisa depois de cada gravação (com sucesso ou não). Devolve como parar de ouvir. */
 export function aoGravar(ouvinte: () => void): () => void {

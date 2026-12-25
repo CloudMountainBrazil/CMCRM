@@ -28,3 +28,7 @@ export function buscarMeuDia(): Promise<TodayOverviewDto> {
   if (guardado && Date.now() - guardado.feitoEm < VALIDADE_MS) return guardado.pedido;
   return getTodayOverview();
 }
+
+export function esquecerMeuDiaAntecipado(): void {
+  antecipado = null;
+}

@@ -5,6 +5,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { oportunidadeParaGanhar, rotaDoAviso } from "./rotaDoAviso.js";
 import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
+import { limparMemoriaDaSessao } from "./limparMemoriaDaSessao.js";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -730,7 +731,11 @@ export function AppBar({
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
                 <DropdownMenu.Item
                   onSelect={() => {
+                    // Não espera o servidor: a tela sai já e os dois avisos seguem em paralelo,
+                    // sem recarregar a página (recarregar cortaria o segundo).
                     void signOut();
+                    limparMemoriaDaSessao();
+                    void navigate({ to: "/login", replace: true });
                   }}
                   className="cursor-pointer rounded-md px-2.5 py-2 type-body text-danger outline-none data-[highlighted]:bg-danger-bg"
                 >

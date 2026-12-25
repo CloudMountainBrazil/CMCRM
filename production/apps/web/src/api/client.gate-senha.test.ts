@@ -5,6 +5,7 @@ const registrar = vi.fn();
 vi.mock("../auth/sessao.js", () => ({
   getActiveUser: vi.fn().mockResolvedValue({ access_token: "token-de-teste" }),
   esquecerSessao: vi.fn(),
+  epocaDaSessao: () => 0,
   CODIGO_CONTA_DESATIVADA: "ACCOUNT_DISABLED",
   registrarContaDesativada: (...args: unknown[]) => registrar(...args),
 }));

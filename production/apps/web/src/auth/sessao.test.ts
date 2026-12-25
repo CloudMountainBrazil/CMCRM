@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api/base-url.js", () => ({ API_BASE_URL: "/api" }));
 
-import { consultarEntradaUnica, iniciarEntradaUnica, signOut, usuarioDaSessao } from "./sessao.js";
+import {
+  consultarEntradaUnica,
+  getActiveUser,
+  iniciarEntradaUnica,
+  signOut,
+  usuarioDaSessao,
+} from "./sessao.js";
 
 const sessao = {
   access_token: "acc",
@@ -76,5 +82,24 @@ describe("sessao: login único", () => {
     expect(await iniciarEntradaUnica()).toEqual({ mode: "contingency" });
     responder(200, { mode: "redirect", url: "javascript:alert(1)" });
     expect(await iniciarEntradaUnica()).toBeNull();
+  });
+});
+
+describe("sessao: renovação em curso na hora de sair", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("a resposta atrasada não regrava a sessão", async () => {
+    window.sessionStorage.setItem("cmcrm.sessao", JSON.stringify({ ...sessao, expira_em: 0 }));
+    let responder: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", (url: string) =>
+      url.endsWith("/auth/refresh")
+        ? new Promise<Response>((r) => (responder = r))
+        : Promise.resolve(new Response(null)),
+    );
+    const renovando = getActiveUser();
+    await signOut();
+    responder(new Response(JSON.stringify({ accessToken: "n", refreshToken: "n", expiresIn: 60 })));
+    expect(await renovando).toBeNull();
+    expect(usuarioDaSessao()).toBeNull();
   });
 });

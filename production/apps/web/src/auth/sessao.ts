@@ -66,6 +66,19 @@ interface RespostaDeSessao {
 
 let renovacaoEmCurso: Promise<SessaoGuardada | null> | null = null;
 
+/** Sobe a cada sessão encerrada: resposta atrasada da anterior não regrava nem derruba a seguinte. */
+let epoca = 0;
+
+export function epocaDaSessao(): number {
+  return epoca;
+}
+
+function encerrarSessaoLocal(): void {
+  epoca += 1;
+  renovacaoEmCurso = null;
+  gravar(null);
+}
+
 function ler(): SessaoGuardada | null {
   try {
     const bruto = window.sessionStorage.getItem(CHAVE);
@@ -297,12 +310,16 @@ export async function getActiveUser(): Promise<SessaoGuardada | null> {
 }
 
 async function renovar(refreshToken: string): Promise<SessaoGuardada | null> {
+  const inicio = epoca;
   try {
     const resposta = await pedir<RespostaDeSessao>("/auth/refresh", { refreshToken });
     const nova = daResposta(resposta);
+    // Saiu enquanto renovava: gravar ressuscitaria a sessão.
+    if (inicio !== epoca) return null;
     gravar(nova);
     return nova;
   } catch (falha) {
+    if (inicio !== epoca) return null;
     if (falha instanceof ErroDeEntrada && falha.codigo === CODIGO_CONTA_DESATIVADA) {
       registrarContaDesativada();
     }
@@ -327,7 +344,7 @@ export function usuarioDaSessao(): UsuarioDaSessao | null {
  */
 export async function signOut(): Promise<void> {
   const sessao = ler();
-  gravar(null);
+  encerrarSessaoLocal();
   if (!sessao) return;
   // Saída global (CMIaM): avisa o login único ANTES de revogar a linha local, porque é ela que
   // identifica a sessão central. Falha é ignorada — a saída local já aconteceu e não depende disto.
@@ -360,7 +377,7 @@ export async function signOut(): Promise<void> {
  * recusado só gastaria uma requisição para receber a mesma recusa.
  */
 export function esquecerSessao(): void {
-  gravar(null);
+  encerrarSessaoLocal();
 }
 
 /** Depois de trocar a senha, a sessão em curso continua valendo — o servidor a preserva. */

@@ -13,3 +13,7 @@ export function guardarPrevia(oportunidade: OpportunityListItemDto): void {
 export function lerPrevia(id: string | undefined): OpportunityListItemDto | undefined {
   return id ? previas.get(id) : undefined;
 }
+
+export function esquecerPrevias(): void {
+  previas.clear();
+}
