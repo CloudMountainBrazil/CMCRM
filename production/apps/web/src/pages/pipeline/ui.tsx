@@ -301,12 +301,10 @@ export function KpiCard({
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
       <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="type-kpi text-text">
-          {value}
-          {scale ? (
-            <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
-          ) : null}
-        </span>
+        <span className="type-kpi whitespace-nowrap text-text">{value}</span>
+        {scale ? (
+          <span className="font-sans text-xs font-medium text-text-muted">{scale}</span>
+        ) : null}
         {delta ? (
           <span className={`font-sans text-xs font-semibold ${deltaTrendClasses[delta.trend]}`}>
             {delta.text}
@@ -323,7 +321,7 @@ export function KpiRow({ columns = 4, children }: { columns?: 2 | 3 | 4; childre
   const columnClasses: Record<2 | 3 | 4, string> = {
     2: "grid-cols-2",
     3: "grid-cols-2 lg:grid-cols-3",
-    4: "grid-cols-2 lg:grid-cols-4",
+    4: "grid-cols-1 min-[30rem]:grid-cols-2 lg:grid-cols-4",
   };
   return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
 }

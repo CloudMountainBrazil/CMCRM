@@ -362,22 +362,27 @@ function CreateCompanyDialogInterno({
           <Campo
             label="Nome"
             htmlFor="company-name"
+            largura="medio"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
             <Input id="company-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
-          <Campo label="Razão social (opcional)" htmlFor="company-legalname">
+          <Campo label="Razão social (opcional)" htmlFor="company-legalname" largura="medio">
             <Input id="company-legalname" {...register("legalName")} />
           </Campo>
-          <Campo label="Apelido / nome fantasia (opcional)" htmlFor="company-tradename">
+          <Campo
+            label="Apelido / nome fantasia (opcional)"
+            htmlFor="company-tradename"
+            largura="medio"
+          >
             <Input id="company-tradename" {...register("tradeName")} />
           </Campo>
-          <Campo label="Domínio (opcional)" htmlFor="company-domain">
+          <Campo label="Domínio (opcional)" htmlFor="company-domain" largura="medio">
             <Input id="company-domain" placeholder="empresa.com.br" {...register("domain")} />
           </Campo>
         </Secao>
-        <Secao titulo="Classificação">
+        <Secao titulo="Classificação e relacionamento">
           <Campo label="Tipo" htmlFor="company-type" largura="medio">
             <Selecao
               id="company-type"
@@ -389,12 +394,14 @@ function CreateCompanyDialogInterno({
           <Campo label="Segmento (opcional)" htmlFor="company-segment" largura="medio">
             <Input id="company-segment" {...register("segment")} />
           </Campo>
-          <Campo label="Setor" htmlFor="company-sector" largura="largo">
+          <Campo label="Setor" htmlFor="company-sector" largura="medio">
             <Input id="company-sector" {...register("sector")} />
           </Campo>
-        </Secao>
-        <Secao titulo="Relacionamento">
-          <Campo label="Status do relacionamento (opcional)" htmlFor="company-status">
+          <Campo
+            label="Status do relacionamento (opcional)"
+            htmlFor="company-status"
+            largura="medio"
+          >
             <Input
               id="company-status"
               placeholder="Ex.: Em prospecção"
@@ -404,6 +411,7 @@ function CreateCompanyDialogInterno({
           <Campo
             label="Responsável (opcional)"
             htmlFor="company-owner"
+            largura="medio"
             help={ownersError ?? (ownersLoading ? "Carregando usuários…" : undefined)}
             error={Boolean(ownersError)}
           >

@@ -158,6 +158,7 @@ export interface TodayOverviewDto {
       value: number;
       severity: string;
       why: string[];
+      hasNextAction?: boolean;
     }>;
     accountsAtRisk: Array<{
       companyId: string;

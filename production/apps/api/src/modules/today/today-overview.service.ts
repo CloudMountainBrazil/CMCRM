@@ -186,6 +186,7 @@ export interface TodayOverviewDto {
       value: number;
       severity: string;
       why: string[];
+      hasNextAction: boolean;
     }>;
     accountsAtRisk: Array<{
       companyId: string;
@@ -769,6 +770,7 @@ export class TodayOverviewService {
           value: Number(opportunity.value ?? 0),
           severity: verdict.severity,
           why: verdict.factors.map((factor) => factor.label),
+          hasNextAction: Boolean(opportunity.nextAction?.trim()),
         })),
         accountsAtRisk: accountsAtRisk.rows,
         riskSeriesIncomplete: accountsAtRisk.incomplete,

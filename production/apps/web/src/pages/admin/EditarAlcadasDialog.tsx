@@ -87,23 +87,27 @@ export function EditarAlcadasDialog({
     >
       <div className="flex flex-col gap-2">
         {linhas.map((linha, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 type-aux text-text">
-            <span>De</span>
-            <InputNumero
-              aria-label={`Faixa ${i + 1}: de (%)`}
-              className="w-16"
-              value={linha.minPercent}
-              onChange={(e) => mudar(i, { minPercent: e.target.value })}
-            />
-            <span>até</span>
-            <InputNumero
-              aria-label={`Faixa ${i + 1}: até (%)`}
-              className="w-16"
-              value={linha.maxPercent}
-              onChange={(e) => mudar(i, { maxPercent: e.target.value })}
-            />
-            <span>%</span>
-            <label className="flex items-center gap-1.5">
+          <div
+            key={i}
+            className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-2.5 type-aux text-text sm:grid-cols-[6rem_6rem_7rem_minmax(12rem,1fr)_8rem_auto]"
+          >
+            <label className="flex flex-col gap-1">
+              De (%)
+              <InputNumero
+                aria-label={`Faixa ${i + 1}: de (%)`}
+                value={linha.minPercent}
+                onChange={(e) => mudar(i, { minPercent: e.target.value })}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Até (%)
+              <InputNumero
+                aria-label={`Faixa ${i + 1}: até (%)`}
+                value={linha.maxPercent}
+                onChange={(e) => mudar(i, { maxPercent: e.target.value })}
+              />
+            </label>
+            <label className="flex items-center gap-1.5 pb-2">
               <Checkbox
                 id={`alcada-auto-${i}`}
                 checked={linha.autoApprove}
@@ -111,28 +115,33 @@ export function EditarAlcadasDialog({
               />
               automática
             </label>
-            {linha.autoApprove ? null : (
+            {linha.autoApprove ? (
+              <span className="hidden sm:col-span-2 sm:block" />
+            ) : (
               <>
-                <Select
-                  aria-label={`Faixa ${i + 1}: capacidade exigida`}
-                  className="w-44"
-                  value={linha.requiredCapability}
-                  onValueChange={(v) => mudar(i, { requiredCapability: v })}
-                  options={CAPACIDADES}
-                />
-                <InputNumero
-                  inteiro
-                  aria-label={`Faixa ${i + 1}: prazo em horas`}
-                  className="w-20"
-                  placeholder="prazo (h)"
-                  value={linha.deadlineHours}
-                  onChange={(e) => mudar(i, { deadlineHours: e.target.value })}
-                />
+                <div className="flex flex-col gap-1">
+                  <span aria-hidden="true">Quem decide</span>
+                  <Select
+                    aria-label={`Faixa ${i + 1}: quem decide`}
+                    value={linha.requiredCapability}
+                    onValueChange={(v) => mudar(i, { requiredCapability: v })}
+                    options={CAPACIDADES}
+                  />
+                </div>
+                <label className="flex flex-col gap-1">
+                  Prazo (horas)
+                  <InputNumero
+                    inteiro
+                    aria-label={`Faixa ${i + 1}: prazo em horas`}
+                    value={linha.deadlineHours}
+                    onChange={(e) => mudar(i, { deadlineHours: e.target.value })}
+                  />
+                </label>
               </>
             )}
             <Button
               variant="ghost"
-              className="px-2.5 py-1 type-button-sm"
+              className="justify-self-start px-2.5 py-1 type-button-sm"
               aria-label={`Remover a faixa ${i + 1}`}
               disabled={linhas.length === 1}
               onClick={() => setLinhas((atual) => atual.filter((_, j) => j !== i))}

@@ -308,6 +308,20 @@ describe("TodayPage", () => {
     expect(screen.getByRole("button", { name: /^Aprovações/ })).toHaveTextContent("0");
   });
 
+  it('com próximo passo já definido, o botão diz "Ver ação"', async () => {
+    const base = buildOverview();
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        focus: {
+          ...base.focus,
+          opportunities: [{ ...base.focus.opportunities[0]!, hasNextAction: true }],
+        },
+      }),
+    );
+    renderWithPageChrome(<TodayPage />);
+    expect(await screen.findByRole("button", { name: /^Ver ação —/ })).toBeInTheDocument();
+  });
+
   it('evento de dia inteiro mostra "Dia inteiro" em vez de hora — achado medido 13/10', async () => {
     getTodayOverviewMock.mockReset().mockResolvedValue(
       buildOverview({

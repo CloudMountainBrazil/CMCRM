@@ -303,12 +303,17 @@ export function AiAnalysisPage() {
   usePageChrome({
     subtitle:
       "Peça uma análise em português. A IA consulta os dados da organização e decide quantos gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.",
+    // Altura da janela menos cabeçalho e rodapé: o campo de pedido fica sempre à vista.
+    fills: true,
   });
 
   if (loading) return <SkeletonStack />;
 
   return (
-    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+    <div
+      data-testid="ai-analysis-page"
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 lg:overflow-hidden lg:px-6"
+    >
       {error ? <InlineError message={error} variant="banner" className="type-aux" /> : null}
       {notice ? (
         <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans type-aux text-text-soft">

@@ -1236,8 +1236,10 @@ export function PipelineFunnelChart({
                 title={resumo}
                 aria-label={resumo}
               >
-                <span className="flex h-[max(16%,1.5rem)] w-full items-end justify-center truncate font-sans text-xs font-semibold text-text">
-                  {formatValue(stage.value)}
+                <span className="flex h-[max(16%,1.5rem)] w-full items-end justify-center truncate">
+                  <span className="truncate rounded bg-surface px-1.5 font-sans text-xs font-semibold text-text shadow-sm">
+                    {formatValue(stage.value)}
+                  </span>
                 </span>
                 <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
                   {pct}%
