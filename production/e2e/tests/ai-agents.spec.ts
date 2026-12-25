@@ -55,7 +55,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   await page.getByRole("button", { name: "Analisar com IA" }).click();
   // Chamada real à OpenAI + persistência real — folga generosa para latência real de rede/modelo.
   await expect(page.locator("#ai-analysis-result")).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText("Sugestão enviada para a fila real de Aprovações")).toBeVisible();
+  await expect(page.getByText("Sugestão enviada para a fila de Aprovações")).toBeVisible();
   await expect(page.getByText("Sugestão de IA pendente")).toBeVisible();
 
   // --- decide na fila real de Aprovações (categoria "IA", reaproveitada — doc 10 prompt) ---

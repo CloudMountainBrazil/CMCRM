@@ -112,7 +112,7 @@ test("Qualidade do CRM resolve contact_name sozinho a partir de dado real enriqu
   await page.goto(`/app/leads/${lead.id}`);
   await page.getByRole("button", { name: "Analisar com IA" }).click();
   await expect(page.locator("#ai-analysis-result")).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText("Sugestão enviada para a fila real de Aprovações")).toBeVisible();
+  await expect(page.getByText("Sugestão enviada para a fila de Aprovações")).toBeVisible();
 
   const runsListRes = await page.request.get(`${apiBase}/ai-runs?agentKey=qualidade-crm&targetType=lead&targetId=${lead.id}`, { headers: authHeaders });
   const runs = await runsListRes.json();
