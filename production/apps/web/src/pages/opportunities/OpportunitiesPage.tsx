@@ -906,6 +906,11 @@ export function OpportunitiesPage() {
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
 
+  // O Kanban desenha só o funil padrão; os totais do topo somam todos.
+  const foraDoKanban = filteredOpportunities.filter(
+    (opportunity) => !stages.some((stage) => stage.id === opportunity.stageId),
+  ).length;
+
   const contagem = opportunities.length;
   const rotuloDeContagem = contagem === 1 ? "negócio" : "negócios";
 
@@ -960,7 +965,9 @@ export function OpportunitiesPage() {
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="type-eyebrow text-text-muted">Valor aberto</span>
+              <span className="type-eyebrow text-text-muted">
+                {pipelines.length > 1 ? "Valor aberto (todos os funis)" : "Valor aberto"}
+              </span>
               <span className="type-kpi text-text">
                 {formatarTotaisPorMoeda(carteira.valorAbertoPorMoeda)}
               </span>
@@ -989,6 +996,13 @@ export function OpportunitiesPage() {
           </div>
         </div>
       )}
+
+      {view === "kanban" && foraDoKanban > 0 && defaultPipeline ? (
+        <p className="font-sans type-aux text-text-soft">
+          O Kanban mostra só o funil {defaultPipeline.name}. Negócios de outros funis:{" "}
+          {formatCount(foraDoKanban)}. Eles entram nos totais acima e aparecem na Tabela.
+        </p>
+      ) : null}
 
       {moveError && !pendingValidation ? (
         <InlineError message={moveError} variant="banner" />

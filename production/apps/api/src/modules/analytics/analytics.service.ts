@@ -268,6 +268,8 @@ export class AnalyticsService {
       companiesCount: allCompanies.length,
       openOpportunitiesCount: openOpportunities.length,
       funnel,
+      // O funil é de um só; os totais acima somam todos. A tela precisa do nome para dizer isso.
+      funnelPipelineName: allPipelines.length > 1 ? (defaultPipeline?.name ?? null) : null,
       distributionByStage,
       distributionByOrigin,
       distributionBySeller,

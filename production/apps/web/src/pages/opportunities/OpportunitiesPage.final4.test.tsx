@@ -147,3 +147,28 @@ describe("CRM-FINAL4 D2 — 'Valor aberto' nunca soma moedas diferentes", () => 
     expect(screen.queryByText(/51,8 mil|51\.800/)).not.toBeInTheDocument();
   });
 });
+
+describe("trab3 G3 — o Kanban diz que mostra um funil só", () => {
+  it("com negócio em outro funil, a tela nomeia o funil e rotula o total", async () => {
+    const outro = { ...buildPipeline(), id: "pipeline-2", name: "Renovações", isDefault: false };
+    listPipelinesMock.mockResolvedValue([buildPipeline(), { ...outro, stages: [] }]);
+    listOpportunitiesMock.mockResolvedValue([
+      buildOpportunity({ id: "opp-1" }),
+      buildOpportunity({ id: "opp-2", pipelineId: "pipeline-2", stageId: "stage-9" }),
+    ]);
+    getPipelineRiskMock.mockResolvedValue({
+      items: [],
+      totalValueAtRisk: 0,
+      valueAtRiskBySeverity: {},
+      countsBySeverity: {},
+      historyAvailable: true,
+    });
+
+    render(<OpportunitiesPage />);
+
+    expect(
+      await screen.findByText(/O Kanban mostra só o funil Comercial\. .*outros funis: 1\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Valor aberto (todos os funis)")).toBeInTheDocument();
+  });
+});

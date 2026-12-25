@@ -54,8 +54,12 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
                 .toUpperCase()
             : "—"}
         </span>
-        <span className="font-sans type-aux text-text-muted">
-          {opportunity.presalesUserName ?? opportunity.ownerName ?? "—"}
+        <span className="flex min-w-0 flex-col font-sans type-aux text-text-muted">
+          <span>{opportunity.ownerName ?? "—"}</span>
+          {opportunity.presalesUserName &&
+          opportunity.presalesUserName !== opportunity.ownerName ? (
+            <span>Pré-vendas: {opportunity.presalesUserName}</span>
+          ) : null}
         </span>
       </div>
     </div>

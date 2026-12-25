@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { toDateOnly } from "../../common/date-only.js";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -214,8 +215,8 @@ export class ReportDefinitionsService {
       metric: definition.metric as ReportMetric,
       dimension: (definition.dimension as ReportDimension | null) ?? undefined,
       chartType: definition.chartType as ReportChartType,
-      periodStart: definition.periodStart ? String(definition.periodStart).slice(0, 10) : null,
-      periodEnd: definition.periodEnd ? String(definition.periodEnd).slice(0, 10) : null,
+      periodStart: definition.periodStart ? toDateOnly(definition.periodStart) : null,
+      periodEnd: definition.periodEnd ? toDateOnly(definition.periodEnd) : null,
     });
   }
 

@@ -47,3 +47,7 @@ O administrador da sua empresa desativou o seu acesso. Fale com ele; só ele rea
 
 **Onde vejo o que mudou no produto?**
 No [CHANGELOG](../../CHANGELOG.md).
+
+## Por que o total das oportunidades é maior que a soma do Kanban?
+
+O Kanban e o gráfico de funil mostram só o funil padrão. Os totais no topo de Oportunidades e de Relatórios somam todos os funis. Na visão Tabela aparecem os negócios de todos eles.

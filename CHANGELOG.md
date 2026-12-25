@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — telas de trabalho (25/12/2026, crm-trab3-2512)
+
+- Meu Dia: o período das metas mostrava o ano 2001; agora mostra o ano certo.
+- Kanban: as iniciais e o nome do cartão são do responsável; o pré-vendas aparece rotulado.
+- Relatórios e Oportunidades: com mais de um funil, a tela diz que o gráfico de funil e o Kanban mostram só o funil padrão e que os totais somam todos.
+- Imagem do web: os arquivos ficam legíveis pelo nginx (o logo do CMPCP podia sair quebrado).
+- Análise de IA: perda que sobe sai em vermelho; com o mês anterior zerado, o selo diz "novo" em vez de 100%.
+
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 
 - Entram Administração (crm-admin2-2512, migração 0181), ficha do CMPCP com a IA fora (crm-proposta-2512), relógio do aviso de saída ao CMIaM e testes de tela.

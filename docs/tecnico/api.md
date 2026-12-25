@@ -165,3 +165,8 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 ## Pedido de titular: responsável (25/12/2026)
 
 `POST /privacy/data-subject-requests` aceita `responsibleUserId` (opcional). `POST /privacy/data-subject-requests/:id/responsible` troca o responsável de um pedido pendente. Só administrador; o responsável precisa ser usuário ativo da mesma organização. A troca vai à trilha (`privacy.request_assigned`). Colunas: migrações 0182 (cria) e 0183 (valida).
+
+## Campos novos (25/12/2026)
+
+- `GET /analytics/pipeline-overview` (visão do funil): `funnelPipelineName` traz o nome do funil do gráfico quando há mais de um; senão é `null`.
+- `GET /ai-analysis/suggestions`: `good` diz se a variação é boa; `changePct` é `null` quando o mês anterior é zero.

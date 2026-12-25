@@ -25,6 +25,8 @@ export interface PipelineOverviewDto {
   overdueTasksCount: number;
   companiesCount: number;
   openOpportunitiesCount: number;
+  /** Nome do funil do gráfico, só quando a organização tem mais de um. */
+  funnelPipelineName?: string | null;
   /** Funil de conversão do pipeline, cumulativo por estágio (doc 12 §3 Fase 9). */
   funnel: PipelineFunnelStageDto[];
   /**
