@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  BadGatewayException,
   BadRequestException,
   ConflictException,
   Inject,
@@ -333,10 +332,24 @@ export class PresalesService {
       };
     }
 
+    // 25/12/2026: falha da IA não é erro da rota. A lista de documentos vem nesta resposta; sem
+    // ela, a janela não deixa escolher o que vai nem enviar a ficha preenchida à mão.
+    const semIa = (motivo: string): RascunhoDaFicha => {
+      const sheet: Partial<ProjectSheet> = { title: oportunidade.name, ...catalogo };
+      return {
+        sheet,
+        faltando: faltamNaFicha(sheet),
+        documentos,
+        caracteresLidos: 0,
+        custoUsd: null,
+        aviso: `${motivo} — preencha a ficha manualmente`,
+      };
+    };
+
     const { apiKey } = await resolveCmsaasApiKey(this.db);
     if (!apiKey) {
-      throw new BadGatewayException(
-        "a leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada) — preencha a ficha manualmente",
+      return semIa(
+        "A leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada)",
       );
     }
 
@@ -365,9 +378,7 @@ export class PresalesService {
     );
 
     if (!resultado.ok) {
-      throw new BadGatewayException(
-        `a IA não conseguiu ler o edital agora (${resultado.motivo}) — preencha a ficha manualmente`,
-      );
+      return semIa(`A IA não conseguiu ler o edital agora (${resultado.motivo})`);
     }
 
     let bruto: Record<string, unknown>;

@@ -146,3 +146,8 @@ Outros fluxos citados nos módulos (aprovação hierárquica de oportunidade, ex
 ## Edição de pessoa e de reunião (lacunas-crm-2412, 24/12/2026)
 
 Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedUpdatedAt`. O serviço trava a linha (`for update`), confere escopo de quem edita e `updated_at`, grava, e o gatilho de banco escreve a trilha. Só os campos alterados são enviados. Reunião (`meetings`) não gera convite; o compromisso sincronizado com Google/Microsoft é o de `calendar_events`, editado no Calendário, que atualiza o mesmo `external_id`.
+
+## Ficha do CMPCP e entrega da proposta (25/12/2026)
+
+- `POST /presales/opportunities/:id/sheet-draft` com a IA sem chave ou em falha responde com a ficha só com o título (e a vertical já escolhida), a lista de documentos e o motivo em `aviso`. Não responde mais 502.
+- Lido no CMPCP (`b62f577a`): a aprovação interna manda só o marco `proposal_step_approved`, que não muda a etapa, o valor nem a aba Propostas. Envelope, PDF, `proposal_ready` e `proposal_sent` saem apenas no clique "Enviar ao CMCRM" da proposta liberada; é aí que o negócio vai a Proposta Enviada (`ETAPA_DO_EVENTO` em `presales-inbound.service.ts`). O CMPCP não informa o envio do documento ao cliente, feito pelo vendedor.
