@@ -140,7 +140,7 @@ test("reunião real: upload de gravação real, cliente morto no meio, Temporal 
   // Upload real da gravação (WAV sintético — mecanismo real de transcrição, não fala real,
   // ADR 0010 §4.7) — dispara `meetingProcessingWorkflow` real via Temporal.
   await page.setInputFiles('input[type="file"]', wavFixturePath);
-  await expect(page.getByText(/Enviando e iniciando|Processando de verdade/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Gerando a transcrição e o resumo/)).toBeVisible({ timeout: 15_000 });
 
   const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();

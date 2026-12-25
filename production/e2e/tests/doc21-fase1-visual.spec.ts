@@ -185,10 +185,11 @@ async function semearCarteira(request: APIRequestContext, token: string) {
   const lista = (await pipelines.json()) as {
     id: string;
     isDefault?: boolean;
-    stages: { id: string }[];
+    stages: { id: string; type: string }[];
   }[];
   const pipeline = lista.find((p) => p.isDefault) ?? lista[0]!;
-  const estagios = pipeline.stages;
+  // o produto recusa oportunidade que nasce ganha ou perdida: só as etapas abertas
+  const estagios = pipeline.stages.filter((e) => e.type === "aberta");
 
   /*
    * Contatos com completude PARCIAL, pelo mesmo motivo das empresas: 6 de 15 com papel de

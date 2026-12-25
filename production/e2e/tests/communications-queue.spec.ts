@@ -87,7 +87,7 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     data: { whatsappPhoneNumberId: phoneNumberId },
   });
-  expect(configResponse.ok()).toBeTruthy();
+  expect(configResponse.ok(), await configResponse.text()).toBeTruthy();
 
   // 2. Fila real começa vazia (sem fixture) — critério "nenhum mock em nenhum lugar do fluxo".
   // Fase 11.4 Parte C, correção pós-fechamento 09/08/2026: WhatsApp agora tem tela própria

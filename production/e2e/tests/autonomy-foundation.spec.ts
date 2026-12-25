@@ -301,7 +301,8 @@ test("promoção só com o aval do dono: recusa abaixo do limiar, por D02 e por 
     { headers, data: { state: "aprovada" } },
   );
   expect(blockedByD02.status()).toBe(403);
-  expect(await blockedByD02.text()).toContain("D02");
+  // o motivo da D02 como o produto o diz ao usuário (ai-autonomy.service.ts)
+  expect(await blockedByD02.text()).toContain("permanentemente fora da promoção");
 
   // 3) D05: até a Fase 1 do doc 20, `update_lead_field` era o caso real de recusa por
   // "o desfazer não reverte de fato". Aquela fase fechou as DUAS lacunas do inventário, e hoje
@@ -506,6 +507,8 @@ test("contrato de ação automática: sem aprovação, com origem/agente/execuç
   const row = page.locator("li,div").filter({ hasText: "Tarefa criada" }).last();
   await expect(row).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Desfazer" }).first().click();
+  // a tela pede confirmação antes de desfazer
+  await page.getByRole("dialog").getByRole("button", { name: "Desfazer", exact: true }).click();
 
   await expect
     .poll(

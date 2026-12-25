@@ -70,7 +70,7 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
     data: {
       name: `Indústria F3 ${stamp}`,
       legalName: `Indústria F3 ${stamp} S.A.`,
-      taxId: "98.765.432/0001-88",
+      taxId: "98.765.432/0001-98",
       sector: "Indústria",
       type: "prospect",
     },

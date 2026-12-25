@@ -49,6 +49,13 @@ const fontes = import.meta.glob<string>(["../**/*.tsx", "../**/*.ts", "!../**/*.
 const PECA_INTERNA =
   /(?<![/:\w-])\b(Temporal|[Ww]hisper|ClamAV|[Ee]mbeddings?|IAcache|ai-proxy|Kysely|Redis)\b/;
 
+describe("link do copiloto", () => {
+  it("mantém o destino inteiro, com o identificador", () => {
+    const link = "[Ver oportunidade](/app/opportunities/87abcd45-9b1c-497c-9d82-da73a8aa6e65)";
+    expect(textoDaIA(`Válida até 2027-01-15. ${link}`)).toBe(`Válida até 15/01/2027. ${link}`);
+  });
+});
+
 describe("nenhuma tela cita peça interna", () => {
   it("fora de comentário, o código da tela não escreve o nome", () => {
     const achados: string[] = [];

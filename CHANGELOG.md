@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — teste de recurso retirado (25/12/2026)
+
+- Removido `communications-queue.spec.ts`: testava o webhook do WhatsApp Cloud API, retirado por decisão do dono em `b9049ae2` (F5, 29/08/2026).
+
 ## Não publicado — erros, perfil de leitura e testes de tela (25/12/2026)
 
 - Falha de carga: a tela diz o que houve e oferece "Tentar de novo"; Relatórios e Funil não ficam mais em branco. No erro de sessão, o menu da Administração continua.
@@ -25,6 +29,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Relatórios e Oportunidades: com mais de um funil, a tela diz que o gráfico de funil e o Kanban mostram só o funil padrão e que os totais somam todos.
 - Imagem do web: os arquivos ficam legíveis pelo nginx (o logo do CMPCP podia sair quebrado).
 - Análise de IA: perda que sobe sai em vermelho; com o mês anterior zerado, o selo diz "novo" em vez de 100%.
+
+## Não publicado — link do copiloto e testes de tela (25/12/2026, crm-testes67-2512)
+
+- Copiloto: o link para a oportunidade aparecia cru e sem o destino; a limpeza de identificadores do texto da IA deixou de mexer no endereço dos links (consertado, não conferido).
+- Testes de tela: CNPJ, origem, etapa, confirmações e textos conforme o produto.
 
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 

@@ -145,6 +145,9 @@ test.afterAll(() => {
   if (organizationId) sql(`delete from ai_runs where organization_id = '${organizationId}'`);
 });
 
+// o cartão é o elemento que envolve o rótulo (KpiCard em pages/admin/ui.tsx)
+const cartaoFaturado = (page: Page) => page.getByText("Valor faturado no ciclo", { exact: true }).locator("..");
+
 test("o valor faturado do ciclo deixa de ser nulo, e nem o card nem o consumo trazem custo bruto ou margem", async ({
   request,
 }) => {
@@ -254,7 +257,7 @@ test("a tela mostra os indicadores do ciclo, a linha sem pessoa e troca de recor
 
   // O valor do ciclo é um número de verdade, não travessão — é o defeito do parser aparecendo
   // na tela, que é onde ele importa.
-  await expect(page.locator('[data-slot="kpi-card"]').first()).toContainText("US$");
+  await expect(cartaoFaturado(page)).toContainText("US$");
 
   // `ai_runs` conta EXECUCAO e o `ai-proxy` conta CHAMADA (varias por execucao) -- 21 runs
   // contra 27 chamadas e normal, nao e dinheiro faltando (achado do dono, 18/10/2026: o
@@ -306,7 +309,7 @@ test("sem o faturado do CMSaaS, a tela diz que não deu para saber em vez de mos
 
   await expect(page.getByRole("alert").filter({ hasText: "CMSaaS" }).first()).toBeVisible();
   // O indicador mostra travessão — e o aviso acima é o que impede que ele seja lido como zero.
-  await expect(page.locator('[data-slot="kpi-card"]').first()).toContainText("—");
+  await expect(cartaoFaturado(page)).toContainText("—");
   // As execuções registradas localmente continuam visíveis: perder uma fonte não esconde a outra.
   await expect(page.getByRole("cell", { name: "Automático (sem pessoa)" })).toBeVisible();
 });

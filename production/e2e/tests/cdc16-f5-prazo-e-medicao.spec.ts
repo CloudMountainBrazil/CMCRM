@@ -78,7 +78,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
     data: {
       name: `Consórcio F5 ${stamp}`,
       legalName: `Consórcio F5 ${stamp} S.A.`,
-      taxId: "44.555.666/0001-77",
+      taxId: "44.555.666/0001-81",
       sector: "Serviços",
       type: "prospect",
     },

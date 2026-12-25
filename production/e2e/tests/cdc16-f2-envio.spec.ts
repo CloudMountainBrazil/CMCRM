@@ -57,7 +57,7 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
     data: {
       name: `Município de Prova ${stamp}`,
       legalName: `Prefeitura Municipal de Prova ${stamp}`,
-      taxId: "98.765.432/0001-88",
+      taxId: "98.765.432/0001-98",
       sector: "Governo",
       type: "orgao-publico",
     },

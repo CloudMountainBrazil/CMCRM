@@ -131,6 +131,18 @@ test.describe("Copiloto flutuante (Fase 20) — validação real de ponta a pont
     const vendedorId = vendedorInvite.id as string;
     const vendedorTemporaryPassword = vendedorInvite.temporaryPassword as string;
 
+    // o produto só aceita como responsável um usuário ativo: o convidado troca a senha antes
+    const entrada = await request.post(`${apiBase}/auth/login`, { data: { email: vendedorEmail, senha: vendedorTemporaryPassword } });
+    expect(entrada.ok(), await entrada.text()).toBeTruthy();
+    const troca = await request.post(`${apiBase}/auth/change-password`, {
+      headers: { Authorization: `Bearer ${(await entrada.json()).accessToken}` },
+      data: { senhaAtual: vendedorTemporaryPassword, senhaNova: "NovaSenhaVendedor456!" },
+    });
+    expect(troca.ok(), await troca.text()).toBeTruthy();
+    // é a leitura da sessão que tira o usuário de "convite-pendente"
+    const sessao = await request.get(`${apiBase}/session`, { headers: { Authorization: `Bearer ${(await entrada.json()).accessToken}` } });
+    expect(sessao.ok(), await sessao.text()).toBeTruthy();
+
     const vendedorFracoEmail = `fraco+${stamp}@fase20-copilot-e2e.test`;
     const vendedorFracoInviteResponse = await request.post(`${apiBase}/users/invite`, {
       headers: authHeaders,
@@ -165,7 +177,7 @@ test.describe("Copiloto flutuante (Fase 20) — validação real de ponta a pont
       headers: authHeaders,
       data: { name: `Oportunidade Copiloto E2E ${stamp}`, companyId, ownerUserId: vendedorId },
     });
-    expect(opportunityResponse.ok()).toBeTruthy();
+    expect(opportunityResponse.ok(), await opportunityResponse.text()).toBeTruthy();
     const opportunityId = (await opportunityResponse.json()).id as string;
 
     const productResponse = await request.post(`${apiBase}/products`, {
@@ -206,7 +218,9 @@ test.describe("Copiloto flutuante (Fase 20) — validação real de ponta a pont
     // Critério 1 + 3 + 4 — vendedor comum (executivo-comercial)
     // ═══════════════════════════════════════════════════════════════════════════════════
     const vendedorPage = await browser.newPage();
-    await loginWithForcedPasswordChange(vendedorPage, vendedorEmail, vendedorTemporaryPassword, "NovaSenhaVendedor456!");
+    await irParaLogin(vendedorPage);
+    await entrarComCredencial(vendedorPage, vendedorEmail, "NovaSenhaVendedor456!");
+    await vendedorPage.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
     await openCopilot(vendedorPage);
     await sendCopilotMessage(vendedorPage, `Quando eu preciso entregar a proposta do cliente ${companyName}?`);

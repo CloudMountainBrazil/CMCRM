@@ -215,10 +215,11 @@ async function semearCarteira(request: APIRequestContext, token: string) {
   const lista = (await pipelines.json()) as {
     id: string;
     isDefault?: boolean;
-    stages: { id: string }[];
+    stages: { id: string; type: string }[];
   }[];
   const pipeline = lista.find((p) => p.isDefault) ?? lista[0]!;
-  const estagios = pipeline.stages;
+  // o produto recusa oportunidade que nasce ganha ou perdida: só as etapas abertas
+  const estagios = pipeline.stages.filter((e) => e.type === "aberta");
 
   const porEstagio = [
     [180000, 120000, 95000, 88000],

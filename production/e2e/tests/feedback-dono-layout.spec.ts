@@ -67,8 +67,9 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
 
   const pipelines = (await (
     await request.get(`${apiBase}/pipelines`, { headers: authed(token) })
-  ).json()) as { id: string; stages?: { id: string }[] }[];
-  const etapas = pipelines[0]?.stages ?? [];
+  ).json()) as { id: string; stages?: { id: string; type: string }[] }[];
+  // o produto recusa oportunidade que nasce ganha ou perdida
+  const etapas = (pipelines[0]?.stages ?? []).filter((e) => e.type === "aberta");
 
   const semCnpj = (await (
     await request.post(`${apiBase}/companies`, {
@@ -94,7 +95,7 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
       companyId: semCnpj.id,
       value: valores[i],
       ownerUserId: eu!.id,
-      origin: i % 2 === 0 ? "indicacao" : "inbound",
+      origin: i % 2 === 0 ? "indicacao" : "whatsapp",
     };
     if (etapas.length > 0) data.stageId = etapas[i % etapas.length]!.id;
     // Só a primeira tem data — é o que faz a previsão ter uma categoria só.
