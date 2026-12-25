@@ -201,14 +201,7 @@ export class AnalyticsService {
 
     // Comparado com `new Date()` real no momento da chamada (nunca uma data fixa de fixture —
     // achado de placeholder do protótipo, não repetido em produção, doc 10 §3 desta fase).
-    const now = new Date();
-    const overdueTasksCount = allTasks.filter(
-      (t) =>
-        t.status !== "concluida" &&
-        t.status !== "cancelada" &&
-        t.dueAt !== null &&
-        new Date(t.dueAt) < now,
-    ).length;
+    const overdueTasksCount = allTasks.filter((t) => t.overdue).length;
 
     // Fase 10 (doc 12 §3): 4 distribuições reais para `DistributionPieChart` (design-system),
     // todas derivadas do MESMO `openOpportunities` já calculado acima (nenhum SELECT novo) —

@@ -1,4 +1,5 @@
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
+import { dateOnlyToIsoBusinessNoon, isoToDateOnly } from "../tasks/format.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
@@ -127,7 +128,9 @@ const OBJECTION_STATUS_LABEL: Record<string, string> = {
  * que o React pode reexecutar durante o render.
  */
 function dueDateFromNow(days: number): string {
-  return new Date(Date.now() + Math.max(1, days) * 86_400_000).toISOString();
+  const alvo = new Date(Date.now() + Math.max(1, days) * 86_400_000).toISOString();
+  // Só a data importa: grava a mesma marca de "prazo sem hora" do formulário de tarefa.
+  return dateOnlyToIsoBusinessNoon(isoToDateOnly(alvo))!;
 }
 
 function formatDateTime(value: string | null): string {

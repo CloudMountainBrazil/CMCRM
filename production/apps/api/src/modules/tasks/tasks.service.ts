@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, situacaoDoPrazo, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
@@ -101,6 +101,37 @@ export class TasksService {
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
   ) {}
+
+  /** Acrescenta `overdue` pela regra única (`situacaoDoPrazo`), no fuso da empresa. */
+  private async comAtraso<T extends { dueAt: Date | string | null; status: string }>(
+    trx: Transaction<Database>,
+    organizationId: string,
+    tasks: T[],
+  ) {
+    const fuso = await this.fusoDaEmpresa(trx, organizationId);
+    const agora = new Date();
+    return tasks.map((task) => ({
+      ...task,
+      overdue:
+        (OPEN_STATUSES as readonly string[]).includes(task.status) &&
+        situacaoDoPrazo(task.dueAt, fuso, agora).atrasada,
+    }));
+  }
+
+  private async fusoDaEmpresa(trx: Transaction<Database>, organizationId: string) {
+    const organization = await trx
+      .selectFrom("organizations")
+      .select("timezone")
+      .where("id", "=", organizationId)
+      .executeTakeFirst();
+    return organization?.timezone;
+  }
+
+  private async detalhe(trx: Transaction<Database>, organizationId: string, id: string) {
+    const task = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    const [comAtraso] = await this.comAtraso(trx, organizationId, [task]);
+    return comAtraso!;
+  }
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
@@ -239,7 +270,8 @@ export class TasksService {
         builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
       if (filter.personId) builder = builder.where("tasks.person_id", "=", filter.personId);
       if (filter.status) builder = builder.where("tasks.status", "=", filter.status);
-      return builder.orderBy("tasks.due_at", "asc").limit(500).execute();
+      const tasks = await builder.orderBy("tasks.due_at", "asc").limit(500).execute();
+      return this.comAtraso(trx, tenantContext.organizationId, tasks);
     });
   }
 
@@ -251,7 +283,8 @@ export class TasksService {
       if (scopeCondition) builder = builder.where(scopeCondition);
       const task = await builder.executeTakeFirst();
       if (!task) throw new NotFoundException("tarefa não encontrada");
-      return task;
+      const [comAtraso] = await this.comAtraso(trx, tenantContext.organizationId, [task]);
+      return comAtraso!;
     });
   }
 
@@ -357,7 +390,7 @@ export class TasksService {
             .returning(["id"])
             .executeTakeFirst()
         : await trx.insertInto("tasks").values(values).returning(["id"]).executeTakeFirstOrThrow();
-      if (inserted) return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+      if (inserted) return this.detalhe(trx, tenantContext.organizationId, inserted.id);
 
       reaproveitada = true;
       const existente = await trx
@@ -367,7 +400,7 @@ export class TasksService {
         .where("created_by_user_id", "=", actorScope.userId)
         .where("client_request_id", "=", dto.clientRequestId!)
         .executeTakeFirstOrThrow();
-      return this.selectDetail(trx, existente.id).executeTakeFirstOrThrow();
+      return this.detalhe(trx, tenantContext.organizationId, existente.id);
     });
 
     // Fase 7 do doc 14 — toda tarefa criada por IA (origin 'ia', ex. create_task/o botão direto
@@ -441,7 +474,7 @@ export class TasksService {
         .where("id", "=", id)
         .execute();
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      return this.detalhe(trx, tenantContext.organizationId, id);
     });
   }
 
@@ -465,7 +498,7 @@ export class TasksService {
         .where("id", "=", id)
         .execute();
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      return this.detalhe(trx, tenantContext.organizationId, id);
     });
   }
 
@@ -536,8 +569,9 @@ export class TasksService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+      const fuso = await this.fusoDaEmpresa(trx, tenantContext.organizationId);
+      // Folga de dois dias cobre qualquer fuso; quem decide o recorte é `situacaoDoPrazo`.
+      const horizonte = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
       const base = () =>
         this.selectDetail(trx)
@@ -547,17 +581,21 @@ export class TasksService {
           .where("tasks.archived_at", "is", null)
           .where(tarefaForaDeArquivado);
 
-      const overdue = await base()
+      const candidatas = await base()
         .where("tasks.due_at", "is not", null)
-        .where("tasks.due_at", "<", todayStart)
+        .where("tasks.due_at", "<", horizonte)
         .orderBy("tasks.due_at", "asc")
         .execute();
-      const dueToday = await base()
-        .where("tasks.due_at", "is not", null)
-        .where("tasks.due_at", ">=", todayStart)
-        .where("tasks.due_at", "<", todayEnd)
-        .orderBy("tasks.due_at", "asc")
-        .execute();
+      const situadas = candidatas.map((task) => ({
+        task,
+        ...situacaoDoPrazo(task.dueAt, fuso, now),
+      }));
+      const overdue = situadas
+        .filter((s) => s.atrasada)
+        .map(({ task }) => ({ ...task, overdue: true }));
+      const dueToday = situadas
+        .filter((s) => s.venceHoje)
+        .map(({ task }) => ({ ...task, overdue: false }));
 
       return { overdue, dueToday, generatedAt: now.toISOString() };
     });

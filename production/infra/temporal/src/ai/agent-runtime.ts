@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1633,16 +1633,17 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
       const rows = await trx
         .selectFrom("tasks")
         .leftJoin("users", "users.id", "tasks.assignee_user_id")
-        .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName"])
+        .innerJoin("organizations", "organizations.id", "tasks.organization_id")
+        .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName", "organizations.timezone as fuso"])
         .where("tasks.company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
         .where("tasks.archived_at", "is", null)
         .orderBy("tasks.due_at", "asc")
         .limit(20)
         .execute();
-      return rows.map((row) => ({
+      return rows.map(({ fuso, ...row }) => ({
         ...row,
-        overdue: row.status === "aberta" && row.dueAt !== null && new Date(row.dueAt) < new Date(),
+        overdue: row.status === "aberta" && situacaoDoPrazo(row.dueAt, fuso).atrasada,
       }));
     }
 
