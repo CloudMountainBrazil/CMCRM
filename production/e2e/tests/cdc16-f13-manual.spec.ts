@@ -5,6 +5,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+import { avaliarEstadoDoPar } from "../../packages/db/src/presales-pair.js";
+
+// A frase é a do produto: se ela mudar, a resposta simulada muda junto.
+const MOTIVO_SEM_PAR = avaliarEstadoDoPar({
+  hasKey: false,
+  keyRemovedAt: null,
+} as Parameters<typeof avaliarEstadoDoPar>[0]).motivo!;
 
 /**
  * F13 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — não entrega código de
@@ -182,7 +189,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
         crossEnvironment: false,
         baseUrlConfigured: false,
         integrado: false,
-        motivo: "Nenhum par com o CMPCP está declarado no CMSaaS para esta instalação.",
+        motivo: MOTIVO_SEM_PAR,
       }),
     });
   });
@@ -190,7 +197,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   await page.goto(`/app/opportunities/${opportunityId}`);
   await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Não integrado")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Nenhum par com o CMPCP está declarado")).toBeVisible();
+  await expect(page.getByText(MOTIVO_SEM_PAR)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar para o CMPCP" })).toHaveCount(0);
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/01-oportunidade-aba-presales-nao-pareado.png`,

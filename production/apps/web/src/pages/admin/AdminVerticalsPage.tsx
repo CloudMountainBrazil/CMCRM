@@ -58,28 +58,34 @@ function NovoItem({
   rotulo: string;
   desabilitado: boolean;
   dica?: string;
-  onAdd: (nome: string) => Promise<boolean>;
+  onAdd: (nome: string, recusa: (mensagem: string) => void) => Promise<boolean>;
 }) {
   const [nome, setNome] = useState("");
+  const [recusa, setRecusa] = useState<string | null>(null);
   async function enviar(event: FormEvent) {
     event.preventDefault();
     if (!nome.trim()) return;
-    if (await onAdd(nome.trim())) setNome("");
+    setRecusa(null);
+    if (await onAdd(nome.trim(), setRecusa)) setNome("");
   }
   return (
-    <form className="flex gap-2" onSubmit={(event) => void enviar(event)}>
+    <form className="flex flex-wrap gap-2" onSubmit={(event) => void enviar(event)}>
       <Input
         aria-label={rotulo}
         placeholder={rotulo}
         maxLength={120}
         value={nome}
         disabled={desabilitado}
-        onChange={(event) => setNome(event.target.value)}
+        onChange={(event) => {
+          setNome(event.target.value);
+          setRecusa(null);
+        }}
         className="min-w-0 flex-1"
       />
       <Button type="submit" disabled={desabilitado || !nome.trim()} title={dica}>
         Adicionar
       </Button>
+      {recusa ? <InlineError message={recusa} className="basis-full" /> : null}
     </form>
   );
 }
@@ -303,7 +309,7 @@ interface Escrita {
   desabilitado: boolean;
   dica?: string;
   /** Uma escrita por vez, recusa do servidor na tela e releitura no fim. */
-  gravar: (fn: () => Promise<unknown>) => Promise<boolean>;
+  gravar: (fn: () => Promise<unknown>, recusa?: (mensagem: string) => void) => Promise<boolean>;
   excluir: (alvo: Alvo) => void;
 }
 
@@ -407,7 +413,7 @@ function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
             rotulo="Nova vertical"
             desabilitado={escrita.desabilitado}
             dica={escrita.dica}
-            onAdd={(nome) => escrita.gravar(() => createVertical(nome))}
+            onAdd={(nome, recusa) => escrita.gravar(() => createVertical(nome), recusa)}
           />
           {verticals.length === 0 ? (
             <p className="type-aux text-text-muted">
@@ -430,7 +436,9 @@ function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
               rotulo="Nova subvertical"
               desabilitado={escrita.desabilitado}
               dica={escrita.dica}
-              onAdd={(nome) => escrita.gravar(() => createVertical(nome, selecionada.id))}
+              onAdd={(nome, recusa) =>
+                escrita.gravar(() => createVertical(nome, selecionada.id), recusa)
+              }
             />
             {selecionada.subverticals.length === 0 ? (
               <p className="type-aux text-text-muted">Nenhuma subvertical nesta vertical.</p>
@@ -482,14 +490,18 @@ export function AdminVerticalsPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [aExcluir, setAExcluir] = useState<Alvo | null>(null);
 
-  async function gravar(fn: () => Promise<unknown>): Promise<boolean> {
+  async function gravar(
+    fn: () => Promise<unknown>,
+    recusa?: (mensagem: string) => void,
+  ): Promise<boolean> {
     setOcupado(true);
     setErro(null);
     try {
       await fn();
       return true;
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível salvar.");
+      const texto = err instanceof ApiError ? err.message : "Não foi possível salvar.";
+      (recusa ?? setErro)(texto.charAt(0).toUpperCase() + texto.slice(1));
       return false;
     } finally {
       setOcupado(false);

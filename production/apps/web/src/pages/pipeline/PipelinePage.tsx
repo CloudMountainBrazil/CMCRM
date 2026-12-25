@@ -1,8 +1,10 @@
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
+import { useContext as useCasca } from "react";
+import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao, usePodeEscrever } from "../../shared/permissao.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -719,8 +721,21 @@ function aiSummaryOf(run: AiRunDto): string {
  * isso em vez de pedir e levar 403; enquanto a sessão não chegou, não decide.
  */
 export function PipelinePage() {
+  const casca = useCasca(ShellDataContext);
   const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
-  if (podeVerRelatorios === null) return null;
+  // Sem a permissão resolvida a tela espera; se a sessão FALHOU, ela diz (antes ficava em branco).
+  if (podeVerRelatorios === null) {
+    if (!casca?.indisponivel) return null;
+    return (
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError
+          variant="banner"
+          message={casca.motivoDaIndisponibilidade ?? "Não foi possível carregar a tela."}
+          onRetry={recarregar}
+        />
+      </div>
+    );
+  }
   if (!podeVerRelatorios) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">

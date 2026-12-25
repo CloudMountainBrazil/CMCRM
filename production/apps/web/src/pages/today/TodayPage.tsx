@@ -1,7 +1,12 @@
+import { useContext } from "react";
+import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
+import { useShellData } from "../../shell/useSession.js";
+import { avisoDeEscopoProprio } from "../../shell/escopoProprio.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { RestrictedMarkdownInline } from "../../shared/RestrictedMarkdown.js";
 import {
   ArrowUpRight,
@@ -648,6 +653,7 @@ function CommercialPanelSection({
   funnelClassName: string;
   originClassName: string;
 }) {
+  const podeEscrever = usePodeEscrever();
   const coverage = commercial.stakeholderCoverage;
   return (
     /*
@@ -779,9 +785,11 @@ function CommercialPanelSection({
             title="Sem funil para mostrar"
             description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
             action={
+              podeEscrever ? (
               <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
                 Criar oportunidade
               </Button>
+              ) : undefined
             }
           />
         ) : null}
@@ -806,9 +814,11 @@ function CommercialPanelSection({
             title="Sem origem registrada"
             description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
             action={
+              podeEscrever ? (
               <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
                 Preencher origem
               </Button>
+              ) : undefined
             }
           />
         ) : null}
@@ -920,6 +930,8 @@ function FocusSection({
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
 }) {
+  const podeEscrever = usePodeEscrever();
+  const podeVerTudo = !avisoDeEscopoProprio(useContext(ShellDataContext)?.user ?? null, "as contas");
   const opportunities = focus.opportunities.slice(0, FOCUS_LIST_LIMIT);
   const accountsAtRisk = focus.accountsAtRisk.slice(0, FOCUS_LIST_LIMIT);
   return (
@@ -971,9 +983,11 @@ function FocusSection({
               title="Nenhuma oportunidade aberta"
               description="Sem carteira aberta não há o que priorizar hoje."
               action={
+                podeEscrever ? (
                 <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
                   Criar oportunidade
                 </Button>
+                ) : undefined
               }
             />
           ) : (
@@ -1032,7 +1046,11 @@ function FocusSection({
             <EmptyState
               className={EMPTY_INLINE}
               title="Nenhuma medição de saúde registrada"
-              description="A varredura diária de saúde de conta ainda não rodou nesta organização."
+              description={
+                podeVerTudo
+                  ? "A varredura diária de saúde de conta ainda não rodou nesta organização."
+                  : "Nenhuma medição de saúde nas contas do seu acesso."
+              }
               action={
                 <Button variant="secondary" onClick={() => navigate({ to: "/app/companies" })}>
                   Ver empresas
@@ -1204,6 +1222,7 @@ function AgendaSection({
   navigate: NavigateFn;
   className: string;
 }) {
+  const podeEscrever = usePodeEscrever();
   return (
     <div className="contents">
       <BlockError blockErrors={blockErrors} block="agenda" className="lg:col-span-12" />
@@ -1223,9 +1242,11 @@ function AgendaSection({
             title="Nenhuma reunião hoje"
             description="Nada marcado para hoje na agenda do CRM."
             action={
+              podeEscrever ? (
               <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
                 Agendar reunião
               </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -1284,9 +1305,11 @@ function AgendaSection({
             title="Nenhuma tarefa em aberto para hoje."
             description="Tarefa vencida ou de hoje aparece aqui assim que existir."
             action={
+              podeEscrever ? (
               <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
                 Criar tarefa
               </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -1687,6 +1710,7 @@ export function TodayPage() {
           className="lg:col-span-12"
           message={error ?? "Não foi possível carregar o Meu Dia."}
           variant="banner"
+          onRetry={recarregar}
         />
       </div>
     );

@@ -257,6 +257,7 @@ function IndicadoresDoCiclo({
   card: AiBillingCardDto | null;
   loading: boolean;
 }) {
+  const faturadoNaoLido = !dados || dados.cmsaasAvailable === false;
   if (loading) {
     return (
       <div aria-live="polite" aria-busy="true">
@@ -286,7 +287,11 @@ function IndicadoresDoCiclo({
       <KpiCard
         label="Chamadas faturadas"
         value={contagem(dados?.totalBilledCalls ?? null)}
-        caption={`${formatCount(dados?.totalLocalRuns ?? 0)} execuções registradas por esta instalação`}
+        caption={
+          dados
+            ? `${formatCount(dados.totalLocalRuns)} execuções registradas por esta instalação`
+            : "execuções desta instalação não lidas"
+        }
       />
       <KpiCard label="Ciclo" value={periodoDoCiclo(dados)} caption={legendaDoCiclo(dados)} />
       {/*
@@ -312,8 +317,8 @@ function IndicadoresDoCiclo({
       <KpiCard
         label="Orçamento mensal"
         value={formatUsd(card?.budget.monthlyBudgetUsd ?? null)}
-        scale={escalaDoOrcamento(card)}
-        caption={legendaDoOrcamento(card)}
+        scale={faturadoNaoLido ? undefined : escalaDoOrcamento(card)}
+        caption={faturadoNaoLido ? "consumo não lido do CMSaaS" : legendaDoOrcamento(card)}
         delta={deltaDeContagem(card?.budget.usageTrend)}
       />
     </KpiRow>
@@ -378,7 +383,7 @@ export function AdminAiUsagePage() {
         pareceria "não gastou nada" em vez de "não deu para saber".
       */}
       {dados?.cmsaasAvailable === false && dados.cmsaasError ? (
-        <InlineError message={dados.cmsaasError} variant="banner" />
+        <InlineError message={dados.cmsaasError} variant="banner" onRetry={consumo.refetch} />
       ) : null}
 
       <SectionCard

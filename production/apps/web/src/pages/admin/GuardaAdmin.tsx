@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useUsuarioDaSessao } from "../../shell/useSession.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
+import { AdminLayout } from "./AdminLayout.js";
 import { SessaoResolvidaContext } from "../../shell/ShellDataContext.js";
 import { Button, EmptyState, SkeletonStack } from "../../shell/ui.js";
 import {
@@ -29,6 +30,7 @@ export function GuardaAdmin() {
   if (loading) {
     return (
       <div className="p-6" data-testid="guarda-admin-carregando">
+        <p className="mb-3 type-aux text-text-muted">Carregando a Administração…</p>
         <SkeletonStack />
       </div>
     );
@@ -36,9 +38,9 @@ export function GuardaAdmin() {
   if (erro) {
     // Não se sabe o que o perfil pode: dizer "sem acesso" seria afirmar o que ninguém sabe.
     return (
-      <div className="p-6">
-        <InlineError variant="banner" message={erro} />
-      </div>
+      <AdminLayout active={secaoDoCaminho(pathname)} title="Administração" semSessao>
+        <InlineError variant="banner" message={erro} onRetry={recarregar} />
+      </AdminLayout>
     );
   }
 

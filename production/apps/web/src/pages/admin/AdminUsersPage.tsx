@@ -1,4 +1,4 @@
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
 import { Badge, Input, SectionCard, SkeletonStack, Tabs } from "./ui.js";
@@ -367,7 +367,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   if (data.erroDeCarregamento) {
     return (
       <AdminLayout active="usuarios" title="Usuários e equipes" publishTitle>
-        <InlineError message={data.erroDeCarregamento} variant="banner" />
+        <InlineError message={data.erroDeCarregamento} variant="banner" onRetry={recarregar} />
       </AdminLayout>
     );
   }

@@ -95,10 +95,10 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   await page.getByText(`Empresa Estrategica ${stamp}`).click();
   await page.waitForURL(/\/app\/companies\/[0-9a-f-]+$/);
 
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.locator("#edit-company-strategic").check();
   await page.getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(page.getByRole("button", { name: "Editar" })).toBeVisible(); // dialog fechado = PATCH concluído (gatilho automático já disparado no servidor)
+  await expect(page.getByRole("button", { name: "Editar", exact: true })).toBeVisible(); // dialog fechado = PATCH concluído (gatilho automático já disparado no servidor)
 
   await page.getByRole("tab", { name: "Inteligência" }).click();
   // Sem clicar em nada — a análise já foi disparada pelo servidor na transição false→true, e o

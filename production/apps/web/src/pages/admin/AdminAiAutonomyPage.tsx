@@ -1,6 +1,6 @@
 import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, SectionCard, Select, SkeletonStack } from "./ui.js";
 import {
@@ -111,7 +111,7 @@ export function AdminAiAutonomyPage() {
   if (error && !org) {
     return (
       <AdminLayout active="ia-autonomia" title="Autonomia" publishTitle>
-        <InlineError message={error} variant="banner" />
+        <InlineError message={error} variant="banner" onRetry={recarregar} />
       </AdminLayout>
     );
   }

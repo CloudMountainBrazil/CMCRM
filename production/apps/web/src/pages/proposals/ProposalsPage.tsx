@@ -241,7 +241,11 @@ export function ProposalsPage() {
   const rotuloDeContagem = contagem === 1 ? "proposta" : "propostas";
 
   usePageChrome({
-    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    subtitle: loading
+      ? "Carregando…"
+      : proposalsQuery.error && contagem === 0
+        ? undefined
+        : `${formatCount(contagem)} ${rotuloDeContagem}`,
   });
 
   return (
@@ -265,6 +269,7 @@ export function ProposalsPage() {
         <InlineError
           message={mensagemDeCarregamento(proposalsQuery.error, "as propostas")}
           variant="banner"
+          onRetry={proposalsQuery.refetch}
         />
       ) : proposals.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">

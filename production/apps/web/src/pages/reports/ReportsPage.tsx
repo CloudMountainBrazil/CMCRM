@@ -1,10 +1,12 @@
 import { semDataIso } from "../../shared/datetime.js";
+import { useContext as useCasca } from "react";
+import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { EditarMetaDialog } from "./EditarMetaDialog.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao } from "../../shared/permissao.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -439,6 +441,7 @@ function ReportsPageConteudo() {
         <InlineError
           message={error ?? "Não foi possível carregar os relatórios."}
           className="type-aux"
+          onRetry={recarregar}
         />
       </div>
     );
@@ -1446,8 +1449,21 @@ function ReportsPageConteudo() {
  * não decide.
  */
 export function ReportsPage() {
+  const casca = useCasca(ShellDataContext);
   const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
-  if (podeVerRelatorios === null) return null;
+  // Sem a permissão resolvida a tela espera; se a sessão FALHOU, ela diz (antes ficava em branco).
+  if (podeVerRelatorios === null) {
+    if (!casca?.indisponivel) return null;
+    return (
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError
+          variant="banner"
+          message={casca.motivoDaIndisponibilidade ?? "Não foi possível carregar a tela."}
+          onRetry={recarregar}
+        />
+      </div>
+    );
+  }
   if (!podeVerRelatorios) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">

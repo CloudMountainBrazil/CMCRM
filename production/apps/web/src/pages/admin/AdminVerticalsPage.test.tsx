@@ -68,4 +68,17 @@ describe("AdminVerticalsPage", () => {
     render(<AdminVerticalsPage />);
     expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
+
+  it("um Enter grava uma vez; a recusa aparece no formulário e some ao digitar", async () => {
+    const { ApiError } = await import("../../api/client.js");
+    api.createVertical.mockRejectedValue(new ApiError(409, "já existe um item com este nome"));
+    render(<AdminVerticalsPage />);
+    const campo = await screen.findByLabelText("Nova subvertical");
+    await userEvent.type(campo, "Municipal{Enter}");
+    const aviso = await screen.findByText("Já existe um item com este nome");
+    expect(api.createVertical).toHaveBeenCalledTimes(1);
+    expect(campo.closest("form")).toContainElement(aviso);
+    await userEvent.type(campo, "x");
+    expect(screen.queryByText("Já existe um item com este nome")).not.toBeInTheDocument();
+  });
 });

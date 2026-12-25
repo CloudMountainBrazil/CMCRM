@@ -1,5 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, EmptyState, Select, SkeletonStack } from "./ui.js";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
@@ -1302,7 +1302,7 @@ export function AdminAuditTrailPage() {
       {loading ? (
         <SkeletonStack />
       ) : error ? (
-        <InlineError message={error} />
+        <InlineError message={error} onRetry={recarregar} />
       ) : entries.length === 0 ? (
         <EmptyState
           title="Nenhum registro de auditoria ainda"

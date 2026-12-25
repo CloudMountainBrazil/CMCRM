@@ -45,6 +45,24 @@ async function abrirOrganizacao(page: import("@playwright/test").Page, request: 
   };
 }
 
+/** Sessão do Administrador na API, para montar o dado que o caso não está provando. */
+async function apiAutenticada(page: import("@playwright/test").Page, request: import("@playwright/test").APIRequestContext) {
+  const token = await obterAccessToken(page);
+  expect(token).toBeTruthy();
+  const headers = { Authorization: `Bearer ${token}` };
+  async function criar(caminho: string, data: Record<string, unknown>) {
+    const resposta = await request.post(`${apiBaseFase9}${caminho}`, { headers, data });
+    expect(resposta.ok(), await resposta.text()).toBeTruthy();
+    return resposta.json();
+  }
+  // O primeiro GET /session é o que torna o usuário "ativo".
+  const sessao = await request.get(`${apiBaseFase9}/session`, { headers });
+  expect(sessao.ok(), await sessao.text()).toBeTruthy();
+  const usuarios = await request.get(`${apiBaseFase9}/users?includeInactive=true`, { headers });
+  const [admin] = (await usuarios.json()) as Array<{ id: string }>;
+  return { criar, donoId: admin!.id };
+}
+
 test("aprovação automática abaixo do limite envia direto, sem fila", async ({ page, request }) => {
   const { companyName, opportunityName, productCode, productName } = await abrirOrganizacao(page, request, "auto");
 
@@ -65,33 +83,13 @@ test("aprovação automática abaixo do limite envia direto, sem fila", async ({
    * catálogo numa organização recém-criada, sem ligar coisa alguma, é a segunda prova disso.
    */
 
-  // Produto real (preço redondo, R$ 100,00) e empresa/oportunidade reais.
-  await page.goto("/app/products");
-  await page.getByRole("button", { name: "+ Produto" }).click();
-  await page.locator("#product-code").fill(productCode);
-  await page.locator("#product-name").fill(productName);
-  await page.locator("#product-price").fill("100,00");
-  await page.getByRole("button", { name: "Criar produto" }).click();
-  await expect(page.getByText(productName)).toBeVisible();
-
-  await page.goto("/app/companies");
-  await page.getByRole("button", { name: "+ Empresa" }).click();
-  await page.locator("#company-name").fill(companyName);
-  await page.getByRole("button", { name: "Criar empresa" }).click();
-  await page.waitForURL(/\/app\/companies\/[0-9a-f-]+$/);
-
-  await page.goto("/app/opportunities");
-  await page.getByRole("button", { name: "+ Oportunidade" }).click();
-  await page.locator("#opportunity-name").fill(opportunityName);
-  await page.locator("#opportunity-company").fill(companyName);
-  await page.getByRole("button", { name: new RegExp(companyName) }).click();
-  await page.getByRole("button", { name: "Criar oportunidade" }).click();
-
-  const card = page.getByRole("group", { name: new RegExp(opportunityName) });
-  await expect(card).toBeVisible();
-  await card.click();
-  await page.getByRole("button", { name: "Abrir 360" }).click();
-  await page.waitForURL(/\/app\/opportunities\/[0-9a-f-]+$/);
+  // Preparo pela API: este caso prova o envio sem fila, não o cadastro (que tem specs próprios).
+  const { criar, donoId } = await apiAutenticada(page, request);
+  const produto = await criar("/products", { code: productCode, name: productName, referencePrice: 100 });
+  const empresa = await criar("/companies", { name: companyName });
+  const oportunidade = await criar("/opportunities", { name: opportunityName, companyId: empresa.id, ownerUserId: donoId });
+  expect(produto.id).toBeTruthy();
+  await page.goto(`/app/opportunities/${oportunidade.id}`);
   await page.getByRole("tab", { name: "Propostas" }).click();
 
   // --- Proposta v1: desconto de 5%, ABAIXO do limite (15%) — aprovação automática, sem fila. ---
@@ -136,21 +134,10 @@ test("escalonamento acima do limite com decisão real e aprovação parcial com 
 
   // Preparo pela API: produto, empresa, oportunidade e a v1 (5%) já enviada. O caminho dela pela
   // tela é o caso acima.
-  const token = await obterAccessToken(page);
-  expect(token).toBeTruthy();
-  const headers = { Authorization: `Bearer ${token}` };
-  async function criar(caminho: string, data: Record<string, unknown>) {
-    const resposta = await request.post(`${apiBaseFase9}${caminho}`, { headers, data });
-    expect(resposta.ok(), await resposta.text()).toBeTruthy();
-    return resposta.json();
-  }
-  const sessao = await request.get(`${apiBaseFase9}/session`, { headers });
-  expect(sessao.ok(), await sessao.text()).toBeTruthy();
-  const usuarios = await request.get(`${apiBaseFase9}/users?includeInactive=true`, { headers });
-  const [admin] = (await usuarios.json()) as Array<{ id: string }>;
+  const { criar, donoId } = await apiAutenticada(page, request);
   const produto = await criar("/products", { code: productCode, name: productName, referencePrice: 100 });
   const empresa = await criar("/companies", { name: companyName });
-  const oportunidade = await criar("/opportunities", { name: opportunityName, companyId: empresa.id, ownerUserId: admin!.id });
+  const oportunidade = await criar("/opportunities", { name: opportunityName, companyId: empresa.id, ownerUserId: donoId });
   const primeira = await criar("/proposals", {
     opportunityId: oportunidade.id,
     items: [{ productId: produto.id, quantity: 1, discountPercent: 5 }],
@@ -228,9 +215,7 @@ test("escalonamento acima do limite com decisão real e aprovação parcial com 
   // Efeito real no dado (doc 10 §3): nenhum item mais pendente -> proposta finalizada sozinha
   // para "Enviada". O item aprovado MANTÉM os 30% pedidos; o rejeitado é capado a 15%.
   // 100*0,70 + 100*0,85 = 155,00 — total recalculado pelo backend.
-  await page.goto("/app/opportunities");
-  await page.getByRole("group", { name: new RegExp(opportunityName) }).click();
-  await page.getByRole("button", { name: "Abrir 360" }).click();
+  await page.goto(`/app/opportunities/${oportunidade.id}`);
   await page.getByRole("tab", { name: "Propostas" }).click();
   await expect(page.getByText(/Proposta v2 · R\$\s*155,00/)).toBeVisible();
   await expect(page.getByText(/Proposta v2.*Enviada/)).toBeVisible();

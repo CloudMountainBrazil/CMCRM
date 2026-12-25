@@ -280,7 +280,7 @@ export function AdminAutomationsPage() {
           </Button>
         </div>
 
-        {loadError ? <InlineError message={loadError} /> : null}
+        {loadError ? <InlineError message={loadError} onRetry={refetch} /> : null}
         {removeError ? <InlineError message={removeError} /> : null}
         <Dialog
           title="Confirmar exclusão"

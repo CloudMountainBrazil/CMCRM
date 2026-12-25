@@ -160,11 +160,13 @@ async function buscar(
       signal: abort.signal,
     });
   } catch (error) {
+    // A causa técnica ("fetch failed") vai para o log, nunca para a tela.
     const causa = error instanceof Error ? error.message : String(error);
+    console.warn(`CMSaaS: consumo faturado não lido (${causa})`);
     return {
       ok: false,
       httpStatus: 0,
-      message: `Não foi possível falar com o CMSaaS para ler o consumo faturado (${causa}).`,
+      message: "Não foi possível falar com o CMSaaS para ler o consumo faturado.",
     };
   } finally {
     clearTimeout(timer);

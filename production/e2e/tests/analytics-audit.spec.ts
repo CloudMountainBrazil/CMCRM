@@ -52,7 +52,7 @@ test("edição real de empresa gera linha real de auditoria e Relatórios mostra
   await page.waitForURL(/\/app\/companies\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: companyName })).toBeVisible();
 
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.locator("#edit-company-next").fill("Ligar para negociar contrato");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Ligar para negociar contrato")).toBeVisible();

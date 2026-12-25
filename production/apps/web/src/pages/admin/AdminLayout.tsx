@@ -75,6 +75,8 @@ export interface AdminLayoutProps {
    * só decide o que continuaria valendo se `hideHeader` algum dia voltasse a ser falso aqui.
    */
   publishTitle?: boolean;
+  /** A sessão não pôde ser lida: o menu fica inteiro, e cada rota refaz a própria guarda. */
+  semSessao?: boolean;
 }
 
 export function AdminLayout({
@@ -84,6 +86,7 @@ export function AdminLayout({
   actions,
   children,
   publishTitle,
+  semSessao,
 }: AdminLayoutProps) {
   const navigate = useNavigate();
   const shellData = useShellData();
@@ -91,7 +94,9 @@ export function AdminLayout({
   // `GuardaAdmin` já resolveu o usuário antes de montar a página; a própria busca de sessão do
   // layout só vale fora de uma rota guardada (CRM-F, G-01).
   const user = useContext(UsuarioDaAdministracao) ?? usuarioDaSessao;
-  const grupos = gruposVisiveis(user);
+  const grupos = gruposVisiveis(
+    semSessao ? ({ role: "org_admin", capabilities: [] } as unknown as typeof user) : user,
+  );
   const location = findActiveLocation(active);
   const activeGroup = location?.group;
   const { heading, overline } = resolveHeaderText(location, title);

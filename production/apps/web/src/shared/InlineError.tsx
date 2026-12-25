@@ -9,7 +9,12 @@ export interface InlineErrorProps {
    */
   variant?: "text" | "banner";
   className?: string;
+  /** Falha de CARGA: mostra "Tentar de novo" junto da mensagem. */
+  onRetry?: () => void;
 }
+
+/** Releitura da tela inteira, para quem não tem como repetir só a própria busca. */
+export const recarregar = () => window.location.reload();
 
 /**
  * Fase 2 (doc 18 §2 item 5): antes desta fase, 0 telas usavam o `Toast` do design-system de
@@ -20,12 +25,26 @@ export interface InlineErrorProps {
  * acessibilidade que faltava. Não introduz toast: mudar para um padrão inexistente no app
  * seria escopo maior do que esta fase comporta (ver doc 18 §2 item 5, riscos).
  */
-export function InlineError({ message, variant = "text", className }: InlineErrorProps) {
+export function InlineError({ message, variant = "text", className, onRetry }: InlineErrorProps) {
   // Em janela baixa (390) o erro de gravação nascia abaixo da área rolável: traz para a vista.
   const trazer = useCallback(
     (no: HTMLElement | null) => no?.scrollIntoView?.({ block: "nearest" }),
     [message],
   );
+  if (onRetry) {
+    return (
+      <div className={["flex flex-col items-start gap-2", className].filter(Boolean).join(" ")}>
+        <InlineError message={message} variant={variant} className="self-stretch" />
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+        >
+          Tentar de novo
+        </button>
+      </div>
+    );
+  }
   if (variant === "banner") {
     return (
       <div

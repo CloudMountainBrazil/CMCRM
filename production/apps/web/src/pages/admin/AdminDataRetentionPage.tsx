@@ -1,6 +1,6 @@
 import { InputDeNumero } from "../../shared/Formulario.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Select, Badge, Button, EmptyState, SectionCard, SkeletonStack, Tabs } from "./ui.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
@@ -215,7 +215,14 @@ export function AdminDataRetentionPage() {
           : "pedidos de titular pendentes"
       }`}
     >
-      {error ? <InlineError message={error} variant="banner" className="mb-3 type-aux" /> : null}
+      {error ? (
+        <InlineError
+          message={error}
+          variant="banner"
+          className="mb-3 type-aux"
+          onRetry={policies.length === 0 ? recarregar : undefined}
+        />
+      ) : null}
 
       <Tabs
         ariaLabel="Abas de dados e retenção"

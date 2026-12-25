@@ -661,6 +661,7 @@ export function EmptyState({ title, description }: { title: string; description:
 export function SkeletonStack({ widths = ["30%", "70%", "50%"] }: { widths?: string[] } = {}) {
   return (
     <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      <span className="type-aux text-text-muted">Carregando…</span>
       {widths.map((width, index) => (
         <div key={index} className="skeleton-line" style={{ width }} />
       ))}

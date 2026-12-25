@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — erros, perfil de leitura e testes de tela (25/12/2026)
+
+- Falha de carga: a tela diz o que houve e oferece "Tentar de novo"; Relatórios e Funil não ficam mais em branco. No erro de sessão, o menu da Administração continua.
+- Com erro, o subtítulo não mostra contagem "0"; o Consumo de IA não mostra US$ 0,00 como se tivesse lido, nem a exceção técnica.
+- Executivo comercial e Visualizador: a lista vazia explica que mostra só o que é da pessoa; o Meu Dia não oferece criar a quem não escreve.
+- Verticais: a recusa de nome repetido aparece junto do campo.
+- Testes: "Editar" por nome exato; aprovações preparadas pela API; frase do par com o CMPCP igual à do produto.
+
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 
 - Entram Administração (crm-admin2-2512, migração 0181), ficha do CMPCP com a IA fora (crm-proposta-2512), relógio do aviso de saída ao CMIaM e testes de tela.

@@ -1,7 +1,7 @@
 import { InputNumero } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
 import { celula } from "../../shared/celula.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   useEffect,
@@ -59,6 +59,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { avisoDeEscopoProprio } from "../../shell/escopoProprio.js";
 import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 
 const ALL_FILTER = "todos";
@@ -1362,7 +1363,11 @@ export function CompaniesPage() {
   const rotuloDeContagem = contagem === 1 ? "registro" : "registros";
 
   usePageChrome({
-    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    subtitle: loading
+      ? "Carregando…"
+      : erroDeCarregamento && contagem === 0
+        ? undefined
+        : `${formatCount(contagem)} ${rotuloDeContagem}`,
     actions: (
       <>
         <ImportCompaniesDialog onImported={refetch} />
@@ -1383,7 +1388,7 @@ export function CompaniesPage() {
             <KpiCard
               label="Empresas"
               value={formatCount(carteira.total.value)}
-              caption="na organização"
+              caption={avisoDeEscopoProprio(shellUser, "as empresas") ? "no seu acesso" : "na organização"}
               delta={deltaDeContagem(carteira.total)}
               sparklinePoints={serieOuNada(carteira.total.sparkline)}
             />
@@ -1612,7 +1617,13 @@ export function CompaniesPage() {
       {loading ? (
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       ) : erroDeCarregamento ? (
-        <InlineError message={erroDeCarregamento} variant="banner" />
+        <InlineError message={erroDeCarregamento} variant="banner" onRetry={recarregar} />
+      ) : companies.length === 0 && !searchQuery.trim() && avisoDeEscopoProprio(shellUser, "as empresas") ? (
+        <EmptyState
+          title="Nenhuma empresa sua"
+          description={avisoDeEscopoProprio(shellUser, "as empresas")!}
+          action={null}
+        />
       ) : companies.length === 0 && !searchQuery.trim() ? (
         <EmptyState
           title="Nenhuma empresa cadastrada ainda"

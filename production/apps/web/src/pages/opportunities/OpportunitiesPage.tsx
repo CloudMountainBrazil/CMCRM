@@ -2,6 +2,7 @@ import { celula } from "../../shared/celula.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
 import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { avisoDeEscopoProprio } from "../../shell/escopoProprio.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { formatarTotaisPorMoeda, somarPorMoeda } from "../../shared/currency.js";
 import {
@@ -44,7 +45,7 @@ import {
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError, apiGet } from "../../api/client.js";
 import { getPipelineRisk } from "../../api/analytics.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   CustomFieldFilterValueInput,
@@ -910,7 +911,11 @@ export function OpportunitiesPage() {
   const rotuloDeContagem = contagem === 1 ? "negócio" : "negócios";
 
   usePageChrome({
-    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    subtitle: loading
+      ? "Carregando…"
+      : erroDeCarregamento && contagem === 0
+        ? undefined
+        : `${formatCount(contagem)} ${rotuloDeContagem}`,
     actions: (
       <>
         <div
@@ -1003,7 +1008,7 @@ export function OpportunitiesPage() {
           </div>
         </div>
       ) : erroDeCarregamento && (!jaCarregou || !defaultPipeline) ? (
-        <InlineError message={erroDeCarregamento} variant="banner" />
+        <InlineError message={erroDeCarregamento} variant="banner" onRetry={recarregar} />
       ) : (
         <>
           {erroDeCarregamento ? (
@@ -1092,11 +1097,13 @@ export function OpportunitiesPage() {
           !verticalFilter.verticalId ? (
             <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
               <h4 className="text-xs font-semibold text-text">
-                Nenhuma oportunidade cadastrada ainda
+                {avisoDeEscopoProprio(usuario, "as oportunidades")
+                  ? "Nenhuma oportunidade sua"
+                  : "Nenhuma oportunidade cadastrada ainda"}
               </h4>
               <p className="max-w-[52ch] type-aux text-text-soft">
-                Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um
-                lead.
+                {avisoDeEscopoProprio(usuario, "as oportunidades") ??
+                  "Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um lead."}
               </p>
               <div className="pt-2">
                 <CreateOpportunityDialog

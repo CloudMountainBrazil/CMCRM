@@ -1,6 +1,6 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -341,7 +341,9 @@ export function AdminAiRunsPage() {
             {triggering ? "Executando…" : "Executar"}
           </Button>
         </div>
-        {error ? <InlineError message={error} /> : null}
+        {error ? (
+          <InlineError message={error} onRetry={runs.length === 0 ? recarregar : undefined} />
+        ) : null}
       </SectionCard>
 
       {selected ? (

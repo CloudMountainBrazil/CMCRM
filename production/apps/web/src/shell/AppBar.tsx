@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ShellDataContext } from "./ShellDataContext.js";
 import { Dialog as RadixDialog, DropdownMenu, NavigationMenu } from "radix-ui";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { oportunidadeParaGanhar, rotaDoAviso } from "./rotaDoAviso.js";
@@ -203,6 +204,7 @@ export function AppBar({
 }: AppBarProps) {
   const [criando, setCriando] = useState<ItemDeCriacao | null>(null);
   const escrita = useEscritaBloqueada();
+  const semNome = useContext(ShellDataContext)?.indisponivel ? "Sessão não carregada" : "Carregando…";
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const searchTab = useRouterState({
@@ -649,7 +651,7 @@ export function AppBar({
            * reservava ~224px na faixa compacta, exatamente o que faltava à navegação. */}
           <div className="hidden min-w-0 flex-col sm:max-[1519px]:flex min-[1700px]:flex">
             <span className="truncate type-body font-semibold text-nav-text">
-              {user?.name ?? "Carregando…"}
+              {user?.name ?? semNome}
             </span>
             <span className="truncate font-sans text-xs text-nav-text-muted">
               {user?.email ?? ""}
@@ -672,7 +674,7 @@ export function AppBar({
               >
                 <div className="flex min-w-0 flex-col px-2.5 py-2 sm:hidden">
                   <span className="truncate type-body font-semibold text-text">
-                    {user?.name ?? "Carregando…"}
+                    {user?.name ?? semNome}
                   </span>
                   <span className="truncate font-sans text-xs text-text-muted">
                     {user?.email ?? ""}

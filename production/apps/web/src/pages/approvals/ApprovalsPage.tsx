@@ -232,7 +232,9 @@ export function ApprovalsPage() {
   usePageChrome({
     subtitle: loading
       ? "Carregando…"
-      : `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"}`,
+      : approvalsQuery.error
+        ? undefined
+        : `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"}`,
   });
 
   if (loading) {
@@ -269,7 +271,13 @@ export function ApprovalsPage() {
         ))}
       </div>
 
-      {error ? <InlineError message={error} /> : null}
+      {error ? (
+        <InlineError
+          message={error}
+          variant="banner"
+          onRetry={approvalsQuery.error ? approvalsQuery.refetch : undefined}
+        />
+      ) : null}
 
       {visible.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
