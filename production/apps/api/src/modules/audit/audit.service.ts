@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
@@ -8,11 +8,51 @@ export interface ListAuditLogFilter {
   entityId?: string;
   action?: string;
   actorUserId?: string;
+  /** Só o que pessoas fizeram, ou só o que o sistema fez. */
+  autor?: "pessoas" | "sistema";
   page?: number;
   pageSize?: number;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Onde cada identificador citado na trilha tem nome. Só leitura; a linha gravada não muda. */
+const FONTES_DE_NOME = [
+  ["users", "name"],
+  ["companies", "name"],
+  ["people", "name"],
+  ["leads", "contact_name"],
+  ["opportunities", "name"],
+  ["pipelines", "name"],
+  ["stages", "name"],
+  ["teams", "name"],
+] as const;
+
+async function nomesDosIdentificadores(
+  trx: Transaction<Database>,
+  items: { entityId: string; changes: unknown }[],
+): Promise<Record<string, string>> {
+  const ids = new Set<string>();
+  const colher = (valor: unknown) => {
+    if (typeof valor === "string" && UUID.test(valor)) ids.add(valor);
+  };
+  for (const item of items) {
+    colher(item.entityId);
+    const changes = (item.changes ?? {}) as { old?: object | null; new?: object | null };
+    for (const lado of [changes.old, changes.new]) Object.values(lado ?? {}).forEach(colher);
+  }
+  const nomes: Record<string, string> = {};
+  if (ids.size === 0) return nomes;
+  for (const [tabela, coluna] of FONTES_DE_NOME) {
+    const linhas = await sql<{ id: string; nome: string | null }>`
+      select id, ${sql.ref(coluna)} as nome from ${sql.table(tabela)}
+      where id in (${sql.join([...ids])})
+    `.execute(trx);
+    for (const linha of linhas.rows) if (linha.nome) nomes[linha.id] = linha.nome;
+  }
+  return nomes;
+}
 const MAX_PAGE_SIZE = 200;
 
 /**
@@ -74,6 +114,12 @@ export class AuditService {
         countBuilder = countBuilder.where("audit_log.actor_user_id", "=", filter.actorUserId);
       }
 
+      if (filter.autor) {
+        const op = filter.autor === "pessoas" ? "is not" : "is";
+        itemsBuilder = itemsBuilder.where("audit_log.actor_user_id", op, null);
+        countBuilder = countBuilder.where("audit_log.actor_user_id", op, null);
+      }
+
       const [items, countRow] = await Promise.all([
         itemsBuilder
           .orderBy("audit_log.created_at", "desc")
@@ -83,7 +129,8 @@ export class AuditService {
         countBuilder.executeTakeFirstOrThrow(),
       ]);
 
-      return { items, page, pageSize, total: Number(countRow.count) };
+      const names = await nomesDosIdentificadores(trx, items);
+      return { items, page, pageSize, total: Number(countRow.count), names };
     });
   }
 

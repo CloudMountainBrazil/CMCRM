@@ -21,6 +21,8 @@ export interface AuditLogPageDto {
   page: number;
   pageSize: number;
   total: number;
+  /** Nome de cada identificador citado na página. */
+  names?: Record<string, string>;
 }
 
 export interface ListAuditLogFilter {
@@ -28,6 +30,7 @@ export interface ListAuditLogFilter {
   entityId?: string;
   action?: string;
   actorUserId?: string;
+  autor?: "pessoas" | "sistema";
   page?: number;
   pageSize?: number;
 }
@@ -42,6 +45,7 @@ export function listAuditLog(filter: ListAuditLogFilter = {}): Promise<AuditLogP
   if (filter.entityTable) params.set("entityTable", filter.entityTable);
   if (filter.entityId) params.set("entityId", filter.entityId);
   if (filter.action) params.set("action", filter.action);
+  if (filter.autor) params.set("autor", filter.autor);
   if (filter.actorUserId) params.set("actorUserId", filter.actorUserId);
   if (filter.page) params.set("page", String(filter.page));
   if (filter.pageSize) params.set("pageSize", String(filter.pageSize));

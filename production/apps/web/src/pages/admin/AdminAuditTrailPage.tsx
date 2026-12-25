@@ -104,6 +104,13 @@ const PAGE_SIZE = 50;
 const ALL_TABLES = "todas-tabelas";
 const ALL_ACTIONS = "todas-acoes";
 
+type AutorDoRegistro = "pessoas" | "sistema" | "tudo";
+const AUTOR_OPTIONS = [
+  { value: "pessoas", label: "Feito por pessoas" },
+  { value: "sistema", label: "Feito pelo sistema" },
+  { value: "tudo", label: "Tudo" },
+];
+
 /**
  * CMCRM-009 (QA F4, reteste R3, 10/11/2026) — quarta rodada do mesmo defeito: a cada rodada
  * rotulávamos só as tabelas que o teste tinha visto, e outras ficavam cruas (`copilot_messages`,
@@ -117,6 +124,7 @@ const ALL_ACTIONS = "todas-acoes";
 const ENTITY_TABLE_OPTIONS = [
   { value: ALL_TABLES, label: "Todas as tabelas" },
   { value: "companies", label: "Empresas" },
+  { value: "tenant_exports", label: "Exportação dos dados" },
   { value: "people", label: "Pessoas" },
   { value: "company_people", label: "Vínculos empresa-pessoa" },
   { value: "leads", label: "Leads" },
@@ -489,15 +497,346 @@ export const FIELD_LABEL: Record<string, string> = {
   line_total: "Total da linha",
   previous_value: "Valor anterior",
   new_value: "Valor novo",
+  acknowledged_at: "Ciência em",
+  actor_name: "Feito por",
+  actor_user_id: "Feito por",
+  actor_local_user_id: "Feito por",
+  actor_crm_user_id: "Feito por",
+  actor_presales_user_id: "Feito por no CMPCP",
+  added_by: "Adicionado por",
+  addendum_ref: "Aditivo",
+  alerted_at: "Alertado em",
+  anonymized_at: "Anonimizado em",
+  applied_at: "Aplicado em",
+  approval_max_discount_percent: "Desconto máximo sem aprovação",
+  approved_at: "Aprovado em",
+  approved_by_name: "Aprovado por",
+  approved_by_presales_user_id: "Aprovado por no CMPCP",
+  approver_kind: "Quem aprova",
+  approver_user_id: "Aprovador",
+  assistant_email: "E-mail do assistente",
+  assistant_name: "Nome do assistente",
+  assistant_phone: "Telefone do assistente",
+  attempts: "Tentativas",
+  attendee_user_ids: "Participantes",
+  auth_method: "Forma de entrada",
+  auth_source: "Origem da conta",
+  author_user_id: "Autor",
+  auto_action_types: "Ações automáticas",
+  autonomy_level: "Nível de autonomia",
+  ai_monthly_budget_usd: "Orçamento mensal de IA",
+  ai_current_month_usage_usd: "Uso de IA no mês",
+  ai_current_month_key: "Mês de referência da IA",
+  ai_auto_analysis_per_user_daily: "Análises automáticas por usuário ao dia",
+  ai_model_overrides: "Modelos de IA escolhidos",
+  bcc_addresses: "Cópia oculta",
+  cc_addresses: "Cópia",
+  to_addresses: "Para",
+  from_address: "De",
+  from_name: "Nome do remetente",
+  body: "Texto",
+  body_html: "Texto",
+  briefing_action_items: "Itens de ação do resumo",
+  briefing_date: "Data do resumo",
+  briefing_summary: "Resumo da reunião",
+  business_hours: "Horário de atendimento",
+  calendar_last_synced_at: "Agenda sincronizada em",
+  calendar_sync_error_message: "Erro na sincronização da agenda",
+  capabilities: "Permissões",
+  captured_on: "Registrado em",
+  changed_at: "Alterado em",
+  changed_by_name: "Alterado por",
+  changed_by_kind: "Alterado por (tipo)",
+  channel: "Canal",
+  chart_type: "Tipo de gráfico",
+  class: "Classe",
+  classification: "Classificação",
+  cleared_at: "Liberado em",
+  commercial_assumptions: "Premissas comerciais",
+  comprimento_minimo: "Tamanho mínimo da senha",
+  condition: "Condição",
+  connected_by_user_id: "Conectado por",
+  consecutive_failures: "Falhas seguidas",
+  contact_email: "E-mail do contato",
+  contact_phone: "Telefone do contato",
+  content_type: "Tipo de conteúdo",
+  contract_ref: "Contrato",
+  cost_usd: "Custo em US$",
+  country: "País",
+  current_tier_level: "Nível de aprovação atual",
+  data_scope: "Alcance dos dados",
+  data_type: "Tipo de dado",
+  days_overdue: "Dias em atraso",
+  days_since_last_contact: "Dias sem contato",
+  deactivated_at: "Desativado em",
+  deactivation_reason: "Motivo da desativação",
+  deadline_at: "Prazo",
+  decided_at: "Decidido em",
+  decision_justification: "Justificativa da decisão",
+  decision_level: "Nível da decisão",
+  decision_note: "Nota da decisão",
+  declared_since: "Declarado desde",
+  declared_until: "Declarado até",
+  delivered_at: "Entregue em",
+  delivery_attempts: "Tentativas de entrega",
+  delivery_days: "Prazo de entrega (dias)",
+  delivery_error: "Erro na entrega",
+  delivery_status: "Situação da entrega",
+  delivery_terms: "Condições de entrega",
+  demand_ref: "Demanda",
+  destination: "Destino",
+  detail: "Detalhe",
+  details: "Detalhes",
+  dimension: "Dimensão",
+  direction: "Direção",
+  document_filename: "Arquivo",
+  document_ref: "Documento",
+  document_uploaded_at: "Arquivo enviado em",
+  duration_ms: "Duração (ms)",
+  email_signature_template: "Modelo de assinatura",
+  ended_at: "Terminado em",
+  ends_at: "Termina em",
+  enrichment_decision_makers_enabled: "Busca de decisores ligada",
+  enrichment_monthly_token_cap: "Teto mensal de enriquecimento",
+  enrichment_refresh_days: "Atualizar enriquecimento a cada (dias)",
+  enrichment_current_month_tokens: "Uso de enriquecimento no mês",
+  entity_table: "Tipo de registro",
+  entry_criteria: "Critério de entrada",
+  exit_trigger: "Critério de saída",
+  error: "Erro",
+  escalated_at: "Escalado em",
+  estimated_revenue: "Faturamento estimado",
+  event: "Evento",
+  event_type: "Tipo de evento",
+  evidence: "Evidência",
+  exclusions: "Exclusões",
+  executed_at: "Executado em",
+  external_updated_at: "Atualizado na origem em",
+  failure_count: "Falhas",
+  field: "Campo",
+  field_type: "Tipo de campo",
+  fields_written: "Campos preenchidos",
+  fields_skipped_manual: "Campos manuais preservados",
+  file_name: "Arquivo",
+  filename: "Arquivo",
+  first_failure_at: "Primeira falha em",
+  frozen_at: "Congelado em",
+  generated_at: "Gerado em",
+  generated_by_user_id: "Gerado por",
+  grant_type: "Tipo de acesso",
+  granted_by_local_user_id: "Concedido por",
+  granted_by_os_operator: "Concedido pelo operador",
+  historico_de_reuso: "Senhas anteriores bloqueadas",
+  imap_host: "Servidor de entrada de e-mail",
+  imap_port: "Porta de entrada de e-mail",
+  smtp_host: "Servidor de saída de e-mail",
+  smtp_port: "Porta de saída de e-mail",
+  integration_mode: "Modo da integração",
+  interest: "Interesse",
+  ip: "Endereço de origem",
+  issued_at: "Emitido em",
+  item_type: "Tipo de item",
+  items_matched: "Itens reconhecidos",
+  items_unmatched: "Itens não reconhecidos",
+  job_role: "Função",
+  job_title: "Cargo",
+  joined_company_at: "Entrou na empresa em",
+  justification: "Justificativa",
+  language: "Idioma",
+  last_error: "Último erro",
+  last_login_at: "Último acesso em",
+  last_message_at: "Última mensagem em",
+  last_message_preview: "Última mensagem",
+  last_probe_at: "Última verificação em",
+  last_feed_at: "Última atualização recebida em",
+  last_reviewed_at: "Revisado em",
+  last_run_at: "Última execução em",
+  last_run_status: "Situação da última execução",
+  last_synced_at: "Sincronizado em",
+  last_used_at: "Usado em",
+  last_viewed_at: "Visto em",
+  next_run_at: "Próxima execução em",
+  link: "Ligação",
+  link_type: "Tipo de vínculo",
+  linked_at: "Vinculado em",
+  local_user_id: "Usuário",
+  location: "Local",
+  locale: "Idioma",
+  manufacturer: "Fabricante",
+  master_offboarded_at: "Desligado em",
+  metric: "Indicador",
+  metrics: "Indicadores",
+  mfa_required: "Exige segundo fator",
+  mime_type: "Tipo de arquivo",
+  mode: "Modo",
+  new_note: "Nota nova",
+  new_owner_user_id: "Novo responsável",
+  previous_owner_user_id: "Responsável anterior",
+  not_before: "Vale a partir de",
+  not_after: "Vale até",
+  objective: "Objetivo",
+  observed_at: "Observado em",
+  owner_name: "Responsável",
+  owner_crm_user_id: "Responsável",
+  owner_presales_user_id: "Responsável no CMPCP",
+  page: "Página",
+  parked_reason: "Motivo da espera",
+  part_number: "Código do fabricante",
+  payment_terms: "Condições de pagamento",
+  pending_items: "Itens pendentes",
+  period_start: "Início do período",
+  period_end: "Fim do período",
+  photo_url: "Foto",
+  poc: "Prova de conceito",
+  preferred_channel: "Canal preferido",
+  presales_status: "Situação no CMPCP",
+  presales_version: "Versão no CMPCP",
+  presales_demand_id: "Demanda no CMPCP",
+  presales_project_id: "Projeto no CMPCP",
+  presales_proposal_id: "Proposta no CMPCP",
+  presales_discarded_at: "Descartada no CMPCP em",
+  pricing_source: "Origem do preço",
+  promoted_at: "Promovido em",
+  promoted_proposal_id: "Proposta gerada",
+  proposal_item_id: "Item da proposta",
+  proposal_type: "Tipo de proposta",
+  processing_error: "Erro no processamento",
+  purchasing_power_level: "Poder de compra",
+  read_at: "Lido em",
+  reconciled_at: "Conciliado em",
+  record_kind: "Tipo de registro",
+  refusal_code: "Motivo da recusa",
+  regions: "Regiões",
+  related_approval_id: "Aprovação",
+  related_company_id: "Empresa",
+  related_lead_id: "Lead",
+  related_opportunity_id: "Oportunidade",
+  related_proposal_id: "Proposta",
+  converted_company_id: "Empresa criada",
+  converted_opportunity_id: "Oportunidade criada",
+  controlling_company_id: "Empresa controladora",
+  origin_opportunity_id: "Oportunidade de origem",
+  addendum_opportunity_id: "Oportunidade do aditivo",
+  reports_to_person_id: "Responde a",
+  remote_status: "Situação no CMPCP",
+  remote_assigned_to: "Atribuído a no CMPCP",
+  remote_due_at: "Prazo no CMPCP",
+  remote_returned_reason: "Motivo da devolução",
+  remote_assigned_at: "Atribuído no CMPCP em",
+  remote_state_at: "Situação atualizada em",
+  removed_at: "Removido em",
+  reopened_from_status: "Situação antes de reabrir",
+  reopened_from_outcome_reason: "Motivo antes de reabrir",
+  replaced_at: "Substituído em",
+  required_tier_level: "Nível de aprovação exigido",
+  requires_expected_close_date: "Exige previsão de fechamento",
+  requires_next_action: "Exige próxima ação",
+  response: "Resposta",
+  result: "Resultado",
+  retain_until: "Guardar até",
+  retention_days: "Prazo de guarda (dias)",
+  return_to: "Volta para",
+  reviewed_at: "Revisado em",
+  revision: "Revisão",
+  revoked_at: "Revogado em",
+  revoked_reason: "Motivo da revogação",
+  scan_status: "Verificação de vírus",
+  scan_verdict: "Resultado da verificação",
+  scan_error: "Erro na verificação",
+  scope: "Escopo",
+  scope_summary: "Resumo do escopo",
+  scope_type: "Tipo de escopo",
+  second_approver_local_user_id: "Segundo aprovador",
+  sections: "Seções",
+  send_error: "Erro no envio",
+  sender_display_name: "Remetente",
+  sender_side: "Lado do remetente",
+  set_at: "Definido em",
+  sheet: "Planilha",
+  since: "Desde",
+  size_bytes: "Tamanho em bytes",
+  document_size_bytes: "Tamanho do arquivo",
+  sla_alert_threshold_days: "Alerta de lead parado (dias)",
+  sla_reassign_threshold_days: "Reatribuição de lead parado (dias)",
+  sort_order: "Ordem",
+  source_table: "Tipo de origem",
+  specification: "Especificação",
+  stage_name: "Nome da etapa",
+  stage_order: "Ordem da etapa",
+  stance: "Posição",
+  starts_at: "Começa em",
+  state: "Estado",
+  state_from: "Estado anterior",
+  state_to: "Estado novo",
+  status_code: "Código da situação",
+  status_reason: "Motivo",
+  subject_label: "Titular",
+  suggested_probability: "Probabilidade sugerida",
+  superseded_by: "Substituído por",
+  subvertical_id: "Subvertical",
+  vertical_id: "Vertical",
+  synced_at: "Sincronizado em",
+  target_value: "Meta",
+  tax_included: "Imposto incluído",
+  tax_percent: "Imposto (%)",
+  taxes: "Impostos",
+  technical_risks: "Riscos técnicos",
+  text: "Texto",
+  timezone: "Fuso horário",
+  token_expires_at: "Acesso expira em",
+  tokens_charged: "Créditos de IA cobrados",
+  tokens_input: "Uso de IA (entrada)",
+  tokens_output: "Uso de IA (saída)",
+  tone: "Tom",
+  total_rows: "Registros",
+  transcript_text: "Transcrição",
+  trigger_type: "Tipo de gatilho",
+  trigger_field: "Campo do gatilho",
+  trigger_days: "Dias do gatilho",
+  trigger_event: "Evento do gatilho",
+  uploaded_at: "Enviado em",
+  uploaded_by_user_id: "Enviado por",
+  upload_status: "Situação do envio",
+  upload_error: "Erro no envio",
+  upload_attempts: "Tentativas de envio",
+  used_at: "Usado em",
+  username: "Usuário de entrada",
+  validade_em_dias: "Validade da senha (dias)",
+  value_date: "Valor (data)",
+  value_number: "Valor (número)",
+  value_text: "Valor (texto)",
+  value_option_id: "Opção escolhida",
+  watch_expires_at: "Monitoramento expira em",
+  account_email: "Conta de e-mail",
+  route: "Tela",
+  source_id: "Registro de origem",
+  scope_id: "Registro do escopo",
+  parent_target_id: "Meta principal",
+  rule_id: "Regra",
+  communication_id: "Comunicação",
+  ai_run_id: "Execução de IA",
+  last_ai_run_id: "Última execução de IA",
+  pending_ai_run_id: "Execução de IA pendente",
+  calendar_connection_id: "Agenda conectada",
+  integration_connection_id: "Integração",
+  field_definition_id: "Campo personalizado",
+  next_attempt_at: "Próxima tentativa em",
+  retry_count: "Novas tentativas",
+  content_id: "Anexo",
+  document_mime_type: "Tipo de arquivo",
+  declared_mime_type: "Tipo de arquivo",
+  detected_mime_type: "Tipo de arquivo",
+  recording_declared_mime_type: "Tipo da gravação",
+  transcript_provider: "Origem da transcrição",
 };
 
 /**
- * Rótulo de campo do diff: o de `FIELD_LABEL` ou, sem entrada, o nome da coluna sem o sublinhado
- * ("next_step" → "Next step"). Nunca "Outro campo": o usuário precisa saber QUAL campo mudou
- * (CRM-FINAL1 D5).
+ * Rótulo de campo do diff. Sem entrada é coluna técnica (hash, cursor, chave): "Dado interno",
+ * nunca o nome da coluna. O teste de cobertura cobra rótulo das colunas de negócio.
  */
+export const CAMPO_INTERNO = "Dado interno";
 export function rotuloDoCampo(key: string): string {
-  return FIELD_LABEL[key] ?? humanizeEnumValue(key);
+  return FIELD_LABEL[key] ?? CAMPO_INTERNO;
 }
 
 /**
@@ -561,7 +900,7 @@ function nomesDosCampos(dados: Record<string, unknown>): string {
 
 /**
  * Coluna "Registro" da trilha: o NOME do registro quando o diff o traz (o ID cru não diz nada ao
- * usuário). O ID continua na dica da célula. Sem nome no diff, o texto diz isso em vez de
+ * usuário). Sem nome no diff, o texto diz isso em vez de
  * mostrar um pedaço de uuid.
  */
 const CHAVES_DE_NOME = ["name", "title", "contact_name", "legal_name", "subject"] as const;
@@ -664,6 +1003,8 @@ export function summarizeChanges(
   action?: string,
   /** Histórico das fichas: TODOS os campos e o valor inteiro, sem "…" (CRM-FINAL1 D5). */
   completo = false,
+  /** Nome de cada identificador citado no diff, resolvido pela API. */
+  nomes: Record<string, string> = {},
 ): {
   summary: string;
   title: string;
@@ -684,8 +1025,14 @@ export function summarizeChanges(
     const moedaAntes = moedaDaLinha(before, after);
     const moedaDepois = moedaDaLinha(after, before);
     const limite = completo ? Number.POSITIVE_INFINITY : LIMITE_DO_VALOR;
+    const valorDe = (key: string, valor: unknown, moeda: string) => {
+      const nome = typeof valor === "string" ? nomes[valor] : undefined;
+      return nome ?? formatFieldValue(key, valor, moeda, limite);
+    };
     const frase = (key: string) =>
-      `${rotuloDoCampo(key)}: ${formatFieldValue(key, before[key], moedaAntes, limite)} → ${formatFieldValue(key, after[key], moedaDepois, limite)}`;
+      `${rotuloDoCampo(key)}: ${valorDe(key, before[key], moedaAntes)} → ${valorDe(key, after[key], moedaDepois)}`;
+    // O que tem nome vem antes; dado interno fica para o fim.
+    keys.sort((a, b) => Number(!FIELD_LABEL[a]) - Number(!FIELD_LABEL[b]));
     const preview = keys
       .slice(0, completo ? keys.length : 3)
       .map(frase)
@@ -877,25 +1224,32 @@ export function AdminAuditTrailPage() {
   const [page, setPage] = useState(1);
   const [entityTable, setEntityTable] = useState(ALL_TABLES);
   const [action, setAction] = useState(ALL_ACTIONS);
+  const [autor, setAutor] = useState<AutorDoRegistro>("pessoas");
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` (sem guarda de `cancelled` —
    * respostas fora de ordem podiam se sobrescrever, achado real corrigido de graça pela
    * migração: `useAsyncData` já ignora respostas de gerações antigas) para `useAsyncData`.
    */
-  const auditQuery = useAsyncData<{ items: AuditLogEntryDto[]; total: number }>(async () => {
+  const auditQuery = useAsyncData<{
+    items: AuditLogEntryDto[];
+    total: number;
+    names: Record<string, string>;
+  }>(async () => {
     try {
       const result = await listAuditLog({
         entityTable: entityTable === ALL_TABLES ? undefined : entityTable,
         action: action === ALL_ACTIONS ? undefined : action,
+        autor: autor === "tudo" ? undefined : autor,
         page,
         pageSize: PAGE_SIZE,
       });
-      return { items: result.items, total: result.total };
+      return { items: result.items, total: result.total, names: result.names ?? {} };
     } catch (err) {
       throw new Error(mensagemDeCarregamento(err, "a trilha de auditoria"), { cause: err });
     }
-  }, [entityTable, action, page]);
+  }, [entityTable, action, autor, page]);
+  const names = auditQuery.data?.names ?? {};
   const entries = auditQuery.data?.items ?? [];
   const total = auditQuery.data?.total ?? 0;
   const loading = auditQuery.loading;
@@ -911,6 +1265,16 @@ export function AdminAuditTrailPage() {
       description="Registro imutável de criação/edição/exclusão de dados da organização — gravado automaticamente pelo sistema, nunca editável."
       actions={
         <div className="flex gap-2">
+          <Select
+            aria-label="Filtrar por quem fez"
+            value={autor}
+            onValueChange={(value) => {
+              setPage(1);
+              setAutor(value as AutorDoRegistro);
+            }}
+            options={AUTOR_OPTIONS}
+            className="w-44"
+          />
           <Select
             aria-label="Filtrar por tabela"
             value={entityTable}
@@ -959,7 +1323,13 @@ export function AdminAuditTrailPage() {
               </thead>
               <tbody>
                 {entries.map((entry) => {
-                  const { summary, title } = summarizeChanges(entry.changes, entry.action);
+                  const { summary, title } = summarizeChanges(
+                    entry.changes,
+                    entry.action,
+                    false,
+                    names,
+                  );
+                  const registro = nomeDoRegistro(entry.changes, entry);
                   return (
                     <tr key={entry.id} className="border-b border-border last:border-0">
                       <td className="px-3 py-2 font-mono text-text-muted">
@@ -967,11 +1337,11 @@ export function AdminAuditTrailPage() {
                       </td>
                       <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
                       <td className="px-3 py-2 text-text-soft">{rotuloDaAcao(entry.action)}</td>
-                      <td className="px-3 py-2 text-text-soft" title={entry.entityTable}>
+                      <td className="px-3 py-2 text-text-soft">
                         {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>
-                      <td className="px-3 py-2 text-text-soft" title={entry.entityId}>
-                        {nomeDoRegistro(entry.changes, entry)}
+                      <td className="px-3 py-2 text-text-soft">
+                        {names[entry.entityId] ?? registro}
                       </td>
                       <td className="max-w-md truncate px-3 py-2 text-text-soft" title={title}>
                         {summary}

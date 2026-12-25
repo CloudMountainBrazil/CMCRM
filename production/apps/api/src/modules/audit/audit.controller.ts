@@ -32,6 +32,7 @@ export class AuditController {
     @Query("entityId") entityId?: string,
     @Query("action") action?: string,
     @Query("actorUserId") actorUserId?: string,
+    @Query("autor") autor?: string,
     @Query("page") page?: string,
     @Query("pageSize") pageSize?: string,
   ) {
@@ -40,6 +41,7 @@ export class AuditController {
       entityId,
       action,
       actorUserId,
+      autor: autor === "pessoas" || autor === "sistema" ? autor : undefined,
       page: page ? Number(page) : undefined,
       pageSize: pageSize ? Number(pageSize) : undefined,
     });
