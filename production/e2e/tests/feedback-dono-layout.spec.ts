@@ -94,7 +94,7 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
       companyId: semCnpj.id,
       value: valores[i],
       ownerUserId: eu!.id,
-      origin: i % 2 === 0 ? "indicacao" : "inbound",
+      origin: i % 2 === 0 ? "indicacao" : "whatsapp",
     };
     if (etapas.length > 0) data.stageId = etapas[i % etapas.length]!.id;
     // Só a primeira tem data — é o que faz a previsão ter uma categoria só.

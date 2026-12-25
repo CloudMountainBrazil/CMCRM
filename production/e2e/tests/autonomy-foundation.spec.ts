@@ -301,7 +301,8 @@ test("promoção só com o aval do dono: recusa abaixo do limiar, por D02 e por 
     { headers, data: { state: "aprovada" } },
   );
   expect(blockedByD02.status()).toBe(403);
-  expect(await blockedByD02.text()).toContain("D02");
+  // o motivo da D02 como o produto o diz ao usuário (ai-autonomy.service.ts)
+  expect(await blockedByD02.text()).toContain("permanentemente fora da promoção");
 
   // 3) D05: até a Fase 1 do doc 20, `update_lead_field` era o caso real de recusa por
   // "o desfazer não reverte de fato". Aquela fase fechou as DUAS lacunas do inventário, e hoje

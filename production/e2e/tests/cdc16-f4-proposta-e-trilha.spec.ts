@@ -92,7 +92,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
     data: {
       name: `Indústria F4 ${stamp}`,
       legalName: `Indústria F4 ${stamp} S.A.`,
-      taxId: "98.765.432/0001-88",
+      taxId: "98.765.432/0001-98",
       sector: "Indústria",
       type: "prospect",
     },
