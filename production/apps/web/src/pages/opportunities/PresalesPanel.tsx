@@ -570,7 +570,7 @@ function CartaoDaDemanda({
  * o desfecho de quem já decidiu. Componente próprio porque `CartaoDaDemanda` já é grande — e
  * porque este bloco é o único do painel em que uma pessoa DECIDE, e não só lê.
  */
-function CancelamentoDaDemanda({
+export function CancelamentoDaDemanda({
   demanda,
   pendente,
   pedindo,
@@ -652,18 +652,23 @@ function CancelamentoDaDemanda({
             {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
           </p>
           <p className="font-sans text-xs text-text">{pendente.justification}</p>
+          {pendente.viewerCanDecide === false ? (
+            <p className="type-aux text-text-muted">
+              Só {pendente.approverName ?? "o líder direto"} ou um administrador decide este pedido.
+            </p>
+          ) : null}
           <ComEscrita>
             <div className="flex gap-2">
               <Button
                 variant="secondary"
-                disabled={ocupado}
+                disabled={ocupado || pendente.viewerCanDecide === false}
                 data-testid="presales-cancelamento-recusar"
                 onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
               >
                 Recusar
               </Button>
               <Button
-                disabled={ocupado}
+                disabled={ocupado || pendente.viewerCanDecide === false}
                 data-testid="presales-cancelamento-aprovar"
                 onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
               >

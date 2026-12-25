@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ApprovalDto } from "../../api/approvals.js";
 
-const { listApprovalsMock } = vi.hoisted(() => ({ listApprovalsMock: vi.fn() }));
+const { listApprovalsMock, sessao } = vi.hoisted(() => ({
+  listApprovalsMock: vi.fn(),
+  sessao: { capabilities: [] as string[] },
+}));
 
 vi.mock("../../api/approvals.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/approvals.js")>();
@@ -14,7 +17,7 @@ vi.mock("../../shell/useSession.js", async (importOriginal) => {
   return {
     ...actual,
     useShellData: () => ({
-      user: { id: "u-1", role: "member", capabilities: [] as string[] },
+      user: { id: "u-1", role: "member", capabilities: sessao.capabilities },
     }),
   };
 });
@@ -77,5 +80,18 @@ describe("ApprovalsPage — CRM-FINAL1 D1 (solicitante)", () => {
     await waitFor(() =>
       expect(screen.getAllByText(/não decide aprovações/).length).toBeGreaterThan(0),
     );
+  });
+});
+
+describe("ApprovalsPage — quem pediu não decide", () => {
+  it("mesmo com capacidade e alçada, Aprovar e Rejeitar nascem travados, com o motivo", async () => {
+    sessao.capabilities = ["approvals.decide"];
+    const a = aprovacao({ viewerCanApprove: true, viewerCanReject: true });
+    listApprovalsMock.mockResolvedValue([{ ...a, viewerIsRequester: true }]);
+    render(<ApprovalsPage />);
+    await waitFor(() => expect(screen.getByText(/Foi você quem pediu/)).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Aprovar" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Rejeitar" })).toHaveProperty("disabled", true);
+    sessao.capabilities = [];
   });
 });

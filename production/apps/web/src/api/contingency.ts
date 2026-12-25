@@ -4,6 +4,8 @@ export interface PendingGrantDto {
   id: string;
   localUserId: string;
   grantedByUserId: string;
+  /** `false` para quem pediu a liberação e para o alvo dela. */
+  viewerCanApprove?: boolean;
   expiresAt: string;
 }
 

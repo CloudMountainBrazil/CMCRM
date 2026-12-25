@@ -654,6 +654,24 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
         const itemId = submit.body.approval.items[0].id;
         // `admin` é quem acabou de submeter (mesma identidade autenticada da suíte inteira).
         expect(submit.body.approval.requestedByUserId).toBe(admin.id);
+        // A tela nasce com o botão travado pela mesma regra que recusa abaixo.
+        const visto = await request(app.getHttpServer())
+          .get(`/approvals/${approvalId}`)
+          .set("Authorization", "Bearer fake-token")
+          .expect(200);
+        expect(visto.body.viewerIsRequester).toBe(true);
+        // ...e o contador não o cobra de quem pediu.
+        const contar = async () =>
+          (
+            await request(app.getHttpServer())
+              .get("/approvals/pending-count")
+              .set("Authorization", "Bearer fake-token")
+              .expect(200)
+          ).body.count as number;
+        const semEle = await contar();
+        await setOrgDiscountSelfDecisionAllowed(org, true);
+        expect(await contar()).toBeGreaterThan(semEle);
+        await setOrgDiscountSelfDecisionAllowed(org, false);
 
         const res = await request(app.getHttpServer())
           .patch(`/approvals/${approvalId}/items/${itemId}`)

@@ -54,6 +54,7 @@ function PendingItemDecisionActions({
   podeAprovar,
   podeRejeitar,
   deciderLabel,
+  viewerPediu,
   busy,
   onDecide,
 }: {
@@ -64,6 +65,7 @@ function PendingItemDecisionActions({
   podeAprovar: boolean;
   podeRejeitar: boolean;
   deciderLabel: string | null;
+  viewerPediu: boolean;
   busy: boolean;
   onDecide: (decision: ApprovalItemDecision) => void;
 }) {
@@ -77,6 +79,24 @@ function PendingItemDecisionActions({
       <span className="type-aux text-text-muted">
         Aguardando decisão de {deciderLabel ?? "quem tem alçada para decidir"}
       </span>
+    );
+  }
+  if (viewerPediu && podeDecidir) {
+    return (
+      <div className="flex flex-col items-end gap-1.5">
+        <span className="type-aux text-text-muted">
+          Foi você quem pediu, por isso não decide.
+          {deciderLabel ? ` Aguardando decisão de ${deciderLabel}.` : " Outra pessoa decide."}
+        </span>
+        <div className="flex gap-1.5">
+          <Button variant="danger" className="h-6 px-2 type-aux" disabled>
+            Rejeitar
+          </Button>
+          <Button variant="primary" className="h-6 px-2 type-aux" disabled>
+            Aprovar
+          </Button>
+        </div>
+      </div>
     );
   }
   const justificativaValida = justification.trim().length >= 3;
@@ -180,6 +200,8 @@ export function ApprovalsPage() {
   /** Pedido decidido nesta visita → o que a pessoa fez, para confirmar no próprio cartão. */
   const [confirmacoes, setConfirmacoes] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  /** A recusa de uma decisão aparece no próprio cartão, junto dos botões. */
+  const [recusa, setRecusa] = useState<{ itemId: string; texto: string } | null>(null);
   const [prevApprovalsQueryError, setPrevApprovalsQueryError] = useState(approvalsQuery.error);
   if (approvalsQuery.error !== prevApprovalsQueryError) {
     setPrevApprovalsQueryError(approvalsQuery.error);
@@ -197,14 +219,15 @@ export function ApprovalsPage() {
   async function decide(approval: ApprovalDto, itemId: string, decision: ApprovalItemDecision) {
     const justification = (justifications[itemId] ?? "").trim();
     setDecidingItemId(itemId);
-    setError(null);
+    setRecusa(null);
     try {
       await decideApprovalItem(approval.id, itemId, decision, justification);
       const feito = decision === "aprovado" ? "aprovação" : "rejeição";
       setConfirmacoes((atual) => new Map(atual).set(approval.id, `Sua ${feito} foi registrada.`));
       refetch();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
+      const texto = err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.";
+      setRecusa({ itemId, texto });
     } finally {
       setDecidingItemId(null);
     }
@@ -422,6 +445,7 @@ export function ApprovalsPage() {
                     </p>
                   ) : null}
 
+                  {recusa?.itemId === item.id ? <InlineError message={recusa.texto} /> : null}
                   {item.status === "pendente" ? (
                     <PendingItemDecisionActions
                       justification={justifications[item.id] ?? ""}
@@ -430,6 +454,7 @@ export function ApprovalsPage() {
                       podeAprovar={item.viewerCanApprove !== false}
                       podeRejeitar={item.viewerCanReject !== false}
                       deciderLabel={approval.deciderLabel ?? null}
+                      viewerPediu={approval.viewerIsRequester === true}
                       busy={decidingItemId === item.id}
                       onDecide={(decision) => void decide(approval, item.id, decision)}
                     />

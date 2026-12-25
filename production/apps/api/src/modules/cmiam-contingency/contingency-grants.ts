@@ -168,7 +168,7 @@ export class ContingencyGrants {
   }
 
   /** O que a tela de usuários precisa: a contingência está aberta e o que aguarda 2º aprovador. */
-  async situacao(organizationId: string) {
+  async situacao(organizationId: string, viewerUserId: string) {
     const aberta =
       (await readIntegrationMode(this.db, organizationId)) === "managed" &&
       (await this.gate.verifierOpen(organizationId));
@@ -191,6 +191,9 @@ export class ContingencyGrants {
         id: l.id,
         localUserId: l.local_user_id,
         grantedByUserId: l.granted_by_local_user_id,
+        // Mesma recusa de `aprovar`: nem quem pediu nem o alvo dão a segunda assinatura.
+        viewerCanApprove:
+          viewerUserId !== l.granted_by_local_user_id && viewerUserId !== l.local_user_id,
         expiresAt: new Date(l.expires_at).toISOString(),
       })),
     };

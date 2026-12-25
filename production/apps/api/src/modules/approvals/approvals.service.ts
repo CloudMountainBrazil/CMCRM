@@ -306,10 +306,15 @@ export class ApprovalsService {
       this.selectListBuilder(trx).where("approvals.status", "=", "pendente").execute(),
     );
     const inView = await this.scopeKeysInView(tenantContext, viewerEmail, rows);
-    const count = rows.filter((row) => {
+    const naVista = rows.filter((row) => {
       const key = this.scopeKey(row);
       return key !== null && inView.has(key);
-    }).length;
+    });
+    // O pedido que a própria pessoa fez não é pendência dela: ela não pode decidir.
+    const proprios = await Promise.all(
+      naVista.map((row) => this.autorNaoDecide(tenantContext, viewerEmail, row.requestedByUserId)),
+    );
+    const count = proprios.filter((proprio) => !proprio).length;
     return { count };
   }
 
@@ -358,6 +363,43 @@ export class ApprovalsService {
   }
 
   /**
+   * D-AUTOAPROVACAO (dono, 08/11/2026): quem pediu não decide, salvo se a organização liberar.
+   * A MESMA função responde à tela (`viewerIsRequester`) e recusa em `decideItem`.
+   */
+  private async autorNaoDecide(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    requestedByUserId: string | null | undefined,
+  ): Promise<boolean> {
+    if (!requestedByUserId) return false;
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const { userId } = await this.resolveActor(trx, viewerEmail);
+      if (userId !== requestedByUserId) return false;
+      const org = await trx
+        .selectFrom("organizations")
+        .select("discount_self_decision_allowed as liberado")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      return !org.liberado;
+    });
+  }
+
+  private async withDecisionAbility<
+    T extends {
+      category: string;
+      relatedProposalId: string | null;
+      requestedByUserId?: string | null;
+      items: Array<{ id: string; proposalItemId: string | null; status: string }>;
+    },
+  >(tenantContext: TenantContext, viewerEmail: string, approval: T) {
+    const comAlcada = await this.porAlcada(tenantContext, viewerEmail, approval);
+    const viewerIsRequester =
+      approval.items.some((item) => item.status === "pendente") &&
+      (await this.autorNaoDecide(tenantContext, viewerEmail, approval.requestedByUserId));
+    return { ...comAlcada, viewerIsRequester };
+  }
+
+  /**
    * CRM-NEG D2 (dono, 06/12/2026): "15–30% decide o gestor direto; 30–50% exceção, decide o
    * administrador (o Diretor só se for gestor direto). Rejeitar exige a mesma alçada de
    * aprovar." O backend já recusa com 403 (`assertCanDecideDiscount`/`assertIsDeciderFor`);
@@ -366,7 +408,7 @@ export class ApprovalsService {
    * `decideItem`. `null` = não se aplica (categoria sem alçada de desconto) — a tela cai na
    * regra de capacidade de sempre. `deciderLabel` é só texto de leitura para quem não decide.
    */
-  private async withDecisionAbility<
+  private async porAlcada<
     T extends {
       category: string;
       relatedProposalId: string | null;
@@ -707,24 +749,11 @@ export class ApprovalsService {
      * `ApprovalDeciderGuard` já ter deixado passar pela capacidade — a capacidade diz "pode
      * decidir aprovações", não "pode decidir QUALQUER aprovação, inclusive a própria".
      */
-    const deciderUserId = await withTenant(this.db, tenantContext, (trx) =>
-      this.resolveActor(trx, viewerEmail).then((actor) => actor.userId),
-    );
-    if (approval.requestedByUserId && approval.requestedByUserId === deciderUserId) {
-      const org = await withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .selectFrom("organizations")
-          .select("discount_self_decision_allowed as discountSelfDecisionAllowed")
-          .where("id", "=", tenantContext.organizationId)
-          .executeTakeFirstOrThrow(),
+    if (await this.autorNaoDecide(tenantContext, viewerEmail, approval.requestedByUserId)) {
+      throw new ConflictException(
+        "quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização",
       );
-      if (!org.discountSelfDecisionAllowed) {
-        throw new ConflictException(
-          "quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização",
-        );
-      }
     }
-
     if (approval.category === "comerciais") {
       if (!approval.relatedProposalId || !item.proposalItemId)
         throw new BadRequestException("aprovação sem proposta associada");

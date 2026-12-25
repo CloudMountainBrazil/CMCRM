@@ -293,6 +293,21 @@ describe("TodayPage", () => {
     expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
   });
 
+  it("o pedido da própria pessoa não é pendência dela: diz com quem está e não conta", async () => {
+    const base = buildOverview();
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        pending: {
+          ...base.pending,
+          approvals: [{ ...base.pending.approvals[0]!, aguardandoDe: "Mariana Costa" }],
+        },
+      }),
+    );
+    renderWithPageChrome(<TodayPage />);
+    expect(await screen.findByText(/aguardando decisão de Mariana Costa/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Aprovações/ })).toHaveTextContent("0");
+  });
+
   it('evento de dia inteiro mostra "Dia inteiro" em vez de hora — achado medido 13/10', async () => {
     getTodayOverviewMock.mockReset().mockResolvedValue(
       buildOverview({

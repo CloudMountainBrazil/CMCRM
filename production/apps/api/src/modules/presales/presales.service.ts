@@ -192,6 +192,14 @@ export async function valoresSugeridosDaOportunidade(
   return resolverValoresPorPrecedencia(linhas, valoresAprovados);
 }
 
+/** D18: decide o líder direto que o pedido nomeou, ou um administrador. */
+function podeDecidirCancelamento(
+  decisor: { id: string; role: string },
+  approverUserId: string | null,
+): boolean {
+  return decisor.id === approverUserId || decisor.role === "org_admin";
+}
+
 @Injectable()
 export class PresalesService {
   private readonly logger = new Logger(PresalesService.name);
@@ -453,8 +461,15 @@ export class PresalesService {
   }
 
   /** O histórico de demandas da oportunidade (D26): várias, com ordem e estado de cada uma. */
-  async listarDemandas(tenantContext: TenantContext, opportunityId: string) {
+  async listarDemandas(tenantContext: TenantContext, opportunityId: string, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = viewerEmail
+        ? await trx
+            .selectFrom("users")
+            .select(["id", "role"])
+            .where("email", "=", viewerEmail)
+            .executeTakeFirst()
+        : undefined;
       const demandas = await trx
         .selectFrom("presales_demands")
         .leftJoin("users", "users.id", "presales_demands.sent_by_user_id")
@@ -604,7 +619,12 @@ export class PresalesService {
           .filter((e) => e.demandId === d.id)
           .map(({ details, ...resto }) => (details ? { ...resto, details } : resto)),
         projeto: retratos.find((r) => r.demandId === d.id) ?? null,
-        cancelamentos: cancelamentos.filter((c) => c.demandId === d.id),
+        cancelamentos: cancelamentos
+          .filter((c) => c.demandId === d.id)
+          .map((c) => ({
+            ...c,
+            viewerCanDecide: !!viewer && podeDecidirCancelamento(viewer, c.approverUserId),
+          })),
       }));
     });
   }
@@ -1263,7 +1283,7 @@ export class PresalesService {
         .where("email", "=", viewerEmail)
         .executeTakeFirst();
       if (!decisor) throw new NotFoundException("usuário não encontrado nesta organização");
-      if (decisor.id !== linha.approverUserId && decisor.role !== "org_admin") {
+      if (!podeDecidirCancelamento(decisor, linha.approverUserId)) {
         throw new BadRequestException(
           "só o líder direto que o pedido nomeou, ou um administrador, pode decidir",
         );

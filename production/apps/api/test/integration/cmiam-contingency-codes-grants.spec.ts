@@ -1241,7 +1241,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
       ).json();
     expect(await situacao()).toMatchObject({
       open: true,
-      pending: [{ id: grantId, localUserId: adminB.user.id }],
+      pending: [{ id: grantId, localUserId: adminB.user.id, viewerCanApprove: true }],
     });
 
     // Pendente não serve para entrar.

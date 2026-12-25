@@ -39,9 +39,14 @@ function Formulario({
   userId,
   alvoAdmin,
   pendenteId,
+  podeAprovar = true,
   onFechar,
   onPronto,
-}: Alvo & { pendenteId?: string; onPronto: (resultado: GrantResultDto) => void }) {
+}: Alvo & {
+  pendenteId?: string;
+  podeAprovar?: boolean;
+  onPronto: (resultado: GrantResultDto) => void;
+}) {
   const [tipo, setTipo] = useState<"mfa_waiver" | "no_credential">("mfa_waiver");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -69,7 +74,9 @@ function Formulario({
     <>
       {pendenteId ? (
         <p className="type-aux text-text">
-          Você é o segundo administrador. Ao aprovar, o código aparece para você entregar.
+          {podeAprovar
+            ? "Você é o segundo administrador. Ao aprovar, o código aparece para você entregar."
+            : "Esta liberação precisa de outro administrador: quem pediu e a própria pessoa não aprovam."}
         </p>
       ) : (
         <Grade>
@@ -94,7 +101,7 @@ function Formulario({
       {erro ? <InlineError message={erro} /> : null}
       <Acoes
         rotulo={pendenteId ? "Aprovar" : "Liberar"}
-        desabilitado={enviando || (!pendenteId && motivo.trim().length < 10)}
+        desabilitado={enviando || !podeAprovar || (!pendenteId && motivo.trim().length < 10)}
         onConfirmar={() => void enviar()}
         onCancelar={onFechar}
       />
@@ -143,8 +150,15 @@ function Conteudo(alvo: Alvo) {
       </>
     );
   }
-  const pendenteId = situacao.data.pending.find((p) => p.localUserId === alvo.userId)?.id;
-  return <Formulario {...alvo} pendenteId={pendenteId} onPronto={setResultado} />;
+  const pendente = situacao.data.pending.find((p) => p.localUserId === alvo.userId);
+  return (
+    <Formulario
+      {...alvo}
+      pendenteId={pendente?.id}
+      podeAprovar={pendente?.viewerCanApprove !== false}
+      onPronto={setResultado}
+    />
+  );
 }
 
 /**

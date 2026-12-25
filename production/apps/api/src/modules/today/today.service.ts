@@ -418,7 +418,7 @@ export class TodayService {
   ): Promise<TodayRecommendationDto[]> {
     const allApprovals = await (approvalsList ?? this.approvals.list(tenantContext, viewerEmail));
     const pending = allApprovals
-      .filter((a) => a.category === "ia")
+      .filter((a) => a.category === "ia" && !a.viewerIsRequester)
       .flatMap((a) =>
         a.items.filter((item) => item.status === "pendente").map((item) => ({ approval: a, item })),
       );

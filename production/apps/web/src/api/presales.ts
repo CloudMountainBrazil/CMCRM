@@ -327,6 +327,8 @@ export interface DemandaCancelamentoDto {
   approverKind: "team_manager" | "org_admin";
   approverUserId: string | null;
   approverName: string | null;
+  /** Mesma regra do servidor: só o líder nomeado ou um administrador decide. */
+  viewerCanDecide?: boolean;
   requestedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;

@@ -87,6 +87,8 @@ export interface TodayOverviewDto {
       requiredTierLevel: number | null;
       currentTierLevel: number | null;
       requestedByUserName: string | null;
+      /** Preenchido quando o pedido é de quem vê: com quem está a decisão. */
+      aguardandoDe?: string | null;
       relatedOpportunityId: string | null;
       createdAt: string;
       items: Array<{ id: string; label: string; status: string }>;

@@ -73,7 +73,7 @@ export class PresalesController {
     @Param("opportunityId") opportunityId: string,
   ) {
     await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
-    return this.presales.listarDemandas(tenantContext, opportunityId);
+    return this.presales.listarDemandas(tenantContext, opportunityId, viewerEmail);
   }
 
   /**

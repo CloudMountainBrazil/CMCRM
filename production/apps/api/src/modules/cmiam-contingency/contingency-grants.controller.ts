@@ -34,8 +34,11 @@ export class ContingencyGrantsController {
   @ApiOperation({
     summary: "Se a contingência está aberta e quais liberações aguardam o 2º administrador.",
   })
-  situacao(@TenantCtx() tenant: TenantContext) {
-    return this.grants.situacao(tenant.organizationId);
+  situacao(
+    @TenantCtx() tenant: TenantContext,
+    @Req() request: FastifyRequest & { authClaims?: { sub?: string } },
+  ) {
+    return this.grants.situacao(tenant.organizationId, request.authClaims?.sub ?? "");
   }
 
   @Post()

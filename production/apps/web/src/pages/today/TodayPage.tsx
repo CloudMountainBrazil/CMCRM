@@ -414,6 +414,13 @@ function PendingSection({
       bodyClassName="flex flex-col gap-3.5"
     >
       <BlockError blockErrors={blockErrors} block="pendencias" />
+      {pending.approvals
+        .filter((a) => a.aguardandoDe)
+        .map((a) => (
+          <p key={a.id} className="font-sans type-aux text-text-muted">
+            Seu pedido “{a.subject}” está aguardando decisão de {a.aguardandoDe}.
+          </p>
+        ))}
       {showOwnerless ? <BlockError blockErrors={blockErrors} block="contas_sem_dono" /> : null}
 
       {/*
@@ -425,7 +432,7 @@ function PendingSection({
         <PendingCounter
           icon={FileCheck}
           label="Aprovações"
-          count={pending.approvals.length}
+          count={pending.approvals.filter((a) => !a.aguardandoDe).length}
           onClick={() => navigate({ to: "/app/approvals" })}
         />
         <PendingCounter
@@ -1682,7 +1689,7 @@ export function TodayPage() {
   const showOwnerless = hasOwnerQueue && isVisible("contas_sem_dono");
   const pendingCount =
     (showOwnerless ? (pending.contasSemDono?.total ?? 0) : 0) +
-    pending.approvals.length +
+    pending.approvals.filter((a) => !a.aguardandoDe).length +
     pending.overdueTasks.length +
     pending.overdueClosings.length +
     pending.waitingCommunications.length +

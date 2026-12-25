@@ -38,4 +38,22 @@ describe("liberação temporária", () => {
     expect(await screen.findByText("LIB-AAAA-BBBB-CCCC-DDDD")).toBeInTheDocument();
     expect(api.approveGrant).toHaveBeenCalledWith("g1");
   });
+
+  it("quem pediu vê o Aprovar travado, com o motivo", async () => {
+    api.getGrantStatus.mockResolvedValue({
+      open: true,
+      pending: [
+        {
+          id: "g1",
+          localUserId: "u1",
+          grantedByUserId: "eu",
+          viewerCanApprove: false,
+          expiresAt: "2027-01-01",
+        },
+      ],
+    });
+    abrir();
+    expect(await screen.findByText(/precisa de outro administrador/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aprovar" })).toBeDisabled();
+  });
 });

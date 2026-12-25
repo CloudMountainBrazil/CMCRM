@@ -109,6 +109,7 @@ export interface TodayOverviewDto {
       requiredTierLevel: number | null;
       currentTierLevel: number | null;
       requestedByUserName: string | null;
+      aguardandoDe: string | null;
       relatedOpportunityId: string | null;
       createdAt: string;
       /**
@@ -530,6 +531,10 @@ export class TodayOverviewService {
           requiredTierLevel: approval.requiredTierLevel ?? null,
           currentTierLevel: approval.currentTierLevel ?? null,
           requestedByUserName: approval.requestedByUserName ?? null,
+          // Pedido da própria pessoa: não conta como pendência, só diz com quem está.
+          aguardandoDe: approval.viewerIsRequester
+            ? (approval.deciderLabel ?? "outra pessoa com alçada")
+            : null,
           relatedOpportunityId: approval.relatedOpportunityId ?? null,
           createdAt: new Date(approval.createdAt).toISOString(),
           items: items

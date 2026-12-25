@@ -79,6 +79,8 @@ export interface ApprovalDto {
   updatedAt: string;
   /** CRM-NEG D2 — quem decide (gestor direto ou Administrador), só para leitura de quem não decide. */
   deciderLabel?: string | null;
+  /** Quem vê é quem pediu e a organização não libera decidir o próprio pedido (regra do servidor). */
+  viewerIsRequester?: boolean;
   items: ApprovalItemDto[];
 }
 
