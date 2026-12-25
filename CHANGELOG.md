@@ -5,6 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — causas das falhas dos testes de tela (25/12/2026, crm-causas-2512)
 
 - Consumo de IA, recorte "Por tarefa": as chamadas de agente e avulsas entravam no total e sumiam das linhas; agora ficam na linha "Sem tarefa (agentes e outras chamadas)", e duas origens da mesma pessoa somam em vez de uma apagar a outra (consertado, não conferido).
+- Consumo de IA, recorte "Por tarefa": as execuções de agente registradas também entram na linha "Sem tarefa", e a soma da coluna passa a bater com o cartão (consertado, não conferido).
 - Agente de comunicação: o texto na tela de agentes deixa de citar WhatsApp, removido em 29/08/2026.
 - Testes de tela: seletores dos cartões e do gráfico conforme o web atual; cadastro por CNPJ com o nome preenchido, como a tela envia.
 
