@@ -71,7 +71,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
 
   // --- efeito real: trilha de auditoria mostra a execução com evidência/confiança/resultado reais ---
   await page.goto("/app/admin/audit");
-  const auditRow = page.locator("tbody tr").filter({ hasText: "qualidade-crm" }).first();
+  const auditRow = page.locator("tbody tr").filter({ hasText: "Qualidade do CRM" }).first();
   await expect(auditRow).toBeVisible();
   await expect(auditRow.getByText("Executado")).toBeVisible({ timeout: 15_000 });
   await expect(auditRow.locator("td").nth(3)).not.toHaveText("—"); // evidência
