@@ -36,6 +36,7 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
           idempotency_key: `chave-presa-${sequence}`,
           envelope: JSON.stringify({}),
           sheet: JSON.stringify({ title: "Presa" }),
+          sent_at: new Date().toISOString(),
           delivery_status,
           delivery_attempts: 6,
         } as never)

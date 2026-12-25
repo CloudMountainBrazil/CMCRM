@@ -120,6 +120,7 @@ describe("envio ao CMPCP que não se perde", () => {
         idempotency_key: `chave-de-prova-${sequencia}`,
         envelope: JSON.stringify({ sheet: {} }),
         sheet: JSON.stringify({ title: "Prova" }),
+        sent_at: new Date().toISOString(),
         sent_by_user_id: userId,
       } as never)
       .returning("id")
