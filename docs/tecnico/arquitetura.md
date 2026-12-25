@@ -168,7 +168,7 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 
 ## Saída sem recarregar (25/12/2026)
 
-`AppBar` chama `signOut()` sem esperar, depois `shell/limparMemoriaDaSessao()`, e navega para `/login` pelo roteador (recarregar a página cortaria o segundo aviso ao servidor). Guarda nova em memória de módulo entra em `limparMemoriaDaSessao`. `auth/sessao.ts` numera as sessões (`epocaDaSessao`): renovação ou 401 atrasados de uma sessão encerrada são ignorados.
+`AppBar` chama `signOut()` sem esperar, depois `shell/limparMemoriaDaSessao()`, e navega para `/login` pelo roteador (recarregar a página cortaria o segundo aviso ao servidor). Guarda nova em memória de módulo entra em `limparMemoriaDaSessao`. `auth/sessao.ts` numera as sessões (`epocaDaSessao`): renovação ou 401 atrasados de uma sessão encerrada são ignorados; a época do pedido é lida antes de obter o token. Renovação que volta depois da saída não é gravada e é encerrada no servidor (`avisarSaida`: `/auth/cmiam/logout`, depois `/auth/logout`, com os tokens novos).
 
 ## Menu "Criar" da barra
 

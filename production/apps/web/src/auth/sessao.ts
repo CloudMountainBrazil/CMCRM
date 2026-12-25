@@ -303,9 +303,13 @@ export async function getActiveUser(): Promise<SessaoGuardada | null> {
   if (sessao.expira_em - FOLGA_MS > Date.now()) return sessao;
 
   // Uma renovação por vez — ver o comentário do cabeçalho sobre reuso de refresh token.
-  renovacaoEmCurso ??= renovar(sessao.refresh_token).finally(() => {
-    renovacaoEmCurso = null;
-  });
+  if (!renovacaoEmCurso) {
+    const nova = renovar(sessao.refresh_token).finally(() => {
+      // Renovação de sessão encerrada não apaga a que a sessão seguinte já começou.
+      if (renovacaoEmCurso === nova) renovacaoEmCurso = null;
+    });
+    renovacaoEmCurso = nova;
+  }
   return renovacaoEmCurso;
 }
 
@@ -314,8 +318,12 @@ async function renovar(refreshToken: string): Promise<SessaoGuardada | null> {
   try {
     const resposta = await pedir<RespostaDeSessao>("/auth/refresh", { refreshToken });
     const nova = daResposta(resposta);
-    // Saiu enquanto renovava: gravar ressuscitaria a sessão.
-    if (inicio !== epoca) return null;
+    // Saiu enquanto renovava: gravar ressuscitaria a sessão, e o token novo ficaria válido no
+    // servidor se não fosse encerrado também.
+    if (inicio !== epoca) {
+      void avisarSaida(nova);
+      return null;
+    }
     gravar(nova);
     return nova;
   } catch (falha) {
@@ -345,7 +353,11 @@ export function usuarioDaSessao(): UsuarioDaSessao | null {
 export async function signOut(): Promise<void> {
   const sessao = ler();
   encerrarSessaoLocal();
-  if (!sessao) return;
+  if (sessao) await avisarSaida(sessao);
+}
+
+/** Encerra no servidor a sessão dada. Não mexe no armazenamento local. */
+async function avisarSaida(sessao: SessaoGuardada): Promise<void> {
   // Saída global (CMIaM): avisa o login único ANTES de revogar a linha local, porque é ela que
   // identifica a sessão central. Falha é ignorada — a saída local já aconteceu e não depende disto.
   try {

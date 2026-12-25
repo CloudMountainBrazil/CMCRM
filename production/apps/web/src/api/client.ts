@@ -116,6 +116,8 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   // when content-type is set to 'application/json'", só reproduzível clicando de verdade no
   // navegador (`page.request` do e2e não passa por este `fetch`, então não pegava o bug).
   if (rest.body !== undefined) headers.set("Content-Type", "application/json");
+  // Antes de qualquer espera: quem sair enquanto o token é obtido muda a época deste pedido.
+  const epoca = epocaDaSessao();
   if (auth) {
     const user = await getActiveUser();
     if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
@@ -123,7 +125,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   if (grava) {
     gravando += 1;
     try {
-      return await responder<T>(path, rest, headers);
+      return await responder<T>(path, rest, headers, epoca);
     } finally {
       gravando -= 1;
       gravacaoTerminou();
@@ -134,7 +136,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   // Com gravação em curso ninguém pega carona.
   let pedido = gravando ? undefined : (getsEmAndamento.get(chave) as Promise<T> | undefined);
   if (!pedido) {
-    const novo = responder<T>(path, rest, headers).finally(() => {
+    const novo = responder<T>(path, rest, headers, epoca).finally(() => {
       if (getsEmAndamento.get(chave) === novo) getsEmAndamento.delete(chave);
     });
     getsEmAndamento.set(chave, novo);
@@ -144,8 +146,12 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   return structuredClone(await pedido);
 }
 
-async function responder<T>(path: string, rest: RequestInit, headers: Headers): Promise<T> {
-  const epoca = epocaDaSessao();
+async function responder<T>(
+  path: string,
+  rest: RequestInit,
+  headers: Headers,
+  epoca: number,
+): Promise<T> {
   const response = await buscar(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {

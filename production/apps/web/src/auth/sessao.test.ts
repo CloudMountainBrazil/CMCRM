@@ -86,20 +86,56 @@ describe("sessao: login único", () => {
 });
 
 describe("sessao: renovação em curso na hora de sair", () => {
+  beforeEach(() => window.sessionStorage.clear());
   afterEach(() => vi.unstubAllGlobals());
 
-  it("a resposta atrasada não regrava a sessão", async () => {
+  const vencida = () =>
     window.sessionStorage.setItem("cmcrm.sessao", JSON.stringify({ ...sessao, expira_em: 0 }));
-    let responder: (r: Response) => void = () => {};
-    vi.stubGlobal("fetch", (url: string) =>
-      url.endsWith("/auth/refresh")
-        ? new Promise<Response>((r) => (responder = r))
-        : Promise.resolve(new Response(null)),
+  const tokens = (n: string) =>
+    new Response(
+      JSON.stringify({ accessToken: `a-${n}`, refreshToken: `r-${n}`, expiresIn: 3600 }),
     );
+
+  function servidor() {
+    const chamadas: Array<{ url: string; init?: RequestInit }> = [];
+    const renovacoes: Array<(r: Response) => void> = [];
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      chamadas.push({ url, init });
+      return url.endsWith("/auth/refresh")
+        ? new Promise<Response>((r) => renovacoes.push(r))
+        : Promise.resolve(new Response(null));
+    });
+    return { chamadas, renovacoes };
+  }
+
+  it("a resposta atrasada não regrava a sessão e a nova é encerrada no servidor", async () => {
+    vencida();
+    const { chamadas, renovacoes } = servidor();
     const renovando = getActiveUser();
     await signOut();
-    responder(new Response(JSON.stringify({ accessToken: "n", refreshToken: "n", expiresIn: 60 })));
+    chamadas.length = 0;
+    renovacoes[0]!(tokens("novo"));
     expect(await renovando).toBeNull();
     expect(usuarioDaSessao()).toBeNull();
+    await vi.waitFor(() => expect(chamadas).toHaveLength(2));
+    expect(chamadas.map((c) => c.url)).toEqual(["/api/auth/cmiam/logout", "/api/auth/logout"]);
+    expect(chamadas[0]!.init?.headers).toEqual({ Authorization: "Bearer a-novo" });
+    expect(chamadas[1]!.init?.body).toBe(JSON.stringify({ refreshToken: "r-novo" }));
+  });
+
+  it("o fim da renovação antiga não apaga a renovação da sessão seguinte", async () => {
+    vencida();
+    const { chamadas, renovacoes } = servidor();
+    const antiga = getActiveUser();
+    await signOut();
+    vencida();
+    const nova = getActiveUser();
+    renovacoes[0]!(tokens("antigo"));
+    await antiga;
+    const carona = getActiveUser();
+    expect(chamadas.filter((c) => c.url.endsWith("/auth/refresh"))).toHaveLength(2);
+    renovacoes.slice(1).forEach((r) => r(tokens("seguinte")));
+    expect((await nova)?.access_token).toBe("a-seguinte");
+    expect((await carona)?.access_token).toBe("a-seguinte");
   });
 });

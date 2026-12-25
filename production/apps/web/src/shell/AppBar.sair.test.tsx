@@ -17,6 +17,8 @@ vi.mock("../api/notifications.js", () => ({
   markAllNotificationsRead: vi.fn(),
 }));
 
+vi.mock("../api/base-url.js", () => ({ API_BASE_URL: "/api" }));
+
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
@@ -44,8 +46,13 @@ describe("AppBar: Sair", () => {
       "cmcrm.sessao",
       JSON.stringify({ access_token: "acc", refresh_token: "ref", expira_em: Date.now() + 3e6 }),
     );
-    // Servidor mudo: nenhuma resposta chega.
-    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    // Servidor lento: o primeiro aviso só é respondido depois que a entrada apareceu.
+    let responder: (r: Response) => void = () => {};
+    const fetch = vi.fn((url: string) =>
+      url.endsWith("/auth/cmiam/logout")
+        ? new Promise<Response>((r) => (responder = r))
+        : Promise.resolve(new Response(null)),
+    );
     vi.stubGlobal("fetch", fetch);
     const rootRoute = createRootRoute({ component: () => <Outlet /> });
     const router = createRouter({
@@ -86,6 +93,14 @@ describe("AppBar: Sair", () => {
     expect(await screen.findByRole("heading", { name: "Entrada" })).toBeInTheDocument();
     expect(screen.queryByText("dado do cliente")).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem("cmcrm.sessao")).toBeNull();
-    expect(fetch).toHaveBeenCalledWith("/api/auth/cmiam/logout", expect.anything());
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/auth/cmiam/logout"]);
+
+    responder(new Response(null));
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        "/api/auth/cmiam/logout",
+        "/api/auth/logout",
+      ]),
+    );
   });
 });

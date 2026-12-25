@@ -5,7 +5,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — botão "Sair" (25/12/2026)
 
 - "Sair" leva à tela de entrada na hora, sem esperar o servidor, também em tela parada (consertado, não conferido).
-- A saída apaga o que a aba guardou em memória (Meu Dia, prévias, permissão, licença e pedidos em andamento). Resposta atrasada da sessão encerrada não a regrava nem derruba a seguinte.
+- A saída apaga o que a aba guardou em memória (Meu Dia, prévias, permissão, licença e pedidos em andamento). Resposta atrasada da sessão encerrada não a regrava nem derruba a seguinte, inclusive de pedido que ainda esperava o token.
+- Quem sai durante a renovação da sessão tem a sessão recém-renovada encerrada no servidor também; o fim da renovação antiga não interfere na da conta seguinte.
 
 ## Não publicado — erros de 502 a 504, reenvio de arquivo e motivo do documento (25/12/2026)
 
