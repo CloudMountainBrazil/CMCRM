@@ -473,14 +473,16 @@ function ReportsPageConteudo() {
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
-          label="Pipeline aberto"
+          label={
+            overview.funnelPipelineName ? "Pipeline aberto (todos os funis)" : "Pipeline aberto"
+          }
           value={formatarTotaisPorMoeda(
             overview.openPipelineValueByCurrency,
             overview.openPipelineValue,
           )}
         />
         <StatTile
-          label="Ganho (etapa Ganha)"
+          label={overview.funnelPipelineName ? "Ganho (todos os funis)" : "Ganho (etapa Ganha)"}
           value={formatarTotaisPorMoeda(overview.wonValueByCurrency, overview.wonValue)}
         />
         <StatTile
@@ -495,6 +497,11 @@ function ReportsPageConteudo() {
       </p>
       {overview.funnel.length > 0 ? (
         <SectionCard title="Funil de conversão">
+          {overview.funnelPipelineName ? (
+            <p className="font-sans type-aux text-text-muted">
+              Só o funil {overview.funnelPipelineName}. Os totais acima somam todos os funis.
+            </p>
+          ) : null}
           <PipelineFunnelChart stages={overview.funnel} />
         </SectionCard>
       ) : null}

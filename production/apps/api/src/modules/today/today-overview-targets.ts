@@ -26,6 +26,17 @@ function todayKeyInSaoPaulo(now: Date): string {
 }
 
 /** Duração do período em dias — só para decidir "o menor" entre vigentes, não para exibir. */
+/** Período da meta como `AAAA-MM-DD`, do jeito que a tela recebe. */
+export function periodoDaMeta(target: ForecastTargetLike): {
+  periodStart: string;
+  periodEnd: string;
+} {
+  return {
+    periodStart: toDateOnly(target.periodStart),
+    periodEnd: toDateOnly(target.periodEnd),
+  };
+}
+
 function periodLengthDays(target: ForecastTargetLike): number {
   const start = new Date(`${toDateOnly(target.periodStart)}T00:00:00.000Z`).getTime();
   const end = new Date(`${toDateOnly(target.periodEnd)}T00:00:00.000Z`).getTime();

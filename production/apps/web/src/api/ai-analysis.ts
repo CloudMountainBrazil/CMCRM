@@ -88,7 +88,8 @@ export interface AnalysisSuggestionDto {
   title: string;
   detail: string;
   direction: "alta" | "queda";
-  changePct: number;
+  changePct: number | null;
+  good: boolean;
   currentValue: number;
   previousValue: number;
   prompt: string;

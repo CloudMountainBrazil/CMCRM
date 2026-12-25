@@ -8,7 +8,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Com erro, o subtítulo não mostra contagem "0"; o Consumo de IA não mostra US$ 0,00 como se tivesse lido, nem a exceção técnica.
 - Executivo comercial e Visualizador: a lista vazia explica que mostra só o que é da pessoa; o Meu Dia não oferece criar a quem não escreve.
 - Verticais: a recusa de nome repetido aparece junto do campo.
-- Testes: "Editar" por nome exato; aprovações preparadas pela API; frase do par com o CMPCP igual à do produto.
+- Testes: "Editar" por nome exato; frase do par com o CMPCP igual à do produto.
 
 ## Não publicado — aparência e texto da Administração (25/12/2026, crm-admin3-2512)
 
@@ -17,6 +17,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Campos de Conhecimento, Verticais e Execuções ganharam rótulo visível.
 - Regras comerciais usa a largura da tela, com texto reescrito para quem usa.
 - Textos ajustados em Saúde do Sistema, Atualizações, Autonomia, Integrações e na aba "Dados e marca" (antes "Dados e branding").
+
+## Não publicado — telas de trabalho (25/12/2026, crm-trab3-2512)
+
+- Meu Dia: o período das metas mostrava o ano 2001; agora mostra o ano certo.
+- Kanban: as iniciais e o nome do cartão são do responsável; o pré-vendas aparece rotulado.
+- Relatórios e Oportunidades: com mais de um funil, a tela diz que o gráfico de funil e o Kanban mostram só o funil padrão e que os totais somam todos.
+- Imagem do web: os arquivos ficam legíveis pelo nginx (o logo do CMPCP podia sair quebrado).
+- Análise de IA: perda que sobe sai em vermelho; com o mês anterior zerado, o selo diz "novo" em vez de 100%.
 
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 

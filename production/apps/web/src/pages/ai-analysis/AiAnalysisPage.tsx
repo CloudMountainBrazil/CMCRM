@@ -512,9 +512,11 @@ export function AiAnalysisPage() {
                         className="flex w-full flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         <span className="flex items-center gap-2">
-                          <Badge variant={suggestion.direction === "alta" ? "success" : "danger"}>
+                          <Badge variant={suggestion.good ? "success" : "danger"}>
                             {suggestion.direction === "alta" ? "↑" : "↓"}{" "}
-                            {Math.abs(suggestion.changePct)}%
+                            {suggestion.changePct === null
+                              ? "novo"
+                              : `${Math.abs(suggestion.changePct)}%`}
                           </Badge>
                           <span className="font-sans text-xs font-medium text-text">
                             {suggestion.title}

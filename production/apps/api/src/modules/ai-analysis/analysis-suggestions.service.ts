@@ -9,7 +9,10 @@ export interface AnalysisSuggestion {
   /** Texto do cartão — montado por template a partir dos números reais, SEM LLM. */
   detail: string;
   direction: "alta" | "queda";
-  changePct: number;
+  /** `null` quando o mês anterior é zero: não há percentual a calcular. */
+  changePct: number | null;
+  /** Se a variação é boa para o negócio (perda que sobe não é). */
+  good: boolean;
   currentValue: number;
   previousValue: number;
   /** O pedido que será enviado ao agente quando o usuário clicar — aí sim a IA redige. */
@@ -97,18 +100,26 @@ export class AnalysisSuggestionsService {
       const changePct = previous === 0 ? 100 : ((current - previous) / previous) * 100;
       if (Math.abs(changePct) < MIN_CHANGE_PCT) return;
       const direction: "alta" | "queda" = changePct >= 0 ? "alta" : "queda";
+      const semBase = previous === 0;
       const formatted = (value: number) =>
         unit === "moeda"
           ? `R$ ${value.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
           : String(value);
-      const changeLabel = `${Math.abs(changePct).toFixed(0)}%`;
+      const changeLabel = semBase
+        ? `de 0 para ${formatted(current)}`
+        : `${Math.abs(changePct).toFixed(0)}%`;
       const good = lowerIsBetter ? direction === "queda" : direction === "alta";
       suggestions.push({
         key,
         title,
-        detail: `${direction === "alta" ? "Subiu" : "Caiu"} ${changeLabel} em relação ao mês anterior (${formatted(previous)} → ${formatted(current)}). ${good ? "Vale entender o que funcionou." : "Vale entender a causa."}`,
+        detail: `${
+          semBase
+            ? `Nada no mês anterior; ${formatted(current)} neste mês.`
+            : `${direction === "alta" ? "Subiu" : "Caiu"} ${changeLabel} em relação ao mês anterior (${formatted(previous)} → ${formatted(current)}).`
+        } ${good ? "Vale entender o que funcionou." : "Vale entender a causa."}`,
         direction,
-        changePct: Number(changePct.toFixed(1)),
+        changePct: semBase ? null : Number(changePct.toFixed(1)),
+        good,
         currentValue: current,
         previousValue: previous,
         prompt: promptTemplate(changeLabel),
@@ -159,6 +170,7 @@ export class AnalysisSuggestionsService {
       );
     }
 
-    return suggestions.sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
+    // Sem base vai primeiro, como antes (valia 100%).
+    return suggestions.sort((a, b) => Math.abs(b.changePct ?? 100) - Math.abs(a.changePct ?? 100));
   }
 }

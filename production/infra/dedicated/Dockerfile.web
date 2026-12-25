@@ -80,6 +80,8 @@ ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 COPY --from=build /workspace/production/apps/web/dist /usr/share/nginx/html
+# O vite copia `public/` com o modo do clone: clone 0600 deixava imagem quebrada (nginx é uid 101).
+RUN chmod -R a+rX /usr/share/nginx/html
 COPY --chmod=0755 production/infra/dedicated/web-nginx/40-cmcrm-nginx.sh /docker-entrypoint.d/40-cmcrm-nginx.sh
 EXPOSE 4173
 
