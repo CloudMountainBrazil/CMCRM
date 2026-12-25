@@ -1,3 +1,4 @@
+import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao, usePodeEscrever } from "../../shared/permissao.js";
@@ -142,7 +143,7 @@ function PipelinePageConteudo() {
         if (run.status !== "em_execucao") {
           setAiRun(run);
           if (run.status === "falhou") {
-            setAiError(run.errorMessage ?? "A execução da IA falhou.");
+            setAiError(textoDeFalha(run.errorMessage, "A execução da IA falhou."));
           }
           return;
         }
@@ -447,7 +448,7 @@ function PipelinePageConteudo() {
             <span className="type-sub-title text-text-muted">Gargalo</span>
             <p className="mt-0.5 font-sans text-xs text-text">
               <strong className="font-semibold">{stageAnalytics.bottleneck.stageName}</strong> —{" "}
-              {stageAnalytics.bottleneck.reason}
+              {textoDaIA(stageAnalytics.bottleneck.reason)}
             </p>
           </div>
         ) : stageAnalytics.transitionsCount > 0 ? (
@@ -660,7 +661,7 @@ function PipelinePageConteudo() {
             {aiRun.evidence ? (
               <p className="whitespace-pre-wrap font-sans type-aux text-text-soft">
                 <span className="font-semibold">Evidência: </span>
-                {aiRun.evidence}
+                {textoDaIA(aiRun.evidence)}
               </p>
             ) : null}
             <p className="font-sans type-aux text-text-muted">
@@ -708,7 +709,7 @@ function badgeForDays(days: number | null): BadgeVariant {
 function aiSummaryOf(run: AiRunDto): string {
   const output = run.output as { summary?: unknown } | null;
   if (output && typeof output.summary === "string" && output.summary.trim().length > 0) {
-    return output.summary;
+    return textoDaIA(output.summary);
   }
   return "A execução terminou sem resumo.";
 }

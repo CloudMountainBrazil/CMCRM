@@ -1130,6 +1130,8 @@ export interface LeadsTable {
   origin: ColumnType<string, string | undefined, string>;
   /** 'novo'|'em-qualificacao'|'qualificado'|'descartado'|'convertido'. */
   status: ColumnType<string, string | undefined, string>;
+  /** Por que foi qualificado ou descartado (migration 0180). */
+  status_reason: ColumnType<string | null, string | undefined | null, string | null>;
   channel_handle: ColumnType<string, string | undefined, string>;
   message: string | null;
   owner_user_id: string | null;

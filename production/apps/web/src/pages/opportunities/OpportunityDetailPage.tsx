@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { Dialog } from "./ui.js";
@@ -110,7 +111,8 @@ import {
 } from "../../shared/VerticalFields.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
-import { useShellData } from "../../shell/useSession.js";
+import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { lerNumero } from "../../shared/numero.js";
@@ -379,6 +381,19 @@ function findNextOpenStage(
   );
   if (currentOpenIndex < 0 || currentOpenIndex >= openStagesOrdered.length - 1) return undefined;
   return openStagesOrdered[currentOpenIndex + 1];
+}
+
+/** Negócio fechado volta para a última etapa aberta do funil dele, com a mesma confirmação. */
+function reabertura(
+  stages: PipelineStageDto[],
+  opportunity: OpportunityListItemDto,
+  abrir: (stage: PipelineStageDto) => void,
+): (() => void) | undefined {
+  if (opportunity.status === "aberta") return undefined;
+  const ultima = stages
+    .filter((s) => s.pipelineId === opportunity.pipelineId && s.type === "aberta" && s.isActive)
+    .sort((a, b) => b.order - a.order)[0];
+  return ultima ? () => abrir(ultima) : undefined;
 }
 
 /**
@@ -728,6 +743,45 @@ function DeleteOpportunityBlock({
   );
 }
 
+/** Trocar o responsável (negócio aberto) e reabrir (negócio fechado). */
+function AcoesDeResponsavelEReabertura({
+  opportunity,
+  onOwnerChanged,
+  onReopen,
+}: {
+  opportunity: OpportunityListItemDto;
+  onOwnerChanged: (atualizado: OpportunityListItemDto) => void;
+  onReopen?: () => void;
+}) {
+  const usuario = useShellData().user;
+  const escrita = useEscritaBloqueada();
+  if (opportunity.status !== "aberta") {
+    if (!onReopen) return null;
+    return (
+      <Button
+        variant="secondary"
+        onClick={onReopen}
+        disabled={escrita.desabilitado}
+        title={escrita.dica}
+      >
+        Reabrir
+      </Button>
+    );
+  }
+  if (!podeTrocarResponsavel(usuario, opportunity)) return null;
+  return (
+    <TrocarResponsavelDialog
+      negocios={[opportunity]}
+      trigger={
+        <Button variant="secondary" disabled={escrita.desabilitado} title={escrita.dica}>
+          Trocar responsável
+        </Button>
+      }
+      onTrocado={([atualizado]) => atualizado && onOwnerChanged(atualizado)}
+    />
+  );
+}
+
 /** Cabeçalho (nome/badge/ações/resumo) — extraído de `OpportunityDetailPage`. */
 function OpportunityHeader({
   opportunity,
@@ -746,6 +800,8 @@ function OpportunityHeader({
   onEdit,
   podeExcluir,
   onDelete,
+  onOwnerChanged,
+  onReopen,
 }: {
   opportunity: OpportunityListItemDto;
   closedBadge: ReturnType<typeof outcomeBadge>;
@@ -764,6 +820,9 @@ function OpportunityHeader({
   /** D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só Administrador da Organização. */
   podeExcluir: boolean;
   onDelete: () => void;
+  onOwnerChanged: (atualizado: OpportunityListItemDto) => void;
+  /** Ausente quando o funil não tem etapa aberta para onde voltar. */
+  onReopen?: () => void;
 }) {
   const escrita = useEscritaBloqueada();
   const linhaDeContexto = [
@@ -795,6 +854,11 @@ function OpportunityHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ComEscrita>
+            <AcoesDeResponsavelEReabertura
+              opportunity={opportunity}
+              onOwnerChanged={onOwnerChanged}
+              onReopen={onReopen}
+            />
             {/*
             Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
             migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
@@ -991,7 +1055,7 @@ function OverviewTab({
           opportunity.risks.map((risk, index) => (
             <div key={index} className="flex items-start gap-1.5 font-sans type-aux text-warning">
               <span aria-hidden="true">⚠</span>
-              <span>{risk}</span>
+              <span>{textoDaIA(risk)}</span>
             </div>
           ))
         ) : (
@@ -1117,7 +1181,7 @@ function MeetingsTab({
               </Badge>
               {voiceNoteResult.status === "processando" ? (
                 <span className="font-sans type-aux text-text-muted">
-                  processando de verdade no Temporal — esta aba pode ser fechada.
+                  processando — você pode fechar esta aba.
                 </span>
               ) : null}
             </div>
@@ -1237,7 +1301,7 @@ function BusinessTimelineCard({ timeline }: { timeline: OpportunityTimelineItemD
           </div>
           <span className="font-sans type-body text-text">{item.title}</span>
           {item.detail ? (
-            <span className="font-sans type-aux text-text-muted">{item.detail}</span>
+            <span className="font-sans type-aux text-text-muted">{textoDaIA(item.detail)}</span>
           ) : null}
         </div>
       ))}
@@ -1845,6 +1909,14 @@ export function OpportunityDetailPage() {
         onDelete={() => {
           setDeleteError(null);
           setConfirmingDelete(true);
+        }}
+        onReopen={reabertura(stages, opportunity, openPendingMove)}
+        onOwnerChanged={(atualizado) => {
+          setOpportunity(atualizado);
+          // A linha do tempo ganha o marco "Responsável passou a ser…" sem recarregar a página.
+          listOpportunityTimeline(atualizado.id)
+            .then(({ items }) => setTimeline(items))
+            .catch(() => undefined);
         }}
       />
 

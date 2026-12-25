@@ -1,3 +1,4 @@
+import { textoDaIA } from "../shared/textoDaIA.js";
 import { InlineError } from "../shared/InlineError.js";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -416,7 +417,9 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
         }
       >
         <div className="flex flex-col gap-1.5 break-words">
-          {renderMessageContent(message.content)}
+          {renderMessageContent(
+            message.role === "user" ? message.content : textoDaIA(message.content),
+          )}
         </div>
       </div>
     ));

@@ -315,7 +315,7 @@ export class AiAgentsService {
         errorMessage: err instanceof Error ? err.message : String(err),
       });
       throw new HttpException(
-        `não foi possível iniciar a execução do agente (Temporal indisponível): ${err instanceof Error ? err.message : String(err)}`,
+        `não foi possível iniciar a execução agora; tente de novo em instantes`,
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

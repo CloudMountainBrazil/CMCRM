@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
@@ -611,7 +612,7 @@ function LeadTable({
                       data-rotulo={rotuloDoCartao(cell.column, "contato")}
                       className={`h-9 px-2.5 text-text ${cartoes.celula}`}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {celula(cell)}
                     </td>
                   ))}
                 </tr>

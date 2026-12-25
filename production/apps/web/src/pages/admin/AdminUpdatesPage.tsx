@@ -171,7 +171,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
           {plano.migrationsNovas.length} mudança(s) no banco de dados
         </Badge>
         <Badge variant={plano.tocaTemporal ? "warning" : "inactive"}>
-          Temporal {plano.tocaTemporal ? "tocado" : "não tocado"}
+          Rotinas automáticas {plano.tocaTemporal ? "mudam" : "não mudam"}
         </Badge>
       </div>
 

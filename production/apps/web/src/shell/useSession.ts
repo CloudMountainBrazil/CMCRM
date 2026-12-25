@@ -63,6 +63,19 @@ export function podeAtribuirSemDono(user: ShellUser | null): boolean {
 }
 
 /**
+ * Trocar o responsável de um negócio (mesma regra de `assignOwner` no servidor): quem atribui na
+ * fila "Sem responsável" troca; o Executivo, só o que é dele ou o que está sem ninguém.
+ */
+export function podeTrocarResponsavel(
+  user: ShellUser | null,
+  negocio: { ownerUserId: string | null },
+): boolean {
+  if (!user || !podeAtribuirSemDono(user)) return false;
+  if (user.role === "org_admin" || user.profileSlug !== "executivo-comercial") return true;
+  return negocio.ownerUserId === null || negocio.ownerUserId === user.id;
+}
+
+/**
  * Espelha `SalesTargetsService.seesAllTargets`: Administrador, Gestor e Diretor leem TODAS as
  * metas; Executivo, Pré-vendas e Visualizador leem só a PRÓPRIA (decisão do dono, catálogo §10).
  * Serve ao texto da tela de Metas, que fala "da organização" só para quem de fato vê a organização.

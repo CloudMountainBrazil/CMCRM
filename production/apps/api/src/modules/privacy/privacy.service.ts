@@ -602,6 +602,7 @@ export class PrivacyService {
         // a coluna é NOT NULL, então recebe um marcador em vez de nulo.
         channel_handle: "anonimizado",
         message: null,
+        status_reason: null,
         // `ambiguous_matches` guarda os candidatos correlacionados na triagem — pode conter
         // dado de contato do titular.
         ambiguous_matches: JSON.stringify([]),

@@ -1,3 +1,8 @@
+import { celula } from "../../shared/celula.js";
+import { textoDaIA } from "../../shared/textoDaIA.js";
+import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
+import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { formatarTotaisPorMoeda, somarPorMoeda } from "../../shared/currency.js";
 import {
   useEffect,
@@ -342,6 +347,10 @@ function KanbanCardView({
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
   const podeEscrever = usePodeEscrever();
+  const usuario = useShellData().user;
+  const escrita = useEscritaBloqueada();
+  /** Linhas marcadas na tabela, para trocar o responsável de várias de uma vez. */
+  const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   /** `GET /analytics/pipeline-risk` exige `reports.view`: sem ela a faixa nem pede (sem 403 no console). */
   const podeVerPelaCasca = useTemCapacidade("reports.view");
   // A casca só entrega a permissão depois de TODAS as chamadas da barra e do desenho da lista, e a
@@ -792,7 +801,7 @@ export function OpportunitiesPage() {
             <InfoPopoverField
               label="Risco"
               text={
-                (row.original.opportunity.risks ?? []).join(" · ") ||
+                textoDaIA((row.original.opportunity.risks ?? []).join(" · ")) ||
                 "Nenhum risco detalhado registrado."
               }
             />
@@ -802,6 +811,50 @@ export function OpportunitiesPage() {
     },
     ...customFieldListColumns,
   ];
+
+  const trocaveis = podeEscrever
+    ? filteredOpportunities.filter(
+        (o) => o.status === "aberta" && podeTrocarResponsavel(usuario, o),
+      )
+    : [];
+  const selecionados = trocaveis.filter((o) => marcados.has(o.id));
+  const idsTrocaveis = new Set(trocaveis.map((o) => o.id));
+  if (trocaveis.length > 0) {
+    columns.unshift({
+      id: "selecionar",
+      enableSorting: false,
+      header: () => (
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-accent"
+          aria-label="Selecionar todos os negócios da lista"
+          checked={selecionados.length === trocaveis.length}
+          onChange={(event) => setMarcados(event.target.checked ? idsTrocaveis : new Set())}
+        />
+      ),
+      cell: ({ row }) => {
+        const negocio = row.original.opportunity;
+        if (!idsTrocaveis.has(negocio.id)) return null;
+        return (
+          // O clique na caixa não pode abrir o resumo do negócio (clique na linha).
+          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-accent"
+              aria-label={`Selecionar ${negocio.name}`}
+              checked={marcados.has(negocio.id)}
+              onChange={(event) => {
+                const proximos = new Set(marcados);
+                if (event.target.checked) proximos.add(negocio.id);
+                else proximos.delete(negocio.id);
+                setMarcados(proximos);
+              }}
+            />
+          </span>
+        );
+      },
+    });
+  }
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
 
@@ -1175,14 +1228,42 @@ export function OpportunitiesPage() {
               </div>
             </DndContext>
           ) : (
-            <OpportunityTable
-              columns={columns}
-              rows={rows}
-              onRowClick={(row, element) => {
-                quickViewTriggerRef.current = element;
-                setQuickViewOpportunityId(row.opportunity.id);
-              }}
-            />
+            <>
+              {selecionados.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
+                  <span className="font-sans type-aux text-text">
+                    {selecionados.length}{" "}
+                    {selecionados.length === 1 ? "negócio selecionado" : "negócios selecionados"}
+                  </span>
+                  <TrocarResponsavelDialog
+                    negocios={selecionados}
+                    trigger={
+                      <button
+                        type="button"
+                        disabled={escrita.desabilitado}
+                        title={escrita.dica}
+                        className="inline-flex items-center rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        Trocar responsável
+                      </button>
+                    }
+                    onTrocado={(atualizados) => {
+                      const novos = new Map(atualizados.map((o) => [o.id, o]));
+                      setOpportunities((atual) => atual.map((o) => novos.get(o.id) ?? o));
+                      setMarcados((atual) => new Set([...atual].filter((id) => !novos.has(id))));
+                    }}
+                  />
+                </div>
+              ) : null}
+              <OpportunityTable
+                columns={columns}
+                rows={rows}
+                onRowClick={(row, element) => {
+                  quickViewTriggerRef.current = element;
+                  setQuickViewOpportunityId(row.opportunity.id);
+                }}
+              />
+            </>
           )}
         </>
       )}
@@ -1235,6 +1316,7 @@ function SearchIcon({ className }: { className?: string }) {
 
 /** No cartão não há cabeçalho: estas três não se explicam sozinhas. */
 const rotuloNoCartao: Record<string, string> = {
+  selecionar: "Selecionar",
   fechamento: "Fechamento: ",
   proxima: "Próxima ação: ",
   risco: "Risco: ",
@@ -1374,7 +1456,7 @@ function OpportunityTable({
                         data-rotulo={rotuloNoCartao[cell.column.id]}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

@@ -104,6 +104,7 @@ const DETAIL_COLUMNS = [
   "leads.contact_name as contactName",
   "leads.origin",
   "leads.status",
+  "leads.status_reason as statusReason",
   "leads.channel_handle as channelHandle",
   "leads.message",
   "leads.owner_user_id as ownerUserId",
@@ -223,7 +224,7 @@ export class LeadsService {
       builder = builder.where("leads.anonymized_at", "is", null);
       if (customFieldId) {
         if (!customFieldValue) {
-          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+          throw new BadRequestException("informe o valor do campo personalizado escolhido");
         }
         const ids = await resolveCustomFieldListFilterIds(
           trx,
@@ -398,13 +399,24 @@ export class LeadsService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("leads")
-        .select(["id", "archived_at as archivedAt"])
+        .select(["id", "status", "archived_at as archivedAt"])
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("lead não encontrado");
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
+      const mudaSituacao = dto.status !== undefined && dto.status !== existing.status;
+      const motivo = dto.statusReason?.trim() || null;
+      if (mudaSituacao && existing.status === "convertido") {
+        throw new BadRequestException("lead já convertido não muda de situação");
+      }
+      if (mudaSituacao && dto.status === "convertido") {
+        throw new BadRequestException("para converter o lead, use Converter em oportunidade");
+      }
+      if (mudaSituacao && dto.status === "descartado" && !motivo) {
+        throw new BadRequestException("informe o motivo do descarte");
+      }
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
 
       /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
@@ -421,6 +433,8 @@ export class LeadsService {
           ...(dto.message !== undefined ? { message: dto.message } : {}),
           ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          // O motivo é o da situação atual: muda junto com ela.
+          ...(mudaSituacao ? { status_reason: motivo } : {}),
           ...(dto.archived !== undefined
             ? { archived_at: dto.archived ? new Date().toISOString() : null }
             : {}),

@@ -597,7 +597,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
       type: "object",
       properties: {
         summary: { type: "string", description: "O problema/oportunidade real encontrado." },
-        evidence: { type: "string", description: "O dado real que comprova a sugestão — cite o campo e valor exatos vindos de uma ferramenta." },
+        evidence: { type: "string", description: "O dado real que comprova a sugestão, em português de quem vende: diga qual é o dado e o valor (ex. '12 dias sem contato'), nunca o nome do campo nem da ferramenta." },
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
         actionType: {
           type: "string",

@@ -1,3 +1,4 @@
+import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useRef, useState } from "react";
@@ -164,7 +165,7 @@ export function MeetingDetailPage() {
 
       {meeting.status === "falha" ? (
         <InlineError
-          message={meeting.processingError ?? "Falha no processamento."}
+          message={textoDeFalha(meeting.processingError)}
           variant="banner"
           className="type-aux"
         />
@@ -173,7 +174,9 @@ export function MeetingDetailPage() {
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
           <SectionCard title="Resumo da reunião">
-            <p className="font-sans type-aux text-text">{meeting.briefingSummary}</p>
+            <p className="font-sans type-aux text-text">
+              {textoDaIA(meeting.briefingSummary ?? "")}
+            </p>
             {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
               <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
                 {meeting.briefingActionItems.map((item, index) => (

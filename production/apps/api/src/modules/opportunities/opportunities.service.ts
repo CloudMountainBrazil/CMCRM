@@ -198,7 +198,7 @@ export class OpportunitiesService {
 
       if (customFieldId) {
         if (!customFieldValue) {
-          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+          throw new BadRequestException("informe o valor do campo personalizado escolhido");
         }
         const ids = await resolveCustomFieldListFilterIds(
           trx,
@@ -1520,7 +1520,7 @@ export class OpportunitiesService {
 
       const existente = await trx
         .selectFrom("opportunities")
-        .select(["id", "owner_user_id as ownerUserId"])
+        .select(["id", "name", "owner_user_id as ownerUserId"])
         .where("id", "=", id)
         .where("deleted_at", "is", null)
         .executeTakeFirst();
@@ -1567,9 +1567,53 @@ export class OpportunitiesService {
       }
       // CRM-VIDEO3: a empresa sem responsável acompanha; empresa com dono não muda (mesma transação).
       await empresaAcompanhaDono(trx, [(await this.companyIdDe(trx, id))!], ownerUserId);
+      await this.avisarTrocaDeDono(trx, tenantContext.organizationId, {
+        opportunityId: id,
+        nome: existente.name,
+        anterior: existente.ownerUserId,
+        novo: ownerUserId,
+      });
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
+  }
+
+  /** Aviso no sino a quem passa a cuidar e a quem deixa de cuidar, na mesma transação da troca. */
+  private async avisarTrocaDeDono(
+    trx: Transaction<Database>,
+    organizationId: string,
+    troca: { opportunityId: string; nome: string; anterior: string | null; novo: string },
+  ): Promise<void> {
+    const ids = [troca.novo, ...(troca.anterior ? [troca.anterior] : [])];
+    const nomes = new Map(
+      (await trx.selectFrom("users").select(["id", "name"]).where("id", "in", ids).execute()).map(
+        (u) => [u.id, u.name],
+      ),
+    );
+    const aviso = (userId: string, title: string, body: string) => ({
+      organization_id: organizationId,
+      user_id: userId,
+      kind: "oportunidade_responsavel",
+      title,
+      body,
+      route: `/app/opportunities/${troca.opportunityId}`,
+      source_table: "opportunities",
+      source_id: troca.opportunityId,
+    });
+    const novoNome = nomes.get(troca.novo) ?? "outra pessoa";
+    await trx
+      .insertInto("notifications")
+      .values([
+        aviso(
+          troca.novo,
+          `Você é o novo responsável: ${troca.nome}`,
+          "Confira a próxima ação e o prazo de fechamento.",
+        ),
+        ...(troca.anterior
+          ? [aviso(troca.anterior, `Responsável trocado: ${troca.nome}`, `Agora é de ${novoNome}.`)]
+          : []),
+      ])
+      .execute();
   }
 
   private async companyIdDe(trx: Transaction<Database>, id: string): Promise<string | undefined> {

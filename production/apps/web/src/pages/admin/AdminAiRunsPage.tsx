@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -357,11 +358,13 @@ export function AdminAiRunsPage() {
             </Badge>
           </div>
           {selected.output?.summary ? (
-            <p className="font-sans type-aux text-text">{String(selected.output.summary)}</p>
+            <p className="font-sans type-aux text-text">
+              {textoDaIA(String(selected.output.summary))}
+            </p>
           ) : null}
           {selected.evidence ? (
             <p className="rounded-lg bg-surface px-3 py-2 font-sans type-aux italic text-text-soft">
-              Evidência: {selected.evidence}
+              Evidência: {textoDaIA(selected.evidence)}
             </p>
           ) : null}
           {selected.confidence ? (
@@ -370,7 +373,10 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <InlineError message={`Erro: ${selected.errorMessage}`} className="type-aux" />
+            <InlineError
+              message={textoDaIA(`Erro: ${selected.errorMessage}`)}
+              className="type-aux"
+            />
           ) : null}
           <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo

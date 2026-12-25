@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { useNavigate } from "@tanstack/react-router";
 import { resumoDaProposta } from "../proposals/format.js";
 import type { ReactNode } from "react";
@@ -157,7 +158,7 @@ export function OpportunityQuickView({
                   className="flex items-start gap-1.5 font-sans type-aux text-warning"
                 >
                   <span aria-hidden="true">⚠</span>
-                  <span>{risk}</span>
+                  <span>{textoDaIA(risk)}</span>
                 </div>
               ))}
             </>

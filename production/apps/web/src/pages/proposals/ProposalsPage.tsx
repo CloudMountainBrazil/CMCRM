@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -415,7 +416,7 @@ function ProposalTable({
                         data-rotulo={rotuloDoCartao(cell.column, "empresa")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}

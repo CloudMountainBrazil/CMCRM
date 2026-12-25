@@ -14,6 +14,7 @@ import {
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 
 const createPersonSchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -49,6 +50,9 @@ function CreatePersonDialogInterno({
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Só no cadastro aberto fora de uma empresa: qual foi escolhida e o que está escrito. */
+  const [empresaEscolhida, setEmpresaEscolhida] = useState<string | null>(null);
+  const [textoDaEmpresa, setTextoDaEmpresa] = useState("");
   const [customFieldValues, setCustomFieldValues] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
@@ -68,10 +72,17 @@ function CreatePersonDialogInterno({
       reset();
       setError(null);
       setCustomFieldValues({});
+      setEmpresaEscolhida(null);
+      setTextoDaEmpresa("");
     }
   }
 
   async function onSubmit(values: CreatePersonFormValues) {
+    // Nome digitado e não escolhido criaria a pessoa sem empresa, calado.
+    if (!companyId && !empresaEscolhida && textoDaEmpresa.trim()) {
+      setError("Escolha a empresa na lista ou apague o campo.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -81,7 +92,7 @@ function CreatePersonDialogInterno({
         department: values.department || undefined,
         emails: values.email ? [values.email] : undefined,
         phones: values.phone ? [values.phone] : undefined,
-        companyId,
+        companyId: companyId ?? empresaEscolhida ?? undefined,
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       });
       onCreated(person);
@@ -126,6 +137,22 @@ function CreatePersonDialogInterno({
           >
             <Input id="person-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
+          {!companyId ? (
+            <Campo label="Empresa (opcional)" htmlFor="person-company" largura="metade">
+              <CompanySearchField
+                id="person-company"
+                onSelect={(empresa) => {
+                  setEmpresaEscolhida(empresa.id);
+                  setTextoDaEmpresa(empresa.name);
+                  setError(null);
+                }}
+                onDigitar={(texto) => {
+                  setEmpresaEscolhida(null);
+                  setTextoDaEmpresa(texto);
+                }}
+              />
+            </Campo>
+          ) : null}
           <Campo
             label="E-mail (opcional)"
             htmlFor="person-email"

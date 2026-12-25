@@ -39,6 +39,19 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Segunda volta (só web, sobre o item acima): o código do Meu Dia é baixado durante o retorno do CMIaM e os dados são pedidos assim que o token chega; o vídeo de 2,4 MB não carrega mais no retorno; as páginas passam a ler os dados da barra em vez de refazer as 7 chamadas; pedidos iguais em andamento viram um só.
 - Medido no DEV com carga de 7 a 11 em 8 núcleos, 5 medidas de cada, mediana antes → depois: senha até a tela 5,3 → 4,8 s; Meu Dia já logado 2,8 → 2,6; Oportunidades 3,7 → 3,1; uma oportunidade 2,4 → 1,9; Empresas 4,0 → 2,2; E-mail 1,6 → 1,6; Calendário 1,6 → 1,2; Aprovações 2,5 → 1,3. A meta de 2,5 s na entrada não foi atingida.
 
+### Defeitos achados ao escrever o manual (24/12/2026, defeitos-uso-2412)
+- Janela aberta numa linha de tabela (como "Editar tarefa") não fecha mais sozinha quando a tela se atualiza.
+- O motivo de risco em "Foco do dia", Relatórios, Oportunidades e na ficha da empresa sai em português.
+- "Minhas metas" deixa de dizer que só você vê: a liderança também vê.
+- Nomes internos fora da tela: textos da IA, falhas de processamento e mensagens de erro passam a falar português de negócio.
+- Trocar o responsável de um negócio pela ficha e, em massa, pela tabela de Oportunidades; quem passa a cuidar e quem deixa de cuidar recebem aviso no sino.
+- Prazo de tarefa pode mudar ou sair, em Editar.
+- Lead: Qualificar e Descartar, com motivo (obrigatório no descarte). Migration 0180.
+- Meta pessoal: o texto diz que a liderança vê e só o dono altera.
+- Nova pessoa: escolha da empresa no próprio formulário.
+- Negócio fechado: botão Reabrir na ficha.
+- Publicação: aplicar a migration 0180; trocar `api`, `worker` e `web`.
+
 ### O que não funcionava e os botões que faltavam (24/12/2026, funcional-2412, não publicado)
 - Corrigido: na instalação dedicada faltava o canal entre o processamento em segundo plano e o sistema; telas não se atualizavam sozinhas e ação promovida para automático continuava pedindo aprovação. `gerar-segredo-interno.sh` cria o segredo, o compose traz o endereço, e Saúde do Sistema e Autonomia avisam quando o canal não responde.
 - Corrigido: sem o aplicativo do Google ou da Microsoft cadastrado, "Conectar" fica desabilitado e a tela diz o motivo, sem nome de variável.

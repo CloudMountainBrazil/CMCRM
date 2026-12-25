@@ -1,3 +1,4 @@
+import { celula } from "../../shared/celula.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePodeEscrever } from "../../shared/permissao.js";
@@ -411,7 +412,7 @@ function GroupTable({
                         data-rotulo={rotuloDoCartao(cell.column, "grupo")}
                         className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {celula(cell)}
                       </td>
                     );
                   })}
