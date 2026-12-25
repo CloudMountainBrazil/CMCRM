@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Versão seguinte — primeiro administrador pela tela (25/12/2026, crm-primeiro-admin-2512)
+
+- Instalação nova integrada ao CMIaM nasce aceitando entrada só pelo CMIaM, sem administrador e sem senha local (`modoIntegrado: true`, sem `admin`). Até a primeira entrada ninguém entra, e a tela de entrada diz isso.
+- O primeiro administrador é escolhido na tela do CMIaM e pode ser trocado até a pessoa entrar. Depois da primeira entrada, a escolha pela tela fecha para sempre.
+- `cmiam-integration keys add` aceita `--issuer`, obrigatório na primeira chave da instalação nova.
+- Instalação que já existe não muda.
+
 ## Não publicado — defeitos achados ao escrever o manual e nas comparações (25/12/2026, crm-defeitos-2412)
 
 - Entrada: a tela repete sozinha a consulta do modo de entrada do CMIaM; se continuar falhando, diz o que houve e oferece "Tentar de novo".

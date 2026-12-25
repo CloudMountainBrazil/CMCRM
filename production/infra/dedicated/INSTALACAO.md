@@ -344,13 +344,14 @@ curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
   }'
 ```
 
-**Instalação integrada ao CMIaM (sem senha):** envie `"modoIntegrado": true` no corpo e tire
-`admin.senha`. Ninguém entra por senha nessa conta. Depois, nesta ordem:
-`cmiam-integration mode preparing`, `keys add`, `bootstrap-link` e `mode managed`
-(`docs/04-INTEGRACOES.md`). Se o CMIaM não
-entregar a entrada, abra a janela (`cmiam-integration emergency-window open`) e defina a senha da
-conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`: a senha vai para
-um arquivo 600).
+**Instalação nova integrada ao CMIaM:** envie `"modoIntegrado": true` e **tire o bloco `admin`**.
+Nenhuma conta é criada: o produto nasce `managed` e ninguém entra até o administrador do CMIaM
+escolher, na tela dele, o primeiro administrador. Ponha o `organizationId` devolvido em
+`CMIAM_BOUND_ORG`, reinicie o `api` e cadastre as chaves (`cmiam-integration keys add`, com
+`--issuer=<endereço do CMIaM>` na primeira). Não há emergência no produto até a primeira entrada;
+o passo de login por senha abaixo não se aplica. Detalhe em `docs/04-INTEGRACOES.md`,
+"Primeiro administrador pela tela". Instalação que já usa o CMCRM com senha continua pareando por
+`mode preparing`, `keys add`, `bootstrap-link` e `mode managed`.
 
 **Virada (`mode managed`).** Rode `cmiam-integration cutover-report`: ele lista quem fica sem acesso
 quem está sem acesso de emergência, quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local,

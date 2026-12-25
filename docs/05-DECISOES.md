@@ -4846,3 +4846,13 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 ## 25/12/2026 — botão segue a regra do servidor
 
 Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta à API (`viewerIsRequester`, `viewerCanDecide`, `viewerCanApprove`), calculada pela mesma função que recusa. No pedido próprio de aprovação não há botão, só o nome de quem decide.
+
+## 25/12/2026 — Primeiro administrador pela tela (dono, formulário: 1A, 2B, 3A, 4A, 5A)
+
+- O administrador do CMIaM escolhe qualquer pessoa ativa, inclusive ele mesmo; pode trocar até ela entrar.
+- Produto novo nasce aceitando entrada só pelo CMIaM, sem administrador e sem senha local; até lá não há emergência nele.
+- Depois do primeiro, a porta fecha para sempre: sem administrador, vale a emergência no servidor.
+- E-mail de conta local já existente: recusa e mostra o conflito.
+- Instalação que já existe não muda.
+- **Escolha de construção:** a porta é coluna em `iam_integration` e quem a fecha é um gatilho do banco, para nenhum caminho de login esquecer de fechar.
+- Substitui, só para instalação nova, o "nascer sem senha" de 22/12/2026 (administrador criado sem senha + `bootstrap-link`).

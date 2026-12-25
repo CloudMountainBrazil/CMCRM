@@ -1387,3 +1387,9 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
 4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
 5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.
+
+## Primeiro administrador pela tela (25/12/2026)
+
+- Consertado, não conferido. Falta: esteira do SHA, prova de instalação do zero (`07-PROVA.md`) depois que as cinco partes fecharem.
+- Migration `0182`: supõe `0181_tenant_exports` (crm-admin2-2512) junta antes; sem ela, renumerar.
+- O assistente `/setup/welcome` continua só criando instalação com senha local; a integrada se cria pela chamada do passo 6 da instalação, antes de alguém abrir a tela.

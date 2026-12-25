@@ -4,11 +4,13 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { Test } from "@nestjs/testing";
 import { ERROR_CATALOG, sha256b64u, signJws, testing, type ErrorCode } from "@cmiam/product-sdk";
 import { sql } from "kysely";
+import { createDb, createPool } from "db";
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { AuthService } from "../../src/modules/auth/auth.service.js";
+import { addKey } from "../../src/modules/cmiam-integration/cmiam-integration.commands.js";
 import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmiam-integration.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
 import {
@@ -378,6 +380,29 @@ describe("/api/external/cmiam: primeiro administrador", () => {
     );
     expect(await contas(ctx)).toHaveLength(0);
     expect((await porta(ctx)).first_admin_external_id).toBeNull();
+  });
+
+  it("a instalação nova não passa por `mode`: a primeira chave traz o emissor", async () => {
+    await migrator
+      .updateTable("iam_integration")
+      .set({ issuer: null })
+      .where("organization_id", "=", ctx.org.id)
+      .execute();
+    const iam = createDb(createPool(process.env.IAM_ADMIN_DATABASE_URL!, 1));
+    const chave = testing.generateEd25519(`nova-${ctx.org.id.slice(0, 8)}`);
+    const entrada = { keyClass: "read", jwk: chave.publicJwk, kid: chave.kid };
+    try {
+      await expect(addKey(iam, ctx.org.id, entrada, "teste")).rejects.toThrow(/--issuer/);
+      await addKey(iam, ctx.org.id, { ...entrada, issuer: "https://iam.teste.invalid" }, "teste");
+    } finally {
+      await iam.destroy();
+    }
+    const linha = await migrator
+      .selectFrom("iam_integration")
+      .select("issuer")
+      .where("organization_id", "=", ctx.org.id)
+      .executeTakeFirstOrThrow();
+    expect(linha.issuer).toBe("https://iam.teste.invalid");
   });
 
   it("instalação que já existia: nada muda, sem a marca de porta aberta e first_admin recusado", async () => {

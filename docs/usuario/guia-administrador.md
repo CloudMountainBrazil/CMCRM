@@ -133,3 +133,12 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 ## Manual de administração
 
 Quem vê a **Administração** tem no rodapé o link **Manual de administração**.
+
+## Primeiro acesso numa instalação integrada ao CMIaM
+
+Numa instalação nova ligada ao CMIaM, o CMCRM começa sem administrador. A tela de entrada mostra "Ninguém entrou ainda".
+
+1. O administrador do CMIaM escolhe, na tela do CMIaM, a pessoa que vai administrar o CMCRM e envia o convite.
+2. A pessoa cria a senha e entra no CMCRM pelo botão "Entrar pelo CMIaM".
+
+A escolha pode ser trocada até a pessoa entrar. Depois disso, novos administradores são definidos como sempre.

@@ -1145,3 +1145,22 @@ O navegador de teste roda num contêiner: no próprio `.110`, o Chromium derruba
 - Inventário do web: 177 funções de gravação com tela, todas ligadas a um processo; 109 processos, 109 com seção.
 - `node build-manual.mjs`: 4 páginas, sem link ou âncora quebrados. `manual.test.ts`: 14 aprovados (no .110).
 - Não conferido em navegador; sem captura nova, sem publicação.
+
+## 25/12/2026 — Primeiro administrador pela tela (crm-primeiro-admin-2512)
+
+**Consertado, não conferido.** Testes: `cmiam-first-admin.spec.ts` (repetição, dois ao mesmo tempo, porta fechada mesmo sem o primeiro, `replaces` errado, troca, e-mail em conflito, autor que não entrou, recusas de gatilho, assinatura, chave e lote, instalação existente), `cmiam-login.spec.ts` (só a reservada entra), `organizations-bootstrap.spec.ts`, `LoginPage.test.tsx`. Os vermelhos antes da implementação **não foram medidos**: os testes foram escritos depois do código. O caso do `--issuer` foi escrito e não executado (vai na esteira).
+
+### Passo a passo da prova final (instalação do zero, pela tela)
+
+Pré-requisito: CMIaM com o contrato 2B instalado e com administrador da instalação. Rodapé com o SHA visível em toda foto, página inteira.
+
+1. Instalar o CMCRM do zero (`infra/dedicated/INSTALACAO.md`), com CA, chave de cliente e variáveis `CMIAM_*`.
+2. Criar a organização com `modoIntegrado: true`, sem `admin`; anotar o `organizationId`, pôr em `CMIAM_BOUND_ORG` e reiniciar a `api`.
+3. `cmiam-integration keys add` das quatro classes, com `--issuer`.
+4. No CMCRM, abrir `/login`: "Ninguém entrou ainda…", sem formulário de senha (foto).
+5. No CMIaM: o produto aparece "sem administrador ainda"; escolher a pessoa A; passa a "aguardando a primeira entrada" (foto).
+6. Trocar para a pessoa B antes de A entrar; enviar o convite a B.
+7. A tenta entrar no CMCRM: recusada (foto). `/login` ainda avisa.
+8. B cria a senha e entra pelo CMIaM: cai no produto como administradora; Usuários mostra B administradora e A inativa (foto).
+9. O CMIaM mostra "pronto" e não oferece nova escolha; `/login` do CMCRM sem o aviso (foto).
+10. Trilha nos dois lados com reserva, troca, recusa e fecho.

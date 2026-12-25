@@ -32,7 +32,8 @@ import {
  *   mode <local|preparing|managed|frozen> [--issuer=<url>] [--confirmacao="SEM ACESSO: N (xxxxxxxx)"]
  *   keys list
  *   keys add --class=<read|write|admin|contingency> (--jwk-file=<arquivo> | --jwk='<json>')
- *            [--kid=<kid>] [--not-before=<ISO>] [--not-after=<ISO>]
+ *            [--kid=<kid>] [--not-before=<ISO>] [--not-after=<ISO>] [--issuer=<url>]
+ *            (--issuer é obrigatório na instalação que nasceu integrada, que não passa por `mode`)
  *   keys revoke --kid=<kid>
  *   bootstrap-link --account-link-id=<uuid> --external-id=<uuid> --local-user-id=<uuid>
  *   emergency-window open [--minutes=30] | close | status
@@ -174,6 +175,7 @@ async function main(): Promise<void> {
               kid: values.kid,
               notBefore: data(values["not-before"], "not-before"),
               notAfter: data(values["not-after"], "not-after"),
+              issuer: values.issuer,
             },
             operador,
           );

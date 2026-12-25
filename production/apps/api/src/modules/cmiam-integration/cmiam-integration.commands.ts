@@ -320,6 +320,8 @@ export interface AddKeyInput {
   kid?: string;
   notBefore?: Date;
   notAfter?: Date;
+  /** Emissor do CMIaM, gravado se a instalação ainda não o tem (a que nasceu integrada). */
+  issuer?: string;
 }
 
 function parseJwk(jwk: unknown, kidOverride?: string): { kid: string; x: string } {
@@ -393,6 +395,20 @@ export async function addKey(
       );
     }
 
+    const row = await currentRow(trx, organizationId);
+    // Instalação que nasceu integrada não passa por `mode`: sem emissor, a chave cadastrada não
+    // autentica nada (a porta de máquina confere o `iss` contra esta coluna).
+    if (row?.first_admin === "open" && !row.issuer && !input.issuer) {
+      throw new CmiamCommandError("USAGE", "instalação nova: informe --issuer=<endereço do CMIaM>");
+    }
+    if (row && !row.issuer && input.issuer) {
+      await trx
+        .updateTable("iam_integration")
+        .set({ issuer: input.issuer })
+        .where("organization_id", "=", organizationId)
+        .execute();
+    }
+
     try {
       await trx
         .insertInto("iam_machine_key")
@@ -420,6 +436,7 @@ export async function addKey(
       key_class: keyClass,
       not_before: notBefore.toISOString(),
       not_after: notAfter.toISOString(),
+      ...(row && !row.issuer && input.issuer ? { issuer: input.issuer } : {}),
     });
     return { kid, keyClass, notBefore, notAfter };
   });
