@@ -260,7 +260,14 @@ async function loadThread(
   return getOpportunityMessages(opportunityId);
 }
 
-export function OpportunityMessagingPanel({ opportunityId }: { opportunityId?: string }) {
+export function OpportunityMessagingPanel({
+  opportunityId,
+  somenteLeitura = false,
+}: {
+  opportunityId?: string;
+  /** Sem integração com o CMPCP: a conversa continua visível e nada é enviado. */
+  somenteLeitura?: boolean;
+}) {
   const threadQuery = useAsyncData<OpportunityMessageThreadDto | null>(
     () => loadThread(opportunityId),
     [opportunityId],
@@ -322,7 +329,13 @@ export function OpportunityMessagingPanel({ opportunityId }: { opportunityId?: s
         <MessageList messages={messages} loading={threadQuery.loading} />
       </div>
 
-      {podeEscrever ? (
+      {somenteLeitura ? (
+        <p className="border-t border-border p-3 font-sans type-aux text-text-soft">
+          Sem integração com o CMPCP: a conversa fica só para leitura.
+        </p>
+      ) : null}
+
+      {podeEscrever && !somenteLeitura ? (
         <MessageComposer
           draft={draft}
           hasFile={file !== null}

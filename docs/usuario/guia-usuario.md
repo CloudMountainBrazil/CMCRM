@@ -157,3 +157,8 @@ No rodapé, **Manual do usuário** abre o manual em outra aba. No menu da pessoa
 ## Aprovações que você mesmo pediu
 
 O pedido que você fez não conta como pendência sua e não tem botão: a tela diz quem vai decidir. Só muda se a organização ligar "Permitir que quem solicitou a aprovação decida a própria", em Regras comerciais.
+
+## Abas CMPCP e Mensagens na oportunidade
+
+As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor do CMPCP em **Outras integrações** libera só os menus, não estas abas. Se a ligação não está ativa e a oportunidade já tem demanda enviada, você continua lendo as demandas e a conversa, sem enviar nada. Sem ligação e sem demanda, as abas não aparecem.
+

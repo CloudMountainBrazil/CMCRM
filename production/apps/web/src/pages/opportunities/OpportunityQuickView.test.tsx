@@ -10,6 +10,14 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
+const cmpcp = { integrado: true, demandas: 0 };
+vi.mock("../../api/presales.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/presales.js")>()),
+  getPresalesStatus: () => Promise.resolve({ integrado: cmpcp.integrado }),
+  listPresalesDemands: () =>
+    Promise.resolve(Array.from({ length: cmpcp.demandas }, (_, i) => ({ id: `d-${i}` }))),
+}));
+
 const { OpportunityQuickView } = await import("./OpportunityQuickView.js");
 
 /** Mesmos campos de `buildOpportunity` em `OpportunityDetailPage.test.tsx` — um só item da lista. */
@@ -122,5 +130,26 @@ describe("OpportunityQuickView", () => {
     await userEvent.click(screen.getByText("Fechar"));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it.each([
+    ["chave válida, interruptor desligado", true, 0, true],
+    ["sem chave e sem demanda", false, 0, false],
+    ["sem chave e com demanda", false, 1, true],
+  ])("atalho Mensagens — %s", async (_caso, integrado, demandas, aparece) => {
+    cmpcp.integrado = integrado;
+    cmpcp.demandas = demandas;
+    render(
+      <OpportunityQuickView
+        opportunity={buildOpportunity()}
+        open={true}
+        onOpenChange={vi.fn()}
+        triggerRef={{ current: null }}
+      />,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: "Mensagens" }) !== null).toBe(aparece);
+    cmpcp.integrado = true;
+    cmpcp.demandas = 0;
   });
 });
