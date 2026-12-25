@@ -268,9 +268,9 @@ test("triagem real: qualifica, roteia e deixa a resposta pronta — e o rascunho
       .execute(),
   );
   expect(mensagens).toHaveLength(1);
-  expect(mensagens[0].communicationId).toBe(communicationId);
-  expect(mensagens[0].kind).toBe("note");
-  expect(mensagens[0].deliveryStatus).toBeNull();
+  expect(mensagens[0]!.communicationId).toBe(communicationId);
+  expect(mensagens[0]!.kind).toBe("note");
+  expect(mensagens[0]!.deliveryStatus).toBeNull();
 
   // E o desfazer volta os TRÊS campos ao estado exato de antes — inclusive aos nulos.
   const entries = await inTenant(organizationId, async (trx) =>
