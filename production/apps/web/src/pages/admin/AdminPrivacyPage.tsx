@@ -69,7 +69,7 @@ export function AdminPrivacyPage() {
       >
         <ul className="list-disc pl-4 font-sans type-aux text-text-soft">
           <li>
-            Cada agente só usa as ferramentas liberadas para ele (ver "Agentes e skills") e não
+            Cada agente só usa as ferramentas liberadas para ele (ver "Agentes e habilidades") e não
             consulta o banco de dados por conta própria.
           </li>
           <li>

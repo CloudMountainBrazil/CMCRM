@@ -9,6 +9,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Duplicatas: registro arquivado fora, sem "null", a mesclagem mostra o que fica e o que some, e a tela diz que está procurando.
 - Pedidos de titular: protocolo, prazo (só onde há regra: acesso e portabilidade, 15 dias), quem registrou, quem concluiu, o que saiu e o que ficou; o tipo não vem escolhido.
 - Exportação da organização: diz o que sai e pede confirmação. Passa a ser gerada pelo worker, em fluxo: a tela mostra que está preparando, avisa no sino, permite cancelar e oferece o arquivo por 24 horas; uma por vez por organização. Migração 0181.
+- Trilha de auditoria, Auditoria de IA, Execuções e Agentes: em português, com nome de pessoa e de coisa e sem identificador; o que pessoas fizeram vem primeiro, com filtro.
 - Atualizações: sem texto técnico; a versão é a mesma do rodapé e da Saúde; só oferece release publicada depois da versão no ar.
 
 ## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)

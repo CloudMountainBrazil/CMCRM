@@ -18,14 +18,45 @@ export const AGENTE_LABEL: Record<string, string> = {
   "inteligencia-oportunidade": "Inteligência de Oportunidade",
   "inteligencia-conta": "Inteligência de Conta",
   "analise-ia": "Análise de IA",
+  "sistema:briefing-reuniao": "Resumo de reunião",
+  "sistema:embeddings-documento": "Preparo de documento para busca",
+  "sistema:enriquecimento-edital": "Leitura de edital",
+  "sistema:explicacao-pontuacao-lead": "Explicação da nota do lead",
+  "sistema:ficha-presales": "Ficha para o CMPCP",
+  "sistema:ocr-cnpj": "Leitura de cartão CNPJ",
+  "sistema:transcricao-reuniao": "Transcrição de reunião",
 };
 
 export const TIPO_ALVO_LABEL: Record<string, string> = {
   lead: "Lead",
   opportunity: "Oportunidade",
   company: "Empresa",
+  document: "Documento",
+  meeting: "Reunião",
+  proposal: "Proposta",
+  person: "Pessoa",
   none: "Sem alvo",
 };
+
+export type AutorDaExecucao = "tudo" | "pessoas" | "sistema";
+
+export const AUTOR_DA_EXECUCAO_OPTIONS = [
+  { value: "tudo", label: "Tudo" },
+  { value: "pessoas", label: "Pedidas por pessoas" },
+  { value: "sistema", label: "Automáticas" },
+];
+
+/** O que uma pessoa pediu vem antes do que a máquina fez sozinha; dentro de cada grupo, a ordem da lista. */
+export function porAutor<T extends { createdByUserId: string | null }>(
+  execucoes: T[],
+  autor: AutorDaExecucao,
+): T[] {
+  const pessoas = execucoes.filter((e) => e.createdByUserId);
+  const sistema = execucoes.filter((e) => !e.createdByUserId);
+  if (autor === "pessoas") return pessoas;
+  if (autor === "sistema") return sistema;
+  return [...pessoas, ...sistema];
+}
 
 export const MODO_EXECUCAO_LABEL: Record<string, string> = {
   dry_run: "Simulação",

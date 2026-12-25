@@ -20,13 +20,33 @@ const AUTONOMY_LABEL: Record<AgentDto["autonomyLevel"], string> = {
   pacote_aprovacao: "Pacote de aprovação",
   aprovacao_antes_envio: "Aprovação antes do envio",
   sempre_humana: "Sempre humana",
-  n5_opcional: "N5 opcional",
+  n5_opcional: "Automática, se o administrador ligar",
 };
 
-/** CMCRM-010: nunca escreva a contagem a mão — ela conta `agents`, a resposta real da API. */
-function contagemDeAgentes(total: number): string {
-  return total > 0 ? `dos ${total} agentes` : "dos agentes";
-}
+/** O catálogo traz identificadores de habilidade; a tela nunca os mostra. */
+const HABILIDADE_LABEL: Record<string, string> = {
+  "priorizar-tarefas-do-dia": "Priorizar as tarefas do dia",
+  "resumir-carteira": "Resumir a carteira",
+  "responder-consulta-em-linguagem-natural": "Responder perguntas sobre o CRM",
+  "resumir-thread": "Resumir conversas",
+  "classificar-urgencia": "Classificar a urgência",
+  "rascunhar-resposta": "Rascunhar respostas",
+  "sugerir-lead-sem-empresa": "Sugerir lead sem empresa",
+  "gerar-briefing-pre-reuniao": "Preparar reuniões",
+  "extrair-decisoes-e-tarefas": "Extrair decisões e tarefas",
+  "avaliar-saude-da-oportunidade": "Avaliar a saúde da oportunidade",
+  "explicar-probabilidade": "Explicar a probabilidade",
+  "detectar-dado-incompleto": "Achar dado incompleto",
+  "detectar-registro-sem-acao": "Achar registro sem ação",
+  "resumir-pipeline-em-risco": "Resumir o funil em risco",
+  "gerar-forecast-simples": "Prever as vendas",
+  "sintetizar-mapa-de-influencia": "Montar o mapa de influência",
+  "estimar-sow-e-poder-de-compra": "Estimar poder de compra e participação",
+  "responder-pedido-analitico-livre": "Responder pedidos de análise",
+  "compor-grafico-e-tabela-sob-demanda": "Montar gráficos e tabelas",
+  "responder-duvida-de-produto": "Tirar dúvidas de uso",
+  "consultar-dado-real-do-crm-com-escopo": "Consultar os dados que o usuário pode ver",
+};
 
 /**
  * `/app/admin/ai/skills` (Fase 10, doc 10 §3) — era `StubPage` (doc 09 §2). Catálogo real dos
@@ -51,7 +71,7 @@ export function AdminAiSkillsPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="ia-skills" title="Agentes e skills" publishTitle>
+      <AdminLayout active="ia-skills" title="Agentes e habilidades" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -60,9 +80,9 @@ export function AdminAiSkillsPage() {
   return (
     <AdminLayout
       active="ia-skills"
-      title="Agentes e skills"
+      title="Agentes e habilidades"
       publishTitle
-      description={`Catálogo de ${contagemDeAgentes(agents.length)} de IA do produto — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.`}
+      description={"O que cada agente de IA do produto faz e até onde age sozinho."}
     >
       {error ? <InlineError message={error} /> : null}
       <div className="flex flex-col gap-3">
@@ -88,16 +108,15 @@ export function AdminAiSkillsPage() {
             <div className="flex flex-wrap gap-1">
               {agent.skills.map((skill) => (
                 <span
-                  key={skill}
+                  key={HABILIDADE_LABEL[skill] ?? "Outra habilidade"}
                   className="rounded-full bg-mist px-2 py-0.5 type-badge text-text-soft"
                 >
-                  {skill}
+                  {HABILIDADE_LABEL[skill] ?? "Outra habilidade"}
                 </span>
               ))}
             </div>
             <p className="type-aux text-text-muted">
-              Autonomia baseline: {AUTONOMY_LABEL[agent.autonomyLevel]} —{" "}
-              {agent.baselineActionLabel}
+              Autonomia padrão: {AUTONOMY_LABEL[agent.autonomyLevel]}. {agent.baselineActionLabel}
             </p>
             <div>
               <a

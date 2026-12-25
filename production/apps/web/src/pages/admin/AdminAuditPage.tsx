@@ -1,13 +1,21 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "./ui.js";
+import { Badge, type BadgeVariant, EmptyState, Select, SkeletonStack } from "./ui.js";
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 import { formatUsd } from "../../shared/currency.js";
-import { AGENTE_LABEL, TIPO_ALVO_LABEL, rotuloDe } from "../../shared/rotulos.js";
+import {
+  AGENTE_LABEL,
+  AUTOR_DA_EXECUCAO_OPTIONS,
+  TIPO_ALVO_LABEL,
+  porAutor,
+  rotuloDe,
+  type AutorDaExecucao,
+} from "../../shared/rotulos.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -43,6 +51,7 @@ export function AdminAuditPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [autor, setAutor] = useState<AutorDaExecucao>("tudo");
 
   useEffect(() => {
     listAiRuns()
@@ -67,6 +76,15 @@ export function AdminAuditPage() {
       title="Auditoria de IA"
       publishTitle
       description="Execuções, sugestões e decisões: evidência, confiança, ação proposta e resultado."
+      actions={
+        <Select
+          aria-label="Filtrar por quem pediu"
+          value={autor}
+          onValueChange={(value) => setAutor(value as AutorDaExecucao)}
+          options={AUTOR_DA_EXECUCAO_OPTIONS}
+          className="w-48"
+        />
+      }
     >
       {error ? <InlineError message={error} /> : null}
       {runs.length === 0 && podeAfirmarVazio(error) ? (
@@ -80,6 +98,7 @@ export function AdminAuditPage() {
             <thead>
               <tr className="border-b border-border text-left text-text-muted">
                 <th className="px-3 py-2 type-th text-text-muted">Quando</th>
+                <th className="px-3 py-2 type-th text-text-muted">Quem</th>
                 <th className="px-3 py-2 type-th text-text-muted">Agente</th>
                 <th className="px-3 py-2 type-th text-text-muted">Alvo</th>
                 <th className="px-3 py-2 type-th text-text-muted">Evidência</th>
@@ -89,20 +108,19 @@ export function AdminAuditPage() {
               </tr>
             </thead>
             <tbody>
-              {runs.map((run) => (
+              {porAutor(runs, autor).map((run) => (
                 <tr key={run.id} className="border-b border-border last:border-0">
                   <td className="px-3 py-2 font-mono text-text-muted">
                     {formatEventTimestamp(run.createdAt)}
                   </td>
+                  <td className="px-3 py-2 text-text">{run.createdByName ?? "Automática"}</td>
                   <td className="px-3 py-2 text-text">{rotuloDe(AGENTE_LABEL, run.agentKey)}</td>
-                  <td className="px-3 py-2 text-text-soft" title={run.targetId ?? undefined}>
-                    {rotuloDoAlvo(run)}
-                  </td>
+                  <td className="px-3 py-2 text-text-soft">{rotuloDoAlvo(run)}</td>
                   <td
                     className="max-w-xs truncate px-3 py-2 text-text-soft"
-                    title={run.evidence ?? ""}
+                    title={run.evidence ? textoDaIA(run.evidence) : ""}
                   >
-                    {run.evidence ?? "—"}
+                    {run.evidence ? textoDaIA(run.evidence) : "—"}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
                     {formatPercentFromRatio(

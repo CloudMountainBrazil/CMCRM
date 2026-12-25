@@ -135,6 +135,7 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 | --- | --- |
 | `GET /privacy/confirmacao` | Como confirmar a identidade nesta sessão: `senha` ou CMIaM recente (10 min). |
 | `GET /privacy/retention-policies/:dataType/preview?dias=` | Quantos registros um prazo ainda não salvo apagaria e a data de corte. Só administrador. |
+| `GET /audit-log?autor=pessoas\|sistema` | Filtra por quem fez; a resposta traz `names` (nome de cada identificador citado na página). |
 | `GET /privacy/export` | Situação da última exportação (não devolve o arquivo). Só administrador. |
 | `POST /privacy/export` | Pede a exportação; 409 se já há uma em preparo. O worker gera o arquivo. |
 | `POST /privacy/export/:id/cancel` | Cancela a que está em preparo. |

@@ -46,7 +46,7 @@ describe("Execuções de IA — trace legível", () => {
     const item = await screen.findByText(/Agente Gestor Comercial · Simulação/);
     expect(item.textContent).toContain("Oportunidade");
     fireEvent.click(item);
-    expect(container.textContent).toContain("Trace da execução");
+    expect(container.textContent).toContain("Detalhe da execução");
     expect(container.textContent).not.toContain("f00dbabe");
     expect(container.textContent).not.toContain("dry_run");
     expect(container.textContent).not.toContain("gestor-comercial");
