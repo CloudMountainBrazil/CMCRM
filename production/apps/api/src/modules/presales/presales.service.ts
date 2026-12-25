@@ -472,7 +472,64 @@ export class PresalesService {
   }
 
   /** O histórico de demandas da oportunidade (D26): várias, com ordem e estado de cada uma. */
+  /**
+   * Demanda em "Entregando" (ou arquivo "aguardando" numa entregue) sem execução viva não anda
+   * mais sozinha: vira falha, com motivo, para a tela oferecer o Reenviar. Nada é reenviado aqui.
+   */
+  private async liberarEntregasParadas(tenantContext: TenantContext, opportunityId: string) {
+    const suspeitas = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("presales_demands as dem")
+        .select(["dem.id", "dem.delivery_status as deliveryStatus"])
+        .where("dem.opportunity_id", "=", opportunityId)
+        .where((eb) =>
+          eb.or([
+            eb("dem.delivery_status", "=", "entregando"),
+            eb.and([
+              eb("dem.delivery_status", "=", "entregue"),
+              eb.exists(
+                eb
+                  .selectFrom("presales_demand_documents as d")
+                  .select("d.id")
+                  .whereRef("d.demand_id", "=", "dem.id")
+                  .where("d.upload_status", "=", "pendente"),
+              ),
+            ]),
+          ]),
+        )
+        .execute(),
+    );
+    for (const demanda of suspeitas) {
+      if ((await this.temporal.entregaEmAndamento(demanda.id)) !== false) continue;
+      // O filtro pelo estado protege a entrega que terminou entre a leitura e esta gravação.
+      await withTenant(this.db, tenantContext, async (trx) => {
+        if (demanda.deliveryStatus === "entregando") {
+          await trx
+            .updateTable("presales_demands")
+            .set({
+              delivery_status: "falhou",
+              delivery_error: "O envio parou sem a confirmação do CMPCP. Use Reenviar.",
+            })
+            .where("id", "=", demanda.id)
+            .where("delivery_status", "=", "entregando")
+            .execute();
+          return;
+        }
+        await trx
+          .updateTable("presales_demand_documents")
+          .set({
+            upload_status: "falhou",
+            upload_error: "O arquivo não chegou ao CMPCP: o envio parou. Use Reenviar arquivo.",
+          })
+          .where("demand_id", "=", demanda.id)
+          .where("upload_status", "=", "pendente")
+          .execute();
+      });
+    }
+  }
+
   async listarDemandas(tenantContext: TenantContext, opportunityId: string, viewerEmail?: string) {
+    await this.liberarEntregasParadas(tenantContext, opportunityId);
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = viewerEmail
         ? await trx

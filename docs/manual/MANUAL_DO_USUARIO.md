@@ -102,6 +102,10 @@ segundo plano, e o vendedor vê o estado real da entrega em cada demanda listada
 entrega**, **Entregando**, **Entregue** ou **Falhou**. Uma entrega que falhou pode ser reenviada
 pelo botão "Reenviar", sem começar o formulário de novo.
 
+A demanda só aparece como **Entregue** quando ela e todos os arquivos estão no CMPCP. Enquanto os
+arquivos sobem, aparece **Enviando arquivos**. Se algum não chegar, aparece **Falta arquivo**, com o
+motivo ao lado do nome e o botão "Reenviar arquivo", que envia só o que falta.
+
 ### 3.4 A aba PreSales da oportunidade
 
 Depois de entregue, a aba PreSales passa a mostrar, por demanda:

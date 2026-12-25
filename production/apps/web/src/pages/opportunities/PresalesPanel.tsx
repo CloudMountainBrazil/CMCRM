@@ -111,6 +111,17 @@ const ESTADOS_DE_UPLOAD: Record<string, string> = {
   falhou: "falhou",
 };
 
+/** "Entregue" só quando a demanda E todos os arquivos do envio estão no CMPCP. */
+function estadoDaEntrega(demanda: DemandaDto) {
+  if (demanda.deliveryStatus === "entregue") {
+    if (demanda.documentos.some((d) => d.uploadStatus === "falhou"))
+      return { rotulo: "Falta arquivo", variante: "danger" as const };
+    if (demanda.documentos.some((d) => d.uploadStatus === "pendente"))
+      return { rotulo: "Enviando arquivos", variante: "warning" as const };
+  }
+  return ESTADOS_DE_ENTREGA[demanda.deliveryStatus];
+}
+
 /**
  * Junta chamadas próximas no tempo numa só, sempre a MAIS RECENTE — extraído do corpo de
  * `PresalesPanel` só para não inflar a complexidade cognitiva daquele componente (o
@@ -396,7 +407,7 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
  * NOME do evento (e não `is_milestone`) e mostra também o que ainda não aconteceu.
  */
 
-function CartaoDaDemanda({
+export function CartaoDaDemanda({
   demanda,
   medias,
   onMudou,
@@ -407,7 +418,7 @@ function CartaoDaDemanda({
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const entrega = ESTADOS_DE_ENTREGA[demanda.deliveryStatus];
+  const entrega = estadoDaEntrega(demanda);
   // F7 (D18): o formulário do pedido de cancelamento, aberto sob demanda.
   const [pedindo, setPedindo] = useState(false);
   const pendente = demanda.cancelamentos?.find((c) => c.status === "pendente") ?? null;
@@ -542,6 +553,18 @@ function CartaoDaDemanda({
               <span>{formatarTamanho(Number(doc.sizeBytes))}</span>
               <span>· {ESTADOS_DE_UPLOAD[doc.uploadStatus] ?? doc.uploadStatus}</span>
               {doc.uploadError ? <span className="text-danger">— {doc.uploadError}</span> : null}
+              {/* Mesma rota do Reenviar: numa demanda entregue ela só sobe o que falta. */}
+              {doc.uploadStatus === "falhou" && demanda.deliveryStatus === "entregue" ? (
+                <ComEscrita>
+                  <Button
+                    variant="secondary"
+                    disabled={ocupado}
+                    onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
+                  >
+                    Reenviar arquivo
+                  </Button>
+                </ComEscrita>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-import {
+import { patched,
   proxyActivities,
   sleep,
   continueAsNew,
@@ -974,6 +974,19 @@ const { subirDocumentoPresalesActivity } = proxyActivities<typeof activities>({
   retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 4 },
 });
 
+// Sem teto de tentativas: é a gravação que tira a demanda do "Entregando". Com o banco fora, espera.
+const { marcarEntregaEsgotadaPresalesActivity, marcarUploadEsgotadoPresalesActivity } =
+  proxyActivities<typeof activities>({
+    startToCloseTimeout: "1 minute",
+    retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "5 minutes" },
+  });
+
+/** A mensagem da última tentativa, que o Temporal embrulha em `ActivityFailure`. */
+function causaDaFalha(err: unknown): string {
+  const causa = (err as { cause?: unknown } | null)?.cause ?? err;
+  return causa instanceof Error ? causa.message : String(causa);
+}
+
 const { verificarParPresalesActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "1 minute",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
@@ -995,10 +1008,21 @@ export interface PresalesDemandDeliveryResult {
 export async function presalesDemandDeliveryWorkflow(
   input: PresalesDemandDeliveryInput,
 ): Promise<PresalesDemandDeliveryResult> {
-  const entrega = await entregarDemandaPresalesActivity({
-    organizationId: input.organizationId,
-    demandId: input.demandId,
-  });
+  let entrega: activities.EntregaResultado;
+  try {
+    entrega = await entregarDemandaPresalesActivity({
+      organizationId: input.organizationId,
+      demandId: input.demandId,
+    });
+  } catch (err) {
+    const causa = causaDaFalha(err);
+    await marcarEntregaEsgotadaPresalesActivity({
+      organizationId: input.organizationId,
+      demandId: input.demandId,
+      causa,
+    });
+    entrega = { ok: false, status: 0, desfecho: "recusada", demandRef: null, detalhe: causa };
+  }
 
   // Sem demanda do outro lado não há para onde subir documento: o contrato recusa upload de
   // documento não declarado (404), e tentar produziria uma lista de falhas que esconde a causa
@@ -1022,6 +1046,14 @@ export async function presalesDemandDeliveryWorkflow(
         desfecho: "falhou",
         detalhe: err instanceof Error ? err.message : String(err),
       });
+      // `patched`: execução que já passou daqui antes desta versão não ganha comando novo.
+      if (patched("presales-upload-esgotado-2512")) {
+        await marcarUploadEsgotadoPresalesActivity({
+          organizationId: input.organizationId,
+          demandDocumentId,
+          causa: causaDaFalha(err),
+        });
+      }
     }
   }
 

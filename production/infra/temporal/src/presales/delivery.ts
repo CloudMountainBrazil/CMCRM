@@ -289,6 +289,65 @@ async function marcarFalha(
   }
 }
 
+/** A causa técnica da última tentativa, dita para quem vende. */
+function causaEmPortugues(causa: string): string {
+  const status = /respondeu (\d{3})/.exec(causa)?.[1];
+  if (status) return `o CMPCP respondeu com erro ${status}`;
+  if (/falar com o CMPCP|fetch failed|timeout|timed out/i.test(causa))
+    return "o CMPCP está fora do ar ou sem rede";
+  return "o envio falhou antes de o CMPCP confirmar";
+}
+
+/**
+ * Acabaram as tentativas do Temporal: a demanda deixa de dizer "Entregando" e ganha motivo e
+ * Reenviar. Só mexe em quem ainda não foi entregue.
+ */
+export async function marcarEntregaEsgotada(
+  db: Kysely<Database>,
+  input: { organizationId: string; demandId: string; causa: string },
+): Promise<void> {
+  const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .updateTable("presales_demands")
+      .set({
+        delivery_status: "falhou",
+        delivery_error: `Não entregue depois de várias tentativas: ${causaEmPortugues(input.causa)}. Use Reenviar.`,
+      })
+      .where("id", "=", input.demandId)
+      .where("delivery_status", "in", ["pendente", "entregando"])
+      .returning("opportunity_id")
+      .executeTakeFirst(),
+  );
+  if (!linha) return;
+  notificarApiDaMudancaDeEntrega({
+    organizationId: input.organizationId,
+    opportunityId: linha.opportunity_id,
+    demandId: input.demandId,
+    reason: "failed",
+  });
+}
+
+/** O mesmo para um arquivo: a demanda está no CMPCP, ele não. */
+export async function marcarUploadEsgotado(
+  db: Kysely<Database>,
+  input: { organizationId: string; demandDocumentId: string; causa: string },
+): Promise<void> {
+  const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .selectFrom("presales_demand_documents")
+      .select("upload_status")
+      .where("id", "=", input.demandDocumentId)
+      .executeTakeFirst(),
+  );
+  if (!linha || linha.upload_status === "enviado" || linha.upload_status === "ja_existia") return;
+  await marcarUpload(
+    db,
+    input,
+    "falhou",
+    `O arquivo não chegou ao CMPCP: ${causaEmPortugues(input.causa)}. Use Reenviar arquivo.`,
+  );
+}
+
 export interface UploadResultado {
   ok: boolean;
   status: number;
@@ -417,6 +476,23 @@ async function marcarUpload(
       .where("id", "=", input.demandDocumentId)
       .execute();
   });
+  // Sem este aviso a tela aberta continuaria mostrando o arquivo como "aguardando".
+  const demanda = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .selectFrom("presales_demand_documents as d")
+      .innerJoin("presales_demands as dem", "dem.id", "d.demand_id")
+      .select(["dem.id", "dem.opportunity_id"])
+      .where("d.id", "=", input.demandDocumentId)
+      .executeTakeFirst(),
+  );
+  if (demanda) {
+    notificarApiDaMudancaDeEntrega({
+      organizationId: input.organizationId,
+      opportunityId: demanda.opportunity_id,
+      demandId: demanda.id,
+      reason: status === "falhou" ? "failed" : "delivered",
+    });
+  }
 }
 
 /**

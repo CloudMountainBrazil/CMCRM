@@ -85,6 +85,8 @@ import {
   entregarDemanda,
   reconciliarDemanda,
   subirDocumento,
+  marcarEntregaEsgotada,
+  marcarUploadEsgotado,
   verificarParDoPresales,
   type EntregaResultado,
   type UploadResultado,
@@ -4493,6 +4495,18 @@ export async function subirDocumentoPresalesActivity(
   input: SubirDocumentoInput,
 ): Promise<UploadResultado> {
   return subirDocumento(getDb(), input);
+}
+
+export async function marcarEntregaEsgotadaPresalesActivity(
+  input: EntregarDemandaInput & { causa: string },
+): Promise<void> {
+  await marcarEntregaEsgotada(getDb(), input);
+}
+
+export async function marcarUploadEsgotadoPresalesActivity(
+  input: SubirDocumentoInput & { causa: string },
+): Promise<void> {
+  await marcarUploadEsgotado(getDb(), input);
 }
 
 export async function reconciliarDemandaPresalesActivity(

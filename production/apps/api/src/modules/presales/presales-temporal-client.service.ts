@@ -4,6 +4,7 @@ import {
   Connection,
   WorkflowClient,
   WorkflowExecutionAlreadyStartedError,
+  WorkflowNotFoundError,
 } from "@temporalio/client";
 
 /**
@@ -94,6 +95,22 @@ export class PresalesTemporalClientService implements OnModuleDestroy {
         return;
       }
       throw err;
+    }
+  }
+
+  /**
+   * A entrega desta demanda ainda está rodando? `null` = não deu para saber (Temporal fora), e
+   * quem pergunta não muda nada.
+   */
+  async entregaEmAndamento(demandId: string): Promise<boolean | null> {
+    try {
+      const client = await this.getClient();
+      const descricao = await client.getHandle(`presales-demand-${demandId}`).describe();
+      return descricao.status.name === "RUNNING";
+    } catch (err) {
+      if (err instanceof WorkflowNotFoundError) return false;
+      this.logger.warn(`estado da entrega ${demandId} não lido`);
+      return null;
     }
   }
 

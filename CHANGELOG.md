@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — envio ao CMPCP que se perdia sem aviso (25/12/2026)
+
+- Entrega que esgota as tentativas passa de "Entregando" para "Falhou", com o motivo e o botão "Reenviar".
+- Arquivo que não chegou aparece como falha na demanda ("Falta arquivo"), com o motivo e o botão "Reenviar arquivo". "Entregue" só com a demanda e todos os arquivos no CMPCP.
+- Demandas e arquivos já parados viram falha quando a oportunidade é aberta, sem reenvio automático. Sem migração.
+
 ## Não publicado — teste de recurso retirado (25/12/2026)
 
 - Removido `communications-queue.spec.ts`: testava o webhook do WhatsApp Cloud API, retirado por decisão do dono em `b9049ae2` (F5, 29/08/2026).

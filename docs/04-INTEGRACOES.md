@@ -285,3 +285,10 @@ Assim, envio repetido ou fora de ordem não tem efeito.
 
 ### 8. Ordem de publicação
 Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a cada 30 min. CMPCP novo com CMCRM antigo: não recebe lista e mantém o comportamento atual.
+
+## CMPCP: entrega da demanda e dos arquivos sem perda muda (25/12/2026)
+
+- Esgotadas as tentativas (6 na demanda, 4 por arquivo), o workflow `presalesDemandDeliveryWorkflow` grava
+  `falhou` com o motivo. O reenvio usa a mesma `Idempotency-Key` e o mesmo envelope; o arquivo é idempotente pelo sha256.
+- Ao listar as demandas, a API consulta a execução `presales-demand-<id>` no Temporal. Sem execução viva, o que
+  estava em `entregando` (ou arquivo `pendente` em demanda entregue) vira `falhou`. Temporal sem resposta: nada muda.
