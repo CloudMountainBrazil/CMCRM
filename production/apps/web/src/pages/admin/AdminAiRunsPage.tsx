@@ -10,6 +10,7 @@ import {
   SectionCard,
   Select,
   SkeletonStack,
+  Field,
 } from "./ui.js";
 import {
   getAiRun,
@@ -154,6 +155,9 @@ function TargetSearchField({
 
   return (
     <div className="relative flex flex-col gap-1.5">
+      <label htmlFor="run-target-search" className="type-aux text-text-soft">
+        Alvo
+      </label>
       <input
         id="run-target-search"
         value={query}
@@ -305,32 +309,38 @@ export function AdminAiRunsPage() {
       description="Registro de cada execução de agente — a simulação não chama a IA; o teste real chama a IA sem criar aprovação nem efeito; o modo real segue o fluxo normal."
     >
       <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Select
-            id="run-agent-key"
-            value={agentKey}
-            onValueChange={setAgentKey}
-            options={agentOptionsFrom(agents)}
-            className="w-56"
-          />
-          <Select
-            id="run-target-type"
-            value={targetType}
-            onValueChange={(value) => {
-              setTargetType(value as AgentTargetType | typeof NO_TARGET);
-              setTargetId("");
-            }}
-            options={TARGET_TYPE_OPTIONS}
-            className="w-44"
-          />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Agente" htmlFor="run-agent-key">
+            <Select
+              id="run-agent-key"
+              value={agentKey}
+              onValueChange={setAgentKey}
+              options={agentOptionsFrom(agents)}
+              className="w-56"
+            />
+          </Field>
+          <Field label="Tipo de alvo" htmlFor="run-target-type">
+            <Select
+              id="run-target-type"
+              value={targetType}
+              onValueChange={(value) => {
+                setTargetType(value as AgentTargetType | typeof NO_TARGET);
+                setTargetId("");
+              }}
+              options={TARGET_TYPE_OPTIONS}
+              className="w-44"
+            />
+          </Field>
           <TargetField targetType={targetType} onSelect={(result) => setTargetId(result.id)} />
-          <Select
-            id="run-mode"
-            value={mode}
-            onValueChange={(value) => setMode(value as AgentRunMode)}
-            options={MODE_OPTIONS}
-            className="w-64"
-          />
+          <Field label="Modo" htmlFor="run-mode">
+            <Select
+              id="run-mode"
+              value={mode}
+              onValueChange={(value) => setMode(value as AgentRunMode)}
+              options={MODE_OPTIONS}
+              className="w-64"
+            />
+          </Field>
           <Button
             id="run-trigger-button"
             variant="primary"

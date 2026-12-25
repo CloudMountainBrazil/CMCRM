@@ -120,7 +120,7 @@ export function AutonomyMeasurement() {
         title="Aceitação por tipo de ação"
         description={
           threshold
-            ? `Taxa = aprovados ÷ (aprovados + rejeitados), ignorando pendentes. Decisões dos últimos ${threshold.windowDays} dias; pendentes contados sem janela, porque pendência acumulada é um problema próprio.`
+            ? `Taxa = aprovados ÷ (aprovados + rejeitados), ignorando pendentes. Decisões dos últimos ${threshold.windowDays} dias; os pendentes contam todos, de qualquer data, porque pendência acumulada é um problema próprio.`
             : undefined
         }
         className="min-w-0"

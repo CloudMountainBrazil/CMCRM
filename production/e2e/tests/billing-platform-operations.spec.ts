@@ -62,9 +62,9 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   // Prova ponta a ponta da governança de custo de IA: clique real → Temporal
   // (`cmsaasAiProxyTestWorkflow`) → CMSaaS `ai-proxy/generate-text` → provider de IA real →
   // custo real bilhetado (`billed_cost_usd`), nunca um valor calculado no cliente.
-  await page.getByRole("button", { name: "Testar chamada de IA governada" }).click();
+  await page.getByRole("button", { name: "Testar a IA" }).click();
   await expect(page.getByRole("button", { name: "Chamando…" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Testar chamada de IA governada" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Testar a IA" })).toBeVisible({ timeout: 20_000 });
 
   const resultBox = page.locator("p.rounded-ds");
   await expect(resultBox).toBeVisible();

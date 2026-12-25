@@ -161,57 +161,59 @@ export function AdminCommercialRulesPage() {
       publishTitle
       description="Alçadas de aprovação de desconto por faixa: até onde vale a aprovação automática, quem decide acima disso e em quanto tempo."
     >
-      <SectionCard bodyClassName="formulario flex max-w-3xl flex-col gap-3">
-        <Field label="Limite de desconto sem aprovação (%)" htmlFor="discount-approval-threshold">
-          <InputNumero
-            id="discount-approval-threshold"
-            value={thresholdInput}
-            onChange={(event) => setThresholdInput(event.target.value)}
-          />
-        </Field>
+      <SectionCard bodyClassName="formulario flex flex-col gap-3">
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <Field label="Limite de desconto sem aprovação (%)" htmlFor="discount-approval-threshold">
+            <InputNumero
+              id="discount-approval-threshold"
+              value={thresholdInput}
+              onChange={(event) => setThresholdInput(event.target.value)}
+            />
+          </Field>
 
-        {/*
+          {/*
           Fase 8 (doc 14 §8.2, D30, migration 0063): desligado, a fila de aprovação volta a só
           permitir REJEITAR — nenhuma faixa manual pode ser aprovada, nem pelo Administrador da
           Organização. É o mesmo comportamento anterior à Fase 3 (§4.3 item 5), disponível de
           propósito para quem não quer alçada nenhuma acima do teto automático.
         */}
-        <label className="flex items-start gap-2.5">
-          <Checkbox
-            id="discount-escalation-enabled"
-            checked={escalationEnabled}
-            onChange={(event) => setEscalationEnabled(event.target.checked)}
-          />
-          <span className="font-sans type-aux text-text">
-            Permitir aprovação de desconto acima do teto
-            <span className="mt-0.5 block text-text-muted">
-              Desligado, a fila de aprovação só permite rejeitar — nenhum desconto acima do limite
-              pode ser aprovado, nem pelo Administrador da Organização.
+          <label className="flex items-start gap-2.5">
+            <Checkbox
+              id="discount-escalation-enabled"
+              checked={escalationEnabled}
+              onChange={(event) => setEscalationEnabled(event.target.checked)}
+            />
+            <span className="font-sans type-aux text-text">
+              Permitir aprovação de desconto acima do teto
+              <span className="mt-0.5 block text-text-muted">
+                Desligado, a fila de aprovação só permite rejeitar — nenhum desconto acima do limite
+                pode ser aprovado, nem pelo Administrador da Organização.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
 
-        {/*
+          {/*
           U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): o
           solicitante de uma aprovação de desconto não decide a própria, a não ser que esta
           exceção esteja ligada. Desligada (padrão), o pedido é recusado sem olhar para
           quem decide — ligar aqui não dispensa a justificativa obrigatória na decisão.
         */}
-        <label className="flex items-start gap-2.5">
-          <Checkbox
-            id="discount-self-decision-allowed"
-            checked={selfDecisionAllowed}
-            onChange={(event) => setSelfDecisionAllowed(event.target.checked)}
-          />
-          <span className="font-sans type-aux text-text">
-            Permitir que quem solicitou a aprovação decida a própria
-            <span className="mt-0.5 block text-text-muted">
-              Desligado (padrão): quem pediu a aprovação de desconto nunca pode aprová-la ou
-              rejeitá-la — o sistema não deixa, mesmo para o Administrador da Organização. Ligado, a
-              decisão própria passa a ser aceita, mas continua exigindo justificativa.
+          <label className="flex items-start gap-2.5">
+            <Checkbox
+              id="discount-self-decision-allowed"
+              checked={selfDecisionAllowed}
+              onChange={(event) => setSelfDecisionAllowed(event.target.checked)}
+            />
+            <span className="font-sans type-aux text-text">
+              Permitir que quem solicitou a aprovação decida a própria
+              <span className="mt-0.5 block text-text-muted">
+                Desligado (padrão): quem pediu a aprovação de desconto nunca pode aprová-la ou
+                rejeitá-la — o sistema não deixa, mesmo para o Administrador da Organização. Ligado,
+                a decisão própria passa a ser aceita, mas continua exigindo justificativa.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        </div>
 
         {error ? <InlineError message={error} /> : null}
         {saved ? <p className="type-aux text-success">Salvo.</p> : null}
@@ -236,7 +238,7 @@ export function AdminCommercialRulesPage() {
       <SectionCard
         title="Escada de alçadas"
         headingLevel={3}
-        bodyClassName="mt-4 flex max-w-2xl flex-col gap-2"
+        bodyClassName="mt-4 flex flex-col gap-2"
       >
         <Button
           variant="secondary"
@@ -308,11 +310,9 @@ export function AdminCommercialRulesPage() {
           que ninguém poderia aprovar.
         </p>
         <p className="type-aux text-text-muted">
-          Quem decide uma faixa manual é sempre o gestor direto do vendedor que criou a proposta
-          (equipe em Administração &gt; Equipes) — nunca qualquer usuário com a capacidade da faixa.
-          Se o gestor direto não tiver a alçada exigida, não há hoje um "gestor do gestor" para
-          escalonar (equipes não têm hierarquia recursiva); o Administrador da Organização continua
-          podendo decidir qualquer faixa.
+          Nas faixas manuais, quem decide é o gestor direto de quem criou a proposta, definido em
+          Administração &gt; Usuários e equipes. Se o gestor direto não tiver alçada para a faixa, o
+          Administrador da Organização decide.
         </p>
       </SectionCard>
     </AdminLayout>

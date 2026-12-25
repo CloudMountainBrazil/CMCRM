@@ -1,9 +1,10 @@
-import { useContext, useEffect, useRef, type ReactNode } from "react";
+import { useContext, useRef, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { useShellData } from "../../shell/useSession.js";
 import { perfilDoUsuarioLabel } from "../../shell/perfil.js";
+import { useSempreAVista } from "./useSempreAVista.js";
 import { CmiamAdminMenuItem } from "./CmiamAdminMenuItem.js";
 
 import { GRUPOS } from "./grupos.js";
@@ -166,7 +167,7 @@ export function AdminLayout({
                   <p className="mt-0.5 type-aux text-text-soft">{description}</p>
                 ) : null}
               </div>
-              <div className="flex flex-shrink-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-shrink-0">
                 {actions}
                 {user ? (
                   <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold text-brand-action-contrast">
@@ -235,12 +236,10 @@ function AdminNavPill({
 }) {
   // No celular o menu é uma linha que rola: o grupo aberto tem de nascer à vista.
   const pilula = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    if (active) pilula.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [active]);
+  useSempreAVista(pilula, active);
   return (
     <a
-      ref={pilula}
+      ref={active ? pilula : undefined}
       href="#"
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
@@ -272,9 +271,7 @@ export function AdminGroupTabs({
 }) {
   // A 390 px a faixa rola de lado: a aba aberta tem de nascer à vista.
   const abaAtiva = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    abaAtiva.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [activeSection]);
+  useSempreAVista(abaAtiva, activeSection);
   return (
     <nav
       aria-label="Abas do grupo"

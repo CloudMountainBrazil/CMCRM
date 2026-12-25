@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — aparência e texto da Administração (25/12/2026, crm-admin3-2512)
+
+- No celular, a trilha de auditoria vira cartões e os filtros empilham; a aba e a seção abertas ficam à vista.
+- "Carregando…" escrito e anunciado ao leitor de tela.
+- Campos de Conhecimento, Verticais e Execuções ganharam rótulo visível.
+- Regras comerciais usa a largura da tela, com texto reescrito para quem usa.
+- Textos ajustados em Saúde do Sistema, Atualizações, Autonomia, Integrações e na aba "Dados e marca" (antes "Dados e branding").
+
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 
 - Entram Administração (crm-admin2-2512, migração 0181), ficha do CMPCP com a IA fora (crm-proposta-2512), relógio do aviso de saída ao CMIaM e testes de tela.
