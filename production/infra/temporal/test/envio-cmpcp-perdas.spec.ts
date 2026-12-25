@@ -29,7 +29,13 @@ process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base
 const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
 
 /** CMPCP de imitação, idempotente como o contrato: por Idempotency-Key e por documento. */
-type Modo = "ok" | "fora" | "resposta-perdida" | "arquivo-fora" | "arquivo-recusado";
+type Modo =
+  | "ok"
+  | "fora"
+  | "resposta-perdida"
+  | "arquivo-fora"
+  | "arquivo-recusado"
+  | "arquivo-resposta-perdida";
 let modo: Modo = "ok";
 const demandas = new Set<string>();
 const arquivos = new Set<string>();
@@ -61,6 +67,7 @@ describe("envio ao CMPCP que não se perde", () => {
           if (modo === "arquivo-recusado") return json(422, { error: "hash_mismatch" });
           const novo = !arquivos.has(url);
           arquivos.add(url);
+          if (modo === "arquivo-resposta-perdida") return void req.socket.destroy();
           return json(novo ? 201 : 200, {});
         }
         if (req.method === "POST" && url.endsWith("/demands")) {
@@ -231,6 +238,21 @@ describe("envio ao CMPCP que não se perde", () => {
       delivery_status: "entregue",
       upload_status: "enviado",
     });
+    expect([demandas.size, arquivos.size]).toEqual([1, 1]);
+  }, 120_000);
+
+  it("D: o CMPCP gravou o arquivo e a resposta se perdeu — reenviar não duplica", async () => {
+    const d = await novaDemanda();
+    modo = "arquivo-resposta-perdida";
+    await entregar(d);
+    expect(await estado(d)).toMatchObject({
+      delivery_status: "entregue",
+      upload_status: "falhou",
+    });
+    expect([demandas.size, arquivos.size]).toEqual([1, 1]);
+    modo = "ok";
+    await entregar(d);
+    expect(await estado(d)).toMatchObject({ upload_status: "ja_existia", upload_error: null });
     expect([demandas.size, arquivos.size]).toEqual([1, 1]);
   }, 120_000);
 });
