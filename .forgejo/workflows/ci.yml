@@ -20,7 +20,7 @@ defaults:
 
 concurrency:
   group: ci-${{ github.repository }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Runner em rede host: dois jobs simultaneos no mesmo host colidem em porta fixa. Este job

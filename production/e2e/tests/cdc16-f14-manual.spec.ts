@@ -100,17 +100,17 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   });
 
   // =================================================================================================
-  // CAPTURA 02 — formulário "Enviar para pré-vendas"
+  // CAPTURA 02 — formulário "Enviar para o CMPCP"
   // =================================================================================================
   await page.getByRole("tab", { name: "CMPCP" }).click();
   // F14 (2ª rodada do feedback do dono): o card "Integração com o PreSales" saiu da oportunidade —
   // mora agora em Administração → Integrações → PreSales (captura 04, abaixo). Aqui só resta o
   // botão, que só aparece no modo integrado (D07) — é a prova indireta de que o par está ativo.
-  await expect(page.getByRole("button", { name: "Enviar para pré-vendas" })).toBeVisible({
+  await expect(page.getByRole("button", { name: "Enviar para o CMPCP" })).toBeVisible({
     timeout: 20_000,
   });
-  await page.getByRole("button", { name: "Enviar para pré-vendas" }).click();
-  const dialogo = page.getByRole("dialog", { name: "Enviar para pré-vendas" });
+  await page.getByRole("button", { name: "Enviar para o CMPCP" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Enviar para o CMPCP" });
   await expect(dialogo).toBeVisible({ timeout: 15_000 });
   await dialogo.getByLabel("Título").fill(`Modernização do parque industrial ${stamp}`);
   await dialogo.getByLabel("Vertical").fill("Indústria");

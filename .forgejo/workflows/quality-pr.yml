@@ -28,7 +28,7 @@ on:
 
 concurrency:
   group: quality-pr-${{ github.repository }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:

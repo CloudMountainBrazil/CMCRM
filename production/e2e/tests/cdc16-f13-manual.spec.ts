@@ -191,7 +191,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   await page.getByRole("tab", { name: "CMPCP" }).click();
   await expect(page.getByText("Não integrado")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Nenhum par com o CMPCP está declarado")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Enviar para pré-vendas" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enviar para o CMPCP" })).toHaveCount(0);
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/01-oportunidade-aba-presales-nao-pareado.png`,
     fullPage: true,
@@ -203,10 +203,10 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 20_000 });
 
   // =================================================================================================
-  // CAPTURA 02 — o formulário "Enviar para pré-vendas" aberto (a ficha e o que viaja / não viaja)
+  // CAPTURA 02 — o formulário "Enviar para o CMPCP" aberto (a ficha e o que viaja / não viaja)
   // =================================================================================================
-  await page.getByRole("button", { name: "Enviar para pré-vendas" }).click();
-  const dialogo = page.getByRole("dialog", { name: "Enviar para pré-vendas" });
+  await page.getByRole("button", { name: "Enviar para o CMPCP" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Enviar para o CMPCP" });
   await expect(dialogo).toBeVisible({ timeout: 15_000 });
   await dialogo.getByLabel("Título").fill(`Modernização do parque industrial ${stamp}`);
   await dialogo.getByLabel("Vertical").fill("Indústria");

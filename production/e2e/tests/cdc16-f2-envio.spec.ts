@@ -73,10 +73,10 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   const opportunityId = (await oportunidade.json()).id as string;
 
   // ---- 1. O estado do par, na tela -----------------------------------------------------------
-  await page.goto(`/app/opportunities/${opportunityId}`);
+  // F14: o estado do par é da instalação e mora em Administração → Integrações → CMPCP; na
+  // oportunidade ficou só a ação.
+  await page.goto("/app/admin/integrations");
   await page.getByRole("tab", { name: "CMPCP" }).click();
-
-  await expect(page.getByRole("heading", { name: "Integração com o PreSales" })).toBeVisible();
 
   // Chave recém-entregue ainda não tem retrato do outro lado — no produto, quem verifica é o
   // heartbeat no instante em que a chave chega. Aqui é o mesmo caminho, pelo botão: ele roda o
@@ -84,9 +84,6 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   await page.getByRole("button", { name: "Verificar agora" }).click();
   await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-  // D07: o botão só existe no modo integrado. Com o par real de pé, ele existe.
-  const botaoEnviar = page.getByRole("button", { name: "Enviar para pré-vendas" });
-  await expect(botaoEnviar).toBeVisible();
   // D03: o aviso de ambientes cruzados aparece quando — e só quando — os ambientes de fato
   // cruzam. A afirmação é de COERÊNCIA, e não de estado: quais ambientes as duas instalações
   // ocupam é cadastro no CMSaaS e muda sem o produto mudar. Um teste que exigisse o aviso
@@ -101,6 +98,11 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   } else {
     await expect(aviso, `ambientes iguais (${environment}) — o aviso não pode aparecer`).toHaveCount(0);
   }
+  // D07: o botão só existe no modo integrado. Com o par real de pé, ele existe.
+  await page.goto(`/app/opportunities/${opportunityId}`);
+  await page.getByRole("tab", { name: "CMPCP" }).click();
+  const botaoEnviar = page.getByRole("button", { name: "Enviar para o CMPCP" });
+  await expect(botaoEnviar).toBeVisible();
   await expect(page.getByText("Nenhuma demanda enviada")).toBeVisible();
   await page.screenshot({ path: "capturas-cdc16-f2/aba-presales-1440.png", fullPage: true });
 
@@ -122,13 +124,13 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
 
   // ---- 3. Ficha incompleta não envia (D09) ---------------------------------------------------
   // A orientação de marca ainda não foi escolhida: o backend recusa, e a recusa aparece na tela.
-  await page.getByRole("button", { name: "Enviar para pré-vendas" }).last().click();
+  await page.getByRole("button", { name: "Enviar para o CMPCP" }).last().click();
   await expect(page.getByText(/ficha está incompleta/)).toBeVisible();
 
   // ---- 4. O envio ----------------------------------------------------------------------------
   await page.locator("#ficha-orientacao").click();
   await page.getByRole("option", { name: "Neutro entre fabricantes" }).click();
-  await page.getByRole("button", { name: "Enviar para pré-vendas" }).last().click();
+  await page.getByRole("button", { name: "Enviar para o CMPCP" }).last().click();
 
   // A entrega acontece em segundo plano (D10): a tela mostra o estado real, e ele muda sozinho
   // quando o worker termina.
