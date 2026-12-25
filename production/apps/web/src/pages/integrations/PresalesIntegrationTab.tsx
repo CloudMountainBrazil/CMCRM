@@ -71,7 +71,8 @@ export function PresalesIntegrationTab() {
           (dono, 08/11/2026) já garante isso no guard (`license-enforcement.guard.ts`,
           `/api/presales` em READ_ONLY_EXEMPT); o texto só deixa de ser implícito. */}
       <p className="max-w-2xl font-sans type-aux text-text-soft">
-        Em Somente Leitura a integração com o CMPCP continua; em Bloqueio Total ela é derrubada.
+        Em Somente Leitura a integração com o CMPCP continua; em Bloqueio Total ela para até a
+        licença ser regularizada.
       </p>
 
       {erro ? <InlineError message={erro} variant="banner" /> : null}
@@ -103,22 +104,20 @@ export function PresalesIntegrationTab() {
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <dt className="font-sans type-aux text-text-soft">Chave da ligação</dt>
-            <dd className="font-mono text-xs text-text">
-              {status.hasKey
-                ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
-                : "não entregue"}
+            <dd className="font-sans text-xs text-text">
+              {status.hasKey ? "Recebida do CMSaaS" : "Não entregue"}
             </dd>
           </div>
           <div>
             <dt className="font-sans type-aux text-text-soft">Instalação do CMPCP</dt>
-            <dd className="font-mono text-xs text-text">
+            <dd className="font-sans text-xs text-text">
               {status.presalesInstallationId ? "Reconhecida" : "—"}
             </dd>
           </div>
           <div>
             <dt className="font-sans type-aux text-text-soft">Endereço do CMPCP</dt>
-            <dd className="font-mono text-xs text-text">
-              {status.baseUrlHost ?? "não configurado"}
+            <dd className="font-sans text-xs text-text">
+              {status.baseUrlHost ? "Configurado" : "Não configurado"}
             </dd>
           </div>
           <div>

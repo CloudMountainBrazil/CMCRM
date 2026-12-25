@@ -384,7 +384,7 @@ export function AutonomyMeasurement() {
 
       <SectionCard
         title="O desfazer reverte de fato?"
-        description="Auditoria por tipo de ação, lida do código que executa o desfazer — não da existência de uma linha no log. Só o que reverte de fato é promovível."
+        description="Para cada tipo de ação, se o botão Desfazer realmente volta atrás. Só o que volta por inteiro pode passar a rodar sem aprovação."
         bodyClassName="flex flex-col gap-2"
       >
         {eligibility.map((item) => (

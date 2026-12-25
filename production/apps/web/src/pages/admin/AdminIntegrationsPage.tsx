@@ -395,7 +395,7 @@ export function AdminIntegrationsPage() {
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <GoogleCalendarConnectionCard
                     title="Google Calendar (sem Workspace)"
-                    description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365 (o Google Workspace acima já cobre calendário)"
+                    description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365 (a agenda do Google Workspace é conectada na aba E-mail)"
                     getConnection={getOrgCalendarConnection}
                     connect={connectOrgCalendar}
                     disconnect={disconnectOrgCalendar}

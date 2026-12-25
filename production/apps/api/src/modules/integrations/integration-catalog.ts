@@ -253,21 +253,21 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     name: "CMPEX (gestão de execução de obras)",
     tab: "outras",
     description:
-      "Envia ao CMPEX os eventos de venda (ganho, perda, reabertura, mudança de etapa, valor e responsável, proposta aceita) e recebe dele os aditivos de contrato aceitos pelo cliente. Só funciona com o par CMCRM-CMPEX declarado no CMSaaS.",
+      "Envia ao CMPEX os eventos de venda (ganho, perda, reabertura, mudança de etapa, valor e responsável, proposta aceita) e recebe dele os aditivos de contrato aceitos pelo cliente. Só funciona com a ligação entre o CMCRM e o CMPEX criada no CMSaaS.",
     storage: "generic",
     fields: [
       {
         key: "pairId",
-        label: "Identificador do par (CMSaaS)",
+        label: "Código da ligação com o CMPEX",
         required: true,
-        help: "O pair_id do par CMCRM-CMPEX, como o CMSaaS o declara. A porta do CMPEX neste CRM só atende a chave deste par.",
+        help: "O código que o CMSaaS mostra para a ligação entre o CMCRM e o CMPEX. Copie de lá. Sem o código certo, o CRM recusa o que o CMPEX enviar.",
       },
       {
         key: "eventsUrl",
-        label: "Endereço do CMPEX (par)",
+        label: "Endereço do CMPEX",
         required: true,
         placeholder: "https://cmpex.exemplo.ts.net",
-        help: "Nome completo (FQDN) do CMPEX em https, sem caminho e nunca um IP. Sem valor de fábrica. Os eventos vão para este endereço + /api/external/cmcrm/v1/eventos.",
+        help: "O endereço seguro (https) do CMPEX, pelo nome e não por números, sem nada depois do nome. Quem administra o CMPEX informa.",
       },
       {
         key: "wonRequiresAcceptedProposal",

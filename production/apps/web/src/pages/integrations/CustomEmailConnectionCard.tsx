@@ -259,7 +259,7 @@ function CustomEmailConnectionDialog({
     <FormDialog
       tamanho="longo"
       title="Conectar e-mail (IMAP/SMTP)"
-      description="A conexão é testada antes de salvar. Se o usuário ou a senha não forem aceitos, nada é gravado."
+      description="Conectar testa os dados e guarda a conta para o envio de e-mail pelo CMCRM, que não lê a sua caixa. Se o usuário ou a senha não forem aceitos, nada é gravado."
       open={open}
       onOpenChange={handleOpenChange}
     >

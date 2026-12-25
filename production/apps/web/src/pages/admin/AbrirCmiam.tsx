@@ -47,7 +47,7 @@ export function AbrirCmiam({
       rel="noopener noreferrer"
       aria-label={nome ? `Abrir o CMIaM: ${nome}` : "Abrir o CMIaM"}
       data-testid={testId}
-      className="inline-flex flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-white px-3 py-1.5 font-sans type-button text-accent hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="inline-flex max-w-full items-center justify-center gap-2 rounded-lg text-center sm:flex-shrink-0 sm:whitespace-nowrap border border-border bg-white px-3 py-1.5 font-sans type-button text-accent hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     >
       {compacto ? null : <img src={cmiamLogo} alt="Logo do CMIaM" className="h-6 w-auto" />}
       <span>Abrir o CMIaM</span>
