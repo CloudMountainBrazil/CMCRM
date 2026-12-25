@@ -333,7 +333,6 @@ export const FIELD_LABEL: Record<string, string> = {
   removed_by_user_id: "Removido por",
   changed_by_user_id: "Alterado por",
   executed_by_user_id: "Executado por",
-  responsible_user_id: "Responsável",
   performed_by_user_id: "Realizado por",
   confirmed_by_user_id: "Confirmado por",
   deactivated_by_user_id: "Desativado por",
