@@ -38,8 +38,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     db,
   );
   await sql`grant select, insert, update on tenant_exports to cmcrm_app`.execute(db);
+  await sql`create trigger audit_tenant_exports after insert or update or delete on tenant_exports for each row execute function audit_log_capture_ext('', '', 'full')`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
+  await sql`drop trigger if exists audit_tenant_exports on tenant_exports`.execute(db);
   await sql`drop table if exists tenant_exports`.execute(db);
 }

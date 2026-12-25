@@ -36,6 +36,8 @@ const db = getMigratorDb();
 const TABELAS_AUDITADAS_CMPEX = ["opportunity_cmpex_projects", "opportunity_addendum_ledger"];
 /** 0174 — catálogo de vertical/subvertical e o controle do envio da lista. */
 const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catalog_state"];
+/** 0181 — controle da exportação da organização. */
+const TABELAS_AUDITADAS_EXPORTACAO = ["tenant_exports"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -123,6 +125,7 @@ describe("0154: cobertura das 55 tabelas", () => {
       new Set([
         ...TABELAS_AUDITADAS.map((t) => t.tabela),
         ...TABELAS_AUDITADAS_CMPEX,
+        ...TABELAS_AUDITADAS_EXPORTACAO,
         ...TABELAS_AUDITADAS_VERTICAL,
       ]),
     );
