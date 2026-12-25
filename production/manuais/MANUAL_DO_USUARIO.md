@@ -231,7 +231,9 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 ### Decisões neste processo {#p1-decisoes}
 
 - **A empresa já está cadastrada:** não crie outra. Na conversão, escolha a que existe.
-- **O interesse não vai adiante:** não converta. Na lista de Leads, use **Arquivar**. Hoje não há botão na tela para qualificar ou descartar um lead.
+- **O interesse não vai adiante:** não converta. Abra o lead e clique em **Descartar**, escreva o **Motivo do descarte** (obrigatório) e confirme. O motivo fica na ficha, para quem for atender o mesmo contato depois.
+- **O interesse é real, mas ainda não é hora de converter:** clique em **Qualificar**. O motivo é opcional.
+- **O lead é repetido ou foi criado por engano:** use **Arquivar**.
 - **Não sabe o valor:** converta sem valor e preencha depois em **Editar**. Sem valor maior que zero, o negócio não pode ser marcado como ganho.
 - **Ninguém fala com o cliente:** com o prazo de fábrica, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
 
@@ -629,7 +631,7 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
    **[PRINT: p4-perder.png | Motivo da perda preenchido]**
 
-- O motivo é obrigatório, com pelo menos 3 letras. Se o administrador cadastrou uma lista de motivos, o texto precisa ser igual a um deles.
+- O motivo é obrigatório. Se o administrador cadastrou uma lista, escolha um item dela; o motivo **Outro**, quando existe, pede a explicação. Sem lista, escreva o motivo, com pelo menos 3 letras.
 - O negócio vai para **Perdida** e o motivo aparece no cartão do funil.
 - A imagem mostra a janela preenchida. No caso o colégio aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
 
@@ -705,15 +707,15 @@ Em **Lista**, o evento aparece na data.
 
 **Foco do dia** mostra três negócios seus que merecem atenção, com o valor.
 
-1. No **Meu Dia**, clique em **Definir ação** no primeiro.
+1. No **Meu Dia**, clique em **Definir ação** no primeiro negócio. Quando o negócio já tem próxima ação, o botão se chama **Ver ação**.
 
 **[PRINT: p5-foco.png | Foco do dia com o botão Definir ação marcado]**
 
-2. A ficha do negócio abre. O quadro **Próxima ação** mostra o passo combinado.
+2. A ficha do negócio abre. Com **Definir ação**, a janela **Próxima ação** já vem aberta: escreva o que fazer, escolha o dia e clique em **Salvar**. Com **Ver ação**, o quadro **Próxima ação** mostra o passo combinado.
+
+<!-- IMAGEM: **[PRINT: p5-definir-acao.png | Janela Próxima ação preenchida]** · tela: ficha do negócio aberta por Definir ação; pessoa: Diego; estado: janela Próxima ação com o passo e o dia preenchidos, botão Salvar marcado -->
 
 **[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação e o botão Avançar]** *(1: próxima ação. 2: avançar.)*
-
-> **Dica:** no Meu Dia, **Definir ação** abre direto a janela **Próxima ação**: escreva o que fazer, escolha o dia e clique em **Salvar**.
 
 ### Decisões neste processo {#p4-decisoes}
 

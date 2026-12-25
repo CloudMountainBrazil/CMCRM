@@ -188,11 +188,16 @@ Registrar não apaga nada.
 
 ### Passo 2: executar {#pt-executar}
 
-Confira o nome na linha e clique em **Executar (irreversível)**.
+1. Confira o nome na linha e clique em **Executar (irreversível)**.
+2. Leia o que será eliminado, o que será anonimizado e o que fica guardado, e por quê.
+3. Confirme quem é. Quem entra com senha do CMCRM digita a senha. Quem entra pelo CMIaM precisa ter entrado há menos de 10 minutos.
+4. Clique em **Eliminar e anonimizar (irreversível)**.
+
+<!-- IMAGEM: **[PRINT: p8-previa-eliminacao.png | O que será eliminado e anonimizado]** · tela: janela aberta por Executar (irreversível); pessoa: Marcos; estado: prévia do titular Otávio, senha em branco, botão Eliminar e anonimizar marcado -->
 
 **[PRINT: p8-pedido-pendente.png | Pedido pendente com o botão Executar]**
 
-> **Atenção:** o botão age no primeiro clique, sem perguntar. Não há como desfazer.
+> **Atenção:** não há como desfazer. Leia a prévia antes de confirmar. Com muito histórico pode levar minutos; deixe a janela aberta e, se o pedido continuar pendente, execute de novo.
 
 O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 
@@ -225,8 +230,8 @@ Para concluir um pedido de acesso ou portabilidade, em **Pedidos de titular** cl
 
 Na aba **Retenção**, cada tipo de dado tem um prazo. Nenhum vem ligado.
 
-1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1).
-2. Clique em **Ativar** (2). A ativação vale no primeiro clique, sem pedir confirmação. Para voltar, clique em **Desligar**.
+1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1). A janela diz quantos registros passariam a sair; confirme. Com a política desligada, salvar não apaga nada.
+2. **Ativar** (2) mostra quantos registros passam a sair, a partir de que data, e pede confirmação. Para voltar atrás, clique em **Desligar**; o que já foi apagado não volta.
 
 No caso o prazo não é ativado: a imagem só mostra onde fica o botão.
 
