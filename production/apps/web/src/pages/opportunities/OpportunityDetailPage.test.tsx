@@ -84,7 +84,7 @@ vi.mock("../../api/value-trail.js", () => ({
       currency: "BRL",
       source: "proposal",
       stageName: "Negociação",
-      changedByName: "Ana (Pre-Sales)",
+      changedByName: "Ana (CMPCP)",
       proposalId: "p-1",
       demandId: "d-1",
       note: "proposta prop_1 v2 (sent)",
@@ -420,12 +420,12 @@ describe("OpportunityDetailPage", () => {
 
     getOpportunityMock.mockResolvedValue(
       buildOpportunity({
-        latestProposalSummary: "Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56",
+        latestProposalSummary: "Proposta v1 • Entregue pelo CMPCP • R$ 1.234,56",
       }),
     );
     act(() => ao.evento?.());
     expect(
-      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56"),
+      await screen.findByText("Proposta v1 • Entregue pelo CMPCP • R$ 1.234,56"),
     ).toBeInTheDocument();
     expect(getOpportunityMock.mock.calls.length).toBeGreaterThan(chamadasIniciais);
   });
@@ -441,7 +441,7 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() => expect(screen.getByTestId(stub)).toHaveAttribute("data-refresh", "1"));
   });
 
-  it("CRM-ENT: o resumo gravado antes ('Enviada') aparece como 'Entregue pelo Pre-Sales'", async () => {
+  it("CRM-ENT: o resumo gravado antes ('Enviada') aparece como 'Entregue pelo CMPCP'", async () => {
     getOpportunityMock.mockReset().mockResolvedValue(
       buildOpportunity({
         latestProposalSummary: "Proposta v1 • Enviada • R$ 2.400,80 • Pre-Sales",
@@ -449,7 +449,7 @@ describe("OpportunityDetailPage", () => {
     );
     render(<OpportunityDetailPage />);
     expect(
-      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 2.400,80"),
+      await screen.findByText("Proposta v1 • Entregue pelo CMPCP • R$ 2.400,80"),
     ).toBeInTheDocument();
   });
 
@@ -788,11 +788,11 @@ describe("OpportunityDetailPage", () => {
     mockSearchAcao = undefined;
   });
 
-  it("sem integração, o negócio não mostra as abas PreSales e Mensagens", async () => {
+  it("sem integração, o negócio não mostra as abas CMPCP e Mensagens", async () => {
     sessao.comCmpcp = false;
     render(<OpportunityDetailPage />);
     await screen.findByRole("tab", { name: "Documentos" });
-    expect(screen.queryByRole("tab", { name: /PreSales|CMPCP/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /CMPCP|CMPCP/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Mensagens" })).not.toBeInTheDocument();
     sessao.comCmpcp = true;
   });
@@ -889,8 +889,8 @@ describe("OpportunityDetailPage", () => {
     expect(trilha.textContent).toContain("125.000,00");
     expect(trilha.textContent).toContain("100.000,00");
     // A ORIGEM em português, e não o valor cru do banco: "proposal" não diz nada a quem vende.
-    expect(trilha.textContent).toContain("proposta do Pre-Sales");
-    expect(trilha.textContent).toContain("Ana (Pre-Sales)");
+    expect(trilha.textContent).toContain("proposta do CMPCP");
+    expect(trilha.textContent).toContain("Ana (CMPCP)");
     // A etapa é a do INSTANTE do fato — é esse par (valor, etapa daquele momento) que sustenta o KPI.
     expect(trilha.textContent).toContain("Negociação");
   });
@@ -905,7 +905,7 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
   });
 
-  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração PreSales (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
+  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração CMPCP (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
     const user = userEvent.setup();
     listAuditLogMock.mockReset().mockResolvedValue({
       items: [buildAuditEntry({ actorUserId: null, actorUserName: null })],
@@ -920,9 +920,9 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
     const ator = screen.getByText("Automático (sistema)");
     expect(ator).toBeInTheDocument();
-    // A linha do histórico não pode afirmar "integração PreSales": actorUserId nulo também
+    // A linha do histórico não pode afirmar "integração CMPCP": actorUserId nulo também
     // cobre qualquer outra escrita sem ator humano, não só a da integração.
-    expect(ator.closest("div")?.textContent).not.toContain("PreSales");
+    expect(ator.closest("div")?.textContent).not.toContain("CMPCP");
   });
 
   it("aba Histórico resolve stage_id para o nome real da etapa, nunca o UUID cru (U-INT-14-cmcrm, INT-021)", async () => {

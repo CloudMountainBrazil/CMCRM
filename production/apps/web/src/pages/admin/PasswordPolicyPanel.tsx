@@ -203,7 +203,7 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
           ))}
         </div>
         <span className="type-aux text-text-muted">
-          Acento é letra, não caractere especial — a mesma regra vale no PreSales e no CMSaaS.
+          Acento é letra, não caractere especial — a mesma regra vale no CMPCP e no CMSaaS.
         </span>
       </fieldset>
 

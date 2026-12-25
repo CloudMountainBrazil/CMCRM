@@ -87,7 +87,7 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
       .selectFrom("notifications")
       .select(["title", "body", "route"])
       .where("user_id", "=", userId)
-      .where("title", "like", "Proposta entregue pelo Pre-Sales%")
+      .where("title", "like", "Proposta entregue pelo CMPCP%")
       .execute();
 
   const proposta = (extra: Record<string, unknown> = {}) => ({
@@ -135,7 +135,7 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
 
     const doDono = await avisos(dono.id);
     expect(doDono).toHaveLength(1);
-    expect(doDono[0]?.title).toBe("Proposta entregue pelo Pre-Sales: Projeto ENT-A");
+    expect(doDono[0]?.title).toBe("Proposta entregue pelo CMPCP: Projeto ENT-A");
     expect(doDono[0]?.body).toBe(`Versão 1 · ${brl(1234.56)}`);
     expect(doDono[0]?.body).toMatch(/^Versão 1 · R\$\s1\.234,56$/u);
     expect(doDono[0]?.route).toBe(`/app/opportunities/${op}?tab=propostas`);
@@ -220,7 +220,7 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
       .select("latest_proposal_summary")
       .where("id", "=", op)
       .executeTakeFirstOrThrow();
-    expect(o.latest_proposal_summary).toMatch(/^Proposta v1 • Entregue pelo Pre-Sales • R\$/u);
+    expect(o.latest_proposal_summary).toMatch(/^Proposta v1 • Entregue pelo CMPCP • R\$/u);
     expect(o.latest_proposal_summary).not.toMatch(/Enviada|enviada/);
   });
 
@@ -417,9 +417,9 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
         .where("title", "like", "Nova oportunidade%")
         .execute()
     ).map((t) => t.title);
-    expect(titulos).toContain("Nova oportunidade vinda do PreSales: PROJ-ENT-8A");
+    expect(titulos).toContain("Nova oportunidade vinda do CMPCP: PROJ-ENT-8A");
     expect(titulos).toContain(
-      "Nova oportunidade vinda do PreSales: PROJ-ENT-8B — atribua um responsável",
+      "Nova oportunidade vinda do CMPCP: PROJ-ENT-8B — atribua um responsável",
     );
   });
 });

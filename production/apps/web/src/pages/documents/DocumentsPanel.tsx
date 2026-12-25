@@ -203,7 +203,7 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
                 </span>
               </div>
               <span className="font-sans type-aux text-text-muted">
-                Proposta v{versaoExibida(proposta)} entregue pelo Pre-Sales ·{" "}
+                Proposta v{versaoExibida(proposta)} entregue pelo CMPCP ·{" "}
                 {formatarMoeda(Number(proposta.totalValue), proposta.currency)}
                 {proposta.documentSizeBytes ? ` · ${formatBytes(proposta.documentSizeBytes)}` : ""}
               </span>

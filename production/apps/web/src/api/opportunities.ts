@@ -41,7 +41,7 @@ export const OPPORTUNITY_ORIGIN_LABEL: Record<string, string> = {
   integracao: "Integração",
   manual: "Manual",
   "lead-convertido": "Convertido de lead",
-  presales: "PreSales",
+  presales: "CMPCP",
 };
 
 export function opportunityOriginLabel(origin: string | null): string {

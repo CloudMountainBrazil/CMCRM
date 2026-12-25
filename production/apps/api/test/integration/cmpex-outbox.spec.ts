@@ -555,7 +555,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
           ...base,
           wonRequiresAcceptedProposal: true,
         }),
-      ).rejects.toThrow(/par do PreSales ativo/);
+      ).rejects.toThrow(/par do CMPCP ativo/);
       await expect(
         catalogo.configureGeneric(tenantOf(org, admin), admin.email, "cmpex", true, {
           ...base,

@@ -443,7 +443,7 @@ function FilaSemDono() {
            * trabalhando um edital do outro lado, e não de um cadastro esquecido pela metade. As
            * duas espécies convivem nesta fila e pedem conversas diferentes.
            */
-          <Badge variant="success">Pre-Sales</Badge>
+          <Badge variant="success">CMPCP</Badge>
         ) : (
           <span className="text-text-muted">{row.original.origin ?? "—"}</span>
         ),
@@ -538,7 +538,7 @@ function FilaSemDono() {
       ) : oportunidades.length === 0 ? (
         <EmptyState
           title="Nenhuma oportunidade sem responsável"
-          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem responsável."
+          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo CMPCP aparecem aqui quando a empresa ainda não tem responsável."
         />
       ) : (
         <DataTable

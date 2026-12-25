@@ -243,17 +243,17 @@ export function avaliarEstadoDoPar(estado: PresalesPairState): AvaliacaoDoPar {
   let motivo: string | null = null;
   if (!estado.hasKey) {
     motivo = estado.keyRemovedAt
-      ? "O par com o PreSales foi desfeito no CMSaaS — o histórico continua visível, e nada novo é enviado."
-      : "Nenhum par com o PreSales está declarado no CMSaaS para esta instalação.";
+      ? "O par com o CMPCP foi desfeito no CMSaaS — o histórico continua visível, e nada novo é enviado."
+      : "Nenhum par com o CMPCP está declarado no CMSaaS para esta instalação.";
   } else if (!estado.baseUrlConfigured) {
     motivo =
-      "A chave do par chegou, mas o endereço do PreSales não está configurado nesta instalação (PRESALES_BASE_URL).";
+      "A chave do par chegou, mas o endereço do CMPCP não está configurado nesta instalação (PRESALES_BASE_URL).";
   } else if (estado.queueEnabled === false) {
-    motivo = "O PreSales respondeu que a fila ainda não está habilitada do lado dele.";
+    motivo = "O CMPCP respondeu que a fila ainda não está habilitada do lado dele.";
   } else if (estado.queueEnabled === null) {
     motivo = estado.verifyError
       ? `A última verificação do par falhou: ${estado.verifyError}`
-      : "O par ainda não foi verificado contra o PreSales.";
+      : "O par ainda não foi verificado contra o CMPCP.";
   }
   return {
     integrado: estado.hasKey && estado.baseUrlConfigured && estado.queueEnabled === true,

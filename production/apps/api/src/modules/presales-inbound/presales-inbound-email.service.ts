@@ -30,7 +30,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 
 const ASSUNTO: Record<string, string> = {
   returned: "Demanda devolvida pelo pré-vendas",
-  proposal_ready: "Proposta entregue pelo Pre-Sales",
+  proposal_ready: "Proposta entregue pelo CMPCP",
   cancellation_ack: "Cancelamento confirmado pelo pré-vendas",
 };
 

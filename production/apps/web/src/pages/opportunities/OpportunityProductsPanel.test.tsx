@@ -88,7 +88,7 @@ function buildProposal(overrides: Partial<ProposalDetailDto> = {}): ProposalDeta
       paymentTerms: null,
       deliveryTerms: null,
       link: null,
-      approvedByName: "Equipe PreSales",
+      approvedByName: "Equipe CMPCP",
       approvedAt: "2026-09-10T12:00:00.000Z",
       approvalMaxDiscountPercent: null,
       documentFilename: null,
@@ -136,7 +136,7 @@ describe("OpportunityProductsPanel — BOM aprovado (C5)", () => {
     render(<OpportunityProductsPanel opportunityId="opp-1" />);
 
     const section = await screen.findByTestId("opportunity-products-approved-bom");
-    expect(section).toHaveTextContent("Entregue pelo Pre-Sales — proposta v3, versão 2, em 10/09");
+    expect(section).toHaveTextContent("Entregue pelo CMPCP — proposta v3, versão 2, em 10/09");
     expect(section).toHaveTextContent("Licença Base");
     expect(section).toHaveTextContent("Total geral");
     expect(section).toHaveTextContent("R$ 900,00");

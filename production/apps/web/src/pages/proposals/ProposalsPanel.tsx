@@ -239,13 +239,13 @@ const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = {
  * lado é o que impede a tradução de virar mentira.
  */
 const STATUS_NO_PRESALES: Record<string, string> = {
-  draft: "rascunho no Pre-Sales",
-  in_approval: "em aprovação no Pre-Sales",
-  approved: "aprovada no Pre-Sales",
+  draft: "rascunho no CMPCP",
+  in_approval: "em aprovação no CMPCP",
+  approved: "aprovada no CMPCP",
   sent: "entregue ao CRM",
-  revised: "em revisão no Pre-Sales",
+  revised: "em revisão no CMPCP",
   accepted: "aceita pelo cliente",
-  rejected: "aprovação interna recusada no Pre-Sales",
+  rejected: "aprovação interna recusada no CMPCP",
   expired: "validade expirada",
 };
 
@@ -272,7 +272,7 @@ function Linha({ children }: { children: ReactNode }) {
 /** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
 function frasesDaAprovacao(origem: ProposalPresalesOriginDto): string {
   if (!origem.approvedByName && !origem.approvedAt) {
-    return "Sem carimbo de aprovação final — o Pre-Sales não declarou quem aprovou esta versão.";
+    return "Sem carimbo de aprovação final — o CMPCP não declarou quem aprovou esta versão.";
   }
   const partes = ["Aprovação final"];
   if (origem.approvedByName) partes.push(`por ${origem.approvedByName}`);
@@ -332,7 +332,7 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       className="flex flex-col gap-1 rounded-lg border border-border bg-neutral-50 px-3 py-2.5"
     >
       <span className="font-sans text-xs font-semibold text-text">
-        Entregue pelo Pre-Sales · versão {origem.presalesVersion} ·{" "}
+        Entregue pelo CMPCP · versão {origem.presalesVersion} ·{" "}
         {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
         {demanda}
       </span>
@@ -383,7 +383,7 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
           target="_blank"
           rel="noreferrer noopener"
         >
-          Abrir no Pre-Sales
+          Abrir no CMPCP
         </a>
       ) : null}
     </div>
@@ -625,12 +625,10 @@ export function ProposalsPanel({
                   {formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  {proposal.origin === "presales" ? (
-                    <Badge variant="inactive">Pre-Sales</Badge>
-                  ) : null}
+                  {proposal.origin === "presales" ? <Badge variant="inactive">CMPCP</Badge> : null}
                   {proposal.presalesDiscardedAt ? (
                     <Badge variant="inactive">
-                      {proposal.origin === "presales" ? "Descartado no Pre-Sales" : "Descartada"}
+                      {proposal.origin === "presales" ? "Descartado no CMPCP" : "Descartada"}
                     </Badge>
                   ) : null}
                   <Badge variant={STATUS_VARIANT[proposal.status]}>
@@ -734,9 +732,9 @@ export function ProposalsPanel({
               ) : null}
               {proposal.origin === "presales" ? (
                 <p className="font-sans type-aux text-text-muted">
-                  Esta proposta é mantida no Pre-Sales: o CRM a registra e não a edita nem a
-                  reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
-                  aqui como registro novo.
+                  Esta proposta é mantida no CMPCP: o CRM a registra e não a edita nem a reaprova.
+                  Uma mudança de preço ou de escopo vira uma versão nova lá, que chega aqui como
+                  registro novo.
                 </p>
               ) : podeEscrever &&
                 !proposal.presalesDiscardedAt &&

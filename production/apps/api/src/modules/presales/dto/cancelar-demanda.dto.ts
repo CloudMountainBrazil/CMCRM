@@ -9,7 +9,7 @@ import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-val
  * então recusado pelo outro lado desperdiça a decisão de uma pessoa.
  */
 export class PedirCancelamentoDto {
-  @ApiProperty({ description: "Por que a demanda deve ser cancelada. Viaja ao PreSales." })
+  @ApiProperty({ description: "Por que a demanda deve ser cancelada. Viaja ao CMPCP." })
   @IsString()
   @MinLength(10, { message: "a justificativa precisa ter ao menos 10 caracteres (D18)" })
   @MaxLength(2000)
@@ -18,7 +18,7 @@ export class PedirCancelamentoDto {
 
 /** F7 (D18) — o veredito do líder direto. */
 export class DecidirCancelamentoDto {
-  @ApiProperty({ description: "true aprova e manda ao PreSales; false recusa e nada sai daqui." })
+  @ApiProperty({ description: "true aprova e manda ao CMPCP; false recusa e nada sai daqui." })
   @IsBoolean()
   aprovado!: boolean;
 

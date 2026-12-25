@@ -171,7 +171,7 @@ describe("CRM-I — integração com o PreSales", () => {
   });
 
   it("ACH-E-06 (CRM-ENT): a proposta que chega avisa UMA vez por demanda e versão, com o título da entrega", async () => {
-    const T = "Proposta entregue pelo Pre-Sales: Oportunidade CRM-I";
+    const T = "Proposta entregue pelo CMPCP: Oportunidade CRM-I";
     const { ref } = await novaDemanda();
     const r1 = await inbound.registrarProposta(par, ref, chave(), proposta(1, "draft"));
     expect(r1.status).toBe(201);
@@ -192,6 +192,6 @@ describe("CRM-I — integração com o PreSales", () => {
     await inbound.registrarEvento(par, ref, chave(), ev("proposal_ready"));
     const t = await titulos(ref);
     expect(t.filter((x) => x.includes("está pronta"))).toEqual([]);
-    expect(t).toEqual(["Proposta entregue pelo Pre-Sales: Oportunidade CRM-I"]);
+    expect(t).toEqual(["Proposta entregue pelo CMPCP: Oportunidade CRM-I"]);
   });
 });

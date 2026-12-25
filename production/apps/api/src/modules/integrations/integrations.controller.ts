@@ -44,7 +44,7 @@ export class IntegrationsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Configura uma integração de armazenamento genérico (hoje o gate do Pre-Sales) — só admin; campos secretos vão cifrados e nunca retornam",
+      "Configura uma integração de armazenamento genérico (hoje o gate do CMPCP) — só admin; campos secretos vão cifrados e nunca retornam",
   })
   configureGeneric(
     @TenantCtx() tenantContext: TenantContext,

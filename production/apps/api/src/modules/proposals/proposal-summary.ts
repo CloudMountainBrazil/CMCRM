@@ -42,9 +42,9 @@ export function buildPresalesProposalSummary(
   // `enviada` do CRM (que o funil e os relatórios leem) fica; o RÓTULO dela diz "Entregue".
   if (status === "enviada") {
     const total = totalValue.toLocaleString("pt-BR", { style: "currency", currency });
-    return `Proposta v${version} • Entregue pelo Pre-Sales • ${total}`;
+    return `Proposta v${version} • Entregue pelo CMPCP • ${total}`;
   }
-  return `${buildLatestProposalSummary(version, status, currency, totalValue)} • Pre-Sales`;
+  return `${buildLatestProposalSummary(version, status, currency, totalValue)} • CMPCP`;
 }
 
 /**
@@ -60,4 +60,4 @@ export const PADRAO_RESUMO_MOEDA_DUPLICADA = /^Proposta v(\d+) • .+ • [A-Z]{
  * "Proposta v1 • Enviada • BRL 2400.80 • Pre-Sales" (ISO + `toFixed(2)`, sem símbolo).
  */
 export const PADRAO_RESUMO_CRU_DO_PRESALES =
-  /^Proposta v(\d+) • .+ • [A-Z]{3} \d+(?:\.\d+)? • Pre-Sales$/u;
+  /^Proposta v(\d+) • .+ • [A-Z]{3} \d+(?:\.\d+)? • (?:Pre-Sales|CMPCP)$/u;

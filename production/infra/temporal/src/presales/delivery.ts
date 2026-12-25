@@ -46,7 +46,10 @@ async function chaveOuNada(db: Kysely<Database>): Promise<string | null> {
 }
 
 /** Mensagem legível a partir do corpo de erro do contrato (`error`, `message`, `details`). */
-function motivo(corpo: { error?: string; message?: string; details?: string[] } | null, bruto: string): string {
+function motivo(
+  corpo: { error?: string; message?: string; details?: string[] } | null,
+  bruto: string,
+): string {
   if (!corpo) return bruto || "resposta sem corpo";
   const partes = [corpo.error, corpo.message].filter(Boolean);
   if (corpo.details?.length) partes.push(`campos: ${corpo.details.join(", ")}`);
@@ -67,7 +70,13 @@ export async function verificarParDoPresales(db: Kysely<Database>): Promise<{
   erro: string | null;
 }> {
   const pairKey = await chaveOuNada(db);
-  if (!pairKey) return { ok: false, status: 0, queueEnabled: null, erro: "sem chave do par (nenhum par ativo declarado no CMSaaS)" };
+  if (!pairKey)
+    return {
+      ok: false,
+      status: 0,
+      queueEnabled: null,
+      erro: "sem chave do par (nenhum par ativo declarado no CMSaaS)",
+    };
 
   try {
     const r = await verificarPar(pairKey);
@@ -119,12 +128,24 @@ export async function entregarDemanda(
       .executeTakeFirst(),
   );
   if (!demanda) {
-    return { ok: false, status: 0, desfecho: "recusada", demandRef: null, detalhe: "demanda não encontrada" };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      demandRef: null,
+      detalhe: "demanda não encontrada",
+    };
   }
   // Já entregue: a retentativa do Temporal pode reexecutar a activity depois de um sucesso cujo
   // registro não completou. Sair aqui é mais barato — e mais honesto — do que bater de novo.
   if (demanda.delivery_status === "entregue") {
-    return { ok: true, status: 200, desfecho: "ja_existia", demandRef: demanda.demand_ref, detalhe: "já entregue" };
+    return {
+      ok: true,
+      status: 200,
+      desfecho: "ja_existia",
+      demandRef: demanda.demand_ref,
+      detalhe: "já entregue",
+    };
   }
 
   const pairKey = await chaveOuNada(db);
@@ -134,7 +155,13 @@ export async function entregarDemanda(
       { ...input, opportunityId: demanda.opportunity_id },
       "sem chave do par — o CMSaaS não está entregando a chave desta instalação",
     );
-    return { ok: false, status: 0, desfecho: "sem_par", demandRef: demanda.demand_ref, detalhe: "sem chave do par" };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "sem_par",
+      demandRef: demanda.demand_ref,
+      detalhe: "sem chave do par",
+    };
   }
 
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
@@ -155,7 +182,8 @@ export async function entregarDemanda(
 
   // O envelope guardado, byte a byte. `JSON.stringify` do que veio do jsonb reproduz o mesmo
   // objeto; o que não pode mudar entre tentativas é o CONTEÚDO, e ele está congelado na coluna.
-  const envelopeJson = typeof demanda.envelope === "string" ? demanda.envelope : JSON.stringify(demanda.envelope);
+  const envelopeJson =
+    typeof demanda.envelope === "string" ? demanda.envelope : JSON.stringify(demanda.envelope);
   const r = await criarDemanda(pairKey, demanda.idempotency_key, envelopeJson);
 
   if (r.status === 201 || r.status === 200) {
@@ -216,15 +244,27 @@ export async function entregarDemanda(
 
   // 401/404/409/422: o outro lado respondeu, e respondeu não. Retentar não muda nada — uma ficha
   // incompleta continua incompleta, e uma chave revogada continua revogada.
-  if (r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422 || r.status === 400) {
+  if (
+    r.status === 401 ||
+    r.status === 404 ||
+    r.status === 409 ||
+    r.status === 422 ||
+    r.status === 400
+  ) {
     const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
     await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
-    return { ok: false, status: r.status, desfecho: "recusada", demandRef: demanda.demand_ref, detalhe };
+    return {
+      ok: false,
+      status: r.status,
+      desfecho: "recusada",
+      demandRef: demanda.demand_ref,
+      detalhe,
+    };
   }
 
   // 5xx e qualquer outra coisa: pode passar sozinho. Exceção, para o retry do Temporal cuidar — e
   // a demanda fica em `entregando`, que é o estado verdadeiro enquanto ele tenta.
-  throw new PortaIndisponivelError(`o PreSales respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+  throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
 
 async function marcarFalha(
@@ -283,19 +323,49 @@ export async function subirDocumento(
       .where("d.id", "=", input.demandDocumentId)
       .executeTakeFirst(),
   );
-  if (!linha) return { ok: false, status: 0, desfecho: "falhou", documentRef: null, detalhe: "documento da demanda não encontrado" };
+  if (!linha)
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "falhou",
+      documentRef: null,
+      detalhe: "documento da demanda não encontrado",
+    };
   if (linha.upload_status === "enviado" || linha.upload_status === "ja_existia") {
-    return { ok: true, status: 200, desfecho: linha.upload_status, documentRef: linha.document_ref, detalhe: null };
+    return {
+      ok: true,
+      status: 200,
+      desfecho: linha.upload_status,
+      documentRef: linha.document_ref,
+      detalhe: null,
+    };
   }
   if (!linha.storageKey) {
-    await marcarUpload(db, input, "falhou", "o documento foi apagado do CRM antes de o conteúdo subir");
-    return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe: "documento apagado no CRM" };
+    await marcarUpload(
+      db,
+      input,
+      "falhou",
+      "o documento foi apagado do CRM antes de o conteúdo subir",
+    );
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "falhou",
+      documentRef: linha.document_ref,
+      detalhe: "documento apagado no CRM",
+    };
   }
 
   const pairKey = await chaveOuNada(db);
   if (!pairKey) {
     await marcarUpload(db, input, "falhou", "sem chave do par");
-    return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe: "sem chave do par" };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "falhou",
+      documentRef: linha.document_ref,
+      detalhe: "sem chave do par",
+    };
   }
 
   const conteudo = await readStoredObject(getStorageRoot(), input.organizationId, linha.storageKey);
@@ -319,7 +389,13 @@ export async function subirDocumento(
   if (r.status === 422 || r.status === 404 || r.status === 401) {
     const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
     await marcarUpload(db, input, "falhou", detalhe);
-    return { ok: false, status: r.status, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
+    return {
+      ok: false,
+      status: r.status,
+      desfecho: "falhou",
+      documentRef: linha.document_ref,
+      detalhe,
+    };
   }
   throw new PortaIndisponivelError(`upload respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
@@ -355,14 +431,19 @@ export async function reconciliarDemanda(
   input: { organizationId: string; demandId: string },
 ): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
   const demanda = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
-    trx.selectFrom("presales_demands").select(["id", "demand_ref"]).where("id", "=", input.demandId).executeTakeFirst(),
+    trx
+      .selectFrom("presales_demands")
+      .select(["id", "demand_ref"])
+      .where("id", "=", input.demandId)
+      .executeTakeFirst(),
   );
   if (!demanda) return { ok: false, status: 0, remoteStatus: null };
   const pairKey = await chaveOuNada(db);
   if (!pairKey) return { ok: false, status: 0, remoteStatus: null };
 
   const r = await lerDemanda(pairKey, demanda.demand_ref);
-  if (r.status !== 200 || !r.corpo?.status) return { ok: false, status: r.status, remoteStatus: null };
+  if (r.status !== 200 || !r.corpo?.status)
+    return { ok: false, status: r.status, remoteStatus: null };
 
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
@@ -381,7 +462,6 @@ export async function reconciliarDemanda(
   });
   return { ok: true, status: r.status, remoteStatus: r.corpo.status };
 }
-
 
 // ═══ F7 — o ciclo de vida: atualização, cancelamento e expurgo ═══════════════
 //
@@ -422,7 +502,13 @@ export async function atualizarDemandaNoPresales(
       .executeTakeFirst(),
   );
   if (!demanda) {
-    return { ok: false, status: 0, desfecho: "recusada", pendingUpdates: null, detalhe: "demanda não encontrada" };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      pendingUpdates: null,
+      detalhe: "demanda não encontrada",
+    };
   }
   // Uma demanda que nunca foi entregue não tem o que atualizar do outro lado — e uma ESPELHO (F6)
   // nunca viajou daqui. Nos dois casos o PATCH responderia 404, e a chamada é dispensada antes.
@@ -438,7 +524,13 @@ export async function atualizarDemandaNoPresales(
 
   const pairKey = await chaveOuNada(db);
   if (!pairKey) {
-    return { ok: false, status: 0, desfecho: "sem_par", pendingUpdates: null, detalhe: "sem chave do par" };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "sem_par",
+      pendingUpdates: null,
+      detalhe: "sem chave do par",
+    };
   }
 
   const r = await atualizarDemanda(pairKey, demanda.demand_ref, input.idempotencyKey, input.corpo);
@@ -452,7 +544,13 @@ export async function atualizarDemandaNoPresales(
         .where("id", "=", input.demandId)
         .execute();
     });
-    return { ok: true, status: r.status, desfecho: "aceita", pendingUpdates: pendentes, detalhe: null };
+    return {
+      ok: true,
+      status: r.status,
+      desfecho: "aceita",
+      pendingUpdates: pendentes,
+      detalhe: null,
+    };
   }
 
   if (r.status === 409 && r.corpo?.error === "demand_closed") {
@@ -465,7 +563,13 @@ export async function atualizarDemandaNoPresales(
     };
   }
 
-  if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422) {
+  if (
+    r.status === 400 ||
+    r.status === 401 ||
+    r.status === 404 ||
+    r.status === 409 ||
+    r.status === 422
+  ) {
     return {
       ok: false,
       status: r.status,
@@ -474,7 +578,7 @@ export async function atualizarDemandaNoPresales(
       detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}`,
     };
   }
-  throw new PortaIndisponivelError(`o PreSales respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+  throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
 
 export interface CancelamentoResultado {
@@ -515,9 +619,20 @@ export async function cancelarDemandaNoPresales(
       .where("c.id", "=", input.cancellationId)
       .executeTakeFirst(),
   );
-  if (!pedido) return { ok: false, status: 0, desfecho: "recusada", detalhe: "pedido de cancelamento não encontrado" };
+  if (!pedido)
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      detalhe: "pedido de cancelamento não encontrado",
+    };
   if (pedido.status !== "aprovado") {
-    return { ok: false, status: 0, desfecho: "recusada", detalhe: `o pedido está em '${pedido.status}'` };
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      detalhe: `o pedido está em '${pedido.status}'`,
+    };
   }
   if (pedido.deliveryStatus !== "entregue") {
     return {
@@ -557,7 +672,13 @@ export async function cancelarDemandaNoPresales(
   }
 
   const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
-  if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422) {
+  if (
+    r.status === 400 ||
+    r.status === 401 ||
+    r.status === 404 ||
+    r.status === 409 ||
+    r.status === 422
+  ) {
     await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
       await trx
         .updateTable("presales_demand_cancellations")
@@ -572,7 +693,7 @@ export async function cancelarDemandaNoPresales(
       detalhe,
     };
   }
-  throw new PortaIndisponivelError(`o PreSales respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+  throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
 
 export interface ExpurgoResultado {
@@ -617,7 +738,13 @@ export async function expurgarNoPresales(
         detalhe: null,
       };
     }
-    return { ok: false, status: r.status, purged: [], executedAt: null, detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}` };
+    return {
+      ok: false,
+      status: r.status,
+      purged: [],
+      executedAt: null,
+      detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}`,
+    };
   } catch (err) {
     return {
       ok: false,

@@ -29,7 +29,7 @@ export class PresalesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Estado do par com o PreSales, como a licença assinada o entrega (D39): se há chave, o que o /pair/verify respondeu e se os ambientes cruzam",
+      "Estado do par com o CMPCP, como a licença assinada o entrega (D39): se há chave, o que o /pair/verify respondeu e se os ambientes cruzam",
   })
   status() {
     return this.presales.status();
@@ -39,7 +39,7 @@ export class PresalesController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Verifica o par contra a porta do PreSales agora, sem esperar o próximo heartbeat",
+    summary: "Verifica o par contra a porta do CMPCP agora, sem esperar o próximo heartbeat",
   })
   verificar() {
     return this.presales.verificarAgora();
@@ -87,7 +87,7 @@ export class PresalesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Canal de push (SSE) da aba PreSales desta oportunidade: um sinal por mudança de demanda, mais heartbeat a cada 20s",
+      "Canal de push (SSE) da aba CMPCP desta oportunidade: um sinal por mudança de demanda, mais heartbeat a cada 20s",
   })
   async stream(
     @TenantCtx() tenantContext: TenantContext,
@@ -160,7 +160,7 @@ export class PresalesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Média da equipe de pré-vendas na janela pedida (D20) — agregado, nunca por pessoa: o desempenho individual fica no PreSales",
+      "Média da equipe de pré-vendas na janela pedida (D20) — agregado, nunca por pessoa: o desempenho individual fica no CMPCP",
   })
   mediasDeResposta(@TenantCtx() tenantContext: TenantContext, @Query("days") days?: string) {
     return this.presales.mediasDeResposta(tenantContext, Number.parseInt(days ?? "", 10));
@@ -188,7 +188,7 @@ export class PresalesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "O líder direto decide (D18) — aprovado, o cancelamento vai ao PreSales pelo worker; recusado, nada viaja",
+      "O líder direto decide (D18) — aprovado, o cancelamento vai ao CMPCP pelo worker; recusado, nada viaja",
   })
   decidirCancelamento(
     @TenantCtx() tenantContext: TenantContext,
@@ -207,7 +207,7 @@ export class PresalesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Lê no PreSales o estado atual da demanda (reconciliação; a F3 troca isto por evento empurrado)",
+      "Lê no CMPCP o estado atual da demanda (reconciliação; a F3 troca isto por evento empurrado)",
   })
   async reconciliar(
     @TenantCtx() tenantContext: TenantContext,

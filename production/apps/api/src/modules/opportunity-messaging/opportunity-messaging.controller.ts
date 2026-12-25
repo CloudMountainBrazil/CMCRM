@@ -51,7 +51,7 @@ export class OpportunityMessagingController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Todas as threads de mensageria Comercial↔PreSales visíveis ao viewer, mais recente primeiro",
+      "Todas as threads de mensageria Comercial↔CMPCP visíveis ao viewer, mais recente primeiro",
   })
   listThreads(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.messaging.listThreads(tenantContext, viewerEmail);
@@ -61,7 +61,7 @@ export class OpportunityMessagingController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Thread de mensageria Comercial↔PreSales desta oportunidade, em ordem cronológica",
+    summary: "Thread de mensageria Comercial↔CMPCP desta oportunidade, em ordem cronológica",
   })
   getMessages(
     @TenantCtx() tenantContext: TenantContext,

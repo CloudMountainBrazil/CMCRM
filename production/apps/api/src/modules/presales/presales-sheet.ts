@@ -85,7 +85,7 @@ export function faltamNaFicha(sheet: Partial<ProjectSheet> | null | undefined): 
     sheet.ai_orientation_mode &&
     !MODOS_DE_ORIENTACAO.includes(sheet.ai_orientation_mode as ModoDeOrientacao)
   ) {
-    faltando.push("orientação de marca (valor fora da lista aceita pelo PreSales)");
+    faltando.push("orientação de marca (valor fora da lista aceita pelo CMPCP)");
   }
   return faltando;
 }

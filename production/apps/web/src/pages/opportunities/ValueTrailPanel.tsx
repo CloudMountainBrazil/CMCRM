@@ -21,8 +21,8 @@ import { formatDecimalBR } from "../../shared/number.js";
 const ROTULO_DA_ORIGEM: Record<ValueTrailEntryDto["source"], string> = {
   vendedor: "vendedor",
   ia: "IA",
-  pricing: "precificação no Pre-Sales",
-  proposal: "proposta do Pre-Sales",
+  pricing: "precificação no CMPCP",
+  proposal: "proposta do CMPCP",
 };
 
 function variacao(entrada: ValueTrailEntryDto): string {
@@ -58,7 +58,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
          */
         <CardEmpty>
           Nenhuma mudança de valor registrada. A trilha começa a partir da próxima alteração — ou da
-          primeira precificação vinda do Pre-Sales.
+          primeira precificação vinda do CMPCP.
         </CardEmpty>
       ) : (
         <ol data-testid="trilha-de-valor" className="flex flex-col gap-1.5">

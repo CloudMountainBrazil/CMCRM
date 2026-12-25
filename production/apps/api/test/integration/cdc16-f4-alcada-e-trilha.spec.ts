@@ -128,7 +128,7 @@ describe("cdc16 F4: a alçada que não reabre (D24) e a trilha de valor (D21)", 
         presales_proposal_id: "prop_externa_1",
         presales_version: 1,
         presales_status: "approved",
-        approved_by_name: "Ana do Pre-Sales",
+        approved_by_name: "Ana do CMPCP",
         approved_at: new Date().toISOString(),
         approval_max_discount_percent: "35",
       } as never)
@@ -172,7 +172,7 @@ describe("cdc16 F4: a alçada que não reabre (D24) e a trilha de valor (D21)", 
       .send({ proposalId: proposta.id });
 
     expect(resposta.status).toBe(400);
-    expect(String(resposta.body.message)).toContain("Pre-Sales");
+    expect(String(resposta.body.message)).toContain("CMPCP");
     expect(String(resposta.body.message)).toContain("D24");
 
     // E o estado dela NÃO mudou: recusar tem de ser inerte, não meio-caminho.
@@ -252,7 +252,7 @@ describe("cdc16 F4: a alçada que não reabre (D24) e a trilha de valor (D21)", 
         source: "proposal",
         stage_id: stage.stageId,
         stage_name: "Etapa da correção",
-        changed_by_name: "Ana do Pre-Sales",
+        changed_by_name: "Ana do CMPCP",
       } as never)
       .execute();
 

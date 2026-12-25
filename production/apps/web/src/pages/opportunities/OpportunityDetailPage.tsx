@@ -2125,7 +2125,7 @@ export function OpportunityDetailPage() {
             ? [
                 {
                   value: "presales",
-                  label: "PreSales",
+                  label: "CMPCP",
                   hideLabel: true,
                   // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
                   // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).

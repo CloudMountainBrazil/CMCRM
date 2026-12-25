@@ -224,8 +224,8 @@ function BotaoEnviarParaPreVendas({
   if (!status.integrado) {
     return (
       <p className="font-sans type-aux text-text-soft">
-        Este CRM ainda não está integrado com o PreSales — quem administra a instalação resolve isso
-        em Administração → Integrações → PreSales.
+        Este CRM ainda não está integrado com o CMPCP — quem administra a instalação resolve isso em
+        Administração → Integrações → CMPCP.
       </p>
     );
   }
@@ -375,7 +375,7 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
   const recente = versoes[0];
   if (!recente) return null;
   return (
-    <AccountCard title="Proposta do Pre-Sales">
+    <AccountCard title="Proposta do CMPCP">
       <p className="font-sans text-xs text-text" data-testid="presales-resumo-da-proposta">
         Versão {versaoExibida(recente)} ·{" "}
         {formatarDinheiro(Number(recente.totalValue), recente.currency)} ·{" "}
@@ -783,7 +783,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
             target="_blank"
             rel="noreferrer"
           >
-            Abrir no PreSales
+            Abrir no CMPCP
           </a>
         ) : null}
       </div>

@@ -552,8 +552,8 @@ function describeApprovedBomOrigin(proposal: ProposalDetailDto): string {
     parts.push(`em ${formatEventDateShort(proposal.presales.approvedAt)}`);
   }
   return proposal.presales
-    ? `Entregue pelo Pre-Sales — ${parts.join(", ")}`
-    : `Aprovado no Pre-Sales — ${parts.join(", ")}`;
+    ? `Entregue pelo CMPCP — ${parts.join(", ")}`
+    : `Aprovado no CMPCP — ${parts.join(", ")}`;
 }
 
 /**
@@ -606,7 +606,7 @@ function ApprovedBomSection({
       {!loading && !error && !proposal ? (
         <EmptyState
           title="Nenhuma proposta entregue ainda"
-          description="O BOM aparece aqui assim que o Pre-Sales entregar uma proposta nesta oportunidade — sempre a versão mais recente, com os itens e os códigos."
+          description="O BOM aparece aqui assim que o CMPCP entregar uma proposta nesta oportunidade — sempre a versão mais recente, com os itens e os códigos."
         />
       ) : null}
 

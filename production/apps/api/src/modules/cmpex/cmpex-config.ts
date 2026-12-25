@@ -92,7 +92,7 @@ export async function validarConfiguracaoCmpex(
     const par = await lerEstadoDoPar(db as Kysely<Database>);
     if (!par.hasKey) {
       throw new BadRequestException(
-        "A opção 'ganha exige proposta aceita' só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
+        "A opção 'ganha exige proposta aceita' só pode ser ligada com o par do CMPCP ativo: a proposta aceita só chega pelo CMPCP.",
       );
     }
   }

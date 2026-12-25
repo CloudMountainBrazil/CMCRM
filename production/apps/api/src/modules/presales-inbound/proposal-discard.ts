@@ -174,7 +174,7 @@ export async function descartarVersao(
       origem: "proposal",
       demandId: entrada.demandId,
       proposalId: anterior.id,
-      nota: `proposta ${alvo.presalesProposalId} v${alvo.version} descartada no Pre-Sales; vigente volta a ser a v${anterior.version}`,
+      nota: `proposta ${alvo.presalesProposalId} v${alvo.version} descartada no CMPCP; vigente volta a ser a v${anterior.version}`,
     });
   }
 }
