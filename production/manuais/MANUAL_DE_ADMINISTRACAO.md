@@ -21,6 +21,235 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 5. Convide as pessoas.
 6. Confira o funil, as verticais e o limite de desconto.
 
+## Processo: pôr a empresa para funcionar {#p-implantar}
+
+**Quando acontece:** depois da instalação, e a cada equipe ou pessoa nova.
+
+**Quem participa:** o Administrador da Organização (no caso, Marcos). A gestora (Mariana) e o vendedor novo (Bruno) recebem o resultado.
+
+**Precisa estar pronto:** o CMCRM instalado e um administrador.
+
+**Resultado:** equipe com gestor, pessoa convidada, funil e verticais conferidos, regra de desconto definida, uma automação ligada e o limite de IA acertado.
+
+**O caminho:**
+
+1. Criar a equipe e escolher o gestor.
+2. Convidar a pessoa.
+3. Conferir o funil.
+4. Cadastrar as verticais.
+5. Conferir o limite de desconto.
+6. Ligar uma automação.
+7. Acertar o limite de IA.
+
+A ordem importa: a equipe vem antes do convite, e o gestor da equipe é quem aprova desconto.
+
+> **CMIaM:** se a sua empresa usa o CMIaM para contas e senhas, o passo 2 é feito lá.
+
+### Passo 1: equipe e gestor {#pi-equipe}
+
+1. Clique em **Administração**, **Usuários e Acessos**, aba **Equipes**.
+2. Clique em **+ Equipe**, escreva **Vendas Educação** e clique em **Criar equipe**.
+
+**[PRINT: p7-equipe.png | Janela Nova equipe preenchida]**
+
+3. No cartão da equipe, clique em **Editar**.
+4. Em **Gestor**, escolha **Mariana Costa** e clique em **Salvar equipe**.
+
+**[PRINT: p7-gestora.png | Gestora escolhida e botão Salvar equipe]**
+
+Sem gestor, os pedidos de desconto da equipe só o administrador decide.
+
+### Passo 2: convidar o vendedor {#pi-convidar}
+
+1. Na aba **Usuários**, clique em **Convidar usuário**.
+2. Preencha: **Nome** Bruno Teixeira Alves; **E-mail** bruno.alves@exemplo.invalid; **Perfil de acesso** Executivo Comercial (vê e altera só o que é dele); **Equipe** Vendas Educação.
+3. Clique em **Convidar**.
+
+**[PRINT: p7-convidar.png | Janela Convidar usuário preenchida]**
+
+4. A tela mostra uma senha temporária **uma vez**. Entregue à pessoa por um meio seguro e clique em **Concluir**. O CMCRM não envia e-mail com ela. (Na imagem, a senha foi coberta.)
+
+**[PRINT: p7-senha-provisoria.png | Senha temporária coberta e botão Concluir]**
+
+A senha vale 24 horas e uma única entrada. No primeiro acesso, Bruno cria a dele. Até lá, a linha mostra **Convite pendente**.
+
+**[PRINT: p7-usuarios.png | Lista de usuários com Bruno em Convite pendente]**
+
+### Passo 3: conferir o funil {#pi-funil}
+
+1. Abra **Comercial e Cadastros**, aba **Pipelines e etapas**.
+2. No funil que tem o selo **Padrão** (no caso, **Vendas Diretas**), clique em **Editar etapas**.
+
+**[PRINT: p7-etapas.png | Etapas do funil Vendas Diretas com o botão + Etapa]**
+
+No caso, as sete etapas servem e nada muda. Se precisar de outra, use **+ Etapa** ([como criar](#funil)). Mudar o funil vale para todos.
+
+### Passo 4: verticais {#pi-verticais}
+
+1. Aba **Verticais**. Escreva **Educação** e clique em **Adicionar**.
+
+**[PRINT: p7-vertical.png | Nova vertical Educação]**
+
+2. Clique em **Educação**. Em **Subverticais de Educação**, escreva **Escolas particulares** e adicione.
+
+**[PRINT: p7-subvertical.png | Nova subvertical Escolas particulares]**
+
+**[PRINT: p7-verticais-prontas.png | Vertical e subvertical cadastradas]**
+
+Elas passam a aparecer no negócio, nos campos **Vertical** e **Subvertical**.
+
+<!-- modo:com-cmpcp -->
+> **Atenção:** sem pelo menos uma vertical ativa, nada é enviado ao pré-vendas.
+<!-- /modo -->
+
+### Passo 5: limite de desconto {#pi-desconto}
+
+1. Aba **Regras comerciais**.
+2. Confira **Limite de desconto sem aprovação (%)** (1). De fábrica é 15.
+3. Confira **Permitir aprovação de desconto acima do teto** (2). Desligado, o gestor só consegue recusar.
+
+**[PRINT: p7-desconto.png | Limite de desconto, opção de aprovar acima do teto e escada de alçadas]**
+
+A **Escada de alçadas** mostra o que acontece em cada faixa: até 15%, automática; de 15% a 30%, o gestor direto em 24 horas; de 30% a 50%, em 48 horas. Acima de 50%, o envio da proposta é recusado.
+
+### Passo 6: ligar uma automação {#pi-automacao}
+
+No caso: todo lead novo vira uma tarefa de primeiro contato.
+
+1. Aba **Automações**. Clique em **Nova regra**.
+2. Escolha o modelo **Lead novo: fazer o primeiro contato**.
+3. Confira **Então**: criar a tarefa "Fazer o primeiro contato", prioridade Alta, para o responsável pelo lead.
+4. Deixe **Regra ativa** marcada e clique em **Salvar**.
+
+**[PRINT: p7-automacao.png | Regra montada pelo modelo, com o botão Salvar]**
+
+**[PRINT: p7-automacao-salva.png | Lista com a regra ativa]**
+
+**Prove que funciona.** Cadastre um lead, espere cerca de um minuto, volte à aba, escolha a entidade **Lead** e clique em **Histórico**. O estado deve ser **concluído**. Se for **erro**, a coluna **Erro** diz o motivo.
+
+**[PRINT: p7-automacao-historico.png | Histórico de execução da regra]**
+
+### Passo 7: limite de IA {#pi-ia}
+
+1. Abra **Consumo de IA**.
+2. Em **Análise automática de empresas**, clique em **Editar limite**.
+3. Informe **5** e clique em **Salvar limite**.
+
+**[PRINT: p7-limite-ia.png | Janela do limite de análises automáticas preenchida]**
+
+Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão da própria empresa. O número 0 desliga a análise automática. O teto em dinheiro fica em **Editar orçamento**.
+
+### Decisões neste processo {#pi-decisoes}
+
+- **A pessoa não entrou em 24 horas?** Gere outra senha em **⋯**, na linha dela.
+- **A automação criou tarefa sem responsável?** O registro não tinha dono. Abra a tarefa e escolha alguém.
+- **Quer testar sem criar nada?** Na própria regra, escolha um registro em **Testar com um registro**. O teste não executa a ação.
+
+## Processo: atender um pedido de titular (LGPD) {#p-titular}
+
+**Quando acontece:** uma pessoa pede para ser esquecida, ou pede os dados que a empresa tem sobre ela.
+
+**Quem participa:** quem recebe o pedido e o Administrador da Organização (Marcos).
+
+**Precisa estar pronto:** a identidade de quem pede conferida. O CMCRM não confere isso.
+
+**Resultado:** pedido registrado com data e autor, dado pessoal apagado ou ocultado, e a trilha mostrando que foi feito.
+
+**O caminho:**
+
+1. Registrar o pedido.
+2. Executar.
+3. Conferir.
+4. Se o pedido for de acesso, exportar e separar.
+
+No caso, Otávio Brandão, antigo comprador do Colégio Horizonte Azul, pede para ser esquecido.
+
+### Passo 1: registrar {#pt-registrar}
+
+Para repetir o caso numa instalação de teste, cadastre o titular antes. Ele não vem pronto. Em **Empresas**, abra **Colégio Horizonte Azul** (do processo 1 do manual do usuário), aba **Pessoas**, clique em **+ Pessoa** e informe: **Nome** Otávio Brandão; **Telefone** (11) 5550-0177; **Cargo** Comprador.
+
+1. Abra **Privacidade e Retenção**, aba **Dados e retenção**, e escolha **Pedidos de titular**.
+2. Clique em **Registrar pedido de titular**.
+
+**[PRINT: p8-pedidos.png | Pedidos de titular ainda sem nenhum registro]**
+
+3. Em **Tipo de pedido**, escolha **Esquecimento (anonimizar)**.
+4. Em **Buscar pessoa**, escreva "Otávio", clique em **Buscar** e confira o **Titular**.
+5. Em **Observações**, escreva como o pedido chegou e como a identidade foi conferida. No caso: "Pedido recebido por e-mail; identidade conferida por documento."
+6. Clique em **Registrar pedido**.
+
+**[PRINT: p8-pedido-preenchido.png | Pedido de esquecimento preenchido]**
+
+Registrar não apaga nada.
+
+### Passo 2: executar {#pt-executar}
+
+Confira o nome na linha e clique em **Executar (irreversível)**.
+
+**[PRINT: p8-pedido-pendente.png | Pedido pendente com o botão Executar]**
+
+> **Atenção:** o botão age no primeiro clique, sem perguntar. Não há como desfazer.
+
+O pedido fica **Concluído** e o nome do titular vira **[removido]**.
+
+**[PRINT: p8-concluido.png | Pedido concluído sem o nome do titular]**
+
+**O que o CMCRM faz:** tira os dados pessoais da pessoa (identificação, contatos, cargo, departamento, anotações e campos criados pela empresa), apaga as comunicações dela e a tira das listas. Os negócios, valores e etapas continuam.
+
+### Passo 3: conferir {#pt-conferir}
+
+1. Em **Pessoas**, busque o nome. Nada aparece.
+
+**[PRINT: p8-sumiu-da-lista.png | Busca por Otávio sem resultado]**
+
+2. Em **Auditoria e Diagnóstico**, **Trilha de auditoria**, há a linha **Eliminação de titular (LGPD)**. Os registros antigos continuam, com o que era pessoal mostrado como **[oculto]**.
+
+**[PRINT: p8-trilha.png | Trilha de auditoria com a eliminação e dados ocultos]**
+
+### Se o pedido for de acesso ou portabilidade {#pt-acesso}
+
+1. Registre o pedido com o tipo correspondente.
+2. Na aba **Exportação**, clique em **Exportar dados da organização**. Sai um arquivo com **todos** os dados da empresa, sem as senhas das integrações.
+
+**[PRINT: p8-exportacao.png | Aba Exportação com o botão marcado]**
+
+3. Separe só o que é da pessoa antes de entregar. Nunca mande o arquivo inteiro.
+
+> **Limitação:** pedidos de acesso e portabilidade não têm botão para concluir. Ficam como pendentes.
+
+### E o prazo de guarda {#pt-retencao}
+
+Na aba **Retenção**, cada tipo de dado tem um prazo. Nenhum vem ligado.
+
+1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1).
+2. Clique em **Ativar** (2). A ativação vale no primeiro clique, sem pedir confirmação. Para voltar, clique em **Desligar**.
+
+No caso o prazo não é ativado: a imagem só mostra onde fica o botão.
+
+**[PRINT: p8-retencao.png | Prazo de comunicações com Salvar prazo e Ativar]**
+
+Ligado, uma vez por dia o que passou do prazo é apagado em definitivo. A trilha de auditoria não é apagada. Confira o prazo com o responsável jurídico antes de ativar.
+
+### Se o pedido não couber {#pt-recusar}
+
+Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
+
+## Referência: como fazer cada tarefa {#tarefas}
+
+## Como faço para instalar o CMCRM pela primeira vez? {#instalacao}
+
+**Para que serve:** criar a empresa e o primeiro administrador numa instalação nova.
+
+**Quem pode:** quem está instalando. A tela só aparece enquanto não existe empresa cadastrada.
+
+1. Abra o endereço do CMCRM. Na tela **Bem-vindo ao CMCRM**, clique em **Começar** e siga os **Próximos passos**.
+2. Em **Crie o administrador da instalação**, preencha **Nome completo**, **E-mail** e **Senha**, e repita a senha em **Confirmar**.
+3. Em **Dados da organização**, preencha o nome de exibição, a razão social e o CNPJ.
+4. Em **Crie as equipes iniciais**, dê nome às equipes. Use **+ Equipe** para mais uma.
+5. Clique em **Concluir instalação**.
+
+**Depois:** entre com o e-mail e a senha do administrador e siga [O primeiro dia](#primeiro-dia).
+
 ## Como faço para cadastrar um usuário? {#tela-usuarios}
 
 **Para que serve:** dar acesso a uma pessoa nova.
@@ -244,6 +473,8 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 <!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
 
 **Depois:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
+
+**Testar a IA:** na mesma aba, o quadro **Governança de IA (CMSaaS)** mostra o uso do ciclo. O botão **Testar chamada de IA governada** faz uma chamada de verdade, que conta no consumo.
 
 **Como desfazer:** escreva o texto anterior e salve.
 
@@ -700,6 +931,20 @@ Todas ficam em **Auditoria e Diagnóstico**. A trilha de auditoria não se edita
 
 **Versão:** a aba **Atualizações** mostra a versão em uso e a oferecida. Atualizar exige o papel de operador da plataforma. O administrador da empresa só consulta. Para atualizar, fale com quem cuida da instalação.
 
+## Como faço para atualizar a versão? {#atualizar}
+
+**Quem pode:** o Administrador que também é operador da plataforma.
+
+1. Abra **Subscrição e Licença**, aba **Atualizações**.
+2. Confira a **Versão em execução**, a **Versão oferecida pelo CMSaaS** e o quadro **O que aconteceria, peça por peça**.
+3. Para agora, clique em **Atualizar agora**.
+4. Para depois, informe a data e a hora em **Planejar atualização para** e clique em **Planejar atualização**.
+5. Para desistir do que foi planejado, clique em **Cancelar agendamento**.
+
+**Depois:** o resultado aparece no **Histórico** da tela.
+
+**O que pode dar errado:** *"Nada a atualizar".* Não há versão nova. Sem os botões, você não é operador da plataforma.
+
 ## Como faço quando aparece um aviso de falha? {#avisos}
 
 | O que aparece | O que significa | O que fazer |
@@ -746,7 +991,7 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 | Agentes de IA, Autonomia | Quanto a IA faz sozinha | [IA](#ia) |
 | Consumo de IA | Uso e limites | [Consumo](#consumo-ia) |
 | Subscrição, Licença | Contrato e chave | [Licença](#licenca) |
-| Subscrição, Atualizações | Versão | [Licença](#licenca) |
+| Subscrição, Atualizações | Versão | [Atualizar](#atualizar) |
 | Integrações | E-mail, agenda, CMPEX, Read.ai, Econodata, PreSales | [E-mail](#email) |
 | Reuniões pendentes (Read.ai) | Reuniões sem ligação | [Read.ai](#readai) |
 | Auditoria, Trilha de auditoria | Quem fez o quê | [Registros](#registros) |

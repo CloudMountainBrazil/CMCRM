@@ -1111,6 +1111,7 @@ Pela tela, em 1850 px: Empresa, Oportunidade, Tarefa e Nota gravadas, reabertas,
 Prova pela tela no DEV, com login real e API, web e worker temporários. Roteiro e saídas no dossiê `cmcrm-ci/completo-2412/PASSO-A-PASSO.md`.
 
 
+
 ## 24/12/2026: manual e link no rodapé (manual-link-2412)
 
 No `.110`: typecheck do web; 54 testes (`manual`, `JobsFooter`, `AppBar`, `AppShellLayout`); imagem do web construída; `/manuais/` 200 e inexistente 404 com a CSP de produção; navegador a 390 px com API simulada (rodapé visível, "Ajuda desta tela" abre `#tela-tarefas`, busca, sem erro de CSP) e ampliar imagem por teclado. Sem publicação; suíte completa não rodada.
@@ -1138,3 +1139,9 @@ No DEV (`.110`), login real pelo CMIaM, dados fictícios `DA2412`:
 
 O navegador de teste roda num contêiner: no próprio `.110`, o Chromium derruba requisições longas quando outro contêiner sobe (`ERR_NETWORK_CHANGED`).
 
+
+## Cobertura do manual (24/12/2026, branch `manual-cobertura-2412`)
+
+- Inventário do web: 177 funções de gravação com tela, todas ligadas a um processo; 109 processos, 109 com seção.
+- `node build-manual.mjs`: 4 páginas, sem link ou âncora quebrados. `manual.test.ts`: 14 aprovados (no .110).
+- Não conferido em navegador; sem captura nova, sem publicação.

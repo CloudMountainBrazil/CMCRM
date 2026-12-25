@@ -4838,3 +4838,7 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 - O cadastro (`taxonomy_terms`, `loss_reason`) ganhou tela e rotas; sem migração.
 - A lista é fechada quando há motivo ativo (D-GANHO-PERDA, 08/11/2026). Explicação livre só com o motivo "Outro" cadastrado pelo Administrador, gravada no mesmo campo `outcome_reason` como "Outro: explicação".
 - Sem cadastro, continua texto livre (3 caracteres ou mais).
+
+## Manual dentro do produto (dono, 24/12/2026)
+
+Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.

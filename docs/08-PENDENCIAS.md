@@ -1375,3 +1375,15 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
 - Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.
 
+
+## Motivo da perda é texto livre onde o servidor exige a lista (24/12/2026)
+
+Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceita um deles, mas o Kanban e a ficha pedem texto livre: a pessoa só descobre a lista pela recusa. Falta rota que liste os motivos e o campo virar lista nas duas telas.
+
+## Defeitos vistos ao escrever o manual por processos (24/12/2026, `manual-processos-2412`)
+
+1. Lead recém-criado aparece sem pontuação na lista até recarregar.
+2. Fila de Aprovações e avisos não mostram cliente nem negócio.
+3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
+4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
+5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.

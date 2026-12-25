@@ -12,7 +12,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Liberar acesso temporário fica desabilitado, com o motivo, enquanto o CMIaM está no ar.
 - Capturas num comando: `production/manuais/capturas/telas.sh`.
 
+
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
+
+- Manual: correções da prova do leitor (o caso feito do começo ao fim só com o texto): campos que só apareciam nas imagens, cadastro do titular do pedido LGPD, caminho até a ficha do negócio e os grupos do menu.
+- Manual: mais quatro processos de ponta a ponta, com telas capturadas por comando: o dia do vendedor e o gestor (usuário); pôr a empresa para funcionar e pedido de titular (administração). Falta o caminho com CMPCP e os vídeos.
+- Manual do usuário: reescrito pelo trabalho em três processos com um caso único e telas preenchidas (interessado à oportunidade; proposta, desconto e aprovação; negociar, ganhar ou perder). As tarefas curtas viraram referência. Capturas por `production/manuais/capturas/processos.mjs`.
 
 Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 
@@ -43,6 +48,7 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - O Administrador cadastra os motivos em Pipelines e etapas. O motivo "Outro", se cadastrado, pede explicação.
 - A edição de um negócio perdido passa a seguir a mesma lista.
 
+
 ## Não publicado — funil de oportunidades
 
 - A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".
@@ -50,6 +56,14 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
 - O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
 - "Abrir 360" mostra na hora nome, empresa, valor e responsável.
+
+## Não publicado — manual do usuário e de administração
+
+- Novo: manual dentro do produto, em `/manuais/`, sem precisar de internet, com índice, busca, impressão e edição com e sem a integração Pre-Sales (CMPCP). Cobre as tarefas do dia a dia e da administração ("Como faço para…?"), com referência por tela.
+- Cobertura medida no código: acrescentadas as tarefas que faltavam (dados públicos e campos personalizados, produtos e organograma da empresa, análise da conta, grupo econômico, ficha e sugestões do negócio, instalação e atualização de versão).
+- 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
+- Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
+- Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
 
 ## Não publicado — valor com ponto de milhar
 
