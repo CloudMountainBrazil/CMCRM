@@ -122,6 +122,10 @@ const DETAIL_COLUMNS = [
   ),
   // Texto livre antigo ("informada antes"), só leitura.
   "opportunities.vertical as verticalText",
+  // Entra na conta do risco (tempo parado na etapa) — ver `risco.interceptor.ts`.
+  sql<Date | null>`(select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = opportunities.id)`.as(
+    "stageChangedAt",
+  ),
 ] as const;
 
 /**

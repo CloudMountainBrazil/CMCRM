@@ -1459,7 +1459,8 @@ export function OpportunityDetailPage() {
   const opportunityId = params.opportunityId;
   // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
   // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
-  const podeExcluir = useShellData().user?.role === "org_admin";
+  const { user: quemVe, presalesConfigured: comCmpcp } = useShellData();
+  const podeExcluir = quemVe?.role === "org_admin";
   /** A trilha de auditoria geral tem o mesmo corte (`OrgAdminGuard` em `GET /audit-log`). */
   const podeVerTrilha = podeExcluir;
   const searchTab = useSearch({
@@ -2119,61 +2120,66 @@ export function OpportunityDetailPage() {
             icon: <FileText />,
             content: <DocumentsPanel opportunityId={opportunityId} refreshKey={entregaAoVivo} />,
           },
-          {
-            value: "presales",
-            label: "PreSales",
-            hideLabel: true,
-            // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
-            // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
-            //
-            // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark inteiro (símbolo +
-            // palavra + subtítulo) — ficou ilegível nessa escala. Pedido do dono em 12/10: tira o
-            // texto "PreSales" ao lado (redundante com o nome da aba) e o subtítulo minúsculo
-            // "Compliance Platform" (ilegível a 20px); fica só símbolo + palavra PRESALES,
-            // levemente maior. O recorte (`presales-logo-trim-*.svg`) reaproveita os paths do
-            // símbolo e do grupo da palavra do wordmark oficial e recalcula o viewBox pela caixa
-            // real do conteúdo (bbox dos paths), com ~1,5px de respiro — não sobrava margem
-            // vazia além do espaço do subtítulo removido.
-            // Nome acessível vem do `sr-only` do rótulo (`hideLabel`, ver `Tabs` acima) + `title`
-            // para a dica ao passar o mouse; `alt=""` nas imagens evita leitura duplicada.
-            // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
-            // `currentColor`: a clara por padrão (classe `.presales-tab-wordmark-light`), a
-            // escura só quando `data-theme="dark"` (`.presales-tab-wordmark-dark`, tokens.css) —
-            // mesmo par de classes que já troca o wordmark completo em F14 (1ª rodada), reusado
-            // aqui em vez de inventar classe nova sem CSS. O chip `bg-surface` atrás da logo só
-            // aparece com a aba ativa (próprio `group-data-[state=active]`) — sem ele a logo (que
-            // tem trechos escuros) perde contraste sobre a pílula `bg-accent`.
-            icon: (
-              <span className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 group-data-[state=active]:bg-surface">
-                <img
-                  src="/brand/presales-logo-trim-light.svg"
-                  alt=""
-                  className="presales-tab-wordmark-light h-5 w-auto"
-                />
-                <img
-                  src="/brand/presales-logo-trim-dark.svg"
-                  alt=""
-                  className="presales-tab-wordmark-dark h-5 w-auto"
-                />
-              </span>
-            ),
-            content: (
-              <PresalesPanel
-                opportunityId={opportunityId}
-                onEnviado={() => {
-                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
-                }}
-              />
-            ),
-          },
-          {
-            value: "mensagens",
-            label: "Mensagens",
-            icon: <MessagesSquare />,
-            // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
-            // separada das conversas com contato externo da aba "Comunicações" acima.
-            content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
-          },
+          // Sem integração não há com quem falar: as duas abas somem.
+          ...(comCmpcp
+            ? [
+                {
+                  value: "presales",
+                  label: "PreSales",
+                  hideLabel: true,
+                  // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
+                  // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
+                  //
+                  // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark inteiro (símbolo +
+                  // palavra + subtítulo) — ficou ilegível nessa escala. Pedido do dono em 12/10: tira o
+                  // texto "PreSales" ao lado (redundante com o nome da aba) e o subtítulo minúsculo
+                  // "Compliance Platform" (ilegível a 20px); fica só símbolo + palavra PRESALES,
+                  // levemente maior. O recorte (`presales-logo-trim-*.svg`) reaproveita os paths do
+                  // símbolo e do grupo da palavra do wordmark oficial e recalcula o viewBox pela caixa
+                  // real do conteúdo (bbox dos paths), com ~1,5px de respiro — não sobrava margem
+                  // vazia além do espaço do subtítulo removido.
+                  // Nome acessível vem do `sr-only` do rótulo (`hideLabel`, ver `Tabs` acima) + `title`
+                  // para a dica ao passar o mouse; `alt=""` nas imagens evita leitura duplicada.
+                  // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
+                  // `currentColor`: a clara por padrão (classe `.presales-tab-wordmark-light`), a
+                  // escura só quando `data-theme="dark"` (`.presales-tab-wordmark-dark`, tokens.css) —
+                  // mesmo par de classes que já troca o wordmark completo em F14 (1ª rodada), reusado
+                  // aqui em vez de inventar classe nova sem CSS. O chip `bg-surface` atrás da logo só
+                  // aparece com a aba ativa (próprio `group-data-[state=active]`) — sem ele a logo (que
+                  // tem trechos escuros) perde contraste sobre a pílula `bg-accent`.
+                  icon: (
+                    <span className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 group-data-[state=active]:bg-surface">
+                      <img
+                        src="/brand/presales-logo-trim-light.svg"
+                        alt=""
+                        className="presales-tab-wordmark-light h-5 w-auto"
+                      />
+                      <img
+                        src="/brand/presales-logo-trim-dark.svg"
+                        alt=""
+                        className="presales-tab-wordmark-dark h-5 w-auto"
+                      />
+                    </span>
+                  ),
+                  content: (
+                    <PresalesPanel
+                      opportunityId={opportunityId}
+                      onEnviado={() => {
+                        if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  value: "mensagens",
+                  label: "Mensagens",
+                  icon: <MessagesSquare />,
+                  // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
+                  // separada das conversas com contato externo da aba "Comunicações" acima.
+                  content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
+                },
+              ]
+            : []),
           {
             value: "historico",
             label: "Histórico",

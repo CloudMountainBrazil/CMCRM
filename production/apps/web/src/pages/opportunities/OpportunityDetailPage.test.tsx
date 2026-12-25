@@ -157,10 +157,19 @@ vi.mock("../../api/audit.js", () => ({
 }));
 
 /** CRM-AUD: a trilha de auditoria depende do papel da sessão; o padrão dos testes é o Administrador. */
-const sessao: { role: "org_admin" | "member" } = { role: "org_admin" };
+const sessao: { role: "org_admin" | "member"; comCmpcp: boolean } = {
+  role: "org_admin",
+  comCmpcp: true,
+};
 vi.mock("../../shell/useSession.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
-  return { ...actual, useShellData: () => ({ user: { role: sessao.role, capabilities: [] } }) };
+  return {
+    ...actual,
+    useShellData: () => ({
+      user: { role: sessao.role, capabilities: [] },
+      presalesConfigured: sessao.comCmpcp,
+    }),
+  };
 });
 
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
@@ -777,6 +786,15 @@ describe("OpportunityDetailPage", () => {
     );
     expect(screen.queryByLabelText("O que fazer")).not.toBeInTheDocument();
     mockSearchAcao = undefined;
+  });
+
+  it("sem integração, o negócio não mostra as abas PreSales e Mensagens", async () => {
+    sessao.comCmpcp = false;
+    render(<OpportunityDetailPage />);
+    await screen.findByRole("tab", { name: "Documentos" });
+    expect(screen.queryByRole("tab", { name: /PreSales|CMPCP/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Mensagens" })).not.toBeInTheDocument();
+    sessao.comCmpcp = true;
   });
 
   it("Editar salva nome/valor/origem via updateOpportunity, sem tocar dono nem pipeline (CMCRM-026)", async () => {

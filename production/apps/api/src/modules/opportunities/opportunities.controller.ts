@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
@@ -23,11 +24,13 @@ import { AssignOwnerDto } from "./dto/assign-owner.dto.js";
 import { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import { MoveStageDto } from "./dto/move-stage.dto.js";
 import { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
+import { RiscoInterceptor } from "./risco.interceptor.js";
 import { OpportunitiesService } from "./opportunities.service.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
 @ApiTags("opportunities")
 @Controller("opportunities")
+@UseInterceptors(RiscoInterceptor)
 export class OpportunitiesController {
   constructor(@Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService) {}
 

@@ -74,16 +74,19 @@ export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo" | "none";
 
+const NIVEL_DO_RISCO = {
+  baixo: "baixo",
+  medio: "atencao",
+  alto: "alto",
+  critico: "alto",
+} as const;
+
 /**
- * Risco por oportunidade — mesmo raciocínio do protótipo (`risks` + `probability`),
- * agora lido direto dos campos denormalizados do DTO real (`stageType`/`stageKey`), sem
- * precisar cruzar com a lista de `stages` do pipeline para saber o tipo/chave da etapa.
+ * Selo do cartão, da ficha e da prévia: vem da severidade que o servidor calcula, a MESMA do
+ * contador "Em risco" (qualquer alerta conta; críticas e altas em destaque).
  */
 export function opportunityRiskLevel(opportunity: OpportunityListItemDto): OpportunityRiskLevel {
-  if (opportunity.stageType !== "aberta" || opportunity.stageKey === "novo-lead") return "none";
-  const hasRisks = (opportunity.risks?.length ?? 0) > 0;
-  if (!hasRisks) return "baixo";
-  return (opportunity.probability ?? 0) < 50 ? "alto" : "atencao";
+  return opportunity.riskSeverity ? NIVEL_DO_RISCO[opportunity.riskSeverity] : "none";
 }
 
 export const OPPORTUNITY_RISK_LABEL: Record<OpportunityRiskLevel, string> = {

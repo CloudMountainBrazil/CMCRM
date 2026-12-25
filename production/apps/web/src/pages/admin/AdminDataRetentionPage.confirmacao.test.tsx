@@ -13,9 +13,10 @@ const api = vi.hoisted(() => ({
 }));
 
 const lista = vi.hoisted(() => vi.fn());
+const politicas = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("../../api/privacy.js", () => ({
   ...api,
-  listRetentionPolicies: vi.fn().mockResolvedValue([]),
+  listRetentionPolicies: politicas,
   listDataSubjectRequests: lista.mockResolvedValue([
     {
       id: "p1",
@@ -54,6 +55,21 @@ vi.stubGlobal(
 );
 
 describe("expurgo e esquecimento pedem confirmação", () => {
+  it("encurtar o prazo de uma política ligada pede confirmação antes de salvar", async () => {
+    politicas.mockResolvedValueOnce([
+      { dataType: "communications", label: "Comunicações", retentionDays: 365, enabled: true },
+    ]);
+    const { upsertRetentionPolicy } = await import("../../api/privacy.js");
+    const user = userEvent.setup();
+    render(<AdminDataRetentionPage />);
+    const prazo = await screen.findByLabelText("Prazo de retenção de Comunicações");
+    await user.clear(prazo);
+    await user.type(prazo, "30");
+    await user.click(screen.getByRole("button", { name: "Salvar prazo" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Encurtar o prazo de Comunicações");
+    expect(upsertRetentionPolicy).not.toHaveBeenCalled();
+  });
+
   it("o expurgo mostra a prévia e só executa com a senha", async () => {
     api.getConfirmacao.mockResolvedValue({ modo: "senha", confirmada: false });
     api.previaDoExpurgo.mockResolvedValue({

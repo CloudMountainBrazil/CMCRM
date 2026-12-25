@@ -46,6 +46,18 @@ function formatDate(value: string | null): string {
   return formatEventTimestamp(value);
 }
 
+/** Prazo menor numa política LIGADA apaga mais no próximo expurgo: pede a mesma confirmação. */
+function encurta(policy: RetentionPolicyDto, digitado: unknown): boolean {
+  return (
+    policy.enabled &&
+    typeof digitado === "number" &&
+    digitado >= 1 &&
+    digitado < policy.retentionDays
+  );
+}
+
+const acaoDoPrazo = (policy: RetentionPolicyDto) => (policy.enabled ? "Encurtar" : "Ativar");
+
 /**
  * `/app/admin/data-retention` — Fase 1 do doc 14. Até esta fase o repositório não tinha
  * NENHUMA linha de LGPD/retenção; esta tela é a superfície de tudo o que a fase entregou:
@@ -271,7 +283,11 @@ export function AdminDataRetentionPage() {
                                 type="button"
                                 variant="secondary"
                                 disabled={busyType === policy.dataType}
-                                onClick={() => savePolicy(policy, policy.enabled)}
+                                onClick={() =>
+                                  encurta(policy, drafts[policy.dataType])
+                                    ? setAtivar(policy)
+                                    : savePolicy(policy, policy.enabled)
+                                }
                               >
                                 Salvar prazo
                               </Button>
@@ -441,9 +457,9 @@ export function AdminDataRetentionPage() {
       ) : null}
       {ativar ? (
         <ConfirmarDialog
-          titulo={`Ativar o prazo de ${ativar.label}`}
+          titulo={`${acaoDoPrazo(ativar)} o prazo de ${ativar.label}`}
           texto={`Uma vez por dia, o que tiver mais de ${drafts[ativar.dataType] ?? ativar.retentionDays} dias será apagado em definitivo. É irreversível. A trilha de auditoria não é apagada.`}
-          rotulo="Ativar"
+          rotulo={acaoDoPrazo(ativar)}
           onConfirmar={() => savePolicy(ativar, true)}
           onFechar={() => setAtivar(null)}
         />

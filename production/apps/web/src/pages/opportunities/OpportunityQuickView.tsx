@@ -1,3 +1,4 @@
+import { useShellData } from "../../shell/useSession.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { useNavigate } from "@tanstack/react-router";
 import { resumoDaProposta } from "../proposals/format.js";
@@ -23,6 +24,12 @@ const QUICK_VIEW_SHORTCUTS: { tab: string; label: string }[] = [
   { tab: "produtos", label: "Produtos" },
   { tab: "mensagens", label: "Mensagens" },
 ];
+
+/** Sem integração com o CMPCP não há mensagens ao pré-vendas: o atalho some junto com a aba. */
+function useAtalhos() {
+  const comCmpcp = useShellData().presalesConfigured;
+  return QUICK_VIEW_SHORTCUTS.filter((atalho) => comCmpcp || atalho.tab !== "mensagens");
+}
 
 /** Cartão — mesma anatomia nos seis blocos (borda, cantos, título, `h-full` para igualar altura na mesma linha). */
 function QuickViewCard({ title, children }: { title: string; children: ReactNode }) {
@@ -65,6 +72,7 @@ export function OpportunityQuickView({
   triggerRef,
 }: OpportunityQuickViewProps) {
   const navigate = useNavigate();
+  const atalhos = useAtalhos();
   // Traz o código da tela 360 enquanto a pessoa lê o popup, para "Abrir 360" não esperar por ele.
   useEffect(() => {
     if (open) void import("./OpportunityDetailPage.js").catch(() => undefined);
@@ -191,7 +199,7 @@ export function OpportunityQuickView({
 
         <QuickViewCard title="Atalhos">
           <div className="flex flex-col gap-1.5">
-            {QUICK_VIEW_SHORTCUTS.map((shortcut) => (
+            {atalhos.map((shortcut) => (
               <button
                 key={shortcut.tab}
                 type="button"

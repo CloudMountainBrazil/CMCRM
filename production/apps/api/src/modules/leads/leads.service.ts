@@ -384,7 +384,7 @@ export class LeadsService {
         triggerEvent: "lead.created",
       });
 
-      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+      return this.withScore(await this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow());
     });
   }
 
@@ -449,7 +449,7 @@ export class LeadsService {
         beforeNativeFields,
       );
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
     });
   }
 
@@ -503,7 +503,7 @@ export class LeadsService {
         .where("id", "=", id)
         .execute();
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
     });
   }
 
