@@ -163,3 +163,8 @@ O pedido que você fez não conta como pendência sua e não tem botão: a tela 
 Os números, os riscos e as novidades consideram o que o seu perfil pode consultar. A análise escrita pela IA reúne a conta inteira e só aparece para quem tem acesso completo a ela. Se ela não estiver disponível para o seu perfil, a aba mostra essa informação.
 
 Em "O que mudou desde a última visita" aparecem as conversas, reuniões e documentos que você já vê em Comunicações, Reuniões e Documentos.
+
+## Abas CMPCP e Mensagens na oportunidade
+
+As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor do CMPCP em **Outras integrações** libera só os menus, não estas abas. Se a ligação não está ativa e a oportunidade já tem demanda enviada, você continua lendo as demandas e a conversa, sem enviar nada. Sem ligação e sem demanda, as abas não aparecem.
+

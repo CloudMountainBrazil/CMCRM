@@ -7,6 +7,7 @@ import {
   useState,
   type Dispatch,
   type SetStateAction,
+  type ReactNode,
 } from "react";
 import {
   Badge,
@@ -268,7 +269,7 @@ export function PresalesPanel({
    * já em andamento (uma nova demanda sendo composta) para trocar o formulário por baixo dele.
    */
   useEffect(() => {
-    if (!demandas) return;
+    if (!demandas || !status?.integrado) return;
     const anteriores = demandasAnterioresRef.current;
     if (anteriores && !formularioAberto) {
       for (const d of demandas) {
@@ -281,7 +282,7 @@ export function PresalesPanel({
       }
     }
     demandasAnterioresRef.current = demandas;
-  }, [demandas, formularioAberto]);
+  }, [status, demandas, formularioAberto]);
 
   if (!opportunityId) return null;
   if (!status || !demandas) {
@@ -290,13 +291,14 @@ export function PresalesPanel({
 
   const demandaAtual =
     demandas.length > 0 ? demandas.reduce((a, b) => (a.sequence > b.sequence ? a : b)) : null;
+  const somenteLeitura = !status.integrado;
   const devolvidaAgora = demandaAtual?.remoteStatus === "returned" ? demandaAtual : null;
 
   return (
     <div className="flex flex-col gap-4">
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 
-      <ComEscrita>
+      <AcoesDaDemanda somenteLeitura={somenteLeitura}>
         {devolvidaAgora && !formularioAberto ? (
           <div
             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/5 p-3"
@@ -345,7 +347,7 @@ export function PresalesPanel({
             }}
           />
         ) : null}
-      </ComEscrita>
+      </AcoesDaDemanda>
 
       <ResumoDaProposta propostas={propostas} />
 
@@ -365,6 +367,7 @@ export function PresalesPanel({
               demanda={demanda}
               medias={medias}
               onMudou={() => void recarregar()}
+              somenteLeitura={somenteLeitura}
             />
           ))
         )}
@@ -401,6 +404,17 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
   );
 }
 
+/** Ação sobre a demanda exige ligação com o CMPCP e permissão de escrita. */
+function AcoesDaDemanda({
+  somenteLeitura,
+  children,
+}: {
+  somenteLeitura: boolean;
+  children: ReactNode;
+}) {
+  return somenteLeitura ? null : <ComEscrita>{children}</ComEscrita>;
+}
+
 /**
  * Obra 2 (frente 1B): a antiga `FaseBar` — fileira de marcos sobre o `TimelineRail` — saiu daqui.
  * Quem mostra a fase da demanda agora é a lista de etapas (`PresalesFunilStepper.tsx`), que lê o
@@ -411,10 +425,12 @@ export function CartaoDaDemanda({
   demanda,
   medias,
   onMudou,
+  somenteLeitura = false,
 }: {
   demanda: DemandaDto;
   medias: MediasDeRespostaDto | null;
   onMudou: () => void;
+  somenteLeitura?: boolean;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -455,7 +471,7 @@ export function CartaoDaDemanda({
               {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
             </Badge>
           ) : null}
-          <ComEscrita>
+          <AcoesDaDemanda somenteLeitura={somenteLeitura}>
             {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
               <Button
                 variant="secondary"
@@ -481,7 +497,7 @@ export function CartaoDaDemanda({
                 Cancelar demanda
               </Button>
             ) : null}
-          </ComEscrita>
+          </AcoesDaDemanda>
         </div>
       }
     >
@@ -517,6 +533,7 @@ export function CartaoDaDemanda({
         ocupado={ocupado}
         onFechar={() => setPedindo(false)}
         agir={agir}
+        somenteLeitura={somenteLeitura}
       />
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -554,7 +571,9 @@ export function CartaoDaDemanda({
               <span>· {ESTADOS_DE_UPLOAD[doc.uploadStatus] ?? doc.uploadStatus}</span>
               {doc.uploadError ? <span className="text-danger">— {doc.uploadError}</span> : null}
               {/* Mesma rota do Reenviar: numa demanda entregue ela só sobe o que falta. */}
-              {doc.uploadStatus === "falhou" && demanda.deliveryStatus === "entregue" ? (
+              {!somenteLeitura &&
+              doc.uploadStatus === "falhou" &&
+              demanda.deliveryStatus === "entregue" ? (
                 <ComEscrita>
                   <Button
                     variant="secondary"
@@ -599,6 +618,7 @@ export function CancelamentoDaDemanda({
   ocupado,
   onFechar,
   agir,
+  somenteLeitura = false,
 }: {
   demanda: DemandaDto;
   pendente: DemandaCancelamentoDto | null;
@@ -606,6 +626,7 @@ export function CancelamentoDaDemanda({
   ocupado: boolean;
   onFechar: () => void;
   agir: (acao: () => Promise<unknown>) => Promise<void>;
+  somenteLeitura?: boolean;
 }) {
   const [justificativa, setJustificativa] = useState("");
   const decidido = demanda.cancelamentos?.find((c) => c.status !== "pendente") ?? null;
@@ -678,7 +699,7 @@ export function CancelamentoDaDemanda({
               Só {pendente.approverName ?? "o líder direto"} ou um administrador decide este pedido.
             </p>
           ) : null}
-          <ComEscrita>
+          <AcoesDaDemanda somenteLeitura={somenteLeitura}>
             <div className="flex gap-2">
               <Button
                 variant="secondary"
@@ -696,7 +717,7 @@ export function CancelamentoDaDemanda({
                 Aprovar cancelamento
               </Button>
             </div>
-          </ComEscrita>
+          </AcoesDaDemanda>
         </div>
       ) : null}
 

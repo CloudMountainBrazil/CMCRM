@@ -292,3 +292,9 @@ Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a 
   `falhou` com o motivo. O reenvio usa a mesma `Idempotency-Key` e o mesmo envelope; o arquivo é idempotente pelo sha256.
 - Ao listar as demandas, a API consulta a execução `presales-demand-<id>` no Temporal. Sem execução viva, o que
   estava em `entregando` (ou arquivo `pendente` em demanda entregue) vira `falhou`. Temporal sem resposta: nada muda.
+
+## CMPCP: quem decide o que aparece na tela (25/12/2026)
+
+- Abas CMPCP e Mensagens da oportunidade e atalho Mensagens: `integrado` de `GET /presales/status`, o mesmo fato que o envio exige (`apps/web/src/pages/opportunities/useAbasDoCmpcp.ts`). Sem `integrado` e com demanda, só leitura.
+- Menus Propostas e Mensagens, rotas `/app/proposals` e `/app/messages` e a versão "com CMPCP" do manual: ainda o interruptor `presales` do catálogo (`unlocked.proposals`).
+

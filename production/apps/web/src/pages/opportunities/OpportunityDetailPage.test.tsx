@@ -157,17 +157,24 @@ vi.mock("../../api/audit.js", () => ({
 }));
 
 /** CRM-AUD: a trilha de auditoria depende do papel da sessão; o padrão dos testes é o Administrador. */
-const sessao: { role: "org_admin" | "member"; comCmpcp: boolean } = {
+const sessao: { role: "org_admin" | "member"; interruptor: boolean } = {
   role: "org_admin",
-  comCmpcp: true,
+  interruptor: true,
 };
+const cmpcp = { integrado: true, demandas: 0 };
+vi.mock("../../api/presales.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/presales.js")>()),
+  getPresalesStatus: () => Promise.resolve({ integrado: cmpcp.integrado }),
+  listPresalesDemands: () =>
+    Promise.resolve(Array.from({ length: cmpcp.demandas }, (_, i) => ({ id: `d-${i}` }))),
+}));
 vi.mock("../../shell/useSession.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
   return {
     ...actual,
     useShellData: () => ({
       user: { role: sessao.role, capabilities: [] },
-      presalesConfigured: sessao.comCmpcp,
+      presalesConfigured: sessao.interruptor,
     }),
   };
 });
@@ -788,13 +795,32 @@ describe("OpportunityDetailPage", () => {
     mockSearchAcao = undefined;
   });
 
-  it("sem integração, o negócio não mostra as abas CMPCP e Mensagens", async () => {
-    sessao.comCmpcp = false;
+  it("chave válida com o interruptor desligado mostra as abas CMPCP e Mensagens", async () => {
+    sessao.interruptor = false;
+    render(<OpportunityDetailPage />);
+    expect(await screen.findByRole("tab", { name: "CMPCP" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Mensagens" })).toBeInTheDocument();
+    sessao.interruptor = true;
+  });
+
+  it("sem chave e sem demanda, o negócio não mostra as abas CMPCP e Mensagens", async () => {
+    cmpcp.integrado = false;
     render(<OpportunityDetailPage />);
     await screen.findByRole("tab", { name: "Documentos" });
-    expect(screen.queryByRole("tab", { name: /CMPCP|CMPCP/ })).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("tab", { name: "CMPCP" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Mensagens" })).not.toBeInTheDocument();
-    sessao.comCmpcp = true;
+    cmpcp.integrado = true;
+  });
+
+  it("sem chave e com demanda, as abas ficam para leitura", async () => {
+    cmpcp.integrado = false;
+    cmpcp.demandas = 1;
+    render(<OpportunityDetailPage />);
+    expect(await screen.findByRole("tab", { name: "CMPCP" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Mensagens" })).toBeInTheDocument();
+    cmpcp.integrado = true;
+    cmpcp.demandas = 0;
   });
 
   it("Editar salva nome/valor/origem via updateOpportunity, sem tocar dono nem pipeline (CMCRM-026)", async () => {

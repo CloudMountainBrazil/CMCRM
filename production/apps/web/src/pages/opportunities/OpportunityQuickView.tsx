@@ -1,4 +1,4 @@
-import { useShellData } from "../../shell/useSession.js";
+import { useAbasDoCmpcp } from "./useAbasDoCmpcp.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { useNavigate } from "@tanstack/react-router";
 import { resumoDaProposta } from "../proposals/format.js";
@@ -25,10 +25,10 @@ const QUICK_VIEW_SHORTCUTS: { tab: string; label: string }[] = [
   { tab: "mensagens", label: "Mensagens" },
 ];
 
-/** Sem integração com o CMPCP não há mensagens ao pré-vendas: o atalho some junto com a aba. */
-function useAtalhos() {
-  const comCmpcp = useShellData().presalesConfigured;
-  return QUICK_VIEW_SHORTCUTS.filter((atalho) => comCmpcp || atalho.tab !== "mensagens");
+/** O atalho Mensagens aparece e some junto com a aba. */
+function useAtalhos(opportunityId: string | undefined) {
+  const { visiveis } = useAbasDoCmpcp(opportunityId);
+  return QUICK_VIEW_SHORTCUTS.filter((atalho) => visiveis || atalho.tab !== "mensagens");
 }
 
 /** Cartão — mesma anatomia nos seis blocos (borda, cantos, título, `h-full` para igualar altura na mesma linha). */
@@ -72,7 +72,7 @@ export function OpportunityQuickView({
   triggerRef,
 }: OpportunityQuickViewProps) {
   const navigate = useNavigate();
-  const atalhos = useAtalhos();
+  const atalhos = useAtalhos(open ? opportunity?.id : undefined);
   // Traz o código da tela 360 enquanto a pessoa lê o popup, para "Abrir 360" não esperar por ele.
   useEffect(() => {
     if (open) void import("./OpportunityDetailPage.js").catch(() => undefined);

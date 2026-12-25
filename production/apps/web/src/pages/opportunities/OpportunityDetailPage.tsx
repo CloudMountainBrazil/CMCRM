@@ -14,6 +14,7 @@ import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
+import { useAbasDoCmpcp } from "./useAbasDoCmpcp.js";
 import { resumoDaProposta } from "../proposals/format.js";
 import {
   type ButtonHTMLAttributes,
@@ -1457,9 +1458,10 @@ export function OpportunityDetailPage() {
   const params = useParams({ strict: false }) as { opportunityId?: string };
   const navigate = useNavigate();
   const opportunityId = params.opportunityId;
+  const abasCmpcp = useAbasDoCmpcp(opportunityId);
   // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
   // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
-  const { user: quemVe, presalesConfigured: comCmpcp } = useShellData();
+  const { user: quemVe } = useShellData();
   const podeExcluir = quemVe?.role === "org_admin";
   /** A trilha de auditoria geral tem o mesmo corte (`OrgAdminGuard` em `GET /audit-log`). */
   const podeVerTrilha = podeExcluir;
@@ -2120,8 +2122,8 @@ export function OpportunityDetailPage() {
             icon: <FileText />,
             content: <DocumentsPanel opportunityId={opportunityId} refreshKey={entregaAoVivo} />,
           },
-          // Sem integração não há com quem falar: as duas abas somem.
-          ...(comCmpcp
+          // Sem integração e sem demanda enviada não há com quem falar nem o que ler.
+          ...(abasCmpcp.visiveis
             ? [
                 {
                   value: "presales",
@@ -2176,7 +2178,12 @@ export function OpportunityDetailPage() {
                   icon: <MessagesSquare />,
                   // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
                   // separada das conversas com contato externo da aba "Comunicações" acima.
-                  content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
+                  content: (
+                    <OpportunityMessagingPanel
+                      opportunityId={opportunityId}
+                      somenteLeitura={abasCmpcp.somenteLeitura}
+                    />
+                  ),
                 },
               ]
             : []),
