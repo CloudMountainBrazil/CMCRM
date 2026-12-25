@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
+import { sql, type ExpressionBuilder, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -119,13 +119,15 @@ export class AiActionsService {
     viewerEmail: string,
     mode: "read" | "write",
   ) {
+    const viewer = await resolveOpportunityViewer(trx, viewerEmail);
+    const opportunityScope = await resolveOpportunityScopeCondition(trx, viewer);
+    // Mesmo critério de `OpportunitiesService.viewerHasScopeRestriction`, nunca nome de perfil.
+    if (!opportunityScope) return null;
     const taskScope = await this.tasks.resolveTaskScopeCondition(trx, viewerEmail);
-    if (!taskScope) return null;
-
-    const opportunityScope = await resolveOpportunityScopeCondition(
-      trx,
-      await resolveOpportunityViewer(trx, viewerEmail),
-    );
+    // Quem tem recorte só vê pessoa e objeção do que é dele (ou da equipe que gere): as regras
+    // de `row-scope` sozinhas deixam pré-vendas e gestor verem as de todos.
+    const mine = (column: string) =>
+      sql<boolean>`(${sql.ref(column)} = ${viewer.userId} or ${sql.ref(column)} in (select id from users where team_id in (select id from teams where manager_user_id = ${viewer.userId})))`;
     const leadScope = await this.leads["resolveScopeCondition"](
       trx,
       await this.leads["resolveViewer"](trx, viewerEmail),
@@ -147,12 +149,34 @@ export class AiActionsService {
       if (opportunityScope) opportunity = opportunity.where(opportunityScope);
       let lead = eb.selectFrom("leads").select("leads.id").whereRef("leads.id", "=", id);
       if (leadScope) lead = lead.where(leadScope);
-      let person = eb.selectFrom("people").select("people.id").whereRef("people.id", "=", id);
+      let person = eb
+        .selectFrom("people")
+        .select("people.id")
+        .whereRef("people.id", "=", id)
+        .where(mine("people.owner_user_id"));
       if (personScope) person = person.where(personScope);
       let objection = eb
         .selectFrom("account_objections")
         .select("account_objections.id")
-        .whereRef("account_objections.id", "=", id);
+        .whereRef("account_objections.id", "=", id)
+        // Conta dele, ou objeção de um negócio que ele vê.
+        .where((where) =>
+          where.or([
+            where(
+              "account_objections.company_id",
+              "in",
+              where
+                .selectFrom("companies")
+                .select("companies.id")
+                .where(mine("companies.owner_user_id")),
+            ),
+            where(
+              "account_objections.opportunity_id",
+              "in",
+              where.selectFrom("opportunities").select("opportunities.id").where(opportunityScope),
+            ),
+          ]),
+        );
       if (companyScope) {
         objection = objection.where(
           "account_objections.company_id",
@@ -169,7 +193,7 @@ export class AiActionsService {
               .selectFrom("tasks")
               .select("tasks.id")
               .whereRef("tasks.id", "=", id)
-              .where(taskScope),
+              .$if(taskScope !== null, (qb) => qb.where(taskScope!)),
           ),
         ]),
         eb.and([is("opportunities"), eb.exists(opportunity)]),
