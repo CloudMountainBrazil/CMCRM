@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { AvisoSemAplicativo } from "../../shared/AvisoSemAplicativo.js";
 import { FilaDoCmpex } from "./FilaDoCmpex.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -146,6 +147,7 @@ export function AdminIntegrationsPage() {
    * Fase 3 do doc 14: só o Administrador da Organização escreve integração (`OrgAdminGuard` no
    * backend). A tela desabilita os campos para os demais em vez de deixar salvar e receber 403.
    */
+  const { pedir, dialogo } = useConfirmacao();
   const { user } = useShellData();
   const isOrgAdmin = user?.role === "org_admin";
   const data = useIntegrationsData();
@@ -332,7 +334,15 @@ export function AdminIntegrationsPage() {
                           <Button
                             variant="secondary"
                             disabled={isBusy}
-                            onClick={() => disconnect(connection.provider)}
+                            onClick={() =>
+                              pedir({
+                                titulo: `Desconectar ${PROVIDER_LABEL[connection.provider]}`,
+                                texto:
+                                  "A sincronização para e a autorização guardada é apagada. Para voltar, é preciso conectar de novo. O que já foi trazido continua.",
+                                rotulo: "Desconectar",
+                                acao: () => disconnect(connection.provider),
+                              })
+                            }
                           >
                             {isBusy ? "Desconectando…" : "Desconectar"}
                           </Button>
@@ -432,6 +442,7 @@ export function AdminIntegrationsPage() {
         onOpenChange={setMicrosoftDialogOpen}
         onError={(message) => setConnectError((current) => ({ ...current, microsoft: message }))}
       />
+      {dialogo}
     </AdminLayout>
   );
 }

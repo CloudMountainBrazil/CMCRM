@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { CorreioEmRevisao } from "../../shared/CorreioEmRevisao.js";
@@ -64,6 +65,7 @@ export function CustomEmailConnectionCard({
   saveConnection: (dto: CustomEmailConnectionDto) => Promise<CustomEmailConnectionSummaryDto>;
   disconnectConnection: () => Promise<CustomEmailConnectionSummaryDto>;
 }) {
+  const { pedir, dialogo } = useConfirmacao();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -153,7 +155,19 @@ export function CustomEmailConnectionCard({
 
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
-          <Button variant="secondary" disabled={disconnecting} onClick={handleDisconnect}>
+          <Button
+            variant="secondary"
+            disabled={disconnecting}
+            onClick={() =>
+              pedir({
+                titulo: "Desconectar o e-mail",
+                texto:
+                  "A sincronização para e a autorização guardada é apagada. Para voltar, é preciso conectar de novo. O que já foi trazido continua.",
+                rotulo: "Desconectar",
+                acao: () => handleDisconnect(),
+              })
+            }
+          >
             {disconnecting ? "Desconectando…" : "Desconectar"}
           </Button>
         ) : null}
@@ -178,6 +192,7 @@ export function CustomEmailConnectionCard({
           refetch();
         }}
       />
+      {dialogo}
     </SectionCard>
   );
 }

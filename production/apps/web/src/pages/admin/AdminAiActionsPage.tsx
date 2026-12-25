@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ const ENTITY_LABEL: Record<string, string> = {
   account_objections: "Objeção",
   opportunities: "Oportunidade",
   leads: "Lead",
+  entity_merges: "Mesclagem",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -45,7 +47,43 @@ function describe(entry: AiActionUndoLogDto): string {
   if (entry.entityTable === "people" && typeof payload.field === "string") {
     return `Campo "${payload.field}" do contato atualizado (não desfazível automaticamente)`;
   }
-  return ACTION_LABEL[entry.actionType] ?? entry.actionType;
+  return ACTION_LABEL[entry.actionType] ?? "Ação da IA";
+}
+
+/** O que o desfazer reverte e o que não reverte, dito antes de executar. */
+function oQueVolta(entry: AiActionUndoLogDto): string {
+  const p = entry.undoPayload;
+  const fica =
+    " A aprovação e a trilha continuam registradas; avisos e mensagens já enviados não voltam.";
+  const seIntocado = " Se alguém já tiver editado o registro, nada é feito.";
+  if (entry.entityTable === "tasks")
+    return "A tarefa criada pela IA é apagada." + seIntocado + fica;
+  if (entry.entityTable === "people") {
+    return typeof p.field === "string"
+      ? "O campo do contato volta ao valor de antes; uma edição feita depois é substituída." + fica
+      : "O contato criado pela IA é apagado." + seIntocado + fica;
+  }
+  if (entry.entityTable === "account_objections") {
+    return "A objeção registrada pela IA é apagada, se ainda estiver aberta." + fica;
+  }
+  if (entry.entityTable === "opportunities") {
+    return typeof p.addedRisk === "string"
+      ? "O risco acrescentado sai da oportunidade." + fica
+      : "A oportunidade volta à etapa anterior; o histórico guarda as duas mudanças." + fica;
+  }
+  if (entry.entityTable === "leads") {
+    return (
+      "O nome do contato do lead volta ao valor de antes; uma edição feita depois é substituída." +
+      fica
+    );
+  }
+  if (entry.entityTable === "entity_merges") {
+    return (
+      "O registro que sumiu na mesclagem é recriado com os vínculos dele. O que foi copiado para o registro que ficou continua lá." +
+      fica
+    );
+  }
+  return "O que a IA fez neste registro é revertido." + fica;
 }
 
 /**
@@ -62,6 +100,7 @@ export function AdminAiActionsPage() {
   const [undoingId, setUndoingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<Record<string, string>>({});
   const [generation, setGeneration] = useState(0);
+  const { pedir, dialogo } = useConfirmacao();
 
   useEffect(() => {
     let cancelled = false;
@@ -104,7 +143,7 @@ export function AdminAiActionsPage() {
       active="ia-acoes"
       title="Ações da IA recentes"
       publishTitle
-      description="Tudo o que a IA fez com aprovação (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
+      description="Tudo o que a IA fez com aprovação (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — dá para desfazer enquanto ninguém mais tiver mexido no registro."
     >
       {error ? <InlineError message={error} /> : null}
 
@@ -131,7 +170,15 @@ export function AdminAiActionsPage() {
                   variant="secondary"
                   className="px-2.5 py-1 type-button-sm"
                   disabled={undoingId === entry.id}
-                  onClick={() => void handleUndo(entry.id)}
+                  onClick={() =>
+                    pedir({
+                      titulo: `Desfazer: ${describe(entry)}`,
+                      texto: oQueVolta(entry),
+                      rotulo: "Desfazer",
+                      perigo: true,
+                      acao: () => handleUndo(entry.id),
+                    })
+                  }
                 >
                   {undoingId === entry.id ? "Desfazendo…" : "Desfazer"}
                 </Button>
@@ -147,6 +194,7 @@ export function AdminAiActionsPage() {
           ))}
         </div>
       )}
+      {dialogo}
     </AdminLayout>
   );
 }

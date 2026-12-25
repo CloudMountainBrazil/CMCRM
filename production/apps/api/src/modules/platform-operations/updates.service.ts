@@ -8,6 +8,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { temPapelDeOperador } from "../permissions/platform-operator.guard.js";
 import { SubscriptionService } from "./subscription.service.js";
+import { ehVersaoNova } from "./versao-nova.js";
 
 /**
  * Fase 5 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, itens 2 a 5 (ADR 0013 §2.8) —
@@ -124,6 +125,17 @@ export class UpdatesService {
     return this.config.get<string>("CMCRM_REPO_DIR") ?? "/home/sakae/projects/cmcrm";
   }
 
+  /** Só a release que é mais nova que a imagem em execução conta como oferecida. */
+  private oferecivel(codeRef: string | null, publicadaEm: Date | string | null): boolean {
+    return ehVersaoNova(
+      { codeRef, publicadaEm },
+      {
+        sha: this.config.get<string>("GIT_COMMIT_SHA"),
+        construidaEm: this.config.get<string>("CMCRM_BUILD_CREATED"),
+      },
+    );
+  }
+
   private aplicacaoHabilitada(): boolean {
     return this.config.get<string>("CMCRM_UPDATE_APPLY_ENABLED") === "true";
   }
@@ -153,18 +165,20 @@ export class UpdatesService {
     const conferidoEm = estado?.latest_release_seen_at
       ? new Date(estado.latest_release_seen_at)
       : null;
-    const releaseOferecida: ReleaseOferecidaDto | null = estado?.latest_release_id
-      ? {
-          id: estado.latest_release_id,
-          versao: estado.latest_release_version ?? estado.latest_release_id,
-          canal: estado.latest_release_channel,
-          codeRef: estado.latest_release_code_ref,
-          publicadaEm: estado.latest_release_published_at
-            ? new Date(estado.latest_release_published_at).toISOString()
-            : null,
-          notasMd: estado.latest_release_notes_md,
-        }
-      : null;
+    const releaseOferecida: ReleaseOferecidaDto | null =
+      estado?.latest_release_id &&
+      this.oferecivel(estado.latest_release_code_ref, estado.latest_release_published_at)
+        ? {
+            id: estado.latest_release_id,
+            versao: estado.latest_release_version ?? estado.latest_release_id,
+            canal: estado.latest_release_channel,
+            codeRef: estado.latest_release_code_ref,
+            publicadaEm: estado.latest_release_published_at
+              ? new Date(estado.latest_release_published_at).toISOString()
+              : null,
+            notasMd: estado.latest_release_notes_md,
+          }
+        : null;
 
     const plano = releaseOferecida?.codeRef
       ? await this.montarPlano(
@@ -245,7 +259,10 @@ export class UpdatesService {
       .where("id", "=", "singleton")
       .executeTakeFirst();
 
-    if (!estado?.latest_release_code_ref) {
+    if (
+      !estado?.latest_release_code_ref ||
+      !this.oferecivel(estado.latest_release_code_ref, estado.latest_release_published_at)
+    ) {
       throw new BadRequestException(
         "O CMSaaS não está oferecendo nenhuma versão nova para esta instalação — não há para onde atualizar.",
       );
@@ -296,7 +313,10 @@ export class UpdatesService {
       .where("id", "=", "singleton")
       .executeTakeFirst();
 
-    if (!estado?.latest_release_code_ref) {
+    if (
+      !estado?.latest_release_code_ref ||
+      !this.oferecivel(estado.latest_release_code_ref, estado.latest_release_published_at)
+    ) {
       throw new BadRequestException(
         "O CMSaaS não está oferecendo nenhuma versão nova para esta instalação — não há o que agendar.",
       );

@@ -1,6 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { Badge, Button, Dialog, EmptyState, SkeletonStack, Tabs } from "./ui.js";
 import { Building2, Users } from "lucide-react";
 
@@ -56,6 +57,8 @@ function displayValue(value: unknown): string {
 
 /** Campos técnicos que não interessam ao admin comparando dois registros visualmente. */
 const HIDDEN_FIELDS = new Set([
+  "archived_at",
+  "anonymized_at",
   "id",
   "organization_id",
   "search_vector",
@@ -126,6 +129,28 @@ function MergeBanner({
   );
 }
 
+/** A espera diz o que está fazendo; se demorar, oferece repetir. */
+function Procurando({ noun, onRetry }: { noun: string; onRetry: () => void }) {
+  const [demorou, setDemorou] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDemorou(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p role="status" className="type-aux text-text-soft">
+        Procurando {noun}s duplicadas…{demorou ? " Está demorando mais que o normal." : ""}
+      </p>
+      {demorou ? (
+        <Button variant="secondary" onClick={onRetry}>
+          Tentar de novo
+        </Button>
+      ) : null}
+      <SkeletonStack />
+    </div>
+  );
+}
+
 /** Lista de candidatos (ou skeleton/erro/vazio) — extraído de `DedupSection`. */
 function CandidateList({
   loading,
@@ -133,15 +158,26 @@ function CandidateList({
   candidates,
   noun,
   onCompare,
+  onRetry,
 }: {
+  onRetry: () => void;
   loading: boolean;
   loadError: string | null;
   candidates: DedupCandidateDto[];
   noun: string;
   onCompare: (candidate: DedupCandidateDto) => void;
 }) {
-  if (loading) return <SkeletonStack />;
-  if (loadError) return <InlineError message={loadError} className="type-aux" />;
+  if (loading) return <Procurando noun={noun} onRetry={onRetry} />;
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <InlineError message={loadError} className="type-aux" />
+        <Button variant="secondary" onClick={onRetry}>
+          Tentar de novo
+        </Button>
+      </div>
+    );
+  }
   if (candidates.length === 0) {
     return (
       <EmptyState
@@ -209,6 +245,11 @@ function ComparePreview({
   if (previewLoading) return <SkeletonStack />;
   if (previewError) return <InlineError message={previewError} className="type-aux" />;
   if (!preview) return null;
+  const somem = preview.fieldChanges.filter((c) => {
+    if (c.willChange || HIDDEN_FIELDS.has(c.field)) return false;
+    const perdido = valorDoCampo(c.field, c.loserValue, pessoas);
+    return perdido !== "—" && perdido !== valorDoCampo(c.field, c.winnerValue, pessoas);
+  });
   return (
     <div className="flex flex-col gap-2.5">
       <p className="rounded-lg border border-border bg-mist px-3 py-2 type-aux text-text-soft">
@@ -216,17 +257,16 @@ function ComparePreview({
       </p>
 
       <div>
-        <h3 className="mb-1 type-eyebrow text-text-muted">Campos que vão mudar no vencedor</h3>
+        <h3 className="mb-1 type-eyebrow text-text-muted">O que passa para o registro que fica</h3>
         {willChangeFields.length === 0 ? (
           <p className="type-aux text-text-soft">
-            Nenhum — o vencedor já tem todos os campos preenchidos.
+            Nada — o registro que fica já tem tudo preenchido.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
             {willChangeFields.map((change) => (
               <li key={change.field} className="type-aux text-text">
                 <strong>{nomeDoCampo(change.field)}</strong>:{" "}
-                {valorDoCampo(change.field, change.winnerValue, pessoas)} →{" "}
                 {valorDoCampo(change.field, change.loserValue, pessoas)}
               </li>
             ))}
@@ -235,10 +275,12 @@ function ComparePreview({
       </div>
 
       <div>
-        <h3 className="mb-1 type-eyebrow text-text-muted">Vínculos que serão reatribuídos</h3>
+        <h3 className="mb-1 type-eyebrow text-text-muted">
+          Vínculos que passam para o registro que fica
+        </h3>
         {preview.refCounts.length === 0 ? (
           <p className="type-aux text-text-soft">
-            Nenhum — a perdedora não tem nenhum vínculo hoje.
+            Nenhum — o registro que some não tem vínculo hoje.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -251,9 +293,28 @@ function ComparePreview({
         )}
       </div>
 
+      <div>
+        <h3 className="mb-1 type-eyebrow text-text-muted">O que some</h3>
+        {somem.length === 0 ? (
+          <p className="type-aux text-text-soft">
+            Só o segundo cadastro. Nenhum valor diferente se perde.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {somem.map((change) => (
+              <li key={change.field} className="type-aux text-text">
+                <strong>{nomeDoCampo(change.field)}</strong>: some "
+                {valorDoCampo(change.field, change.loserValue, pessoas)}", fica "
+                {valorDoCampo(change.field, change.winnerValue, pessoas)}"
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {actionError ? <InlineError message={actionError} /> : null}
 
-      <div className="flex justify-end gap-2">
+      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-surface py-2">
         <Button variant="secondary" onClick={onCancel} disabled={merging}>
           Cancelar
         </Button>
@@ -288,6 +349,14 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
   const [lastMerge, setLastMerge] = useState<LastMergeInfo | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [undoDone, setUndoDone] = useState(false);
+  const { pedir, dialogo } = useConfirmacao();
+  const confirmarDesfazer = (some: string, fica: string, acao: () => Promise<void>) =>
+    pedir({
+      titulo: "Desfazer a mesclagem",
+      texto: `"${some}" é recriado e os vínculos que passaram para "${fica}" voltam para ele. O que foi copiado para "${fica}" continua lá.`,
+      rotulo: "Desfazer mesclagem",
+      acao,
+    });
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com contador `generation` manual
@@ -407,7 +476,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
           lastMerge={lastMerge}
           undoDone={undoDone}
           undoing={undoing}
-          onUndo={handleUndo}
+          onUndo={() => confirmarDesfazer(lastMerge.loserTitle, lastMerge.winnerTitle, handleUndo)}
         />
       ) : null}
 
@@ -421,6 +490,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
         candidates={candidates}
         noun={noun}
         onCompare={openCompare}
+        onRetry={candidatesQuery.refetch}
       />
 
       {desfaziveis.length > 0 ? (
@@ -439,7 +509,9 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
                 variant="secondary"
                 className="px-2.5 py-1 type-button-sm"
                 disabled={undoing}
-                onClick={() => void desfazerRecente(m.mergeId)}
+                onClick={() =>
+                  confirmarDesfazer(m.perdedora, m.vencedora, () => desfazerRecente(m.mergeId))
+                }
               >
                 Desfazer
               </Button>
@@ -462,14 +534,14 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <CompareCard
                 pessoas={pessoas}
-                title="Vencedora (fica com este registro)"
+                title="Este fica"
                 record={winner}
                 isWinner
                 onChoose={undefined}
               />
               <CompareCard
                 pessoas={pessoas}
-                title="Perdedora (será apagada, reversível)"
+                title="Este some (dá para desfazer)"
                 record={loser}
                 isWinner={false}
                 onChoose={() => setSwapped((s) => !s)}
@@ -490,6 +562,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
           </div>
         ) : null}
       </Dialog>
+      {dialogo}
     </div>
   );
 }
@@ -518,7 +591,7 @@ function CompareCard({
         <span className="type-card-title text-text">{title}</span>
         {onChoose ? (
           <Button variant="ghost" className="h-6 px-2 type-aux" onClick={onChoose}>
-            Usar esta como vencedora
+            Ficar com este
           </Button>
         ) : null}
       </div>

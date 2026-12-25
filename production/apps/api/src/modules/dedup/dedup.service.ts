@@ -135,7 +135,20 @@ const EXCLUDED_MERGE_FIELDS = new Set([
 ]);
 
 const MERGE_RULE =
-  "Campo vazio (null, string vazia, array vazio ou objeto vazio) no vencedor recebe o valor do perdedor. Campo preenchido nos dois mantém o valor do vencedor — o perdedor nunca sobrescreve um valor que o vencedor já tinha.";
+  "Campo vazio no registro que fica recebe o valor do registro que some. Quando os dois têm valor, vale o do que fica.";
+
+type ParSql = { aId: string; bId: string; reason: string; score: number | null };
+
+function montarPares(pares: ParSql[], linhas: Array<{ id: string }>): DedupCandidateDto[] {
+  const porId = new Map(linhas.map((l) => [l.id, l as unknown as Record<string, unknown>]));
+  return pares.flatMap((p) => {
+    const a = porId.get(p.aId);
+    const b = porId.get(p.bId);
+    return a && b
+      ? [{ a, b, reason: p.reason as DedupCandidateDto["reason"], score: p.score }]
+      : [];
+  });
+}
 
 function isEmptyValue(value: unknown): boolean {
   if (value === null || value === undefined) return true;
@@ -191,9 +204,9 @@ export class DedupService {
   // =============================================================================================
 
   /**
-   * D-ARQUIVAR (decisão do dono, 09/11/2026) — duplicidade INCLUI empresa arquivada de
-   * propósito (nunca filtra `archived_at`): o objetivo é não deixar recriar o que já foi
-   * arquivado, ao contrário de `list()`, que esconde.
+   * Arquivado e anonimizado não são candidatos (dono, 25/12/2026: arquivado não aparece para quem
+   * trabalha). O nome sem acento e o CNPJ só com dígitos são calculados uma vez por registro, não
+   * por par, e os registros dos pares são lidos numa consulta só.
    */
   async companyDedupCandidates(
     tenantContext: TenantContext,
@@ -201,117 +214,72 @@ export class DedupService {
   ): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
-      const ownerFilter = ownerOnly
-        ? sql`and a.owner_user_id = ${ownerOnly} and b.owner_user_id = ${ownerOnly}`
-        : sql``;
-      const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`
+      const ownerFilter = ownerOnly ? sql`and owner_user_id = ${ownerOnly}` : sql``;
+      const pairs = await sql<ParSql>`
+        with base as materialized (
+          select id, f_unaccent(name) as nome,
+                 nullif(regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g'), '') as cnpj
+            from companies
+           where archived_at is null ${ownerFilter}
+        )
         select a.id as "aId", b.id as "bId",
-          case
-            when a.tax_id is not null and b.tax_id is not null
-             and regexp_replace(a.tax_id, '\\D', '', 'g') <> ''
-             and regexp_replace(a.tax_id, '\\D', '', 'g') = regexp_replace(b.tax_id, '\\D', '', 'g')
-            then 'cnpj_igual'
-            else 'nome_similar'
-          end as reason,
-          case
-            when a.tax_id is not null and b.tax_id is not null
-             and regexp_replace(a.tax_id, '\\D', '', 'g') <> ''
-             and regexp_replace(a.tax_id, '\\D', '', 'g') = regexp_replace(b.tax_id, '\\D', '', 'g')
-            then null
-            else similarity(f_unaccent(a.name), f_unaccent(b.name))
-          end as score
-        from companies a
-        join companies b on b.id > a.id
-        where ((
-          a.tax_id is not null and b.tax_id is not null
-          and regexp_replace(a.tax_id, '\\D', '', 'g') <> ''
-          and regexp_replace(a.tax_id, '\\D', '', 'g') = regexp_replace(b.tax_id, '\\D', '', 'g')
-        ) or similarity(f_unaccent(a.name), f_unaccent(b.name)) > 0.6)
-        ${ownerFilter}
+          case when a.cnpj = b.cnpj then 'cnpj_igual' else 'nome_similar' end as reason,
+          case when a.cnpj = b.cnpj then null else similarity(a.nome, b.nome) end as score
+        from base a
+        join base b on b.id > a.id
+        where a.cnpj = b.cnpj or similarity(a.nome, b.nome) > 0.6
         order by score desc nulls first
         limit 50
       `.execute(trx);
-
-      const results: DedupCandidateDto[] = [];
-      for (const pair of pairs.rows) {
-        const [a, b] = await Promise.all([
-          trx.selectFrom("companies").selectAll().where("id", "=", pair.aId).executeTakeFirst(),
-          trx.selectFrom("companies").selectAll().where("id", "=", pair.bId).executeTakeFirst(),
-        ]);
-        if (a && b) {
-          results.push({
-            a: a as Record<string, unknown>,
-            b: b as Record<string, unknown>,
-            reason: pair.reason as DedupCandidateDto["reason"],
-            score: pair.score,
-          });
-        }
-      }
-      return results;
+      const ids = pairs.rows.flatMap((p) => [p.aId, p.bId]);
+      if (ids.length === 0) return [];
+      const linhas = await trx.selectFrom("companies").selectAll().where("id", "in", ids).execute();
+      return montarPares(pairs.rows, linhas);
     });
   }
 
-  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — mesma regra de `companyDedupCandidates`: INCLUI pessoa arquivada. */
+  /** Mesma regra de `companyDedupCandidates`: sem arquivado e sem anonimizado. */
   async personDedupCandidates(
     tenantContext: TenantContext,
     viewerEmail?: string,
   ): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
-      const ownerFilter = ownerOnly
-        ? sql`and a.owner_user_id = ${ownerOnly} and b.owner_user_id = ${ownerOnly}`
-        : sql``;
-      const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`
-        select a.id as "aId", b.id as "bId",
-          case
-            when exists (
-              select 1 from unnest(a.emails) ea, unnest(b.emails) eb
-              where lower(ea) = lower(eb)
-            ) then 'email_igual'
-            else 'nome_similar'
-          end as reason,
-          case
-            when exists (
-              select 1 from unnest(a.emails) ea, unnest(b.emails) eb
-              where lower(ea) = lower(eb)
-            ) then null
-            else similarity(f_unaccent(a.name), f_unaccent(b.name))
-          end as score
-        from people a
-        join people b on b.id > a.id
-        where (exists (
-          select 1 from unnest(a.emails) ea, unnest(b.emails) eb
-          where lower(ea) = lower(eb)
-        ) or (
-          similarity(f_unaccent(a.name), f_unaccent(b.name)) > 0.6
-          -- nunca sugere merge de pessoas de empresas diferentes: exige empresa em comum via company_people
+      const ownerFilter = ownerOnly ? sql`and owner_user_id = ${ownerOnly}` : sql``;
+      const pairs = await sql<ParSql>`
+        with base as materialized (
+          select id, emails, f_unaccent(name) as nome
+            from people
+           where archived_at is null and anonymized_at is null ${ownerFilter}
+        ), pares as (
+          select a.id as "aId", b.id as "bId",
+            exists (
+              select 1 from unnest(a.emails) ea, unnest(b.emails) eb where lower(ea) = lower(eb)
+            ) as mesmo_email,
+            similarity(a.nome, b.nome) as parecido
+          from base a
+          join base b on b.id > a.id
+        )
+        select "aId", "bId",
+          case when mesmo_email then 'email_igual' else 'nome_similar' end as reason,
+          case when mesmo_email then null else parecido end as score
+        from pares p
+        where mesmo_email or (
+          parecido > 0.6
+          -- nunca sugere merge de pessoas de empresas diferentes: exige empresa em comum
           and exists (
             select 1 from company_people cpa, company_people cpb
-            where cpa.person_id = a.id and cpb.person_id = b.id
-              and cpa.company_id = cpb.company_id
+             where cpa.person_id = p."aId" and cpb.person_id = p."bId"
+               and cpa.company_id = cpb.company_id
           )
-        ))
-        ${ownerFilter}
+        )
         order by score desc nulls first
         limit 50
       `.execute(trx);
-
-      const results: DedupCandidateDto[] = [];
-      for (const pair of pairs.rows) {
-        const [a, b] = await Promise.all([
-          trx.selectFrom("people").selectAll().where("id", "=", pair.aId).executeTakeFirst(),
-          trx.selectFrom("people").selectAll().where("id", "=", pair.bId).executeTakeFirst(),
-        ]);
-        if (a && b) {
-          results.push({
-            a: a as Record<string, unknown>,
-            b: b as Record<string, unknown>,
-            reason: pair.reason as DedupCandidateDto["reason"],
-            score: pair.score,
-          });
-        }
-      }
-      return results;
+      const ids = pairs.rows.flatMap((p) => [p.aId, p.bId]);
+      if (ids.length === 0) return [];
+      const linhas = await trx.selectFrom("people").selectAll().where("id", "in", ids).execute();
+      return montarPares(pairs.rows, linhas);
     });
   }
 

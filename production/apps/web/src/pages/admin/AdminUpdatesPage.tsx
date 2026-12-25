@@ -1,3 +1,5 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
+import { versaoNoAr } from "../../shared/versaoNoAr.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -21,38 +23,13 @@ import {
   getUpdateStatus,
   scheduleUpdate,
   type HistoricoDeAtualizacaoDto,
-  type PecaDoPlanoDto,
-  type PlanoDeAtualizacaoDto,
   type StatusDeAtualizacaoDto,
 } from "../../api/platform-operations.js";
 import { AdminLayout } from "./AdminLayout.js";
 
 /**
- * `/app/admin/updates` — Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8).
- *
- * ## A latência tem nome nesta tela (item 5 do escopo, S4c)
- *
- * O heartbeat roda a cada 30 minutos, e tudo o que esta tela sabe sobre a versão nova veio da
- * última resposta dele. Duas coisas decorrem disso, e as duas estão visíveis:
- *
- * 1. A idade da informação aparece ao lado dela ("conferido há 4 minutos"), em vez de o dado ser
- *    apresentado como se fosse de agora.
- * 2. "Atualizar agora" **força um heartbeat antes de agir** — então "agora" é agora de verdade, e
- *    não uma decisão tomada sobre uma release que pode ter sido retratada há vinte minutos. O que
- *    tem latência de até 30 minutos é o **agendamento**, e a tela diz isso onde se agenda.
- *
- * ## A tela diz que não aplica, em vez de fingir que aplicou
- *
- * Não existe servidor de produção do CMCRM (decisão D5). O que a ação faz hoje é registrar a
- * solicitação com o plano por peça e devolver o desfecho real — `nao_aplicado`. Isso aparece no
- * aviso do topo, no resultado da ação e no histórico: um botão que registra e diz "pronto!" seria
- * a única coisa nesta tela capaz de causar dano de verdade.
- *
- * ## Quem pode agir
- *
- * `podeAgir` vem do servidor (papel de realm `cmcrm-platform-operator`, D6). Sem ele os botões
- * ficam desabilitados **com o motivo escrito ao lado** — esconder o botão faria a tela parecer
- * quebrada para quem tem permissão de leitura, que é a maioria de quem a abre.
+ * `/app/admin/updates`: a versão no ar, se há uma mais nova e o que fazer. Sem texto de obra: o
+ * plano técnico e o detalhe do histórico ficam no servidor.
  */
 
 interface DadosDeAtualizacao {
@@ -103,32 +80,16 @@ function aparaMarcacaoDeMarkdown(markdown: string): string {
     .trim();
 }
 
-function SituacaoBadge({ situacao }: { situacao: StatusDeAtualizacaoDto["situacao"] }) {
-  if (situacao === "atualizada") return <Badge variant="success">Atualizada</Badge>;
-  if (situacao === "desatualizada") return <Badge variant="warning">Versão nova disponível</Badge>;
-  // "Desconhecida" é uma resposta honesta, e é o estado real enquanto o CMSaaS não oferecer
-  // release nenhuma para este produto — não um erro a esconder atrás de "Atualizada".
-  return <Badge variant="inactive">Situação desconhecida</Badge>;
-}
-
-const ROTULO_VERBO: Record<PecaDoPlanoDto["verbo"], string> = {
-  restaurar: "Restaurar",
-  drenar: "Drenar",
-  reaplicar: "Reaplicar",
-  nao_tocar: "Não tocar",
+/** O detalhe gravado é técnico; a tela diz só o que aconteceu. A linha gravada não muda. */
+const O_QUE_ACONTECEU: Record<string, string> = {
+  nao_aplicado:
+    "Pedido registrado. A versão não foi trocada: a atualização é feita pela CloudMountain.",
+  aplicado: "A instalação foi atualizada.",
+  falhou: "A atualização não terminou. Avise o suporte da CloudMountain.",
 };
 
-function VerboBadge({ verbo }: { verbo: PecaDoPlanoDto["verbo"] }) {
-  // `restaurar` é o caminho comum e reversível (verde); `drenar` e `reaplicar` pedem atenção
-  // porque envolvem parar serviço e reescrever configuração (âmbar); `nao_tocar` é ausência de
-  // ação e não deve competir por atenção com o que exige ação (cinza).
-  const variante =
-    verbo === "nao_tocar" ? "inactive" : verbo === "restaurar" ? "success" : "warning";
-  return <Badge variant={variante}>{ROTULO_VERBO[verbo]}</Badge>;
-}
-
 const ROTULO_ORIGEM: Record<string, string> = {
-  cmsaas_command: "Comando do CMSaaS",
+  cmsaas_command: "Pedido da CloudMountain",
   tela_local: "Solicitado nesta tela",
   agendamento: "Agendamento disparado",
 };
@@ -147,74 +108,6 @@ function DesfechoBadge({ desfecho }: { desfecho: string }) {
   return <Badge variant="inactive">{ROTULO_DESFECHO[desfecho] ?? desfecho}</Badge>;
 }
 
-function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
-  return (
-    <SectionCard bodyClassName="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="type-card-title text-text">O que aconteceria, peça por peça</h4>
-        <Badge variant="inactive">
-          {plano.refAtual.slice(0, 20)} → {plano.refAlvo}
-        </Badge>
-      </div>
-
-      <p className="font-sans type-aux text-text-muted">
-        Calculado pela diferença entre a versão em execução e a versão oferecida — não de uma lista
-        fixa de passos. É o que decide, por exemplo, se o banco precisa de backup antes.
-      </p>
-
-      <div className="flex flex-wrap gap-1.5" data-testid="plano-resumo">
-        <Badge variant="inactive">{plano.arquivosAlterados} arquivo(s)</Badge>
-        {plano.commitsDeDiferenca !== null && (
-          <Badge variant="inactive">{plano.commitsDeDiferenca} commit(s)</Badge>
-        )}
-        <Badge variant={plano.migrationsNovas.length > 0 ? "warning" : "inactive"}>
-          {plano.migrationsNovas.length} mudança(s) no banco de dados
-        </Badge>
-        <Badge variant={plano.tocaTemporal ? "warning" : "inactive"}>
-          Rotinas automáticas {plano.tocaTemporal ? "mudam" : "não mudam"}
-        </Badge>
-      </div>
-
-      {plano.impedimentos.length > 0 && (
-        <ul className="flex flex-col gap-1.5 rounded-md border border-border bg-warning-bg p-3">
-          {plano.impedimentos.map((impedimento) => (
-            <li
-              key={impedimento}
-              className="font-sans type-aux text-text"
-              data-testid="impedimento"
-            >
-              {impedimento}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <ul className="flex flex-col gap-3">
-        {plano.pecas.map((peca) => (
-          <li
-            key={peca.chave}
-            className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
-            data-testid={`peca-${peca.chave}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-sans text-xs font-semibold text-text">{peca.rotulo}</span>
-              <VerboBadge verbo={peca.verbo} />
-            </div>
-            <ol className="ml-4 flex list-decimal flex-col gap-1">
-              {peca.passos.map((passo) => (
-                <li key={passo} className="font-sans type-aux text-text-muted">
-                  {passo}
-                </li>
-              ))}
-            </ol>
-            <p className="type-aux italic text-text-muted">{peca.motivo}</p>
-          </li>
-        ))}
-      </ul>
-    </SectionCard>
-  );
-}
-
 export function AdminUpdatesPage() {
   const [dados, setDados] = useState<DadosDeAtualizacao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -223,6 +116,7 @@ export function AdminUpdatesPage() {
   const [resultado, setResultado] = useState<string | null>(null);
   const [erroDaAcao, setErroDaAcao] = useState<string | null>(null);
   const [quandoAgendar, setQuandoAgendar] = useState("");
+  const { pedir, dialogo } = useConfirmacao();
 
   // Mesmo formato do carregamento da Subscrição (tela vizinha, mesmo dono de dado): a promessa é
   // encadeada em vez de `await` dentro do efeito, e o `cancelled` evita gravar estado numa tela
@@ -279,7 +173,7 @@ export function AdminUpdatesPage() {
     <AdminLayout
       active="atualizacoes"
       title="Atualizações"
-      description="Qual versão esta instalação está rodando, qual o CMSaaS está oferecendo, e o que aconteceria se ela fosse atualizada."
+      description="A versão que está no ar e se há uma mais nova."
     >
       <div className="flex flex-col gap-4">
         {erro && (
@@ -298,65 +192,54 @@ export function AdminUpdatesPage() {
               Não é decoração: é a informação que impede alguém de clicar esperando uma coisa e
               receber outra. Fica ANTES dos botões, de propósito.
             */}
-            {!podeAgir && (
+            {!podeAgir && status.releaseOferecida ? (
               <div
                 className="rounded-md border border-border bg-mist p-3 font-sans type-aux text-text-muted"
                 data-testid="aviso-somente-leitura"
               >
-                Você pode <strong>ver</strong> o Sistema de Atualização, mas não acioná-lo: agir
-                exige o papel de operador de plataforma (<code>cmcrm-platform-operator</code>), que
-                não pertence a nenhuma organização — administrar a própria organização não autoriza
-                trocar a versão da instalação inteira.
+                Você pode ver a versão, mas quem atualiza é o operador da instalação. Fale com o
+                suporte da CloudMountain.
               </div>
-            )}
+            ) : null}
 
             <SectionCard bodyClassName="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="type-card-title text-text">Versões</h4>
-                <SituacaoBadge situacao={status.situacao} />
+                {status.releaseOferecida ? (
+                  <Badge variant="warning">Versão nova disponível</Badge>
+                ) : (
+                  <Badge variant="success">Nada a fazer</Badge>
+                )}
               </div>
 
-              <DataPanelGrid count={4}>
+              <DataPanelGrid count={status.releaseOferecida ? 3 : 2}>
                 <DataPanel
-                  label="Versão em execução"
-                  value={status.versaoAtual ?? "desconhecida"}
+                  label="Versão no ar"
+                  value={versaoNoAr() ?? "desconhecida"}
                   testId="versao-atual"
                 />
                 <DataPanel
-                  label="Versão oferecida pelo CMSaaS"
-                  value={
-                    status.releaseOferecida
-                      ? `${status.releaseOferecida.versao} (${status.releaseOferecida.canal ?? "canal desconhecido"})`
-                      : "nenhuma"
-                  }
+                  label="Versão nova"
+                  value={status.releaseOferecida?.versao ?? "nenhuma"}
                   testId="versao-oferecida"
                 />
-                <DataPanel
-                  label="Referência de código da versão oferecida"
-                  value={status.releaseOferecida?.codeRef ?? "—"}
-                />
-                <DataPanel
-                  label="Publicada em"
-                  value={formatDateTimeBR(status.releaseOferecida?.publicadaEm ?? null)}
-                />
+                {status.releaseOferecida ? (
+                  <DataPanel
+                    label="Publicada em"
+                    value={formatDateTimeBR(status.releaseOferecida.publicadaEm)}
+                  />
+                ) : null}
               </DataPanelGrid>
 
-              {/*
-                A idade do dado ao lado do dado (item 5, S4c). Sem isto, a tela apresentaria uma
-                informação de até 30 minutos atrás como se fosse de agora.
-              */}
               <p className="font-sans type-aux text-text-muted" data-testid="idade-da-informacao">
-                O CMSaaS é consultado a cada {minutosDoIntervalo} minutos. Esta informação foi
-                conferida {descreverIdade(status.conferidoHaSegundos)}
-                {status.conferidoEm ? ` (${formatDateTimeBR(status.conferidoEm)})` : ""}.{" "}
-                <strong>Atualizar agora</strong> consulta o CMSaaS na hora, antes de decidir.
+                Última conferência {descreverIdade(status.conferidoHaSegundos)}
+                {status.conferidoEm ? ` (${formatDateTimeBR(status.conferidoEm)})` : ""}.
               </p>
 
               {status.ultimoHeartbeatOk === false && (
                 <p className="font-sans type-aux text-danger" data-testid="erro-do-heartbeat">
-                  O último contato com o CMSaaS falhou:{" "}
-                  {status.ultimoHeartbeatErro ?? "motivo não informado"}. A versão oferecida acima
-                  pode estar desatualizada.
+                  A última conferência falhou. Pode haver uma versão nova que ainda não aparece
+                  aqui.
                 </p>
               )}
             </SectionCard>
@@ -379,120 +262,129 @@ export function AdminUpdatesPage() {
               </SectionCard>
             )}
 
-            <SectionCard bodyClassName="flex flex-col gap-3">
-              <h4 className="type-card-title text-text">Ações</h4>
+            {status.releaseOferecida || status.agendamento ? (
+              <SectionCard bodyClassName="flex flex-col gap-3">
+                <h4 className="type-card-title text-text">Ações</h4>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="primary"
-                  disabled={!podeAgir || acaoEmCurso || !status.releaseOferecida}
-                  onClick={() =>
-                    void executar(async () => {
-                      const r = await applyUpdateNow();
-                      return `${r.detalhe}${
-                        r.heartbeatForcado.ok
-                          ? ""
-                          : " (a consulta ao CMSaaS feita agora não teve sucesso)"
-                      }`;
-                    })
-                  }
-                  data-testid="botao-atualizar-agora"
-                >
-                  {acaoEmCurso ? "Processando…" : "Atualizar agora"}
-                </Button>
-                {!status.releaseOferecida && (
-                  <span className="font-sans type-aux text-text-muted">
-                    Nada a atualizar: o CMSaaS não está oferecendo versão nova.
-                  </span>
-                )}
-              </div>
-
-              <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
-                <Field label="Planejar atualização para" htmlFor="quando-agendar">
-                  <Input
-                    id="quando-agendar"
-                    type="datetime-local"
-                    value={quandoAgendar}
-                    onChange={(e) => setQuandoAgendar(e.target.value)}
-                    disabled={!podeAgir || acaoEmCurso}
-                    data-testid="campo-agendamento"
-                  />
-                </Field>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="secondary"
-                    disabled={
-                      !podeAgir || acaoEmCurso || !quandoAgendar || !status.releaseOferecida
-                    }
+                    variant="primary"
+                    disabled={!podeAgir || acaoEmCurso || !status.releaseOferecida}
                     onClick={() =>
-                      void executar(async () => {
-                        const agendado = await scheduleUpdate(
-                          new Date(quandoAgendar).toISOString(),
-                        );
-                        setQuandoAgendar("");
-                        return `Atualização planejada para ${formatDateTimeBR(agendado.paraQuando)}.`;
+                      pedir({
+                        titulo: "Atualizar agora",
+                        texto:
+                          "Registra o pedido de atualização desta instalação. O sistema pode ficar fora do ar enquanto a versão é trocada.",
+                        rotulo: "Pedir atualização",
+                        acao: () =>
+                          executar(async () => {
+                            const r = await applyUpdateNow();
+                            return O_QUE_ACONTECEU[r.desfecho] ?? "Pedido registrado.";
+                          }),
                       })
                     }
-                    data-testid="botao-agendar"
+                    data-testid="botao-atualizar-agora"
                   >
-                    Planejar atualização
+                    {acaoEmCurso ? "Processando…" : "Atualizar agora"}
                   </Button>
-                  <span className="font-sans type-aux text-text-muted">
-                    O agendamento é disparado pelo contato periódico com o CMSaaS, então pode levar
-                    até {minutosDoIntervalo} minutos depois do horário escolhido.
-                  </span>
-                </div>
-              </div>
-
-              {status.agendamento && (
-                <div
-                  className="flex flex-col gap-2 rounded-md border border-border bg-mist p-3"
-                  data-testid="agendamento-existente"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans type-aux text-text">
-                      Atualização planejada para{" "}
-                      <strong>{formatDateTimeBR(status.agendamento.paraQuando)}</strong>
-                      {status.agendamento.versao ? ` (${status.agendamento.versao})` : ""}
-                      {status.agendamento.agendadoPor
-                        ? `, por ${status.agendamento.agendadoPor}`
-                        : ""}
-                      .
+                  {!status.releaseOferecida && (
+                    <span className="font-sans type-aux text-text-muted">
+                      Nada a atualizar: o CMSaaS não está oferecendo versão nova.
                     </span>
-                    {status.agendamento.vencido && (
-                      <Badge variant="warning">Aguardando o próximo contato com o CMSaaS</Badge>
-                    )}
-                  </div>
-                  <div>
-                    <Button
-                      variant="ghost"
+                  )}
+                </div>
+
+                <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
+                  <Field label="Planejar atualização para" htmlFor="quando-agendar">
+                    <Input
+                      id="quando-agendar"
+                      type="datetime-local"
+                      value={quandoAgendar}
+                      onChange={(e) => setQuandoAgendar(e.target.value)}
                       disabled={!podeAgir || acaoEmCurso}
+                      data-testid="campo-agendamento"
+                    />
+                  </Field>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={
+                        !podeAgir || acaoEmCurso || !quandoAgendar || !status.releaseOferecida
+                      }
                       onClick={() =>
                         void executar(async () => {
-                          await cancelScheduledUpdate();
-                          return "Agendamento cancelado.";
+                          const agendado = await scheduleUpdate(
+                            new Date(quandoAgendar).toISOString(),
+                          );
+                          setQuandoAgendar("");
+                          return `Atualização planejada para ${formatDateTimeBR(agendado.paraQuando)}.`;
                         })
                       }
-                      data-testid="botao-cancelar-agendamento"
+                      data-testid="botao-agendar"
                     >
-                      Cancelar agendamento
+                      Planejar atualização
                     </Button>
+                    <span className="font-sans type-aux text-text-muted">
+                      Pode começar até {minutosDoIntervalo} minutos depois do horário escolhido.
+                    </span>
                   </div>
                 </div>
-              )}
 
-              {resultado && (
-                <p
-                  className="rounded-md border border-border bg-mist p-3 font-sans type-aux text-text"
-                  data-testid="resultado-da-acao"
-                >
-                  {resultado}
-                </p>
-              )}
-              {erroDaAcao && <InlineError message={erroDaAcao} />}
-            </SectionCard>
+                {status.agendamento && (
+                  <div
+                    className="flex flex-col gap-2 rounded-md border border-border bg-mist p-3"
+                    data-testid="agendamento-existente"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-sans type-aux text-text">
+                        Atualização planejada para{" "}
+                        <strong>{formatDateTimeBR(status.agendamento.paraQuando)}</strong>
+                        {status.agendamento.versao ? ` (${status.agendamento.versao})` : ""}
+                        {status.agendamento.agendadoPor
+                          ? `, por ${status.agendamento.agendadoPor}`
+                          : ""}
+                        .
+                      </span>
+                      {status.agendamento.vencido && (
+                        <Badge variant="warning">Começa nos próximos minutos</Badge>
+                      )}
+                    </div>
+                    <div>
+                      <Button
+                        variant="ghost"
+                        disabled={!podeAgir || acaoEmCurso}
+                        onClick={() =>
+                          pedir({
+                            titulo: "Cancelar o agendamento",
+                            texto:
+                              "A data marcada se perde. Para atualizar, será preciso marcar outra.",
+                            rotulo: "Cancelar agendamento",
+                            acao: () =>
+                              executar(async () => {
+                                await cancelScheduledUpdate();
+                                return "Agendamento cancelado.";
+                              }),
+                          })
+                        }
+                        data-testid="botao-cancelar-agendamento"
+                      >
+                        Cancelar agendamento
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
-            {status.plano && <PlanoPorPeca plano={status.plano} />}
+                {resultado && (
+                  <p
+                    className="rounded-md border border-border bg-mist p-3 font-sans type-aux text-text"
+                    data-testid="resultado-da-acao"
+                  >
+                    {resultado}
+                  </p>
+                )}
+                {erroDaAcao && <InlineError message={erroDaAcao} />}
+              </SectionCard>
+            ) : null}
           </>
         )}
 
@@ -502,7 +394,7 @@ export function AdminUpdatesPage() {
             {dados.historico.length === 0 ? (
               <EmptyState
                 title="Nenhuma solicitação de atualização ainda"
-                description="Toda solicitação — desta tela, de um agendamento ou de um comando do CMSaaS — fica registrada aqui com o desfecho."
+                description="Os pedidos de atualização aparecem aqui."
               />
             ) : (
               <ul className="flex flex-col gap-3" data-testid="historico-de-atualizacoes">
@@ -514,18 +406,19 @@ export function AdminUpdatesPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-sans text-xs font-semibold text-text">
                         {ROTULO_ORIGEM[linha.origem] ?? linha.origem}
-                        {linha.codeRef ? ` → ${linha.codeRef}` : ""}
+                        {linha.releaseVersion ? `: ${linha.releaseVersion}` : ""}
                       </span>
                       <DesfechoBadge desfecho={linha.desfecho} />
                     </div>
                     <span className="type-aux text-text-muted">
                       {formatDateTimeBR(linha.solicitadoEm)}
                       {linha.solicitadoPor ? ` · ${linha.solicitadoPor}` : ""}
-                      {linha.versaoAnterior ? ` · de ${linha.versaoAnterior}` : ""}
                     </span>
-                    {linha.desfecheDetalhe && (
-                      <p className="font-sans type-aux text-text-muted">{linha.desfecheDetalhe}</p>
-                    )}
+                    {O_QUE_ACONTECEU[linha.desfecho] ? (
+                      <p className="font-sans type-aux text-text-muted">
+                        {O_QUE_ACONTECEU[linha.desfecho]}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -533,6 +426,7 @@ export function AdminUpdatesPage() {
           </SectionCard>
         )}
       </div>
+      {dialogo}
     </AdminLayout>
   );
 }

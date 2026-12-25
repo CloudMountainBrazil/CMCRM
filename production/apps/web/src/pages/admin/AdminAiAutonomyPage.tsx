@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
@@ -34,6 +35,7 @@ const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
  * preferências pessoais", doc 01 §11.3). Só o Administrador da Organização edita.
  */
 export function AdminAiAutonomyPage() {
+  const { pedir, dialogo } = useConfirmacao();
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
   /**
@@ -143,7 +145,18 @@ export function AdminAiAutonomyPage() {
             id="ai-enabled-toggle"
             variant={org.aiEnabled ? "primary" : "secondary"}
             className="px-2.5 py-1 type-button-sm"
-            onClick={() => void handleToggleAiEnabled()}
+            onClick={() =>
+              pedir({
+                titulo: org.aiEnabled
+                  ? "Desligar a IA da organização"
+                  : "Ligar a IA da organização",
+                texto: org.aiEnabled
+                  ? "Nenhum agente roda para ninguém até ligar de novo. O que a IA já fez continua."
+                  : "Os agentes habilitados voltam a rodar e a consumir o pacote de IA.",
+                rotulo: org.aiEnabled ? "Desligar IA" : "Ligar IA",
+                acao: handleToggleAiEnabled,
+              })
+            }
           >
             {org.aiEnabled ? "Habilitada" : "Desabilitada"}
           </Button>
@@ -181,7 +194,14 @@ export function AdminAiAutonomyPage() {
               <Select
                 id={`autonomy-select-${agent.key}`}
                 value={agent.autonomyLevel}
-                onValueChange={(value) => void handleAutonomyChange(agent, value as AutonomyLevel)}
+                onValueChange={(value) =>
+                  pedir({
+                    titulo: `Mudar a autonomia de ${agent.name}`,
+                    texto: `Passa de "${AUTONOMY_OPTIONS.find((o) => o.value === agent.autonomyLevel)?.label}" para "${AUTONOMY_OPTIONS.find((o) => o.value === value)?.label}". Vale para as próximas ações; o que já foi feito não muda.`,
+                    rotulo: "Mudar autonomia",
+                    acao: () => handleAutonomyChange(agent, value as AutonomyLevel),
+                  })
+                }
                 options={AUTONOMY_OPTIONS}
                 disabled={savingKey === agent.key}
                 className="w-56"
@@ -190,7 +210,16 @@ export function AdminAiAutonomyPage() {
                 variant="secondary"
                 className="px-2.5 py-1 type-button-sm"
                 disabled={savingKey === agent.key}
-                onClick={() => void handleAgentToggle(agent)}
+                onClick={() =>
+                  pedir({
+                    titulo: `${agent.enabled ? "Desabilitar" : "Habilitar"} ${agent.name}`,
+                    texto: agent.enabled
+                      ? "O agente deixa de rodar até ser habilitado de novo. O que ele já fez continua."
+                      : "O agente volta a rodar.",
+                    rotulo: agent.enabled ? "Desabilitar" : "Habilitar",
+                    acao: () => handleAgentToggle(agent),
+                  })
+                }
               >
                 {agent.enabled ? "Desabilitar" : "Habilitar"}
               </Button>
@@ -198,6 +227,7 @@ export function AdminAiAutonomyPage() {
           </div>
         ))}
       </div>
+      {dialogo}
     </AdminLayout>
   );
 }

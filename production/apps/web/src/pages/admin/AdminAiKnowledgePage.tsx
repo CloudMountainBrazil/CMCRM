@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
@@ -54,6 +55,7 @@ interface EditDraft {
  * "conhecimento corporativo exige curadoria".
  */
 export function AdminAiKnowledgePage() {
+  const { pedir, dialogo } = useConfirmacao();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
@@ -105,7 +107,18 @@ export function AdminAiKnowledgePage() {
     }
   }
 
-  async function handleArchiveToggle(entry: KnowledgeEntryDto) {
+  function handleArchiveToggle(entry: KnowledgeEntryDto) {
+    pedir({
+      titulo: `${entry.archivedAt ? "Reativar" : "Arquivar"} "${entry.title}"`,
+      texto: entry.archivedAt
+        ? "O assistente volta a usar este texto."
+        : "O assistente deixa de usar este texto. Ele continua guardado e pode ser reativado.",
+      rotulo: entry.archivedAt ? "Reativar" : "Arquivar",
+      acao: () => alternarArquivo(entry),
+    });
+  }
+
+  async function alternarArquivo(entry: KnowledgeEntryDto) {
     try {
       await updateKnowledgeEntry(entry.id, { archived: !entry.archivedAt });
       entriesQuery.refetch();
@@ -282,6 +295,7 @@ export function AdminAiKnowledgePage() {
           />
         </div>
       </Dialog>
+      {dialogo}
     </AdminLayout>
   );
 }

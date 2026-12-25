@@ -101,7 +101,11 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
     });
 
     const { id: userId } = await withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("users").select("id").where("email", "=", adminEmail).executeTakeFirstOrThrow(),
+      trx
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", adminEmail)
+        .executeTakeFirstOrThrow(),
     );
     await withTenant(db, { organizationId }, (trx) =>
       trx
@@ -280,6 +284,8 @@ test("esquecimento anonimiza o titular e remove o dado pessoal também da trilha
     await page.goto("/app/admin/data-retention");
     await page.getByRole("tab", { name: "Pedidos de titular" }).click();
     await page.getByRole("button", { name: "Registrar pedido de titular" }).click();
+    await page.locator("#dsr-kind").click();
+    await page.getByRole("option", { name: "Esquecimento (anonimizar)" }).click();
     await page.locator("#dsr-query").fill(nomeTitular);
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await page.getByRole("button", { name: "Registrar pedido", exact: true }).click();

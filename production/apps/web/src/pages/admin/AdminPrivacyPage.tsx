@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { NovaMemoriaDialog } from "./NovaMemoriaDialog.js";
 import { useShellData } from "../../shell/useSession.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -26,6 +27,7 @@ const SCOPE_LABEL: Record<string, string> = {
  * Auditoria/analytics geral do sistema é a Fase 11, fora de escopo aqui.
  */
 export function AdminPrivacyPage() {
+  const { pedir, dialogo } = useConfirmacao();
   const [entries, setEntries] = useState<MemoryEntryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +133,16 @@ export function AdminPrivacyPage() {
                   <Button
                     variant="secondary"
                     className="px-2.5 py-1 type-button-sm"
-                    onClick={() => void handleArchive(entry.id)}
+                    onClick={() =>
+                      pedir({
+                        titulo: "Arquivar esta memória",
+                        texto:
+                          "A IA deixa de usar esta informação. Não há como reativar por esta tela.",
+                        rotulo: "Arquivar",
+                        perigo: true,
+                        acao: () => handleArchive(entry.id),
+                      })
+                    }
                   >
                     Arquivar
                   </Button>
@@ -143,6 +154,7 @@ export function AdminPrivacyPage() {
           ))}
         </div>
       )}
+      {dialogo}
     </AdminLayout>
   );
 }

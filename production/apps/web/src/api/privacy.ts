@@ -26,6 +26,7 @@ export interface DataSubjectRequestDto {
   executedAt: string | null;
   createdAt: string;
   requestedByName: string | null;
+  executedByName?: string | null;
 }
 
 export interface RetentionSweepResultDto {
@@ -44,6 +45,14 @@ export function upsertRetentionPolicy(
   payload: { retentionDays: number; enabled: boolean },
 ): Promise<unknown> {
   return apiPatch(`/privacy/retention-policies/${dataType}`, payload);
+}
+
+/** Quantos registros sairiam com este prazo (criados antes de `antesDe`). Não salva nada. */
+export function previaDoPrazo(
+  dataType: string,
+  dias: number,
+): Promise<{ quantidade: number; antesDe: string }> {
+  return apiGet(`/privacy/retention-policies/${dataType}/preview?dias=${dias}`);
 }
 
 export function runRetentionSweep(senha?: string): Promise<RetentionSweepResultDto> {

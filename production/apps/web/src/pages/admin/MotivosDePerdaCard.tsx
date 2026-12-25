@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { useEffect, useState } from "react";
 import {
   createLossReason,
@@ -14,6 +15,7 @@ import { Badge, Button, Dialog, Field, Input, SectionCard } from "./ui.js";
 
 /** Cadastro dos motivos de perda, na tela dos funis. A API é só do Administrador da Organização. */
 export function MotivosDePerdaCard() {
+  const { pedir, dialogo } = useConfirmacao();
   const [motivos, setMotivos] = useState<LossReasonTermDto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -97,7 +99,15 @@ export function MotivosDePerdaCard() {
               aria-label={`${motivo.isActive ? "Desativar" : "Ativar"} ${motivo.label}`}
               disabled={ocupado}
               onClick={() =>
-                void executar(() => updateLossReason(motivo.id, { active: !motivo.isActive }))
+                pedir({
+                  titulo: `${motivo.isActive ? "Desativar" : "Ativar"} "${motivo.label}"`,
+                  texto: motivo.isActive
+                    ? "O motivo deixa de ser oferecido em novas perdas. As antigas não mudam."
+                    : "O motivo volta a ser oferecido.",
+                  rotulo: motivo.isActive ? "Desativar" : "Ativar",
+                  acao: () =>
+                    executar(() => updateLossReason(motivo.id, { active: !motivo.isActive })),
+                })
               }
             >
               {motivo.isActive ? "Desativar" : "Ativar"}
@@ -174,6 +184,7 @@ export function MotivosDePerdaCard() {
           onCancelar={() => setExcluindo(null)}
         />
       </Dialog>
+      {dialogo}
     </SectionCard>
   );
 }

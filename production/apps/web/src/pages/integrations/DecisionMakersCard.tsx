@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { useState } from "react";
 import { getEnrichmentQuota, setDecisionMakersEnabled } from "../../api/enrichment.js";
 import { ApiError } from "../../api/client.js";
@@ -11,6 +12,7 @@ import { Badge, Button, Checkbox, SectionCard } from "./ui.js";
  */
 export function DecisionMakersCard({ canConfigure }: { canConfigure: boolean }) {
   const query = useAsyncData(getEnrichmentQuota, []);
+  const { pedir, dialogo } = useConfirmacao();
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,17 @@ export function DecisionMakersCard({ canConfigure }: { canConfigure: boolean }) 
           <Button
             variant={enabled ? "secondary" : "primary"}
             disabled={saving || (!enabled && !accepted)}
-            onClick={() => save(!enabled)}
+            onClick={() =>
+              enabled
+                ? pedir({
+                    titulo: "Desligar decisores",
+                    texto:
+                      "A busca de decisores para de funcionar até ser ligada de novo. O que já foi trazido continua.",
+                    rotulo: "Desligar",
+                    acao: () => save(false),
+                  })
+                : void save(true)
+            }
           >
             {enabled ? "Desligar decisores" : "Ligar decisores"}
           </Button>
@@ -72,6 +84,7 @@ export function DecisionMakersCard({ canConfigure }: { canConfigure: boolean }) 
       ) : (
         <p className="font-sans type-aux text-text-muted">Só o administrador altera esta opção.</p>
       )}
+      {dialogo}
     </SectionCard>
   );
 }

@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { AvisoSemAplicativo } from "../../shared/AvisoSemAplicativo.js";
 import type { ReactNode } from "react";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -77,6 +78,7 @@ export function GoogleCalendarConnectionCard({
   /** Vem do redirect de callback OAuth (mensagem de sucesso/erro), controlado por quem usa o card. */
   banner?: { tone: "success" | "danger"; text: string } | null;
 }) {
+  const { pedir, dialogo } = useConfirmacao();
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +166,19 @@ export function GoogleCalendarConnectionCard({
 
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
-          <Button variant="secondary" disabled={disconnecting} onClick={handleDisconnect}>
+          <Button
+            variant="secondary"
+            disabled={disconnecting}
+            onClick={() =>
+              pedir({
+                titulo: "Desconectar o Google",
+                texto:
+                  "A sincronização para e a autorização guardada é apagada. Para voltar, é preciso conectar de novo. O que já foi trazido continua.",
+                rotulo: "Desconectar",
+                acao: () => handleDisconnect(),
+              })
+            }
+          >
             {disconnecting ? "Desconectando…" : "Desconectar"}
           </Button>
         ) : (
@@ -181,6 +195,7 @@ export function GoogleCalendarConnectionCard({
           </Button>
         )}
       </div>
+      {dialogo}
     </SectionCard>
   );
 }

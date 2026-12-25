@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
   UseGuards,
 } from "@nestjs/common";
@@ -95,6 +96,18 @@ export class PrivacyController {
   })
   previaDoExpurgo(@TenantCtx() tenantContext: TenantContext) {
     return this.previa.expurgo(tenantContext);
+  }
+
+  @Get("retention-policies/:dataType/preview")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Quantos registros sairiam com este prazo. Não salva nem apaga." })
+  previaDoPrazo(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("dataType") dataType: string,
+    @Query("dias") dias: string,
+  ) {
+    return this.previa.prazo(tenantContext, dataType, Number(dias));
   }
 
   @Get("data-subject-requests/:id/preview")

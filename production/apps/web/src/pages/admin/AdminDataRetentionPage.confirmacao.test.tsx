@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   runRetentionSweep: vi.fn(),
   executeDataSubjectRequest: vi.fn(),
   previaDoExpurgo: vi.fn(),
+  previaDoPrazo: vi.fn().mockResolvedValue({ quantidade: 5, antesDe: "2026-11-25T12:00:00Z" }),
   previaDoEsquecimento: vi.fn(),
   getConfirmacao: vi.fn(),
 }));

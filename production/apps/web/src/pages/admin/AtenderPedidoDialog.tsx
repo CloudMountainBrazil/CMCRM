@@ -181,25 +181,51 @@ export function AtenderPedidoDialog({
   );
 }
 
-/** Na lista: o prazo de quem está pendente e, no concluído, como e o que foi respondido. */
-export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto }) {
-  if (pedido.kind === "esquecimento") return null;
-  if (pedido.status === "pendente") {
-    const prazo = prazoDoPedido(pedido.createdAt);
-    return (
-      <span className={`block type-aux ${prazo.atrasado ? "text-danger" : "text-text-muted"}`}>
-        Prazo {prazo.data} · {prazo.quando}
-      </span>
-    );
-  }
-  const cru = typeof pedido.result === "string" ? JSON.parse(pedido.result) : pedido.result;
-  const entrega = (cru as { entrega?: { forma?: FormaDeEntrega; resposta?: string } } | null)
-    ?.entrega;
-  if (!entrega) return null;
+/** Número curto do pedido, para distinguir um do outro (inclusive os sem nome). */
+export const protocoloDoPedido = (id: string) => id.replace(/-/g, "").slice(0, 8).toUpperCase();
+
+interface Resultado {
+  entrega?: { forma?: FormaDeEntrega; resposta?: string };
+  communicationsDeleted?: number;
+}
+
+const resultadoDe = (pedido: DataSubjectRequestDto): Resultado =>
+  ((typeof pedido.result === "string" ? JSON.parse(pedido.result) : pedido.result) ??
+    {}) as Resultado;
+
+/**
+ * Prazo do pedido. Só acesso e portabilidade têm regra no produto (15 dias); o esquecimento não
+ * tem, e a tela não inventa um.
+ */
+export function PrazoDoPedidoNaLista({ pedido }: { pedido: DataSubjectRequestDto }) {
+  if (pedido.kind === "esquecimento")
+    return <span className="text-text-muted">Sem prazo definido</span>;
+  const prazo = prazoDoPedido(pedido.createdAt);
+  if (pedido.status !== "pendente") return <span>{prazo.data}</span>;
   return (
-    <span className="block max-w-xs whitespace-normal type-aux text-text-muted">
-      Entregue: {FORMAS[entrega.forma ?? "outro"]}
-      {entrega.resposta ? `. ${entrega.resposta}` : ""}
+    <span className={prazo.atrasado ? "font-semibold text-danger" : ""}>
+      {prazo.data} · {prazo.atrasado ? "atrasado" : prazo.quando}
     </span>
   );
+}
+
+/** No concluído ou rejeitado: o que foi feito. */
+export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto }) {
+  if (pedido.status === "rejeitado") {
+    return <span className="block type-aux text-text-muted">Recusado. Nenhum dado mudou.</span>;
+  }
+  if (pedido.status !== "concluido") return null;
+  const r = resultadoDe(pedido);
+  let texto: string | null = null;
+  if (pedido.kind === "esquecimento") {
+    const conversas = r.communicationsDeleted;
+    const quantas = typeof conversas === "number" ? ` e ${conversas} conversa(s)` : "";
+    texto = `Saiu: nome, contatos e dados pessoais do cadastro${quantas}. Ficou por obrigação de guarda: trilha de auditoria (sem o dado), negócios e atividades sem o nome, e este pedido.`;
+  } else if (r.entrega) {
+    const resposta = r.entrega.resposta ? `. ${r.entrega.resposta}` : "";
+    texto = `Entregue: ${FORMAS[r.entrega.forma ?? "outro"]}${resposta}`;
+  }
+  return texto ? (
+    <span className="block max-w-xs whitespace-normal type-aux text-text-muted">{texto}</span>
+  ) : null;
 }

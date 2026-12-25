@@ -629,10 +629,13 @@ form.formulario > .formulario-acoes {
     content: "Prazo (dias): ";
   }
   .retencao-cartoes.pedidos td:nth-child(3)::before {
-    content: "Registrado em: ";
+    content: "Registrado: ";
   }
   .retencao-cartoes.pedidos td:nth-child(4)::before {
-    content: "Executado em: ";
+    content: "Prazo: ";
+  }
+  .retencao-cartoes.pedidos td:nth-child(5)::before {
+    content: "Concluído: ";
   }
 }
 

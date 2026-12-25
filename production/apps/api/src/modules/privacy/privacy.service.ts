@@ -157,6 +157,7 @@ export class PrivacyService {
           "requester.id",
           "data_subject_requests.requested_by_user_id",
         )
+        .leftJoin("users as executor", "executor.id", "data_subject_requests.executed_by_user_id")
         .select([
           "data_subject_requests.id",
           "data_subject_requests.kind",
@@ -169,6 +170,7 @@ export class PrivacyService {
           "data_subject_requests.executed_at as executedAt",
           "data_subject_requests.created_at as createdAt",
           "requester.name as requestedByName",
+          "executor.name as executedByName",
         ])
         .orderBy("data_subject_requests.created_at", "desc")
         .limit(200)

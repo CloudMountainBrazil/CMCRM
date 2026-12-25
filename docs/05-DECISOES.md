@@ -4842,3 +4842,10 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 ## Manual dentro do produto (dono, 24/12/2026)
 
 Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.
+
+## 25/12/2026 · Administração (crm-admin2-2512)
+
+- Ação que muda ou apaga dado não vai no primeiro toque. A exceção é reordenar etapa do funil (setas), que se desfaz com a seta contrária.
+- Duplicatas deixa de propor registro arquivado ou anonimizado. Substitui, neste ponto, a D-ARQUIVAR de 09/11.
+- Versão nova só é oferecida se a release tem referência de código, não é o commit no ar e foi publicada depois de a imagem em execução ser construída (`CMCRM_BUILD_CREATED`). Sem uma das datas, nada é oferecido.
+

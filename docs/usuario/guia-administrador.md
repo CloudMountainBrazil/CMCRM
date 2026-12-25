@@ -92,6 +92,12 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 **IA com o CMSaaS fora do ar.** Toda a IA do CMCRM passa pela plataforma da CloudMountain. Se ela não responder, ficam indisponíveis o copiloto, os agentes e as análises, a explicação da pontuação do lead, a leitura de edital e de CNPJ por imagem, o resumo de reunião, a transcrição e a busca por conteúdo de documentos. A tela avisa que a IA está indisponível, nada é enviado a outro destino e o restante do CRM segue funcionando. Instalação sem CMSaaS fica sem IA; o aviso é de que a chave da instalação não está configurada.
 
+Antes de salvar ou ativar um prazo, a tela mostra quantos registros passariam a sair e pede confirmação. O mesmo pedido de confirmação aparece nas outras ações da Administração que mudam ou apagam dado.
+
+Ao registrar um pedido de titular, escolha o tipo. A lista mostra o protocolo, quem registrou, quem concluiu, o que foi feito e o prazo (15 dias para acesso e portabilidade; os demais tipos não têm prazo definido). Exportar os dados da organização leva os dados pessoais de usuários, contatos e leads: a tela pede confirmação e a trilha registra.
+
+**Atualizações** mostra a versão no ar, a mesma do rodapé e da Saúde do Sistema. A versão nova só aparece quando existe uma publicada depois dela.
+
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
 
 ## Quando a verificação da licença falha
@@ -126,7 +132,7 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 - **Expurgo e esquecimento:** a tela mostra o que será apagado ou anonimizado e o que fica guardado. Confirme quem é: digite a senha, ou, se entra pelo CMIaM, entre de novo e faça a ação em até 10 minutos. A ação é irreversível.
 - **Pedido de acesso ou portabilidade:** em **Pedidos de titular**, clique em **Atender**, prepare e baixe o arquivo, confira, entregue e registre a resposta. O prazo é de 15 dias.
 - **Envio travado ao CMPEX:** em **Outras integrações**, no cartão **Vendas a enviar ao CMPEX**, clique em **Ver motivo** e escolha **Tentar de novo** ou **Desistir…**.
-- **Duplicatas:** uma mesclagem pode ser desfeita depois, em **Mesclagens recentes**.
+- **Duplicatas:** registro arquivado não entra. Antes de mesclar, a tela mostra o que fica e o que some; a mesclagem pode ser desfeita depois, em **Mesclagens recentes**.
 - **Base de conhecimento:** os agentes leem as entradas não arquivadas.
 
 

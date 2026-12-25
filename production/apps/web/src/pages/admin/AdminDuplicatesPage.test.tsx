@@ -126,7 +126,7 @@ describe("DedupSection", () => {
     await waitFor(() =>
       expect(getCompanyMergePreviewMock).toHaveBeenCalledWith("company-1", "company-2"),
     );
-    expect(screen.getByText("Vencedora (fica com este registro)")).toBeInTheDocument();
+    expect(screen.getByText("Este fica")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/similarity\(\) pg_trgm/)).toBeInTheDocument());
     expect(screen.getByText("E-mail")).toBeInTheDocument();
   });
@@ -140,7 +140,7 @@ describe("DedupSection", () => {
       expect(getCompanyMergePreviewMock).toHaveBeenCalledWith("company-1", "company-2"),
     );
 
-    await user.click(screen.getByRole("button", { name: "Usar esta como vencedora" }));
+    await user.click(screen.getByRole("button", { name: "Ficar com este" }));
 
     await waitFor(() =>
       expect(getCompanyMergePreviewMock).toHaveBeenCalledWith("company-2", "company-1"),
@@ -176,6 +176,8 @@ describe("DedupSection", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(undoEntityMergeMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Desfazer mesclagem" }));
 
     await waitFor(() => expect(undoEntityMergeMock).toHaveBeenCalledWith("merge-1"));
     await waitFor(() => expect(screen.getByText(/Mesclagem desfeita/)).toBeInTheDocument());

@@ -1,3 +1,4 @@
+import { versaoNoAr } from "../shared/versaoNoAr.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listActiveJobs, type ActiveBatchJobDto, type ActiveJobsDto } from "../api/jobs.js";
 import { usuarioDaSessao } from "../auth/sessao.js";
@@ -171,7 +172,7 @@ export function JobsFooter({ user, reportIssueSlot, comCmpcp = false }: JobsFoot
    * variável não existe — degradação escolhida é OMITIR o trecho da versão, nunca mostrar
    * "unknown" para quem está usando o produto.
    */
-  const commitSha = import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined;
+  const versao = versaoNoAr();
 
   /**
    * A política de privacidade continua vindo de `VITE_PRIVACY_POLICY_URL` (sem a variável, sem
@@ -256,11 +257,7 @@ export function JobsFooter({ user, reportIssueSlot, comCmpcp = false }: JobsFoot
             Política de privacidade
           </a>
         ) : null}
-        {commitSha ? (
-          <span className="type-aux text-text-muted" title={commitSha}>
-            v{commitSha.slice(0, 7)}
-          </span>
-        ) : null}
+        {versao ? <span className="type-aux text-text-muted">{versao}</span> : null}
       </div>
     </div>
   );

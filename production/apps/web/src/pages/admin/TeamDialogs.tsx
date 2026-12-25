@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select, Tabs } from "./ui.js";
@@ -158,6 +159,7 @@ function TeamMembersPanel({
   users: UserDto[];
   onDone: () => void;
 }) {
+  const { pedir, dialogo } = useConfirmacao();
   const [selectedUserId, setSelectedUserId] = useState(SELECIONE_MEMBRO);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +199,14 @@ function TeamMembersPanel({
                 type="button"
                 variant="secondary"
                 disabled={busyUserId === member.id}
-                onClick={() => mudarEquipe(member.id, null)}
+                onClick={() =>
+                  pedir({
+                    titulo: `Remover ${member.name} da equipe`,
+                    texto: "A pessoa deixa de contar nesta equipe. Os registros dela não mudam.",
+                    rotulo: "Remover",
+                    acao: () => mudarEquipe(member.id, null),
+                  })
+                }
               >
                 {busyUserId === member.id ? "Removendo…" : "Remover da equipe"}
               </Button>
@@ -225,12 +234,14 @@ function TeamMembersPanel({
           Adicionar
         </Button>
       </div>
+      {dialogo}
       {error ? <InlineError message={error} /> : null}
     </div>
   );
 }
 
 export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () => void }) {
+  const confirmacao = useConfirmacao();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
@@ -260,13 +271,25 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
 
   return (
     <div className="flex flex-col gap-1">
+      {confirmacao.dialogo}
       <div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
           variant={team.isActive ? "danger" : "secondary"}
           disabled={busy}
           onClick={() =>
-            run(() => setTeamActive(team.id, !team.isActive), "Não foi possível salvar a equipe.")
+            confirmacao.pedir({
+              titulo: `${team.isActive ? "Desativar" : "Reativar"} ${team.name}`,
+              texto: team.isActive
+                ? "A equipe deixa de ser oferecida. Membros e histórico ficam. Dá para reativar."
+                : "A equipe volta a ser oferecida.",
+              rotulo: team.isActive ? "Desativar" : "Reativar",
+              acao: () =>
+                run(
+                  () => setTeamActive(team.id, !team.isActive),
+                  "Não foi possível salvar a equipe.",
+                ),
+            })
           }
         >
           {team.isActive ? "Desativar" : "Reativar"}
