@@ -2,6 +2,8 @@
 
 Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e configurações. Para o uso do dia a dia, veja o [Manual do usuário](MANUAL_DO_USUARIO.md).
 
+<!-- capitulo: Começar -->
+
 ## Antes de começar {#antes-de-comecar}
 
 **Onde fica.** No menu, clique em **Administração**. Em telas menores, clique primeiro no botão do menu, no alto à esquerda. Dentro dela há grupos à esquerda e abas no alto.
@@ -20,6 +22,8 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 4. Crie as equipes e escolha o gestor de cada uma. O desconto acima do limite é aprovado por esse gestor.
 5. Convide as pessoas.
 6. Confira o funil, as verticais e o limite de desconto.
+
+<!-- capitulo: Processos -->
 
 ## Processo: pôr a empresa para funcionar {#p-implantar}
 
@@ -215,7 +219,7 @@ O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 
 3. Separe só o que é da pessoa antes de entregar. Nunca mande o arquivo inteiro.
 
-> **Limitação:** pedidos de acesso e portabilidade não têm botão para concluir. Ficam como pendentes.
+Para concluir um pedido de acesso ou portabilidade, em **Pedidos de titular** clique em **Atender**: prepare e baixe o arquivo, confira, entregue e registre a resposta. O prazo é de 15 dias.
 
 ### E o prazo de guarda {#pt-retencao}
 
@@ -236,6 +240,8 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 ## Referência: como fazer cada tarefa {#tarefas}
 
+<!-- capitulo: Instalar e entrar -->
+
 ## Como faço para instalar o CMCRM pela primeira vez? {#instalacao}
 
 **Para que serve:** criar a empresa e o primeiro administrador numa instalação nova.
@@ -249,6 +255,8 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 5. Clique em **Concluir instalação**.
 
 **Depois:** entre com o e-mail e a senha do administrador e siga [O primeiro dia](#primeiro-dia).
+
+<!-- capitulo: Pessoas e acesso -->
 
 ## Como faço para cadastrar um usuário? {#tela-usuarios}
 
@@ -461,6 +469,8 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 **O que pode dar errado:** aparece "Não foi possível entrar pelo CMIaM. Tente de novo." Confira se você abriu o CMCRM pelo endereço oficial da empresa e tente outra vez. Se continuar, chame o suporte.
 
+<!-- capitulo: Empresa, funil e cadastros -->
+
 ## Como faço para mudar o nome da empresa e a assinatura de e-mail? {#dados-e-branding}
 
 **Quem pode:** o Administrador da Organização.
@@ -662,6 +672,8 @@ São tarefas do dia a dia. O passo a passo está no manual do usuário:
 
 > **Atenção:** o arquivo tem dados pessoais. Guarde em lugar seguro e apague quando não precisar.
 
+<!-- capitulo: Integrações -->
+
 ## Como faço para conectar o e-mail da empresa? {#email}
 
 **Para que serve:** o CMCRM enviar e-mails.
@@ -699,14 +711,14 @@ Cada pessoa liga a própria agenda em **Minha conta**.
 <!-- modo:com-cmpcp -->
 ## Como faço para conferir a ligação com o pré-vendas (CMPCP)? {#presales}
 
-**Para que serve:** ver se o CMCRM e o sistema de pré-vendas (PreSales) estão ligados.
+**Para que serve:** ver se o CMCRM e o sistema de pré-vendas (CMPCP) estão ligados.
 
 **Quem pode:** o Administrador da Organização.
 
-1. Em **Integrações**, abra **PreSales**.
+1. Em **Integrações**, abra **CMPCP**.
 2. Veja se está **Integrado** e a **Última verificação**.
 3. Clique em **Verificar agora**.
-4. Em **Outras integrações**, no cartão **Pre-Sales Compliance Platform**, marque **Habilitar (libera o item de menu Propostas)** e clique em **Salvar**.
+4. Em **Outras integrações**, no cartão **CMPCP Compliance Platform**, marque **Habilitar (libera o item de menu Propostas)** e clique em **Salvar**.
 
 <!-- IMAGEM: admin-presales.png | estado da integração -->
 
@@ -720,7 +732,7 @@ Cada pessoa liga a própria agenda em **Minha conta**.
 <!-- modo:sem-cmpcp -->
 ## Como faço para saber se o pré-vendas (CMPCP) está ligado? {#presales}
 
-Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra envio ao pré-vendas. A ligação é contratada e feita no CMSaaS, o painel da CloudMountain. A aba **PreSales** em **Integrações** mostra o estado.
+Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra envio ao pré-vendas. A ligação é contratada e feita no CMSaaS, o painel da CloudMountain. A aba **CMPCP** em **Integrações** mostra o estado.
 <!-- /modo -->
 
 ## Como faço para ligar o CMPEX? {#cmpex}
@@ -786,6 +798,8 @@ Sua instalação não está ligada ao sistema de pré-vendas. O menu não mostra
 
 **O que pode dar errado:** sem chave, a busca usa só a fonte pública.
 
+<!-- capitulo: Inteligência artificial -->
+
 ## Como faço para ligar, desligar ou ajustar a IA? {#ia}
 
 **Quem pode:** o Administrador, ou quem tem **Governar a IA**.
@@ -838,6 +852,8 @@ A IA funciona só pela plataforma da CloudMountain. Se ela parar, as funções d
 
 **O que pode dar errado:** só desfaz se ninguém mais mexeu no registro. Algumas ações não podem ser desfeitas.
 
+<!-- capitulo: Dados pessoais -->
+
 ## Como faço para atender um pedido sobre dados pessoais (LGPD)? {#lgpd}
 
 **Quem pode:** o Administrador da Organização.
@@ -876,6 +892,8 @@ Com muito histórico, pode levar alguns minutos. Deixe a janela aberta. Se o ped
 
 ## Como faço para definir por quanto tempo os dados ficam? {#retencao}
 
+Ligar uma política, ou encurtar o prazo de uma política ligada, pede confirmação: o que passar do prazo é apagado em definitivo.
+
 **Quem pode:** o Administrador da Organização.
 
 1. Abra **Privacidade e Retenção**, aba **Dados e retenção**, e escolha **Retenção**.
@@ -899,6 +917,8 @@ Com muito histórico, pode levar alguns minutos. Deixe a janela aberta. Se o ped
 1. Abra **Privacidade e Retenção** e a aba **Privacidade da IA**.
 2. Leia as regras e as memórias.
 3. Clique em **Arquivar** na que não deve mais valer.
+
+<!-- capitulo: Registros, licença e saúde -->
 
 ## Como faço para saber quem fez o quê? {#registros}
 
@@ -973,6 +993,8 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 
 **Os serviços mostram:** **No ar**, **Degradado**, **Fora** ou **Sem resposta**. Se um serviço ficar **Fora** ou o **Disco** estiver quase cheio, chame quem cuida do servidor.
 
+<!-- capitulo: Consulta -->
+
 ## Referência por tela {#referencia}
 
 | Grupo e aba | Para que serve | Veja |
@@ -992,7 +1014,7 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 | Consumo de IA | Uso e limites | [Consumo](#consumo-ia) |
 | Subscrição, Licença | Contrato e chave | [Licença](#licenca) |
 | Subscrição, Atualizações | Versão | [Atualizar](#atualizar) |
-| Integrações | E-mail, agenda, CMPEX, Read.ai, Econodata, PreSales | [E-mail](#email) |
+| Integrações | E-mail, agenda, CMPEX, Read.ai, Econodata, CMPCP | [E-mail](#email) |
 | Reuniões pendentes (Read.ai) | Reuniões sem ligação | [Read.ai](#readai) |
 | Auditoria, Trilha de auditoria | Quem fez o quê | [Registros](#registros) |
 | Auditoria, Auditoria de IA | O que a IA propôs | [Registros](#registros) |

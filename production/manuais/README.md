@@ -20,6 +20,8 @@ código e a tela confirmam. Dados fictícios.
 
 - Título: `## Como faço para criar uma tarefa? {#tela-tarefas}`. Sem `{#...}`, a âncora é o título
   sem acento.
+- Capítulo do índice: `<!-- capitulo: Vender -->` antes da primeira seção dele. O índice mostra só a
+  ação (sem "Como faço para"), um capítulo aberto por vez.
 - Passos: `1.`, `2.`... Subitens recuados com `-`.
 - Avisos: `> **Dica:** ...`, `> **Atenção:** ...`, `> **Limitação:** ...`
 - Só numa edição (linhas próprias, sem aninhar):
