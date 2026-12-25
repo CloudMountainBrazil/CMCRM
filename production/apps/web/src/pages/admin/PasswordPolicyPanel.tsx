@@ -1,7 +1,7 @@
 import { InputDeNumero } from "../../shared/Formulario.js";
+import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Field, SectionCard, SkeletonStack } from "./ui.js";
-import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   getPasswordPolicy,
@@ -50,6 +50,7 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string>("");
   const [salvando, setSalvando] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let cancelado = false;
@@ -67,9 +68,19 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [tentativa]);
 
-  if (erro) return <InlineError message={erro} variant="banner" />;
+  if (erro && !politica) {
+    return (
+      <FalhaDeCarga
+        message={erro}
+        onRetry={() => {
+          setErro(null);
+          setTentativa((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (!politica) return <SkeletonStack />;
 
   const alterada = salva !== "" && JSON.stringify(politica) !== salva;

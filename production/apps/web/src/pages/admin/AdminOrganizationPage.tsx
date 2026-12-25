@@ -1,4 +1,5 @@
 import { OperacaoCard } from "./OperacaoCard.js";
+import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -76,6 +77,7 @@ export function AdminOrganizationPage() {
   const [signatureFeedback, setSignatureFeedback] = useState<string | null>(null);
   /** Fase 8 do doc 19: ver `shared/mensagens.ts` — a tela parava de carregar sem dizer por quê. */
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,7 +105,7 @@ export function AdminOrganizationPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [tentativa]);
 
   async function handleSaveSignature() {
     setSignatureSaving(true);
@@ -154,6 +156,21 @@ export function AdminOrganizationPage() {
     );
   }
 
+  if (erroDeCarregamento) {
+    return (
+      <AdminLayout active="organizacao" title="Organização" publishTitle>
+        <FalhaDeCarga
+          message={erroDeCarregamento}
+          onRetry={() => {
+            setErroDeCarregamento(null);
+            setLoading(true);
+            setTentativa((n) => n + 1);
+          }}
+        />
+      </AdminLayout>
+    );
+  }
+
   return (
     <AdminLayout
       active="organizacao"
@@ -161,15 +178,6 @@ export function AdminOrganizationPage() {
       publishTitle
       description="O que é da sua organização. O que o CMSaaS mantém sobre a instalação fica em Subscrição."
     >
-      {erroDeCarregamento ? (
-        /*
-         * Fase 8 do doc 19: sem este ramo, uma leitura que falhou caía no texto de baixo e a
-         * tela afirmava que o CMSaaS nunca mandou heartbeat — que é exatamente o que ninguém
-         * sabe quando a resposta não veio.
-         */
-        <InlineError message={erroDeCarregamento} variant="banner" />
-      ) : null}
-
       {/*
         Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3) — MIGRAÇÃO, não remoção.
 

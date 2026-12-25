@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Bot, ListChecks, User, Zap } from "lucide-react";
 import {
@@ -361,7 +362,15 @@ export function AdminAiUsagePage() {
         ) : undefined
       }
     >
-      {erroDoCard ? <InlineError message={erroDoCard} variant="banner" /> : null}
+      {(erroDoCard ?? erroDoConsumo) ? (
+        <FalhaDeCarga
+          message={(erroDoCard ?? erroDoConsumo)!}
+          onRetry={() => {
+            card.refetch();
+            consumo.refetch();
+          }}
+        />
+      ) : null}
 
       {/*
         O aviso do CMSaaS fica ACIMA dos indicadores, não ao lado da tabela: quando o faturado
@@ -520,11 +529,17 @@ function DialogDeOrcamento({
             onChange={(event) => setValor(event.target.value)}
           />
         </Field>
+        {settings.error ? (
+          <FalhaDeCarga
+            message="Não foi possível carregar o valor atual."
+            onRetry={settings.refetch}
+          />
+        ) : null}
         {erro ? <InlineError message={erro} /> : null}
         <Acoes
           rotulo="Salvar orçamento"
           enviando={salvando}
-          desabilitado={settings.loading}
+          desabilitado={!settings.data}
           onConfirmar={() => void salvar()}
           onCancelar={() => onOpenChange(false)}
         />
@@ -595,11 +610,17 @@ function DialogDeLimiteAutomatico({
             onChange={(event) => setValor(event.target.value)}
           />
         </Field>
+        {settings.error ? (
+          <FalhaDeCarga
+            message="Não foi possível carregar o valor atual."
+            onRetry={settings.refetch}
+          />
+        ) : null}
         {erro ? <InlineError message={erro} /> : null}
         <Acoes
           rotulo="Salvar limite"
           enviando={salvando}
-          desabilitado={settings.loading}
+          desabilitado={!settings.data}
           onConfirmar={() => void salvar()}
           onCancelar={() => onOpenChange(false)}
         />

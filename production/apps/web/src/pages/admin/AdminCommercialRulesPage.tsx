@@ -1,4 +1,5 @@
 import { EditarAlcadasDialog } from "./EditarAlcadasDialog.js";
+import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -51,6 +52,8 @@ export function AdminCommercialRulesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [falhaDeCarga, setFalhaDeCarga] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [saved, setSaved] = useState(false);
   const [editandoAlcadas, setEditandoAlcadas] = useState(false);
 
@@ -75,7 +78,7 @@ export function AdminCommercialRulesPage() {
         setSelfDecisionAllowed(org.discountSelfDecisionAllowed);
       })
       .catch((err) => {
-        if (!cancelled) setError(mensagemDeCarregamento(err, "as regras comerciais"));
+        if (!cancelled) setFalhaDeCarga(mensagemDeCarregamento(err, "as regras comerciais"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -83,7 +86,7 @@ export function AdminCommercialRulesPage() {
     return () => {
       cancelled = true;
     };
-  }, [podeVer]);
+  }, [podeVer, tentativa]);
 
   async function handleSave() {
     setSaving(true);
@@ -132,6 +135,21 @@ export function AdminCommercialRulesPage() {
     return (
       <AdminLayout active="comercial" title="Regras comerciais" publishTitle>
         <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+
+  if (falhaDeCarga) {
+    return (
+      <AdminLayout active="comercial" title="Regras comerciais" publishTitle>
+        <FalhaDeCarga
+          message={falhaDeCarga}
+          onRetry={() => {
+            setFalhaDeCarga(null);
+            setLoading(true);
+            setTentativa((n) => n + 1);
+          }}
+        />
       </AdminLayout>
     );
   }

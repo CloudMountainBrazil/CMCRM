@@ -108,3 +108,17 @@ describe("AdminOrganizationPage — nome da organização", () => {
     expect(api.updateOrganizationName).not.toHaveBeenCalled();
   });
 });
+
+describe("AdminOrganizationPage — falha de carga", () => {
+  it("não deixa salvar o que não carregou e oferece tentar de novo", async () => {
+    vi.clearAllMocks();
+    comPapel("org_admin");
+    api.getPlatformOperationsStatus.mockResolvedValue(null);
+    api.getAiGovernanceStatus.mockResolvedValue(null);
+    api.getMyOrganization.mockRejectedValue(new Error("falhou"));
+    render(<AdminOrganizationPage />);
+
+    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar modelo" })).not.toBeInTheDocument();
+  });
+});
