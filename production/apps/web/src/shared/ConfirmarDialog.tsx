@@ -3,17 +3,20 @@ import { ApiError } from "../api/client.js";
 import { Acoes, FormDialog } from "./Formulario.js";
 import { InlineError } from "./InlineError.js";
 
-/** Confirmação de ação sem volta. A recusa do servidor aparece dentro do próprio popup. */
+/** Confirmação de ação que muda ou apaga dado. A recusa do servidor aparece dentro do próprio popup. */
 export function ConfirmarDialog({
   titulo,
   texto,
   rotulo,
+  perigo,
   onConfirmar,
   onFechar,
 }: {
   titulo: string;
   texto: string;
   rotulo: string;
+  /** Botão de perigo: o que se confirma não tem volta. */
+  perigo?: boolean;
   onConfirmar: () => Promise<unknown>;
   onFechar: () => void;
 }) {
@@ -43,6 +46,7 @@ export function ConfirmarDialog({
       {erro ? <InlineError message={erro} /> : null}
       <Acoes
         rotulo={rotulo}
+        perigo={perigo}
         desabilitado={executando}
         onConfirmar={() => void confirmar()}
         onCancelar={onFechar}

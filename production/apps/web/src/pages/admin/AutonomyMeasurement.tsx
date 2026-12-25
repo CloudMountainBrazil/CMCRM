@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { useState } from "react";
 import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -65,6 +66,7 @@ function uncertaintyNote(row: PromotionProposalDto["acceptance"]): string | null
 }
 
 export function AutonomyMeasurement() {
+  const { pedir, dialogo } = useConfirmacao();
   const [error, setError] = useState<string | null>(null);
   const [decidingType, setDecidingType] = useState<string | null>(null);
 
@@ -288,7 +290,15 @@ export function AutonomyMeasurement() {
                   variant="secondary"
                   className="px-2.5 py-1 type-button-sm"
                   disabled={decidingType === item.actionType}
-                  onClick={() => void handleDecide(item.actionType, "recusada")}
+                  onClick={() =>
+                    pedir({
+                      titulo: item.label,
+                      texto:
+                        "Volta a pedir aprovação antes de executar. O que já foi feito automaticamente continua.",
+                      rotulo: "Voltar para aprovação",
+                      acao: () => handleDecide(item.actionType, "recusada"),
+                    })
+                  }
                 >
                   Voltar para aprovação
                 </Button>
@@ -323,7 +333,15 @@ export function AutonomyMeasurement() {
                 variant="primary"
                 className="px-2.5 py-1 type-button-sm"
                 disabled={decidingType === item.actionType}
-                onClick={() => void handleDecide(item.actionType, "aprovada")}
+                onClick={() =>
+                  pedir({
+                    titulo: item.label,
+                    texto:
+                      "Passa a executar sem pedir aprovação a ninguém. Dá para voltar; o que for feito nesse meio tempo só sai pelo Desfazer.",
+                    rotulo: "Promover",
+                    acao: () => handleDecide(item.actionType, "aprovada"),
+                  })
+                }
               >
                 Promover para automático
               </Button>
@@ -331,7 +349,15 @@ export function AutonomyMeasurement() {
                 variant="secondary"
                 className="px-2.5 py-1 type-button-sm"
                 disabled={decidingType === item.actionType}
-                onClick={() => void handleDecide(item.actionType, "recusada")}
+                onClick={() =>
+                  pedir({
+                    titulo: item.label,
+                    texto:
+                      "A ação continua pedindo aprovação e a proposta de automatizar sai da lista.",
+                    rotulo: "Manter com aprovação",
+                    acao: () => handleDecide(item.actionType, "recusada"),
+                  })
+                }
               >
                 Manter com aprovação
               </Button>
@@ -358,7 +384,7 @@ export function AutonomyMeasurement() {
 
       <SectionCard
         title="O desfazer reverte de fato?"
-        description="Auditoria por tipo de ação, lida do código que executa o desfazer — não da existência de uma linha no log. Só o que reverte de fato é promovível."
+        description="Para cada tipo de ação, se o botão Desfazer realmente volta atrás. Só o que volta por inteiro pode passar a rodar sem aprovação."
         bodyClassName="flex flex-col gap-2"
       >
         {eligibility.map((item) => (
@@ -388,6 +414,7 @@ export function AutonomyMeasurement() {
           </div>
         ))}
       </SectionCard>
+      {dialogo}
     </div>
   );
 }

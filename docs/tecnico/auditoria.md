@@ -19,7 +19,9 @@ Fechamento da seção 5 do AUD1 (03/12/2026, decisão do dono "(b) Auditoria CMC
 | `auth.local.refresh_reuse_detected` | refresh já rotacionado reapresentado | nenhum | `users` / usuário | id da sessão |
 | `auth.local.logout` | logout | a pessoa | `users` / usuário | id da sessão |
 | `auth.local.password_set` | troca, redefinição, convite | quem agiu | `users` / usuário | se exige nova troca, se foi outra pessoa |
-| `privacy.export` | `GET /privacy/export`, **antes** de entregar o arquivo | quem exportou | `organizations` / organização | rota |
+| `privacy.export` | `POST /privacy/export`, **antes** de gerar o arquivo | quem pediu | `tenant_exports` / pedido | nada |
+| `privacy.export.completed`, `.failed` | worker, ao terminar | quem pediu | `tenant_exports` / pedido | registros |
+| `privacy.export.cancelled`, `.delivered` | cancelamento e download | quem fez | `tenant_exports` / pedido | nada |
 | `platform.credential.updated` | `PUT /platform-operations/credential` | quem agiu | `platform_cmsaas_credential` / organização | — (nunca a chave) |
 | `platform.connection.tested`, `platform.heartbeat.forced` | `POST /test-connection`, `/force-heartbeat` | quem agiu | `platform_commands` / organização | — |
 | `platform.update.apply_now`, `.scheduled`, `.schedule_cancelled` | rotas de atualização | quem agiu | `platform_update_history` ou `_state` / organização | data agendada (o desfecho fica em `platform_update_history`) |

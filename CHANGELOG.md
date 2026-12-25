@@ -15,6 +15,17 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Alçadas com rótulo em todo campo; Análise de IA cabe na janela; cadastro de empresa com quatro campos por linha; indicadores e funil legíveis no celular; CMPCP nas frases.
 - Manual com índice por capítulo. Semente de demonstração corrigida (lead descartado leva motivo).
 
+## Não publicado — Administração no primeiro toque (25/12/2026, crm-admin2-2512)
+
+- Ação que muda ou apaga dado na Administração e nas Integrações pede confirmação antes (entre elas "Desfazer" da IA, que diz o que volta e o que não volta).
+- Retenção: antes de salvar ou ativar um prazo, a tela mostra quantos registros passariam a sair.
+- Duplicatas: registro arquivado fora, sem "null", a mesclagem mostra o que fica e o que some, e a tela diz que está procurando.
+- Pedidos de titular: protocolo, prazo (só onde há regra: acesso e portabilidade, 15 dias), quem registrou, quem concluiu, o que saiu e o que ficou; o tipo não vem escolhido.
+- Exportação da organização: diz o que sai e pede confirmação. Passa a ser gerada pelo worker, em fluxo: a tela mostra que está preparando, avisa no sino, permite cancelar e oferece o arquivo por 24 horas; uma por vez por organização. Migração 0181.
+- Trilha de auditoria, Auditoria de IA, Execuções e Agentes: em português, com nome de pessoa e de coisa e sem identificador; o que pessoas fizeram vem primeiro, com filtro.
+- Meu Dia: cada meta diz de quem é e o período em dd/mm/aaaa; meta futura aparece como "Não iniciada"; no celular o funil vira lista. Licença e outros textos sem termo interno.
+- Atualizações: sem texto técnico; a versão é a mesma do rodapé e da Saúde; só oferece release publicada depois da versão no ar.
+
 ## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)
 
 - Celular: o Meu Dia deixou de ter uma área em branco abaixo do conteúdo; o funil de Relatórios mostra todas as etapas com os nomes; os filtros ocupam a largura da tela; a Retenção vira cartões com as ações à vista; a aba e o grupo abertos da Administração ficam visíveis; valores não quebram em duas linhas.

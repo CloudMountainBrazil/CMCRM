@@ -213,7 +213,7 @@ O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 ### Se o pedido for de acesso ou portabilidade {#pt-acesso}
 
 1. Registre o pedido com o tipo correspondente.
-2. Na aba **Exportação**, clique em **Exportar dados da organização**. Sai um arquivo com **todos** os dados da empresa, sem as senhas das integrações.
+2. Na aba **Exportação**, clique em **Exportar dados da organização**. Confirme. O arquivo é preparado em segundo plano; quando o sino avisar, volte à aba e clique em **Baixar arquivo** (disponível por 24 horas). Ele leva **todos** os dados da empresa, inclusive dados pessoais, sem as senhas das integrações.
 
 **[PRINT: p8-exportacao.png | Aba Exportação com o botão marcado]**
 

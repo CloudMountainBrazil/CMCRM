@@ -85,7 +85,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "assistente-comercial",
     name: "Assistente Comercial",
     description:
-      "Meu Dia, prioridades, busca, preparação de reunião, tarefas e próximos passos, consultas em linguagem natural sobre o CRM.",
+      "Meu Dia, prioridades, busca, preparação de reunião, tarefas e próximos passos, perguntas em português sobre o CRM.",
     targetTypes: ["none"],
     skills: [
       "priorizar-tarefas-do-dia",
@@ -110,7 +110,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais. Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead real quando encontra sinal concreto de oportunidade.",
+      "Gmail, Outlook e WhatsApp: reage à 1ª mensagem de uma conversa nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais. Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead quando encontra sinal concreto de oportunidade.",
     targetTypes: ["lead", "company"],
     skills: [
       "resumir-thread",
@@ -172,7 +172,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "gestor-comercial",
     name: "Gestor Comercial",
     description:
-      "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
+      "Funil em risco, oportunidades paradas, previsão de vendas, concentração, orientação à equipe e resumo da equipe.",
     targetTypes: ["none"],
     skills: ["resumir-pipeline-em-risco", "gerar-forecast-simples"],
     // Doc 14 Fase 5 escopo 3: as 3 tools novas são o que torna a IA do Pipeline possível —
@@ -192,7 +192,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "inteligencia-conta",
     name: "Inteligência de Conta",
     description:
-      "Inteligência real da conta em uma chamada estruturada: sumário executivo, SOW estruturado, poder de compra justificado, mapa de influência, próximas melhores ações, briefing pré-reunião e temas/objeções/sentimento. Os números (health score, riscos, whitespace, benchmark) são determinísticos e chegam prontos do banco.",
+      "Análise da conta de uma vez: sumário executivo, quanto da compra do cliente já é nosso, poder de compra justificado, mapa de influência, próximas ações, preparo de reunião e temas, objeções e sentimento. Os números (saúde da conta, riscos, onde vender mais e comparação) são calculados pelo sistema.",
     targetTypes: ["company"],
     skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
     // Fase 6 do doc 14 — pré-requisito do §2: sem estas 4, os grupos "ação e contexto" e
@@ -215,7 +215,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "analise-ia",
     name: "Análise de IA",
     description:
-      'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo).',
+      "Análise sob pedido, escrito em português: monta os gráficos e tabelas que a resposta precisa, por período, trimestre ou comparação.",
     targetTypes: ["none"],
     skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
     // Fase 6 do doc 14: 4 → 8. A galeria de análises prontas pergunta por gargalo, previsão,
@@ -238,7 +238,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "copiloto",
     name: "Copiloto",
     description:
-      "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário.",
+      "Assistente de conversa disponível em qualquer tela: responde dúvida de uso e perguntas sobre os dados do CRM que o usuário pode ver.",
     targetTypes: ["none"],
     skills: ["responder-duvida-de-produto", "consultar-dado-real-do-crm-com-escopo"],
     tools: [

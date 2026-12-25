@@ -189,6 +189,9 @@ export interface TodayOverviewDto {
     actualValue: number;
     attainmentRatio: number;
     status: string;
+    ownerName?: string;
+    periodStart?: string;
+    periodEnd?: string;
   }>;
   agenda: {
     meetings: Array<{ id: string; title: string; scheduledAt: string; status: string }>;

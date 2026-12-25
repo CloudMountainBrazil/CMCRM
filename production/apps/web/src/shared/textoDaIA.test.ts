@@ -45,9 +45,9 @@ const fontes = import.meta.glob<string>(["../**/*.tsx", "../**/*.ts", "!../**/*.
   import: "default",
   query: "?raw",
 });
-// Caminho de rota (`/billing/ai-proxy-test`) não é texto de tela.
+// Caminho de rota (`/billing/ai-proxy-test`) e chave de agente (`sistema:…`) não são texto de tela.
 const PECA_INTERNA =
-  /(?<![/\w-])\b(Temporal|[Ww]hisper|ClamAV|[Ee]mbeddings?|IAcache|ai-proxy|Kysely|Redis)\b/;
+  /(?<![/:\w-])\b(Temporal|[Ww]hisper|ClamAV|[Ee]mbeddings?|IAcache|ai-proxy|Kysely|Redis)\b/;
 
 describe("nenhuma tela cita peça interna", () => {
   it("fora de comentário, o código da tela não escreve o nome", () => {

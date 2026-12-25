@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PlatformOperationsModule } from "../../src/modules/platform-operations/platform-operations.module.js";
 import { PrivacyModule } from "../../src/modules/privacy/privacy.module.js";
+import { PrivacyTemporalClientService } from "../../src/modules/privacy/privacy-temporal-client.service.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import {
@@ -20,7 +21,7 @@ import {
 } from "../helpers/test-db.js";
 
 /**
- * AUD5 (03/12/2026) — `GET /privacy/export` (o tenant inteiro) e `PUT /platform-operations/credential`
+ * AUD5 (03/12/2026) — `POST /privacy/export` (o tenant inteiro) e `PUT /platform-operations/credential`
  * (tabela sem `organization_id`, fora do alcance do trigger) passam a deixar linha em `audit_log`:
  * quem (ator), onde (tenant), o quê (ação) e sobre quê (alvo) — sem a chave nem o corpo do pedido.
  */
@@ -55,6 +56,9 @@ describe("AUD5: export do tenant e credencial da plataforma deixam rastro", () =
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(overrideAuthAs(admin, org))
+      // O arquivo é gerado pelo worker; aqui só interessa o pedido e o rastro dele.
+      .overrideProvider(PrivacyTemporalClientService)
+      .useValue({ startTenantExport: async () => undefined })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.init();
@@ -76,15 +80,15 @@ describe("AUD5: export do tenant e credencial da plataforma deixam rastro", () =
       .where("action", "=", action)
       .execute();
 
-  it("GET /privacy/export grava privacy.export com ator, tenant e alvo", async () => {
-    await request(app.getHttpServer()).get("/privacy/export").expect(200);
+  it("POST /privacy/export grava privacy.export com ator, tenant e alvo", async () => {
+    const { body } = await request(app.getHttpServer()).post("/privacy/export").expect(201);
     const l = await linhas("privacy.export");
     expect(l).toHaveLength(1);
     expect(l[0]).toMatchObject({
       actor_user_id: admin.id,
       organization_id: org.id,
-      entity_table: "organizations",
-      entity_id: org.id,
+      entity_table: "tenant_exports",
+      entity_id: body.exportacao.id,
     });
   });
 

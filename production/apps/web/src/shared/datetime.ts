@@ -135,3 +135,8 @@ export function formatRelativeDays(iso: string | null | undefined): string {
   if (days === 1) return "Ontem";
   return `${days} dias atrás`;
 }
+
+/** Rótulo gravado com datas no formato do banco (`2026-10-01`) mostrado como dd/mm/aaaa. */
+export function semDataIso(texto: string): string {
+  return texto.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
+}

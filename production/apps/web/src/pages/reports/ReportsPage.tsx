@@ -1,3 +1,4 @@
+import { semDataIso } from "../../shared/datetime.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { EditarMetaDialog } from "./EditarMetaDialog.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
@@ -158,6 +159,7 @@ const TARGET_TYPE_LABEL: Record<ForecastDto["targetType"], string> = {
 const TARGET_STATUS_LABEL: Record<ForecastDto["status"], string> = {
   atingida: "Atingida",
   no_caminho: "No caminho",
+  nao_iniciada: "Não iniciada",
   em_risco: "Em risco",
   sem_dado: "Sem dado",
 };
@@ -165,6 +167,7 @@ const TARGET_STATUS_LABEL: Record<ForecastDto["status"], string> = {
 const TARGET_STATUS_VARIANT: Record<ForecastDto["status"], BadgeVariant> = {
   atingida: "success",
   no_caminho: "success",
+  nao_iniciada: "inactive",
   em_risco: "danger",
   sem_dado: "inactive",
 };
@@ -1043,7 +1046,7 @@ function ReportsPageConteudo() {
           <span className="type-aux text-text-muted">
             {row.original.direction === "menor_melhor" ? "menor é melhor" : "maior é melhor"}
             {row.original.source === "pessoal" ? " · meta pessoal" : ""}
-            {row.original.label ? ` · ${row.original.label}` : ""}
+            {row.original.label ? ` · ${semDataIso(row.original.label)}` : ""}
           </span>
         </div>
       ),

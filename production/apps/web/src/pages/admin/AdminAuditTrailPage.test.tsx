@@ -282,10 +282,8 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
 
     render(<AdminAuditTrailPage />);
 
-    // CRM-FINAL1 D5: campo sem rótulo cadastrado diz QUAL campo mudou (o nome da coluna em palavras), nunca "Outro campo".
-    await waitFor(() =>
-      expect(screen.getByText(/Um campo novo nunca mapeado: x → y/)).toBeInTheDocument(),
-    );
+    // Sem rótulo é coluna técnica: "Dado interno", nunca o nome da coluna (25/12/2026).
+    await waitFor(() => expect(screen.getByText(/Dado interno: x → y/)).toBeInTheDocument());
     expect(screen.queryByText(/Outro campo/)).not.toBeInTheDocument();
     expect(screen.queryByText(/um_campo_novo_nunca_mapeado/)).not.toBeInTheDocument();
   });
@@ -543,7 +541,7 @@ describe("Trilha de auditoria — registro por nome e dica em frase (K-CRM-D, D-
     };
   }
 
-  it("D-3: a coluna Registro mostra o nome, e o ID só na dica", async () => {
+  it("D-3: a coluna Registro mostra o nome, sem o ID em lugar nenhum", async () => {
     listAuditLogMock.mockResolvedValue({
       items: [
         linha({ old: { name: "Acme Ltda", city: "A" }, new: { name: "Acme Ltda", city: "B" } }),
@@ -554,7 +552,7 @@ describe("Trilha de auditoria — registro por nome e dica em frase (K-CRM-D, D-
     });
     render(<AdminAuditTrailPage />);
     const celula = await screen.findByText("Acme Ltda");
-    expect(celula).toHaveAttribute("title", ID);
+    expect(celula).not.toHaveAttribute("title");
     expect(screen.queryByText(/9a8b7c6d/)).not.toBeInTheDocument();
   });
 
@@ -632,5 +630,35 @@ describe("CRM-AUDIT48b: as 55 tabelas da migration 0154 têm rótulo e nome leg�
       );
       expect(nome, tabela).not.toBe(REGISTRO_SEM_NOME);
     }
+  });
+});
+
+describe("Trilha de auditoria — gente primeiro e nome no lugar de identificador", () => {
+  it("abre no que pessoas fizeram e mostra o nome que a API resolveu", async () => {
+    const etapa = "33333333-3333-3333-3333-333333333333";
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          actorUserId: "u",
+          actorUserName: "Ana Souza",
+          action: "update",
+          entityTable: "opportunities",
+          entityId: "22222222-2222-2222-2222-222222222222",
+          changes: { old: { stage_id: null }, new: { stage_id: etapa } },
+          createdAt: "2026-11-10T10:00:00.000Z",
+        },
+      ],
+      names: { [etapa]: "Proposta", "22222222-2222-2222-2222-222222222222": "Portal Acme" },
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    render(<AdminAuditTrailPage />);
+    expect(await screen.findByText("Portal Acme")).toBeInTheDocument();
+    expect(screen.getByText(/Etapa: — → Proposta/)).toBeInTheDocument();
+    expect(listAuditLogMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ autor: "pessoas" }),
+    );
   });
 });

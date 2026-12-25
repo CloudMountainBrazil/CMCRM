@@ -79,6 +79,7 @@ export interface AiRunDto {
   relatedApprovalId: string | null;
   errorMessage: string | null;
   createdByUserId: string | null;
+  createdByName?: string | null;
   startedAt: string;
   finishedAt: string | null;
   createdAt: string;

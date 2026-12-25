@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "../../api/client.js";
 import {
@@ -340,6 +341,7 @@ function Lista({
   selecionadaId?: string;
   onSelect?: (id: string) => void;
 }) {
+  const { pedir, dialogo } = useConfirmacao();
   return (
     <ul>
       {itens.map((item, indice) => {
@@ -357,7 +359,15 @@ function Lista({
             onMove={(passo) => void escrita.gravar(() => reordenar(itens, indice, passo, mae?.id))}
             onRename={(name) => escrita.gravar(() => updateVertical({ name }, ...ids))}
             onToggle={() =>
-              void escrita.gravar(() => updateVertical({ isActive: !item.isActive }, ...ids))
+              pedir({
+                titulo: `${item.isActive ? "Desativar" : "Reativar"} "${item.name}"`,
+                texto: item.isActive
+                  ? "Deixa de ser oferecida em novas oportunidades. As que já usam continuam com ela."
+                  : "Volta a ser oferecida nas oportunidades.",
+                rotulo: item.isActive ? "Desativar" : "Reativar",
+                acao: () =>
+                  escrita.gravar(() => updateVertical({ isActive: !item.isActive }, ...ids)),
+              })
             }
             onRemove={() =>
               escrita.excluir({ verticalId: ids[0], subverticalId: ids[1], nome: item.name })
@@ -365,6 +375,7 @@ function Lista({
           />
         );
       })}
+      {dialogo}
     </ul>
   );
 }

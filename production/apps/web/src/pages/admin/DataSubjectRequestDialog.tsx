@@ -7,6 +7,15 @@ import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { createDataSubjectRequest } from "../../api/privacy.js";
 import { Acoes } from "../../shared/Formulario.js";
 
+const O_QUE_FAZ = {
+  esquecimento:
+    "Elimina as conversas e tira nome, contatos e dados pessoais do cadastro. Não tem volta e pede nova confirmação. A trilha e os negócios ficam, sem identificar a pessoa.",
+  acesso:
+    "Reúne o que o sistema guarda sobre a pessoa num arquivo legível, que você confere e entrega. Prazo de 15 dias.",
+  portabilidade:
+    "Reúne os dados da pessoa num arquivo para levar a outro fornecedor. Você confere e entrega. Prazo de 15 dias.",
+};
+
 /**
  * Fase 1 do doc 14 — registrar o pedido do titular (art. 18 da LGPD) pela interface. Sem esta
  * tela o endpoint existiria e ninguém conseguiria usá-lo, que é exatamente o tipo de meia
@@ -20,7 +29,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PersonListItemDto[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState("");
-  const [kind, setKind] = useState<"acesso" | "esquecimento" | "portabilidade">("esquecimento");
+  const [kind, setKind] = useState<"acesso" | "esquecimento" | "portabilidade" | "">("");
   const [notes, setNotes] = useState("");
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -42,6 +51,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
   }
 
   async function handleSubmit() {
+    if (!kind) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -72,7 +82,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
         </Button>
       }
       title="Registrar pedido de titular"
-      description="Registra o pedido com data, autor e titular. Nada é apagado agora — a execução do esquecimento é uma segunda confirmação, na lista."
+      description="Registra o pedido com data, autor e titular. Nada muda nos dados agora; o atendimento é feito depois, na lista."
       tamanho="longo"
       open={open}
       onOpenChange={(next) => {
@@ -85,6 +95,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
           <Select
             id="dsr-kind"
             value={kind}
+            placeholder="Escolha o tipo"
             onValueChange={(value) => setKind(value as typeof kind)}
             options={[
               { value: "esquecimento", label: "Esquecimento (anonimizar)" },
@@ -120,6 +131,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
             />
           </Field>
         ) : null}
+        {kind ? <p className="col-span-full type-aux text-text-soft">{O_QUE_FAZ[kind]}</p> : null}
         <Field label="Observações (opcional)" htmlFor="dsr-notes" largura="inteiro">
           <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
@@ -128,7 +140,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
           rotulo="Registrar pedido"
           rotuloEnviando="Registrando…"
           enviando={submitting}
-          desabilitado={!selectedPersonId}
+          desabilitado={!selectedPersonId || !kind}
           onConfirmar={handleSubmit}
         />
       </div>

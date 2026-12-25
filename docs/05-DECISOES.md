@@ -4846,3 +4846,11 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 ## 25/12/2026 — botão segue a regra do servidor
 
 Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta à API (`viewerIsRequester`, `viewerCanDecide`, `viewerCanApprove`), calculada pela mesma função que recusa. No pedido próprio de aprovação não há botão, só o nome de quem decide.
+
+## 25/12/2026 · Administração (crm-admin2-2512)
+
+- Ação que muda ou apaga dado não vai no primeiro toque. A exceção é reordenar etapa do funil (setas), que se desfaz com a seta contrária.
+- Duplicatas deixa de propor registro arquivado ou anonimizado. Substitui, neste ponto, a D-ARQUIVAR de 09/11.
+- Versão nova só é oferecida se a release tem referência de código, não é o commit no ar e foi publicada depois de a imagem em execução ser construída (`CMCRM_BUILD_CREATED`). Sem uma das datas, nada é oferecido.
+
+- Exportação da organização é trabalho do worker (`tenantExportWorkflow`), com arquivo temporário de 24 h no armazenamento. Pedido, término, cancelamento, falha e download vão para a trilha. `GET /privacy/export` deixa de devolver o arquivo.

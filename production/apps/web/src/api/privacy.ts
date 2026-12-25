@@ -26,6 +26,7 @@ export interface DataSubjectRequestDto {
   executedAt: string | null;
   createdAt: string;
   requestedByName: string | null;
+  executedByName?: string | null;
 }
 
 export interface RetentionSweepResultDto {
@@ -44,6 +45,14 @@ export function upsertRetentionPolicy(
   payload: { retentionDays: number; enabled: boolean },
 ): Promise<unknown> {
   return apiPatch(`/privacy/retention-policies/${dataType}`, payload);
+}
+
+/** Quantos registros sairiam com este prazo (criados antes de `antesDe`). Não salva nada. */
+export function previaDoPrazo(
+  dataType: string,
+  dias: number,
+): Promise<{ quantidade: number; antesDe: string }> {
+  return apiGet(`/privacy/retention-policies/${dataType}/preview?dias=${dias}`);
 }
 
 export function runRetentionSweep(senha?: string): Promise<RetentionSweepResultDto> {
@@ -74,9 +83,31 @@ export function rejectDataSubjectRequest(id: string, notes?: string): Promise<un
   return apiPost(`/privacy/data-subject-requests/${id}/reject`, { notes });
 }
 
-/** Baixa o arquivo completo (JSON com manifesto e checksum) — pode ter dezenas de MB. */
-export function downloadTenantExport(): Promise<{ blob: Blob; fileName: string }> {
-  return apiDownload("/privacy/export");
+export interface ExportacaoDto {
+  id: string;
+  status: "preparando" | "pronto" | "falhou" | "cancelado" | "expirado";
+  pedidoPor: string | null;
+  pedidoEm: string;
+  terminadoEm: string | null;
+  disponivelAte: string | null;
+  registros: number | null;
+  tamanhoBytes: number | null;
+}
+
+export function ultimaExportacao(): Promise<{ exportacao: ExportacaoDto | null }> {
+  return apiGet("/privacy/export");
+}
+
+export function pedirExportacao(): Promise<{ exportacao: ExportacaoDto }> {
+  return apiPost("/privacy/export", {});
+}
+
+export function cancelarExportacao(id: string): Promise<{ exportacao: ExportacaoDto }> {
+  return apiPost(`/privacy/export/${id}/cancel`, {});
+}
+
+export function baixarExportacao(id: string): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/privacy/export/${id}/file`);
 }
 
 /** Como a pessoa confirma a identidade: a própria senha, ou ter entrado há pouco pelo CMIaM. */

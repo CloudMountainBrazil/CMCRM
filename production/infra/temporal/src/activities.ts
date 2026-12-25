@@ -1,3 +1,11 @@
+import { Context } from "@temporalio/activity";
+import {
+  expirarExportacao,
+  falharExportacao,
+  runTenantExport,
+  type DesfechoDaExportacao,
+  type TenantExportInput,
+} from "./privacy/tenant-export-run.js";
 import { redactData, redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import { Context as activityContext } from "@temporalio/activity";
@@ -42,6 +50,7 @@ import {
 import {
   addBudgetUsage,
   aplicarDesfechoDoLote,
+  EXPORTED_TABLES,
   createDb,
   createPool,
   currentBudgetUsage,
@@ -4682,4 +4691,48 @@ export async function runIacacheUsageBatch(): Promise<IacacheUsageBatchResult> {
     }
   }
   return resultado;
+}
+
+export async function runTenantExportActivity(
+  input: TenantExportInput,
+): Promise<DesfechoDaExportacao> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "exportacao_organizacao", EXPORTED_TABLES.length);
+  let feitas = 0;
+  try {
+    const desfecho = await runTenantExport({
+      db,
+      storageRoot: raizDoArmazenamento(),
+      input,
+      aoProgredir: async (prontas) => {
+        Context.current().heartbeat(prontas);
+        if (prontas === feitas) return;
+        feitas = prontas;
+        await db
+          .updateTable("job_runs")
+          .set({ completed_steps: prontas })
+          .where("id", "=", jobRunId)
+          .execute();
+      },
+    });
+    await finishJobRun(db, jobRunId, "concluido");
+    return desfecho;
+  } catch (erro) {
+    await finishJobRun(db, jobRunId, "falhou");
+    throw erro;
+  }
+}
+
+export async function falharExportacaoActivity(input: TenantExportInput): Promise<void> {
+  await falharExportacao(getDb(), raizDoArmazenamento(), input);
+}
+
+export async function expirarExportacaoActivity(input: TenantExportInput): Promise<void> {
+  await expirarExportacao(getDb(), raizDoArmazenamento(), input);
+}
+
+function raizDoArmazenamento(): string {
+  const raiz = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!raiz) throw new Error("FILESYSTEM_STORAGE_ROOT ausente");
+  return raiz;
 }

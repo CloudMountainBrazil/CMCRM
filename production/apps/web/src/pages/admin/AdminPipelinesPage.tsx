@@ -1,3 +1,4 @@
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -99,6 +100,7 @@ export function AdminPipelinesPage() {
   // Saúde e Agentes já negam — mesma fronteira usada em toda ação de escrita comercial,
   // aplicada aqui à tela de configuração em si, não só aos botões dela.
   const podeVer = temCapacidade(user, "business.write");
+  const { pedir, dialogo } = useConfirmacao();
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -303,7 +305,15 @@ export function AdminPipelinesPage() {
               onDeleteStage={(stage) =>
                 setExclusao({ tipo: "etapa", id: stage.id, nome: stage.name })
               }
-              onSetDefault={() => void runAction(() => setDefaultPipeline(pipeline.id))}
+              onSetDefault={() =>
+                pedir({
+                  titulo: `Tornar "${pipeline.name}" o funil padrão`,
+                  texto:
+                    "Os novos negócios passam a entrar neste funil. Os que já existem não mudam.",
+                  rotulo: "Tornar padrão",
+                  acao: () => runAction(() => setDefaultPipeline(pipeline.id)),
+                })
+              }
               onSetDealType={(dealType) =>
                 void runAction(() => renamePipeline(pipeline.id, { dealType }))
               }
@@ -311,7 +321,14 @@ export function AdminPipelinesPage() {
               onEditStage={openEditStage}
               onMoveStage={(stage, direction) => moveStageOrder(pipeline, stage, direction)}
               onToggleStageActive={(stage) =>
-                void runAction(() => setStageActive(stage.id, !stage.isActive))
+                pedir({
+                  titulo: `${stage.isActive ? "Desativar" : "Ativar"} a etapa "${stage.name}"`,
+                  texto: stage.isActive
+                    ? "A etapa deixa de ser oferecida. Os negócios e o histórico dela ficam. Dá para reativar."
+                    : "A etapa volta a ser oferecida nos negócios.",
+                  rotulo: stage.isActive ? "Desativar" : "Ativar",
+                  acao: () => runAction(() => setStageActive(stage.id, !stage.isActive)),
+                })
               }
             />
           ))}
@@ -409,6 +426,7 @@ export function AdminPipelinesPage() {
           onCancelar={() => setEditingStage(null)}
         />
       </Dialog>
+      {dialogo}
     </AdminLayout>
   );
 }

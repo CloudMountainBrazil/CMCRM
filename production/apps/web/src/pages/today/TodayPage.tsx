@@ -56,7 +56,12 @@ import {
 import { ApiError } from "../../api/client.js";
 import { temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
 import { CreateSalesTargetDialog } from "../../shared/CreateSalesTargetDialog.js";
-import { formatEventDateShort, formatEventTime } from "../../shared/datetime.js";
+import {
+  formatEventDateShort,
+  formatEventTime,
+  semDataIso,
+  formatDateOnly,
+} from "../../shared/datetime.js";
 import {
   formatCount,
   formatPercentFromPoints,
@@ -157,6 +162,7 @@ const TARGET_BADGE: Record<string, BadgeVariant> = {
   no_caminho: "success",
   em_risco: "danger",
   sem_dado: "inactive",
+  nao_iniciada: "inactive",
 };
 
 const TARGET_LABEL: Record<string, string> = {
@@ -164,6 +170,7 @@ const TARGET_LABEL: Record<string, string> = {
   no_caminho: "No caminho",
   em_risco: "Em risco",
   sem_dado: "Sem dado",
+  nao_iniciada: "Não iniciada",
 };
 
 /**
@@ -1142,13 +1149,21 @@ function PersonalTargetsSection({
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate type-aux font-medium text-text">
-                  {target.label}
+                <span className="min-w-0 break-words type-aux font-medium text-text">
+                  {semDataIso(target.label)}
                 </span>
                 <Badge variant={TARGET_BADGE[target.status] ?? "inactive"}>
                   {TARGET_LABEL[target.status] ?? target.status}
                 </Badge>
               </div>
+              {target.ownerName ? (
+                <span className="font-sans type-aux text-text-muted">
+                  {target.ownerName}
+                  {target.periodStart && target.periodEnd
+                    ? ` · ${formatDateOnly(target.periodStart)} a ${formatDateOnly(target.periodEnd)}`
+                    : ""}
+                </span>
+              ) : null}
               {/*
                 `MeterTile` continua aqui, e SÓ aqui: numa meta, a barra é a informação (quanto
                 do alvo já foi cumprido). Na faixa de KPI ela era só uma quarta anatomia.

@@ -90,7 +90,7 @@ export const GRUPOS: AdminGroup[] = [
     label: "Agentes de IA",
     description: "Catálogo, conhecimento e autonomia",
     pages: [
-      { section: "ia-skills", tab: "Agentes e skills", path: "/app/admin/ai/skills" },
+      { section: "ia-skills", tab: "Agentes e habilidades", path: "/app/admin/ai/skills" },
       { section: "ia-conhecimento", tab: "Conhecimento", path: "/app/admin/ai/knowledge" },
       { section: "ia-autonomia", tab: "Autonomia", path: "/app/admin/ai/autonomy" },
     ],

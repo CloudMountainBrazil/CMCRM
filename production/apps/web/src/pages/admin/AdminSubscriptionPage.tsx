@@ -135,7 +135,7 @@ const ROTULO_BLOCK_MODE: Record<string, string> = {
 
 const ROTULO_ORIGEM_CHAVE: Record<string, string> = {
   banco: "Banco de dados (cifrada)",
-  env: "Configuração do servidor — configure pela tela para valer nos dois processos",
+  env: "Definida no servidor. Grave a chave por esta tela para que valha em todo o sistema",
   ausente: "Não configurada",
 };
 
@@ -609,7 +609,7 @@ function CartaoChave({
       onTrocada(atualizada);
       setNovaChave("");
       setFeedback(
-        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão e envie um sinal de vida para confirmar, sem reiniciar nada.",
+        "Chave gravada cifrada e já em uso. Teste a conexão e envie um sinal de vida para confirmar, sem reiniciar nada.",
       );
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível gravar a chave.");

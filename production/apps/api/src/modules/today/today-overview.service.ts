@@ -211,6 +211,9 @@ export interface TodayOverviewDto {
     actualValue: number;
     attainmentRatio: number;
     status: string;
+    ownerName: string;
+    periodStart: string;
+    periodEnd: string;
   }>;
   agenda: {
     meetings: Array<{ id: string; title: string; scheduledAt: string; status: string }>;
@@ -663,6 +666,9 @@ export class TodayOverviewService {
       actualValue: Number(target.actualValue ?? 0),
       attainmentRatio: Number(target.attainmentRatio ?? 0),
       status: target.status,
+      ownerName: target.targetName,
+      periodStart: String(target.periodStart).slice(0, 10),
+      periodEnd: String(target.periodEnd).slice(0, 10),
     }));
 
     // ── Contas sem dono (Obra 1): só para quem atende a fila ────────────────────────────────

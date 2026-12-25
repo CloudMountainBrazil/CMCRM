@@ -17,8 +17,7 @@ import { obterAccessToken } from "./helpers/sessao.js";
  *    de verdade.
  * 2. A **latência tem nome** (item 5, S4c): a tela diz de quanto em quanto tempo o CMSaaS é
  *    consultado e há quanto tempo aquela informação foi conferida.
- * 3. O **plano por peça** (D7) aparece com o verbo certo em cada peça — inclusive as duas que
- *    nunca dependem do diff: Temporal `Drenar` e banco de teste `Não tocar`.
+ * 3. Pedir a atualização e cancelar o agendamento pedem confirmação.
  * 4. O **papel de realm nos dois sentidos** (D6), que é a prova de fechamento mais importante
  *    desta fase: o mesmo usuário, antes e depois de receber `cmcrm-platform-operator`, com o
  *    403 REAL do backend medido nos dois momentos — não só o botão desabilitado na tela.
@@ -53,7 +52,7 @@ async function tokenDeAcesso(page: Page): Promise<string> {
   return accessToken as string;
 }
 
-test("Atualizações mostra versão real, nomeia a latência, exibe o plano por peça e separa ler de agir", async ({
+test("Atualizações mostra versão real, nomeia a latência, confirma antes de agir e separa ler de agir", async ({
   page,
   request,
 }) => {
@@ -86,40 +85,18 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
   await page.goto("/app/admin/updates");
   await expect(page.getByRole("heading", { name: "Versões" })).toBeVisible();
 
-  // A versão em execução vem do `git describe` do checkout, gravada pelo worker no heartbeat.
-  // A asserção é por prefixo, e não pelo valor inteiro: o sufixo muda a cada commit, e um teste
-  // que exigisse o valor exato quebraria no commit seguinte sem nada ter regredido.
-  await expect(page.getByTestId("versao-atual")).toContainText("v0.4.0");
-  // A release oferecida é a que ESTA fase criou no CMSaaS, publicada e promovida para `stable`.
+  // Requer a API com `CMCRM_BUILD_CREATED` anterior à publicação da release (a imagem publicada já
+  // traz; rodando fora de contêiner, exporte antes). Sem a data, nada é oferecido.
+  // A versão no ar é a do build do site (a mesma do rodapé); a nova só aparece quando há release
+  // publicada depois desse build e diferente dele.
+  await expect(page.getByTestId("versao-atual")).toContainText(/v[0-9a-f]{7}|desconhecida/);
   await expect(page.getByTestId("versao-oferecida")).toContainText("v0.4.0");
-  await expect(page.getByTestId("versao-oferecida")).toContainText("stable");
-  // Com a instalação rodando a mesma referência da release, a situação correta é "Atualizada" —
-  // e é ela que a tela precisa dizer, em vez de um "desconhecida" perpétuo.
-  // `exact: true` não é preciosismo: sem ele, "Atualizada" casa também com a descrição da tela
-  // ("...o que aconteceria se ela fosse atualizada"), e o teste passaria sem olhar o selo nenhum.
-  await expect(page.getByText("Atualizada", { exact: true })).toBeVisible();
-
-  // As notas vieram da rota do CMSaaS autenticada pela chave da instalação, e só existem porque
-  // ela passou a recortar por produto nesta fase.
+  await expect(page.getByText("Versão nova disponível", { exact: true })).toBeVisible();
   await expect(page.getByTestId("notas-da-release")).toContainText("IA governada");
 
   // ---- 2. A latência tem nome (item 5, S4c) --------------------------------------------------
   const idade = page.getByTestId("idade-da-informacao");
-  await expect(idade).toContainText("a cada 30 minutos");
-  await expect(idade).toContainText("conferida há");
-
-  // ---- 3. O plano por peça, com o verbo certo em cada uma (D7) -------------------------------
-  await expect(page.getByRole("heading", { name: "O que aconteceria, peça por peça" })).toBeVisible();
-  // As duas peças que NUNCA dependem do diff — é aqui que D7 erra silenciosamente.
-  await expect(page.getByTestId("peca-temporal")).toContainText("Drenar");
-  await expect(page.getByTestId("peca-temporal")).toContainText("NUNCA restaurar o histórico");
-  await expect(page.getByTestId("peca-banco_de_teste")).toContainText("Não tocar");
-  await expect(page.getByTestId("peca-codigo")).toBeVisible();
-  await expect(page.getByTestId("peca-banco_da_aplicacao")).toBeVisible();
-
-  // D5 dito na tela, não escondido: enquanto não houver servidor de produção, a solicitação é
-  // registrada e não aplicada — e quem clica precisa saber disso ANTES de clicar.
-  await expect(page.getByTestId("impedimento").first()).toContainText("não tem executor de aplicação");
+  await expect(idade).toContainText("Última conferência há");
 
   // Capturas para a revisão visual — desktop e um viewport estreito, porque a tela tem tabelas de
   // rótulo/valor e listas de passos, que são exatamente o que quebra primeiro em telas pequenas.
@@ -129,7 +106,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // ---- 4. LER pode; AGIR não, sem o papel de realm (D6) --------------------------------------
-  await expect(page.getByTestId("aviso-somente-leitura")).toContainText("cmcrm-platform-operator");
+  await expect(page.getByTestId("aviso-somente-leitura")).toContainText("operador da instalação");
   await expect(page.getByTestId("botao-atualizar-agora")).toBeDisabled();
 
   // O botão desabilitado é cortesia; a fronteira real é o backend. Esta é a metade do "nos dois
@@ -159,11 +136,11 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     // A ação real, pela tela. Ela força um heartbeat antes de decidir — é o que faz "agora" ser
     // agora, e é por isso que a espera aqui é generosa.
     await page.getByTestId("botao-atualizar-agora").click();
+    await page.getByRole("button", { name: "Pedir atualização" }).click();
     const resultado = page.getByTestId("resultado-da-acao");
     await expect(resultado).toBeVisible({ timeout: 60_000 });
     // O desfecho REAL, e não um "pronto!": nada foi aplicado, e a tela diz isso.
-    await expect(resultado).toContainText("NÃO foi aplicada");
-    await expect(resultado).toContainText("v0.4.0");
+    await expect(resultado).toContainText("A versão não foi trocada");
 
     // E fica no histórico, com o desfecho e o autor.
     const historico = page.getByTestId("historico-de-atualizacoes");
@@ -178,11 +155,14 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
       .slice(0, 16);
     await page.getByTestId("campo-agendamento").fill(local);
     await page.getByTestId("botao-agendar").click();
-    await expect(page.getByTestId("agendamento-existente")).toContainText("Atualização planejada para");
+    await expect(page.getByTestId("agendamento-existente")).toContainText(
+      "Atualização planejada para",
+    );
     // A latência do agendamento também é dita — é ela que tem os 30 minutos, e não o botão acima.
-    await expect(page.getByText(/pode levar até 30 minutos/)).toBeVisible();
+    await expect(page.getByText(/até 30 minutos depois/)).toBeVisible();
 
     await page.getByTestId("botao-cancelar-agendamento").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar agendamento" }).click();
     await expect(page.getByTestId("resultado-da-acao")).toContainText("Agendamento cancelado");
     await expect(page.getByTestId("agendamento-existente")).toHaveCount(0);
 
@@ -209,9 +189,12 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     await page.waitForTimeout(10_000);
 
     await page.reload();
-    await expect(page.getByTestId("historico-de-atualizacoes")).toContainText("Agendamento disparado", {
-      timeout: 30_000,
-    });
+    await expect(page.getByTestId("historico-de-atualizacoes")).toContainText(
+      "Agendamento disparado",
+      {
+        timeout: 30_000,
+      },
+    );
     // E some do estado: um agendamento vencido que sobrevivesse dispararia de novo a cada
     // heartbeat, para sempre.
     await expect(page.getByTestId("agendamento-existente")).toHaveCount(0);

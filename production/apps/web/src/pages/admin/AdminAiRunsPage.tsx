@@ -29,9 +29,12 @@ import { formatPercentFromRatio } from "../../shared/number.js";
 import { formatUsd } from "../../shared/currency.js";
 import {
   AGENTE_LABEL,
+  AUTOR_DA_EXECUCAO_OPTIONS,
   MODO_EXECUCAO_LABEL,
   TIPO_ALVO_LABEL,
+  porAutor,
   rotuloDe,
+  type AutorDaExecucao,
 } from "../../shared/rotulos.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
@@ -211,6 +214,7 @@ export function AdminAiRunsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AiRunDto | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [autor, setAutor] = useState<AutorDaExecucao>("tudo");
 
   const [agents, setAgents] = useState<AgentDto[]>([]);
   const [agentKey, setAgentKey] = useState(queryParam("agentKey") || "assistente-comercial");
@@ -347,7 +351,7 @@ export function AdminAiRunsPage() {
         >
           <div className="flex items-center justify-between">
             <span className="type-card-title text-text">
-              Trace da execução{" "}
+              Detalhe da execução{" "}
               <span className="type-aux text-text-muted">
                 {rotuloDe(AGENTE_LABEL, selected.agentKey)} ·{" "}
                 {formatEventTimestamp(selected.createdAt)}
@@ -379,8 +383,8 @@ export function AdminAiRunsPage() {
             />
           ) : null}
           <p className="type-aux text-text-muted">
-            Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
-            real: {formatUsd(selected.costUsd ? Number(selected.costUsd) : 0)} · Modo:{" "}
+            Uso de IA: {selected.tokensInput ?? "-"} de entrada e {selected.tokensOutput ?? "-"} de
+            saída · Custo real: {formatUsd(selected.costUsd ? Number(selected.costUsd) : 0)} · Modo:{" "}
             {rotuloDe(MODO_EXECUCAO_LABEL, selected.mode)}
           </p>
         </div>
@@ -393,7 +397,14 @@ export function AdminAiRunsPage() {
         />
       ) : (
         <div className="flex flex-col gap-1.5">
-          {runs.map((run) => (
+          <Select
+            aria-label="Filtrar por quem pediu"
+            value={autor}
+            onValueChange={(value) => setAutor(value as AutorDaExecucao)}
+            options={AUTOR_DA_EXECUCAO_OPTIONS}
+            className="w-48"
+          />
+          {porAutor(runs, autor).map((run) => (
             <button
               key={run.id}
               type="button"
@@ -401,7 +412,8 @@ export function AdminAiRunsPage() {
               className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
             >
               <span className="font-sans type-aux text-text">
-                {rotuloDe(AGENTE_LABEL, run.agentKey)} · {rotuloDe(MODO_EXECUCAO_LABEL, run.mode)}{" "}
+                {run.createdByName ?? "Automática"} · {rotuloDe(AGENTE_LABEL, run.agentKey)} ·{" "}
+                {rotuloDe(MODO_EXECUCAO_LABEL, run.mode)}{" "}
                 {run.targetType && run.targetType !== "none"
                   ? `· ${rotuloDe(TIPO_ALVO_LABEL, run.targetType)}`
                   : ""}

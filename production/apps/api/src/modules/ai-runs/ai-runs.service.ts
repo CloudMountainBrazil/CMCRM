@@ -182,7 +182,10 @@ export class AiRunsService {
         when 'company' then (select c.name from companies c where c.id::text = ai_runs.target_id::text)
         when 'lead' then (select coalesce(nullif(btrim(l.contact_name), ''), l.channel_handle) from leads l where l.id::text = ai_runs.target_id::text)
         else null end`.as("targetName");
-      let builder = trx.selectFrom("ai_runs").select([...RUN_COLUMNS, targetName]);
+      const createdByName = sql<
+        string | null
+      >`(select u.name from users u where u.id = ai_runs.created_by_user_id)`.as("createdByName");
+      let builder = trx.selectFrom("ai_runs").select([...RUN_COLUMNS, targetName, createdByName]);
       if (filter.agentKey) builder = builder.where("ai_runs.agent_key", "=", filter.agentKey);
       if (filter.targetType) builder = builder.where("ai_runs.target_type", "=", filter.targetType);
       if (filter.targetId) builder = builder.where("ai_runs.target_id", "=", filter.targetId);

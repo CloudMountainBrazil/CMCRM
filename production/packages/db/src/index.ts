@@ -166,3 +166,16 @@ export {
 } from "./automation-date.js";
 export type { AlvoDeData, RegraDeData } from "./automation-date.js";
 export type { EntidadeDaTarefa, Peca } from "./automation-task.js";
+export {
+  EXPORTED_TABLES,
+  EXCLUDED_COLUMNS,
+  EXCLUDED_TABLES_REASON,
+  TENANT_EXPORT_FORMAT,
+  TENANT_EXPORT_VERSION,
+  canonicalizeExportData,
+  escreverExportacao,
+  linhaExportavel,
+  redactAuditLogRow,
+  redactAutomationRuleRow,
+} from "./tenant-export.js";
+export type { ExportedTable, TenantExportFile, TenantExportManifest } from "./tenant-export.js";

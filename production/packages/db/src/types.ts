@@ -3221,7 +3221,26 @@ export interface IamJwksCacheTable {
   fetched_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** Pedido de exportação da organização (migration 0181): o arquivo é gerado pelo worker. */
+export interface TenantExportsTable {
+  id: Generated<string>;
+  organization_id: string;
+  requested_by_user_id: string | null;
+  status: ColumnType<
+    "preparando" | "pronto" | "falhou" | "cancelado" | "expirado",
+    "preparando" | undefined,
+    "preparando" | "pronto" | "falhou" | "cancelado" | "expirado"
+  >;
+  storage_key: string | null;
+  total_rows: ColumnType<string | null, number | undefined, number>;
+  size_bytes: ColumnType<string | null, number | undefined, number>;
+  created_at: ColumnType<Date, undefined, never>;
+  finished_at: ColumnType<Date | null, string | undefined, string>;
+  expires_at: ColumnType<Date | null, string | undefined, string>;
+}
+
 export interface Database {
+  tenant_exports: TenantExportsTable;
   organizations: OrganizationsTable;
   users: UsersTable;
   teams: TeamsTable;

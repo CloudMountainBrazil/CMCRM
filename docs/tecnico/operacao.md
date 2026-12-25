@@ -44,7 +44,7 @@ Os agendadores do Temporal são parte da saúde. Se o heartbeat para, o CMSaaS d
 
 Restaure sempre num banco novo, compare as tabelas e só então promova, com o produto parado e um segundo backup do estado atual. O passo a passo, com os comandos, está em [README-backup.md](../../production/infra/dedicated/README-backup.md). Backup dos documentos enviados (volume `cmcrm_dedicated_data`): a confirmar, o `backup.sh` cobre só o banco.
 
-Exportação e importação de uma organização inteira: `GET /privacy/export` e `scripts/import-tenant-export.ts`.
+Exportação e importação de uma organização inteira: `POST /privacy/export` (o worker gera o arquivo; baixa-se em `GET /privacy/export/:id/file`) e `scripts/import-tenant-export.ts`.
 
 ## Publicar a migration 0146 (donos dos registros antigos)
 

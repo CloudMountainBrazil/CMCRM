@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatGb } from "../../shared/number.js";
+import { versaoNoAr } from "../../shared/versaoNoAr.js";
 import {
   getHardwareHistory,
   type PontoDeHardwareDto,
@@ -207,12 +208,16 @@ export function AdminSystemHealthPage() {
       ? `${formatGb(ultimo.disk_used_mb)} GB / ${formatGb(ultimo.disk_total_mb)} GB`
       : "Sem leitura de disco.";
 
+  const versao = versaoNoAr();
+  const sufixo = versao ? `, versão ${versao}` : "";
+  const descricao = `CPU, memória, disco e serviços desta instalação${sufixo}. Clique num cartão para ver o histórico com filtro de período.`;
+
   return (
     <AdminLayout
       active="saude-do-sistema"
       title="Saúde do Sistema"
       publishTitle
-      description="CPU, memória, disco e serviços desta instalação. Clique num cartão para ver o histórico com filtro de período."
+      description={descricao}
     >
       {erro ? <InlineError message={erro} variant="banner" /> : null}
       <AvisoCanalInterno servicos={servicos} />

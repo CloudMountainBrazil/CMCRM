@@ -958,7 +958,11 @@ export class AnalyticsService {
         currency: target.currency,
         actualValue: progress.actual,
         attainmentRatio: progress.attainment,
-        status: progress.status,
+        // Período que ainda não começou não está "no caminho" nem "em risco".
+        status:
+          new Date(target.periodStart).getTime() > Date.now()
+            ? ("nao_iniciada" as const)
+            : progress.status,
         isSnapshot: progress.snapshot,
         sourceNote: metric?.sourceNote ?? null,
         childrenCount: children.length,

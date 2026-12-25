@@ -196,7 +196,9 @@ export function Select({
   disabled,
   "aria-label": ariaLabel,
   className,
+  placeholder,
 }: {
+  placeholder?: string;
   id?: string;
   value?: string;
   onValueChange?: (value: string) => void;
@@ -215,7 +217,7 @@ export function Select({
       >
         {/* o Radix descarta className no Value: quem corta com reticências é o span de fora */}
         <span className="min-w-0 truncate text-left">
-          <RadixSelect.Value />
+          <RadixSelect.Value placeholder={placeholder} />
         </span>
         <RadixSelect.Icon className="shrink-0">
           <SelectChevronIcon />

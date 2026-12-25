@@ -31,6 +31,8 @@ ARG IMAGE_CREATED
 LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
       org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.created=${IMAGE_CREATED}
+# A tela de Atualizações compara a release oferecida com a imagem em execução.
+ENV GIT_COMMIT_SHA=${IMAGE_REVISION} CMCRM_BUILD_CREATED=${IMAGE_CREATED}
 
 # Instalação sem internet (22/12/2026, achado do N-13): o cache do corepack ia para /root/.cache e o
 # contêiner roda como `node`, que não o enxerga; o primeiro `pnpm` (as migrações) tentava baixar o

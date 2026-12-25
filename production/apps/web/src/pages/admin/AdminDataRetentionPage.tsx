@@ -7,10 +7,10 @@ import { Archive, FileDown, FileUser } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
 import {
-  downloadTenantExport,
   executeDataSubjectRequest,
   listDataSubjectRequests,
   listRetentionPolicies,
+  previaDoPrazo,
   rejectDataSubjectRequest,
   runRetentionSweep,
   upsertRetentionPolicy,
@@ -19,12 +19,18 @@ import {
   type RetentionSweepResultDto,
 } from "../../api/privacy.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { ExportacaoCard } from "./ExportacaoCard.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
-import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
+import { useConfirmacao } from "../../shared/useConfirmacao.js";
 import { EsquecimentoDialog, ExpurgoDialog } from "./PreviasSemVolta.js";
-import { AndamentoDoPedido, AtenderPedidoDialog } from "./AtenderPedidoDialog.js";
+import {
+  AndamentoDoPedido,
+  AtenderPedidoDialog,
+  PrazoDoPedidoNaLista,
+  protocoloDoPedido,
+} from "./AtenderPedidoDialog.js";
 
 const REQUEST_KIND_LABEL: Record<string, string> = {
   acesso: "Acesso aos dados",
@@ -45,18 +51,6 @@ function formatDate(value: string | null): string {
   if (!value) return "—";
   return formatEventTimestamp(value);
 }
-
-/** Prazo menor numa política LIGADA apaga mais no próximo expurgo: pede a mesma confirmação. */
-function encurta(policy: RetentionPolicyDto, digitado: unknown): boolean {
-  return (
-    policy.enabled &&
-    typeof digitado === "number" &&
-    digitado >= 1 &&
-    digitado < policy.retentionDays
-  );
-}
-
-const acaoDoPrazo = (policy: RetentionPolicyDto) => (policy.enabled ? "Encurtar" : "Ativar");
 
 /**
  * `/app/admin/data-retention` — Fase 1 do doc 14. Até esta fase o repositório não tinha
@@ -84,9 +78,7 @@ export function AdminDataRetentionPage() {
   const [expurgo, setExpurgo] = useState(false);
   const [esquecer, setEsquecer] = useState<DataSubjectRequestDto | null>(null);
   const [atender, setAtender] = useState<DataSubjectRequestDto | null>(null);
-  const [ativar, setAtivar] = useState<RetentionPolicyDto | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportInfo, setExportInfo] = useState<string | null>(null);
+  const { pedir, dialogo } = useConfirmacao();
 
   useEffect(() => {
     let cancelled = false;
@@ -131,30 +123,44 @@ export function AdminDataRetentionPage() {
     }
   }
 
+  /** Antes de salvar ou ativar: quantos registros passariam a sair com o prazo digitado. */
+  async function pedirPrazo(policy: RetentionPolicyDto, ligar: boolean) {
+    const digitado = drafts[policy.dataType];
+    const dias = digitado === undefined ? policy.retentionDays : digitado;
+    if (typeof dias !== "number" || dias < 1) {
+      setError(`Informe o prazo de ${policy.label} em dias inteiros.`);
+      return;
+    }
+    setBusyType(policy.dataType);
+    setError(null);
+    try {
+      const { quantidade, antesDe } = await previaDoPrazo(policy.dataType, dias);
+      const corte = new Date(antesDe).toLocaleDateString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+      });
+      const ativando = ligar && !policy.enabled;
+      const encurtando = policy.enabled && dias < policy.retentionDays;
+      const rotulo = ativando ? "Ativar" : encurtando ? "Encurtar" : "Salvar prazo";
+      pedir({
+        titulo: `${rotulo === "Salvar prazo" ? "Salvar" : rotulo} o prazo de ${policy.label}`,
+        texto: ligar
+          ? `Com o prazo de ${dias} dias, ${formatDecimalBR(quantidade, 0)} registro(s) passam a sair (criados antes de ${corte}). Uma vez por dia eles são apagados em definitivo. É irreversível. A trilha de auditoria não é apagada.`
+          : `Com o prazo de ${dias} dias, ${formatDecimalBR(quantidade, 0)} registro(s) passariam a sair (criados antes de ${corte}). A política está desligada: salvar não apaga nada.`,
+        rotulo,
+        perigo: ligar,
+        acao: () => savePolicy(policy, ligar),
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível contar os registros.");
+    } finally {
+      setBusyType(null);
+    }
+  }
+
   async function executarExpurgo(senha?: string) {
     setSweepResult(null);
     setSweepResult(await runRetentionSweep(senha));
     refetch();
-  }
-
-  async function handleExport() {
-    setExporting(true);
-    setError(null);
-    setExportInfo(null);
-    try {
-      const { blob, fileName } = await downloadTenantExport();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = fileName;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      setExportInfo(`Arquivo gerado: ${fileName} (${formatDecimalBR(blob.size / 1024, 0)} KB)`);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível exportar.");
-    } finally {
-      setExporting(false);
-    }
   }
 
   async function recusar(request: DataSubjectRequestDto) {
@@ -283,11 +289,7 @@ export function AdminDataRetentionPage() {
                                 type="button"
                                 variant="secondary"
                                 disabled={busyType === policy.dataType}
-                                onClick={() =>
-                                  encurta(policy, drafts[policy.dataType])
-                                    ? setAtivar(policy)
-                                    : savePolicy(policy, policy.enabled)
-                                }
+                                onClick={() => void pedirPrazo(policy, policy.enabled)}
                               >
                                 Salvar prazo
                               </Button>
@@ -296,7 +298,15 @@ export function AdminDataRetentionPage() {
                                 variant="secondary"
                                 disabled={busyType === policy.dataType}
                                 onClick={() =>
-                                  policy.enabled ? savePolicy(policy, false) : setAtivar(policy)
+                                  policy.enabled
+                                    ? pedir({
+                                        titulo: `Desligar a retenção de ${policy.label}`,
+                                        texto:
+                                          "Nada mais sai por prazo neste tipo de dado. O que já foi apagado não volta.",
+                                        rotulo: "Desligar",
+                                        acao: () => savePolicy(policy, false),
+                                      })
+                                    : void pedirPrazo(policy, true)
                                 }
                               >
                                 {policy.enabled ? "Desligar" : "Ativar"}
@@ -332,8 +342,9 @@ export function AdminDataRetentionPage() {
                         <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                           <th className="px-3 py-2 type-th text-text-muted">Titular</th>
                           <th className="px-3 py-2 type-th text-text-muted">Tipo</th>
-                          <th className="px-3 py-2 type-th text-text-muted">Registrado em</th>
-                          <th className="px-3 py-2 type-th text-text-muted">Executado em</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Registrado</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Prazo</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Concluído</th>
                           <th className="px-3 py-2 type-th text-text-muted">Status</th>
                           <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
                         </tr>
@@ -346,17 +357,29 @@ export function AdminDataRetentionPage() {
                               <td className="px-3 py-2 font-medium text-text">
                                 {request.subjectLabel}
                                 <span className="block font-normal text-text-muted">
-                                  {request.subjectType === "pessoa" ? "Pessoa" : "Lead"}
+                                  {request.subjectType === "pessoa" ? "Pessoa" : "Lead"} · protocolo{" "}
+                                  {protocoloDoPedido(request.id)}
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-text-soft">
                                 {REQUEST_KIND_LABEL[request.kind] ?? request.kind}
                               </td>
-                              <td className="px-3 py-2 font-mono text-text-muted">
+                              <td className="px-3 py-2 text-text-muted">
                                 {formatDate(request.createdAt)}
+                                <span className="block">
+                                  por {request.requestedByName ?? "usuário removido"}
+                                </span>
                               </td>
-                              <td className="px-3 py-2 font-mono text-text-muted">
+                              <td className="px-3 py-2 text-text-muted">
+                                <PrazoDoPedidoNaLista pedido={request} />
+                              </td>
+                              <td className="px-3 py-2 text-text-muted">
                                 {formatDate(request.executedAt)}
+                                {request.executedAt ? (
+                                  <span className="block">
+                                    por {request.executedByName ?? "usuário removido"}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="px-3 py-2">
                                 <Badge variant={badge?.variant ?? "inactive"}>
@@ -387,7 +410,14 @@ export function AdminDataRetentionPage() {
                                     <Button
                                       type="button"
                                       variant="secondary"
-                                      onClick={() => void recusar(request)}
+                                      onClick={() =>
+                                        pedir({
+                                          titulo: "Recusar o pedido",
+                                          texto: `O pedido de ${request.subjectLabel} passa a constar como rejeitado e não pode ser reaberto. Os dados da pessoa não mudam.`,
+                                          rotulo: "Recusar pedido",
+                                          acao: () => recusar(request),
+                                        })
+                                      }
                                     >
                                       Recusar
                                     </Button>
@@ -412,22 +442,7 @@ export function AdminDataRetentionPage() {
             value: "exportacao",
             label: "Exportação",
             icon: <FileDown />,
-            content: (
-              <SectionCard bodyClassName="flex flex-col gap-3">
-                <p className="max-w-2xl font-sans type-aux text-text-soft">
-                  Gera um arquivo JSON com todos os dados desta organização, um manifesto com a
-                  contagem por tabela e um checksum SHA-256 que permite verificar a integridade
-                  depois. Credenciais de integração ficam de fora de propósito — o arquivo sai do
-                  sistema e não deve carregar segredo de acesso a caixa de e-mail ou calendário.
-                </p>
-                <div>
-                  <Button type="button" disabled={exporting} onClick={handleExport}>
-                    {exporting ? "Gerando…" : "Exportar dados da organização"}
-                  </Button>
-                </div>
-                {exportInfo ? <p className="type-aux text-text-soft">{exportInfo}</p> : null}
-              </SectionCard>
-            ),
+            content: <ExportacaoCard />,
           },
         ]}
       />
@@ -455,15 +470,7 @@ export function AdminDataRetentionPage() {
           onConcluido={refetch}
         />
       ) : null}
-      {ativar ? (
-        <ConfirmarDialog
-          titulo={`${acaoDoPrazo(ativar)} o prazo de ${ativar.label}`}
-          texto={`Uma vez por dia, o que tiver mais de ${drafts[ativar.dataType] ?? ativar.retentionDays} dias será apagado em definitivo. É irreversível. A trilha de auditoria não é apagada.`}
-          rotulo={acaoDoPrazo(ativar)}
-          onConfirmar={() => savePolicy(ativar, true)}
-          onFechar={() => setAtivar(null)}
-        />
-      ) : null}
+      {dialogo}
     </AdminLayout>
   );
 }

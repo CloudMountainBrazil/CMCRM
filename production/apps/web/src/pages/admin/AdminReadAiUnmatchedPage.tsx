@@ -150,7 +150,7 @@ export function AdminReadAiUnmatchedPage() {
     <AdminLayout
       active="readai-fila"
       title="Read.ai — reuniões sem associação"
-      description="Reuniões recebidas do Read.ai que o matching automático não conseguiu casar sozinho com empresa/oportunidade — associe manualmente ou descarte (ex. 1:1 interna)."
+      description="Reuniões recebidas do Read.ai que o sistema não conseguiu ligar sozinho a uma empresa ou oportunidade. Ligue à mão ou descarte (por exemplo, uma conversa interna)."
     >
       {error ? <InlineError message={error} /> : null}
 

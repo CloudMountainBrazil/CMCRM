@@ -55,6 +55,22 @@ export class PreviaService {
     });
   }
 
+  /** Quantos registros passariam a sair se o prazo deste tipo fosse `dias`. Só leitura. */
+  async prazo(tenantContext: TenantContext, tipo: string, dias: number, agora = Date.now()) {
+    const definicao = RETENTION_DATA_TYPES.find((d) => d.key === tipo);
+    if (!definicao) throw new NotFoundException("tipo de dado desconhecido");
+    if (!Number.isInteger(dias) || dias < 1 || dias > 36_500) {
+      throw new BadRequestException("o prazo precisa ser um número inteiro de dias");
+    }
+    const antesDe = new Date(agora - dias * 86_400_000).toISOString();
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const r = await sql<{ n: string }>`
+        select count(*)::text as n from ${sql.table(definicao.key)}
+         where created_at < ${antesDe}::timestamptz`.execute(trx);
+      return { quantidade: Number(r.rows[0]?.n ?? 0), antesDe };
+    });
+  }
+
   async esquecimento(
     tenantContext: TenantContext,
     pedidoId: string,
