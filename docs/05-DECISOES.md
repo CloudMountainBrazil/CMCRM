@@ -4854,3 +4854,9 @@ Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta �
 - Versão nova só é oferecida se a release tem referência de código, não é o commit no ar e foi publicada depois de a imagem em execução ser construída (`CMCRM_BUILD_CREATED`). Sem uma das datas, nada é oferecido.
 
 - Exportação da organização é trabalho do worker (`tenantExportWorkflow`), com arquivo temporário de 24 h no armazenamento. Pedido, término, cancelamento, falha e download vão para a trilha. `GET /privacy/export` deixa de devolver o arquivo.
+
+## 25/12/2026 — Consumo de IA "Por tarefa": o que não é tarefa fica na linha sem tarefa
+
+`task_type` sem o prefixo `sistema:` (agente, `analise-ia`, explicação de score) continua fora da lista de tarefas (CMCRM-057), mas o valor faturado dele entra na linha "Sem tarefa (agentes e outras chamadas)". Antes era descartado e o recorte não fechava com o total (medido: 0,008278 contra 0,036232). Linhas remotas com a mesma chave somam.
+
+O que da tela vem da batida (heartbeat), e não de `/api/ai-usage/summary`: o faturado usado no cartão "Orçamento mensal" (valor usado e percentual do teto, `ai-billing-card.service.ts`), o período do orçamento e, sem ciclo na resposta do CMSaaS, o ciclo da tela.

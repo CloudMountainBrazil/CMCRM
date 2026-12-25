@@ -328,7 +328,7 @@ test(`capturas doc 21 fase 1 (${rotulo})`, async ({ page, request }) => {
   }
 
   /*
-   * A âncora é o RÓTULO de um `KpiCard`, não o título do cartão: `data-slot="kpi-row"` está no
+   * A âncora é o RÓTULO de um `KpiCard`, não o título do cartão: a faixa é o
    * grid dos indicadores, e o título do `SectionCard` é irmão dele, não descendente — subir a
    * partir do título nunca encontra a faixa.
    *
@@ -345,7 +345,7 @@ test(`capturas doc 21 fase 1 (${rotulo})`, async ({ page, request }) => {
     await page.goto(tela.rota);
     const alvo = page.getByText(tela.titulo, { exact: true }).first();
     await expect(alvo).toBeVisible({ timeout: 30_000 });
-    const faixa = alvo.locator('xpath=ancestor::*[@data-slot="kpi-row"][1]');
+    const faixa = alvo.locator("xpath=../.."); // rótulo → cartão → faixa
     await expect(faixa).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
     await faixa.screenshot({ path: `${OUT}/${tela.arquivo}.png` });

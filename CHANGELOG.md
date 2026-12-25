@@ -42,6 +42,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Imagem do web: os arquivos ficam legíveis pelo nginx (o logo do CMPCP podia sair quebrado).
 - Análise de IA: perda que sobe sai em vermelho; com o mês anterior zerado, o selo diz "novo" em vez de 100%.
 
+## Não publicado — causas das falhas dos testes de tela (25/12/2026, crm-causas-2512)
+
+- Consumo de IA, recorte "Por tarefa": as chamadas de agente e avulsas entravam no total e sumiam das linhas; agora ficam na linha "Sem tarefa (agentes e outras chamadas)", e duas origens da mesma pessoa somam em vez de uma apagar a outra (consertado, não conferido).
+- Agente de comunicação: o texto na tela de agentes deixa de citar WhatsApp, removido em 29/08/2026.
+- Testes de tela: seletores dos cartões e do gráfico conforme o web atual; cadastro por CNPJ com o nome preenchido, como a tela envia.
+
 ## Não publicado — link do copiloto e testes de tela (25/12/2026, crm-testes67-2512)
 
 - Copiloto: o link para a oportunidade aparecia cru e sem o destino; a limpeza de identificadores do texto da IA deixou de mexer no endereço dos links (consertado, não conferido).
@@ -94,7 +100,6 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Liberar acesso temporário fica desabilitado, com o motivo, enquanto o CMIaM está no ar.
 - Capturas num comando: `production/manuais/capturas/telas.sh`.
 
-
 ## Não publicado — números, licença e barra (24/12/2026, crm-completo-2412)
 
 - Manual: correções da prova do leitor (o caso feito do começo ao fim só com o texto): campos que só apareciam nas imagens, cadastro do titular do pedido LGPD, caminho até a ficha do negócio e os grupos do menu.
@@ -129,7 +134,6 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - O motivo da perda é escolhido numa lista, no quadro e na ficha. Antes, o campo era livre e o sistema recusava o que não estivesse cadastrado.
 - O Administrador cadastra os motivos em Pipelines e etapas. O motivo "Outro", se cadastrado, pede explicação.
 - A edição de um negócio perdido passa a seguir a mesma lista.
-
 
 ## Não publicado — funil de oportunidades
 
