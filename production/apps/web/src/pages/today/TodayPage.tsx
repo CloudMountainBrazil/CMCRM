@@ -978,7 +978,13 @@ function FocusSection({
                         size="sm"
                         variant="secondary"
                         aria-label={`Definir ação — ${opportunity.name}`}
-                        onClick={() => navigate({ to: `/app/opportunities/${opportunity.id}` })}
+                        onClick={() =>
+                          navigate({
+                            to: "/app/opportunities/$opportunityId",
+                            params: { opportunityId: opportunity.id },
+                            search: { acao: true },
+                          })
+                        }
                       >
                         Definir ação
                       </Button>

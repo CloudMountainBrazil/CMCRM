@@ -117,6 +117,7 @@ import {
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { podeTrocarResponsavel, useShellData } from "../../shell/useSession.js";
+import { ProximaAcaoPedida } from "./DefinirProximaAcaoDialog.js";
 import { TrocarResponsavelDialog } from "../../shared/TrocarResponsavelDialog.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
@@ -1954,6 +1955,12 @@ export function OpportunityDetailPage() {
           onSubmit={() => void submitDelete()}
         />
       ) : null}
+
+      <ProximaAcaoPedida
+        opportunity={opportunity}
+        pode={podeEscreverAqui && !isClosed}
+        onSalva={setOpportunity}
+      />
 
       {editingOpportunity ? (
         <EditOpportunityBlock

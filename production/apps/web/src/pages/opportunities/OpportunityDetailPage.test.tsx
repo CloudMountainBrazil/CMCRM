@@ -17,6 +17,8 @@ const navigateMock = vi.fn();
 let mockSearchTab: string | undefined;
 /** CMPCP item 3: simula o `?ganhar=1` do aviso de aceite do cliente. */
 let mockSearchGanhar: boolean | undefined;
+/** "Definir ação" do Meu Dia (`?acao=1`). */
+let mockSearchAcao: boolean | undefined;
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -26,8 +28,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     useParams: () => ({ opportunityId: "opp-1" }),
     useSearch: ({
       select,
-    }: { select?: (search: { tab?: string; ganhar?: boolean }) => unknown } = {}) => {
-      const search = { tab: mockSearchTab, ganhar: mockSearchGanhar };
+    }: {
+      select?: (search: { tab?: string; ganhar?: boolean; acao?: boolean }) => unknown;
+    } = {}) => {
+      const search = { tab: mockSearchTab, ganhar: mockSearchGanhar, acao: mockSearchAcao };
       return select ? select(search) : search;
     },
   };
@@ -754,6 +758,25 @@ describe("OpportunityDetailPage", () => {
     );
     expect(screen.queryByRole("button", { name: "Ganhar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Perder" })).not.toBeInTheDocument();
+  });
+
+  it("?acao=1 do Meu Dia abre o formulário e salva a próxima ação", async () => {
+    mockSearchAcao = true;
+    const user = userEvent.setup();
+    updateOpportunityMock.mockResolvedValue(buildOpportunity({ nextAction: "Ligar na sexta" }));
+    render(<OpportunityDetailPage />);
+    const campo = await screen.findByLabelText("O que fazer");
+    await user.clear(campo);
+    await user.type(campo, "Ligar na sexta");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(updateOpportunityMock).toHaveBeenCalledWith(
+        "opp-1",
+        expect.objectContaining({ nextAction: "Ligar na sexta" }),
+      ),
+    );
+    expect(screen.queryByLabelText("O que fazer")).not.toBeInTheDocument();
+    mockSearchAcao = undefined;
   });
 
   it("Editar salva nome/valor/origem via updateOpportunity, sem tocar dono nem pipeline (CMCRM-026)", async () => {
