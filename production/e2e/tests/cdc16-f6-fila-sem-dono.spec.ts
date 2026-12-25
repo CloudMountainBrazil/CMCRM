@@ -84,7 +84,7 @@ test("o comercial vê a oportunidade que o pré-vendas criou sem dono, e a adota
   // O caminho PRINCIPAL, que é o que torna a organização conhecida do par.
   const empresaDoVendedor = await request.post(`${apiBase}/companies`, {
     headers: auth,
-    data: { name: `Consórcio F6 ${stamp}`, taxId: "44.555.666/0001-77", sector: "Serviços", type: "prospect" },
+    data: { name: `Consórcio F6 ${stamp}`, taxId: "44.555.666/0001-81", sector: "Serviços", type: "prospect" },
   });
   expect(empresaDoVendedor.ok(), await empresaDoVendedor.text()).toBeTruthy();
   const companyId = (await empresaDoVendedor.json()).id as string;

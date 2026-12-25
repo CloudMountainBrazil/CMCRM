@@ -110,7 +110,17 @@ const AGENTES = new RegExp(
   "g",
 );
 
+/** O destino de um link markdown é endereço, não texto: tirar o identificador dele quebra o link. */
+const DESTINO_DE_LINK = /(\]\([^)\n]*\))/;
+
 export function textoDaIA(texto: string): string {
+  return texto
+    .split(DESTINO_DE_LINK)
+    .map((trecho, i) => (i % 2 === 1 ? trecho : limparTrecho(trecho)))
+    .join("");
+}
+
+function limparTrecho(texto: string): string {
   return texto
     .replace(ID_INTERNO, "")
     .replace(AGENTES, (chave) => AGENTE_LABEL[chave] ?? chave)

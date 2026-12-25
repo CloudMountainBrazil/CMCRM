@@ -120,6 +120,8 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   await page.goto("/app/admin/ai/autonomy");
   await expect(page.locator("#ai-enabled-toggle")).toHaveText("Habilitada");
   await page.locator("#ai-enabled-toggle").click();
+  // a tela pede confirmação antes de desligar
+  await page.getByRole("dialog").getByRole("button", { name: "Desligar IA", exact: true }).click();
   await expect(page.locator("#ai-enabled-toggle")).toHaveText("Desabilitada");
 
   // --- resto do produto continua funcional normalmente ------------------------------------

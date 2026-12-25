@@ -507,6 +507,8 @@ test("contrato de ação automática: sem aprovação, com origem/agente/execuç
   const row = page.locator("li,div").filter({ hasText: "Tarefa criada" }).last();
   await expect(row).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Desfazer" }).first().click();
+  // a tela pede confirmação antes de desfazer
+  await page.getByRole("dialog").getByRole("button", { name: "Desfazer", exact: true }).click();
 
   await expect
     .poll(

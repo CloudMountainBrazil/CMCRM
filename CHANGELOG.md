@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — link do copiloto e testes de tela (25/12/2026, crm-testes67-2512)
+
+- Copiloto: o link para a oportunidade aparecia cru e sem o destino; a limpeza de identificadores do texto da IA deixou de mexer no endereço dos links (consertado, não conferido).
+- Testes de tela: CNPJ, origem, etapa, confirmações e textos conforme o produto.
+
 ## Não publicado — junção para a versão que vai ao ar (25/12/2026)
 
 - Entram Administração (crm-admin2-2512, migração 0181), ficha do CMPCP com a IA fora (crm-proposta-2512), relógio do aviso de saída ao CMIaM e testes de tela.

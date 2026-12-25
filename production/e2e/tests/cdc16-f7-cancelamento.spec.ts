@@ -103,7 +103,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
   // ---- O caminho real do produto até haver o que cancelar --------------------------------------
   const empresa = await request.post(`${apiBase}/companies`, {
     headers: auth,
-    data: { name: `Consórcio F7 ${stamp}`, taxId: "44.555.666/0001-77", sector: "Serviços", type: "prospect" },
+    data: { name: `Consórcio F7 ${stamp}`, taxId: "44.555.666/0001-81", sector: "Serviços", type: "prospect" },
   });
   expect(empresa.ok(), await empresa.text()).toBeTruthy();
   const companyId = (await empresa.json()).id as string;
