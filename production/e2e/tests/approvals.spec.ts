@@ -316,6 +316,10 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   const vendedorToken = await obterAccessToken(vendedorPage);
   expect(vendedorToken).toBeTruthy();
   const vendedorHeaders = { Authorization: `Bearer ${vendedorToken}` };
+  // O convidado só vira "ativo" no primeiro GET /session, que a tela faz sozinha; sem esperar por
+  // ele a chamada direta abaixo corre na frente e a API recusa o responsável (422).
+  const sessaoRes = await request.get(`${apiBase}/session`, { headers: vendedorHeaders });
+  expect(sessaoRes.ok(), await sessaoRes.text()).toBeTruthy();
 
   const companyRes = await request.post(`${apiBase}/companies`, {
     headers: vendedorHeaders,

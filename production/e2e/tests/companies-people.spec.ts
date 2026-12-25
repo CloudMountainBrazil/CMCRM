@@ -51,7 +51,7 @@ test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando 
   await expect(page.getByRole("heading", { name: companyName })).toBeVisible();
 
   // 3. Editar empresa real ("Editar" era um toast fora de escopo no protótipo).
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.locator("#edit-company-next").fill("Ligar para o comprador");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Ligar para o comprador")).toBeVisible();
