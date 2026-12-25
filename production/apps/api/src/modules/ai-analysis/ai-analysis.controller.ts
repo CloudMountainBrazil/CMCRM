@@ -61,8 +61,8 @@ export class AiAnalysisController {
     summary:
       "Sugestões de análise detectadas no dado real (variação mês a mês calculada no banco, sem LLM).",
   })
-  listSuggestions(@TenantCtx() tenantContext: TenantContext) {
-    return this.suggestions.list(tenantContext);
+  listSuggestions(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.suggestions.list(tenantContext, viewerEmail);
   }
 
   @Get("threads")

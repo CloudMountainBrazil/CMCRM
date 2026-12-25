@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — dado de cliente no Meu Dia e na saída (25/12/2026)
 
+- Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
 - Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
 - Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
 
