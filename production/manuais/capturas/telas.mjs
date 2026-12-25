@@ -11,6 +11,8 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(path.join(AQUI, "../../e2e/package.json"))("@playwright/test");
 const BASE = `http://localhost:${process.env.PORTA ?? 4391}`;
 const { SAIDA, SENHAS } = process.env;
+// SO="regex" refaz só as cenas cujo nome casa.
+const SO = new RegExp(process.env.SO ?? "");
 fs.mkdirSync(SAIDA, { recursive: true });
 const contas = fs
   .readFileSync(SENHAS, "utf8")
@@ -82,6 +84,7 @@ async function foto(p, nome, largura) {
 }
 
 async function cena(p, nome, passos) {
+  if (!SO.test(nome)) return;
   for (const largura of [1850, 390]) {
     await p.setViewportSize({ width: largura, height: largura > 500 ? 1000 : 844 });
     try {
@@ -125,11 +128,9 @@ const POPUPS = [
   ["products", /\+ Produto/],
   ["products", /^Editar/],
   ["admin/pipelines", /\+ Pipeline/],
-  ["admin/pipelines", /Editar etapas/],
   ["admin/custom-fields", /Novo campo/],
   ["admin/automations", /Nova regra/],
   ["admin/commercial-rules", /Editar alçadas/],
-  ["reports", /Editar meta/],
   ["admin/ai/usage", /Editar orçamento/],
 ];
 for (const [rota, nome] of POPUPS) {
@@ -140,6 +141,13 @@ for (const [rota, nome] of POPUPS) {
     await popup(p).waitFor();
   });
 }
+
+await cena(p, "popup-reports-Editar-meta", async () => {
+  await ir(p, "reports");
+  await p.getByRole("tab", { name: /Metas e forecast/ }).click();
+  await botao(p, /^Editar$/).click();
+  await popup(p).waitFor();
+});
 
 // quatro formatos de número num campo de popup
 for (const [i, texto] of ["1.234,56", "1234,56", "1234.56", "0,5"].entries()) {
@@ -183,8 +191,8 @@ await cena(p, "campo-personalizado-numerico", async () => {
 await cena(p, "condicao-2500", async () => {
   await ir(p, "admin/automations");
   await botao(p, /Nova regra/).click();
-  await botao(p, /Condição/).click();
-  await p.getByText(/^Valor/).last().click();
+  // o modelo "Negócio grande" já traz a condição de valor
+  await botao(p, /Negócio grande/).click();
   await popup(p).locator('input[inputmode="decimal"]').last().fill("2.500,00");
 });
 
@@ -196,7 +204,7 @@ await cena(p, "excluir-funil-e-etapa", async () => {
 await cena(p, "excluir-analise", () => ir(p, "intelligence/ai-analysis"));
 await cena(p, "operacao-com-fuso", async () => {
   await ir(p, "admin/organization");
-  await p.getByText(/fuso/i).first().scrollIntoViewIfNeeded();
+  await p.getByLabel("Fuso horário").scrollIntoViewIfNeeded();
 });
 
 // carregando e erro de gravação: a rede é segurada ou recusada só no navegador desta captura

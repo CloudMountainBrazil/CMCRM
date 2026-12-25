@@ -934,7 +934,10 @@ export async function semearDemo(
         ownerUserId: conta(l.dono).id,
       });
     } else if (l.status !== "novo") {
-      await leads.update(ctx(l.dono), mail(l.dono), criado.id, { status: l.status });
+      await leads.update(ctx(l.dono), mail(l.dono), criado.id, {
+        status: l.status,
+        ...(l.status === "descartado" ? { statusReason: "Sem projeto definido" } : {}),
+      });
     }
     await retrodatar((trx) =>
       trx
