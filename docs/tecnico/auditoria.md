@@ -197,3 +197,5 @@ Estimativa de crescimento para **100 usuários ativos** (premissas a conferir na
 
 ## Eliminação LGPD interrompida depois do commit (15/12/2026)
 Se a purga da trilha ou o livro-razão falha depois de a anonimização ter commitado, o pedido guarda a marca `fase: anonimizado-purga-pendente` com os ids a purgar. A retentativa (`executeForgetRequest` ou nova anonimização direta do mesmo titular) retoma da purga, sem anonimizar de novo, e só então conclui o pedido e grava o livro. Nenhum caminho novo apaga trilha: a purga é a mesma de antes, por titular.
+
+Homônimo vale também para a eliminação de usuário (`countNamesakes`): com outro cadastro de mesmo nome, só e-mail e telefone são trocados, e a remoção de usuário não avisa. A prévia do esquecimento ignora as conversas que o próprio pedido apaga.

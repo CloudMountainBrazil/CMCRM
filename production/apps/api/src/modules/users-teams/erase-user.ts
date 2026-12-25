@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { scrubSubjectFreeText, type Database } from "db";
+import { countNamesakes, scrubSubjectFreeText, type Database } from "db";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
 /**
@@ -57,10 +57,16 @@ export async function eraseUserAccount(
     .where("id", "=", userId)
     .executeTakeFirst();
   if (titular) {
+    // Mesma trava de pessoa e lead: com homônimo, o nome não decide quem é; só e-mail e telefone saem.
+    const homonimos = await countNamesakes(trx, organizationId, {
+      id: userId,
+      name: titular.name,
+      contacts: [titular.email, titular.phone].filter((c): c is string => Boolean(c)),
+    });
     await scrubSubjectFreeText(trx, organizationId, {
       emails: [titular.email],
       phones: [titular.phone],
-      names: [titular.name],
+      names: homonimos > 0 ? [] : [titular.name],
     });
   }
 

@@ -315,12 +315,13 @@ async function rowsCiting(
   organizationId: string,
   patterns: string[],
   { table, column }: { table: string; column: string },
+  fora: RawBuilder<unknown> = sql``,
 ): Promise<Array<{ ctid: string; v: unknown }>> {
   const text = sql`regexp_replace(to_jsonb(${sql.ref(column)})::text, ${"\\\\[nrt]"}, ' ', 'g')`;
   const res = await sql<{ ctid: string; v: unknown }>`
     select ctid::text as ctid, to_jsonb(${sql.ref(column)}) as v from ${sql.table(table)}
     where organization_id = ${organizationId} and ${sql.ref(column)} is not null
-      and (${matchAny(text, patterns)})
+      and (${matchAny(text, patterns)}) ${fora}
   `.execute(trx);
   return res.rows;
 }
@@ -371,12 +372,40 @@ export interface SubjectMentions {
   primeiroNome: Mention[];
 }
 
+export interface FromSubject {
+  /** Cadastro do titular: o nome dele não é "outro cadastro". */
+  id: string;
+  /** Conversas que serão apagadas inteiras: o que está nelas não é troca nem aviso. */
+  deletedCommunications?: string[];
+}
+
+function outsideSubject(
+  place: { table: string; write: string },
+  subject: FromSubject | undefined,
+): RawBuilder<unknown> | undefined {
+  if (!subject) return undefined;
+  if (place.write === "aviso" && (place.table === "people" || place.table === "leads")) {
+    return sql`and id <> ${subject.id}`;
+  }
+  const ids = subject.deletedCommunications ?? [];
+  if (ids.length === 0) return undefined;
+  const gone = sql`(${sql.join(ids)})`;
+  if (place.table === "communications") return sql`and id not in ${gone}`;
+  if (place.table === "communication_messages") return sql`and communication_id not in ${gone}`;
+  if (place.table === "communication_message_attachments") {
+    return sql`and communication_message_id not in (
+      select id from communication_messages where communication_id in ${gone})`;
+  }
+  return undefined;
+}
+
 /** Conta, sem escrever nada. Rodar ANTES da troca. Não devolve texto nem identificador. */
 export async function findSubjectMentions(
   trx: Transaction<Database> | Kysely<Database>,
   organizationId: string,
   ids: SubjectIdentifiers,
   firstName?: string | null,
+  subject?: FromSubject,
 ): Promise<SubjectMentions> {
   const patterns = buildSubjectPatterns(ids);
   const first = (firstName ?? "").trim().split(/\s+/)[0] ?? "";
@@ -410,7 +439,8 @@ export async function findSubjectMentions(
   for (const place of all) {
     const search = [...patterns, ...firstPattern];
     if (search.length === 0) break;
-    for (const row of await rowsCiting(trx, organizationId, search, place)) {
+    const fora = outsideSubject(place, subject);
+    for (const row of await rowsCiting(trx, organizationId, search, place, fora)) {
       const full = replaceInValue(row.v, jsFull);
       add(place.write === "aviso" ? sums.soAviso : sums.trocas, place.lugar, full.hits);
       // Nome de outro cadastro não é "citação pelo primeiro nome".

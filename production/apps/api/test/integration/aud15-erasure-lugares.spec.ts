@@ -3,11 +3,13 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
+import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import {
   closeTestDbConnections,
   createSyntheticOrg,
   createSyntheticPerson,
+  createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
   getMigratorDb,
@@ -33,8 +35,20 @@ async function novaOrg(): Promise<SyntheticOrg> {
   return org;
 }
 
-/** Linha mínima só para a coluna sob teste: sem FK nem gatilho (réplica), o resto é enchimento. */
-async function semear(org: string, table: string, column: string, texto: string): Promise<void> {
+/**
+ * Linha mínima só para a coluna sob teste: sem gatilho (réplica), o resto é enchimento. O registro pai
+ * das chaves obrigatórias existe, porque o Postgres confere a chave quando a mesma transação
+ * reescreve ou reinsere a linha, como na eliminação.
+ */
+async function semear(org: string, table: string, column: string, texto: string): Promise<string> {
+  const pais = (
+    await sql<{ col: string; pai: string }>`
+      select a.attname as col, c.confrelid::regclass::text as pai from pg_constraint c
+        join lateral unnest(c.conkey) as k(n) on true
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.n
+      where c.conrelid = ${table}::regclass and c.contype = 'f' and a.attname <> 'organization_id'
+    `.execute(migrator)
+  ).rows;
   const cols = (
     await sql<{ n: string; t: string; obrig: boolean; checks: string | null }>`
       select column_name as n, data_type as t,
@@ -47,9 +61,12 @@ async function semear(org: string, table: string, column: string, texto: string)
   ).rows;
   const row: Record<string, unknown> = {};
   for (const c of cols) {
+    const pai = pais.find((p) => p.col === c.n)?.pai;
     if (c.n === column) {
       row[c.n] = c.t === "jsonb" ? { itens: [{ texto }] } : c.t === "ARRAY" ? [texto] : texto;
     } else if (c.n === "organization_id") row[c.n] = org;
+    else if (c.n === "id" && c.t === "uuid") row[c.n] = randomUUID();
+    else if (c.obrig && pai && pai !== table) row[c.n] = await semear(org, pai, "", "");
     else if (c.obrig) {
       const permitido = /'([^']*)'::/.exec(c.checks ?? "")?.[1];
       row[c.n] =
@@ -77,6 +94,7 @@ async function semear(org: string, table: string, column: string, texto: string)
       trx,
     );
   });
+  return row.id as string;
 }
 
 async function ler(org: string, table: string, column: string): Promise<string> {
@@ -151,5 +169,124 @@ describe("AUD15 — esquecimento alcança o texto restante", () => {
     expect(depois).toContain(NOME);
     expect(depois).not.toContain(EMAIL);
     expect(r.podeFicar.join(" ")).toContain("há outro cadastro com o mesmo nome");
+  });
+
+  const pedirEsquecimento = async (org: string, pessoa: string): Promise<string> =>
+    (
+      await sql<{ id: string }>`
+        insert into data_subject_requests (organization_id, kind, subject_type, subject_id, subject_label, status)
+        values (${org}, 'esquecimento', 'pessoa', ${pessoa}, 'x', 'pendente') returning id`.execute(
+        migrator,
+      )
+    ).rows[0]!.id;
+  const removerUsuario = (o: SyntheticOrg, userId: string) =>
+    withTenant(getAppDb(), tenantOf(o), (trx) =>
+      eraseUserAccount(trx, {
+        organizationId: o.id,
+        userId,
+        actorUserId: null,
+        replacementManagerId: null,
+      }),
+    );
+  const darNome = (userId: string) =>
+    sql`update users set name = ${NOME} where id = ${userId}`.execute(migrator);
+
+  it("usuário eliminado com homônimo: o nome do cliente fica, o e-mail do usuário sai", async () => {
+    const o = await novaOrg();
+    const u = await createSyntheticUser(o, `u-${randomUUID()}@exemplo.invalid`);
+    await darNome(u.id);
+    await createSyntheticPerson(o, NOME, ["cliente@exemplo.invalid"]);
+    await semear(o.id, "tasks", "title", `Ligar para ${NOME}; copiar ${u.email}`);
+    await removerUsuario(o, u.id);
+    const depois = await ler(o.id, "tasks", "title");
+    expect(depois).toContain(NOME);
+    expect(depois).not.toContain(u.email);
+  });
+
+  it("conversa do titular é apagada: prévia e resultado dão o mesmo número", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, [EMAIL]);
+    await semear(o.id, "tasks", "title", `Ligar para ${NOME}`);
+    await semear(o.id, "communications", "subject", `Assunto de ${NOME} <${EMAIL}>`);
+    await sql`update communications set person_id = ${id} where organization_id = ${o.id}`.execute(
+      migrator,
+    );
+    const previa = await new PreviaService(getAppDb()).esquecimento(
+      tenantOf(o),
+      await pedirEsquecimento(o.id, id),
+    );
+    const service = new PrivacyService(getAppDb(), {} as never);
+    const r = await withTenant(getAppDb(), tenantOf(o), (trx) => service.anonymizePerson(trx, id));
+    expect(r.communicationsDeleted).toBe(1);
+    const naPrevia = previa.anonimiza
+      .filter((i) => i.item.startsWith("Citações em "))
+      .map((i) => ({ lugar: i.item.slice("Citações em ".length), vezes: i.quantidade }));
+    expect(naPrevia).toEqual(r.trocas);
+    expect(naPrevia).toEqual([{ lugar: "Tarefas", vezes: 1 }]);
+    expect(previa.podeFicar.join(" ")).not.toContain("Outro cadastro de pessoa");
+    expect(r.podeFicar).toEqual(previa.podeFicar);
+  });
+
+  it("histórico de etapas não é trocado e a prévia avisa", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, [EMAIL]);
+    await semear(o.id, "opportunity_stage_history", "reopened_from_outcome_reason", TEXTO);
+    const previa = await new PreviaService(getAppDb()).esquecimento(
+      tenantOf(o),
+      await pedirEsquecimento(o.id, id),
+    );
+    expect(previa.podeFicar.join(" ")).toContain("Histórico de etapas dos negócios");
+  });
+
+  it("falha no meio desfaz tudo: nenhum texto nem cadastro fica pela metade", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, [EMAIL]);
+    // `activities` é trocada antes; `custom_field_values` fica perto do fim da lista.
+    await semear(o.id, "activities", "subject", TEXTO);
+    await semear(o.id, "custom_field_values", "value_text", TEXTO);
+    await sql`create function aud15_falha() returns trigger language plpgsql as
+      $$ begin raise exception 'falha provocada'; end $$`.execute(migrator);
+    try {
+      await sql`create trigger aud15_falha before update on custom_field_values
+        for each row execute function aud15_falha()`.execute(migrator);
+      const service = new PrivacyService(getAppDb(), {} as never);
+      await expect(
+        withTenant(getAppDb(), tenantOf(o), (trx) => service.anonymizePerson(trx, id)),
+      ).rejects.toThrow("falha provocada");
+    } finally {
+      await sql`drop function aud15_falha() cascade`.execute(migrator);
+    }
+    expect(await ler(o.id, "activities", "subject")).toContain(NOME);
+    expect(await ler(o.id, "people", "name")).toContain(NOME);
+  });
+
+  it("demanda do CMPCP na remoção de usuário: muda só o texto, não valor, situação nem número", async () => {
+    const o = await novaOrg();
+    const u = await createSyntheticUser(o, `u-${randomUUID()}@exemplo.invalid`);
+    await darNome(u.id);
+    await semear(o.id, "presales_demands", "objective", TEXTO);
+    const envelope = { valor: 1234.56, numero: 42, situacao: "em_analise", ativo: true };
+    await sql`update presales_demands set envelope = ${JSON.stringify({ ...envelope, texto: TEXTO })}::jsonb
+      where organization_id = ${o.id}`.execute(migrator);
+    const linha = async () =>
+      (
+        await sql<{ r: Record<string, unknown> }>`select to_jsonb(d.*) as r from presales_demands d
+          where organization_id = ${o.id}`.execute(migrator)
+      ).rows[0]!.r;
+    const antes = await linha();
+    await removerUsuario(o, u.id);
+    const depois = await linha();
+    const resto = ({
+      envelope: _e,
+      objective: _o,
+      updated_at: _u,
+      ...x
+    }: Record<string, unknown>) => x;
+    expect(resto(depois)).toEqual(resto(antes));
+    expect(depois.envelope).toEqual({
+      ...envelope,
+      texto: "Falar com [removido] <mariana.aud15@exemplo.invalid>.\nRESTO-FICA",
+    });
+    expect(depois.objective).not.toContain("Quinze");
   });
 });

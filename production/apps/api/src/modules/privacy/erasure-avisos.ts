@@ -15,7 +15,14 @@ const registros = (n: number) => (n === 1 ? "1 registro" : `${n} registros`);
 export async function alcanceNoTexto(
   trx: Transaction<Database>,
   organizationId: string,
-  titular: { id: string; nome: string | null; emails: string[]; telefones: string[] },
+  titular: {
+    id: string;
+    nome: string | null;
+    emails: string[];
+    telefones: string[];
+    /** Só na prévia: conversas que o pedido vai apagar (na execução elas já saíram). */
+    conversas?: string[];
+  },
 ): Promise<AlcanceNoTexto> {
   const homonimos = await countNamesakes(trx, organizationId, {
     id: titular.id,
@@ -28,6 +35,7 @@ export async function alcanceNoTexto(
     organizationId,
     { emails: titular.emails, phones: titular.telefones, names: nomes },
     titular.nome,
+    { id: titular.id, deletedCommunications: titular.conversas },
   );
   const podeFicar: string[] = [];
   if (homonimos > 0) {

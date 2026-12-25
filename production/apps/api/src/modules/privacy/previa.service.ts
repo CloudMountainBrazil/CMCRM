@@ -176,6 +176,7 @@ export class PreviaService {
       nome: p.name,
       emails,
       telefones,
+      conversas: conversas.map((c) => c.id),
     });
     return {
       podeFicar: alcance.podeFicar,
@@ -244,6 +245,7 @@ export class PreviaService {
       nome: l.contact_name,
       emails: email ? [l.channel_handle] : [],
       telefones: email ? [] : [l.channel_handle],
+      conversas: conversas.map((c) => c.id),
     });
     return {
       podeFicar: alcance.podeFicar,
