@@ -149,3 +149,7 @@ Se você abrir o CMCRM por um endereço diferente do usado pelo login único, a 
 ## Manual e ajuda
 
 No rodapé, **Manual do usuário** abre o manual em outra aba. No menu da pessoa (três pontos, ao lado do seu nome), **Ajuda desta tela** abre o manual na parte da tela atual; se ela ainda não tiver parte própria, abre o índice.
+
+## Aprovações que você mesmo pediu
+
+O pedido que você fez não conta como pendência sua e não tem botão: a tela diz quem vai decidir. Só muda se a organização ligar "Permitir que quem solicitou a aprovação decida a própria", em Regras comerciais.

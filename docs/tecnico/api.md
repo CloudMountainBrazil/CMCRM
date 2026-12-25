@@ -142,3 +142,16 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 | `GET /entity-merges` | Mesclagens recentes. |
 
 Expurgo, esquecimento e `POST /privacy/anonymize` recebem `senha` no corpo (conta local) e recusam com 403 e `code` `REAUTH_REQUIRED`, `WRONG_PASSWORD` ou `IDENTITY_UNCONFIRMED`. Sessão de contingência é recusada.
+
+## Campos acrescentados em 25/12/2026
+
+| Rota | Campo | O que diz |
+|---|---|---|
+| `GET /api/approvals`, `GET /api/approvals/:id` | `viewerIsRequester` | Quem vê fez o pedido e a organização não libera decidir o próprio. Mesma função que responde 409 em `PATCH .../items/:itemId`. |
+| `GET /api/approvals/pending-count` | — | Não conta o pedido da própria pessoa. |
+| `GET /api/today/overview` | `pending.approvals[].aguardandoDe` | Preenchido no pedido próprio: com quem está. |
+| `GET /api/today/overview` | `focus.opportunities[].hasNextAction` | Há próxima ação registrada. |
+| Demandas da oportunidade (CMPCP) | `cancelamentos[].viewerCanDecide` | Líder nomeado ou administrador. |
+| `GET /api/auth/cmiam/contingency/grants` | `pending[].viewerCanApprove` | `false` para quem pediu e para o alvo. |
+
+No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.ts`, e resposta 200 sem corpo vira `null`.

@@ -2,6 +2,19 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — defeitos achados ao escrever o manual e nas comparações (25/12/2026, crm-defeitos-2412)
+
+- Entrada: a tela repete sozinha a consulta do modo de entrada do CMIaM; se continuar falhando, diz o que houve e oferece "Tentar de novo".
+- Atividade registrada conta como contato. "Definir ação" abre direto a próxima ação; quando já há uma, o botão diz "Ver ação".
+- Aprovações: pendentes antes dos decididos; o decidido fica à vista com quem decidiu e a justificativa; o cartão mostra cliente e negócio; a recusa aparece junto do cartão. Quem fez o pedido não vê botão nem o conta como pendência: lê com quem está.
+- Cancelamento com o CMPCP e segunda assinatura da liberação temporária: botão só para quem o sistema aceita.
+- Busca de oportunidades prioriza quem tem todas as palavras. Tarefas e avisos de registros arquivados saem das listas.
+- Lead novo já nasce pontuado; abas do CMPCP somem sem a integração; encurtar um prazo de retenção pede confirmação; o selo de risco segue a gravidade do servidor.
+- Erros de gravação em português, com o que fazer, e rolados para a vista. Tela que não carregou não mostra formulário para salvar por cima: oferece "Tentar de novo". "Dados e branding" deixou de falhar em instalação sem sinal de vida do CMSaaS.
+- Texto escrito pela IA sai sem nome de campo, identificador ou data no formato de máquina.
+- Alçadas com rótulo em todo campo; Análise de IA cabe na janela; cadastro de empresa com quatro campos por linha; indicadores e funil legíveis no celular; CMPCP nas frases.
+- Manual com índice por capítulo. Semente de demonstração corrigida (lead descartado leva motivo).
+
 ## Não publicado — telas igualadas (24/12/2026, telas-crm-2412)
 
 - Celular: o Meu Dia deixou de ter uma área em branco abaixo do conteúdo; o funil de Relatórios mostra todas as etapas com os nomes; os filtros ocupam a largura da tela; a Retenção vira cartões com as ações à vista; a aba e o grupo abertos da Administração ficam visíveis; valores não quebram em duas linhas.

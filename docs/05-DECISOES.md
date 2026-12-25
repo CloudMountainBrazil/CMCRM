@@ -4842,3 +4842,7 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 ## Manual dentro do produto (dono, 24/12/2026)
 
 Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.
+
+## 25/12/2026 — botão segue a regra do servidor
+
+Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta à API (`viewerIsRequester`, `viewerCanDecide`, `viewerCanApprove`), calculada pela mesma função que recusa. No pedido próprio de aprovação não há botão, só o nome de quem decide.
