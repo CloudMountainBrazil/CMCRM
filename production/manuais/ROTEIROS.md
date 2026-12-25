@@ -91,7 +91,7 @@ Colunas: o que a pessoa faz, o que a voz diz e o que está na tela naquele momen
 | Passo | Fala | Na tela |
 | --- | --- | --- |
 | Equipes, + Equipe, gestora | "A equipe vem primeiro, porque o gestor dela aprova desconto." | Gestora escolhida |
-| Convidar usuário | "Bruno recebe uma senha temporária, mostrada uma vez, que vale vinte e quatro horas." | Senha coberta na origem (campo oculto pela própria tela ou passo fora da câmera; sem tarja) |
+| Convidar usuário | "Bruno recebe uma senha temporária, mostrada uma vez, que vale vinte e quatro horas." | Janela preenchida; a tela da senha fica fora da gravação (vídeo não leva tarja) |
 | Pipelines e etapas | "Confira o funil antes de a equipe começar." | Etapas |
 | Verticais | "Educação, com a subvertical Escolas particulares." | Cadastro pronto |
 | Regras comerciais | "Até quinze por cento, sai direto." | Escada de alçadas |
