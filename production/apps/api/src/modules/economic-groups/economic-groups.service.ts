@@ -371,7 +371,8 @@ export class EconomicGroupsService {
       ).id;
 
     await this.linkCompany(tenantContext, groupId, holding.id, viewerEmail);
-    const linkedCompany = await this.linkCompany(tenantContext, groupId, company.id, viewerEmail);
+    // Sem `viewerEmail`: a filha nasceu neste pedido e pode ter sido entregue a outro responsável.
+    const linkedCompany = await this.linkCompany(tenantContext, groupId, company.id);
 
     return {
       company: linkedCompany,

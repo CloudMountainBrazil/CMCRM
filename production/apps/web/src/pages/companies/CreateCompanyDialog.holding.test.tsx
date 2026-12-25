@@ -11,7 +11,9 @@ vi.mock("../../api/companies.js", () => ({
     verdict: "grupo-por-holding",
     holding: { cnpjMatriz: "11222333000181", legalName: "Mãe SA", partnerName: "Mãe SA" },
     sameRootCompanies: [],
-    partnerSuggestions: [],
+    explanation: "Sócio pessoa jurídica no quadro.",
+    personSuggestions: [],
+    foreignPartners: [],
   }),
 }));
 vi.mock("../../api/users-teams.js", () => ({ listUsers: vi.fn().mockResolvedValue([]) }));
@@ -39,7 +41,7 @@ describe("CreateCompanyDialog: cadastro sem grupo", () => {
     render(<CreateCompanyDialog onCreated={onCreated} />);
     await userEvent.click(screen.getByRole("button", { name: "+ Empresa" }));
     await userEvent.click(await screen.findByRole("button", { name: "consultar" }));
-    await screen.findAllByText(new RegExp(holding.legalName));
+    await screen.findByText(/Sócio pessoa jurídica no quadro/);
     await userEvent.click(screen.getByRole("button", { name: "Criar empresa" }));
     const aviso = await screen.findByRole("status");
     expect(aviso).toHaveTextContent("Empresa cadastrada sem grupo econômico.");
