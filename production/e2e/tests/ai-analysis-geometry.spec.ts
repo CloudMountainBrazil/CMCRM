@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * doc 19 Fase 5 — "Análise de IA".
@@ -66,9 +66,7 @@ test("Análise de IA: campo proporcional ao cartão, colunas que cabem na altura
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
 
   // ─────────────────── 1. o campo de pergunta é proporcional ao cartão ────────────────────
   await page.setViewportSize({ width: 1440, height: 900 });

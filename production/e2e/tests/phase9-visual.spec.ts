@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Captura da tela de Usuários com o e-mail mestre (Fase 9, doc 14 §6.2 passo 1). Não é teste
@@ -50,9 +50,7 @@ test("captura a tela de Usuários com o e-mail mestre em 3 breakpoints", async (
    * `entrarComCredencial` submete uma vez só — hoje contra o `LoginRateLimitGuard` do próprio
    * produto, que conta 10 tentativas por e-mail por minuto.
    */
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Um segundo usuário comum, para o badge do e-mail mestre aparecer ao lado de quem NÃO o tem.
   await page.goto("/app/admin/users");

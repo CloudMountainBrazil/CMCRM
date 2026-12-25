@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -30,9 +30,7 @@ function todayDateInputValue(): string {
 }
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 }
 
 test("tarefa real: criar vinculada a empresa, aparecer em Meu Dia e refletir conclusão via polling sem reload", async ({ page }) => {

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -27,7 +27,7 @@ function sql(comando: string): string {
       "-U",
       "cmcrm_migrator",
       "-d",
-      "cmcrm_test",
+      process.env.CMCRM_E2E_PG_DB ?? "cmcrm_test",
       "-Atq",
       "-v",
       "ON_ERROR_STOP=1",
@@ -60,10 +60,7 @@ test("funções que faltavam, pela tela", async ({ page, request }) => {
   const org = ((await criada.json()) as { organizationId: string }).organizationId;
   const eu = sql(`select id from users where email = '${email}'`);
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
-  await trocarSenhaObrigatoria(page, E2E_TEST_PASSWORD, `${E2E_TEST_PASSWORD}x9`);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, E2E_TEST_PASSWORD);
   const token = await obterAccessToken(page);
   const api = async (rota: string, data: object) => {
     const r = await request.post(`${apiBase}${rota}`, {
@@ -195,8 +192,9 @@ test("funções que faltavam, pela tela", async ({ page, request }) => {
          values ('${id}', '${org}', '${randomUUID()}', '${randomUUID()}', 1, 'opportunity.won', '\\x7b7d', repeat('a', 64), 'rejected', 3, '422', now())`);
     await page.goto("/app/admin/integrations");
     await page.getByRole("tab", { name: "Outras integrações" }).click();
-    await page.getByRole("button", { name: "Retomar envio" }).click();
-    await expect(page.getByRole("button", { name: "Retomar envio" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Ver motivo" }).click();
+    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(page.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
     expect(sql(`select state from cmpex_outbox where id = '${id}'`)).not.toBe("rejected");
     await foto(page, "09-cmpex");
   });

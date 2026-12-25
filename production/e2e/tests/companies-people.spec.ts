@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -22,9 +22,7 @@ const invitedName = "Visualizador E2E";
 const newPasswordAfterForce = "NovaSenha456!";
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 }
 
 test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando o limite do plano", async ({ page, request }) => {
@@ -53,7 +51,7 @@ test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando 
   await expect(page.getByRole("heading", { name: companyName })).toBeVisible();
 
   // 3. Editar empresa real ("Editar" era um toast fora de escopo no protótipo).
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.locator("#edit-company-next").fill("Ligar para o comprador");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Ligar para o comprador")).toBeVisible();
@@ -83,6 +81,8 @@ test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando 
   await page.getByRole("button", { name: "Importar" }).click();
   const smallCsv = `nome,segmento\nImportada E2E A ${stamp},Distribuição\nImportada E2E B ${stamp},Varejo\n`;
   await page.locator('input[type="file"]').setInputFiles({ name: "carteira.csv", mimeType: "text/csv", buffer: Buffer.from(smallCsv, "utf-8") });
+  // O arquivo primeiro vira prévia (nada gravado); gravar é o segundo passo.
+  await page.getByRole("button", { name: "Confirmar importação" }).click();
   await expect(page.getByText("2 empresa(s) importada(s) de verdade.")).toBeVisible();
   await page.getByRole("button", { name: "Concluir" }).click();
   await page.getByPlaceholder("Buscar empresa…").fill(`Importada E2E A ${stamp}`);
@@ -115,9 +115,7 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail2, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail2, adminPassword);
 
   await page.goto("/app/admin/users");
   await page.getByRole("button", { name: "Convidar usuário" }).click();

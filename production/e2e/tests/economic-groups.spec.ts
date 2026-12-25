@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -19,9 +19,7 @@ const companyBName = `Atlas Logistica E2E ${stamp}`;
 const groupName = `Atlas Holding E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page, email: string, password: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, password);
 }
 
 test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remover pessoa estratégica, painel agregado real", async ({ page, request }) => {
@@ -72,8 +70,7 @@ test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remove
 
   // 3. Vincula as 2 empresas reais (escrita real em `companies.economic_group_id` via CompaniesService).
   for (const name of [companyAName, companyBName]) {
-    await page.getByRole("combobox", { name: "Selecionar empresa para vincular" }).click();
-    await page.getByRole("option", { name }).click();
+    await page.getByRole("combobox", { name: "Selecionar empresa para vincular" }).selectOption({ label: name });
     await page.getByRole("button", { name: "Vincular" }).click();
     await expect(page.getByText(`Empresas do grupo (${[companyAName, companyBName].indexOf(name) + 1})`)).toBeVisible();
   }
@@ -81,8 +78,7 @@ test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remove
   await expect(page.getByText(companyBName)).toBeVisible();
 
   // 4. Marca a pessoa real da empresa A como estratégica.
-  await page.getByRole("combobox", { name: "Selecionar pessoa estratégica" }).click();
-  await page.getByRole("option", { name: "Comprador E2E" }).click();
+  await page.getByRole("combobox", { name: "Selecionar pessoa estratégica" }).selectOption({ label: "Comprador E2E" });
   await page.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText("Pessoas estratégicas (1)")).toBeVisible();
   await expect(page.getByText("Comprador E2E")).toBeVisible();

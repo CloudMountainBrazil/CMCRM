@@ -2,7 +2,7 @@ import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -31,9 +31,7 @@ const pdfFixturePath = fileURLToPath(new URL("../fixtures/fixture.pdf", import.m
 const wavFixturePath = fileURLToPath(new URL("../fixtures/fixture.wav", import.meta.url));
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 }
 
 test("documento real: upload real na aba Documentos da Empresa 360, extração/chunking/embeddings reais persistidos", async ({ page, request }) => {
@@ -126,9 +124,7 @@ test("reunião real: upload de gravação real, cliente morto no meio, Temporal 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, meetingsAdminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, meetingsAdminEmail, adminPassword);
 
   // Reunião real via UI ("+ Reunião").
   await page.goto("/app/meetings");

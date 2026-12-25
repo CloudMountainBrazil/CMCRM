@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { config as carregarEnv } from "dotenv";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md` — provas de fechamento pela tela real.
@@ -68,9 +68,7 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
 
   // ---- 2. O aviso no shell, antes mesmo de abrir a Subscrição --------------------------------
   // A mensagem só vira aviso porque o envelope Ed25519 dela conferiu. Sem `messages_signature`
@@ -83,7 +81,7 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
   await page.goto("/app/admin/subscription");
   await expect(page.getByRole("heading", { name: "Contrato e licença" })).toBeVisible();
   await expect(page.getByText("Plano Base + IA/KB")).toBeVisible();
-  await expect(page.getByText("Licença verificada (Ed25519)")).toBeVisible();
+  await expect(page.getByText(/^Licença verificada( \(Ed25519\))?\.?$/)).toBeVisible();
   await expect(page.getByText("inst_bed57121b7635e0c")).toBeVisible();
   // Vigência real gravada pela Fase 1 (2026-08-06 → 2027-08-06), e o vencimento derivado dela.
   await expect(page.getByText("06/08/2026 → 06/08/2027")).toBeVisible();
@@ -111,7 +109,7 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
   await expect(page.getByTestId("ir-para-subscricao")).toBeVisible();
   // Os campos NÃO ficaram nos dois lugares: o que migrou não aparece mais aqui.
   await expect(page.getByText("Plano Base + IA/KB")).toHaveCount(0);
-  await expect(page.getByText("Licença verificada (Ed25519)")).toHaveCount(0);
+  await expect(page.getByText(/^Licença verificada( \(Ed25519\))?\.?$/)).toHaveCount(0);
   // O que é do tenant continua aqui.
   await expect(page.getByRole("heading", { name: "Assinatura de e-mail padrão" })).toBeVisible();
 

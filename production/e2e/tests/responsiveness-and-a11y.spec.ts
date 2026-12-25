@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * **Fase 7 do doc 19 — responsividade e acessibilidade viram teste, não afirmação.**
@@ -184,7 +184,7 @@ function medirNaPagina(): MedidaDaTela {
   const SELETOR_INTERATIVO =
     'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [tabindex]:not([tabindex="-1"])';
   const raizes = [main, document.querySelector("aside"), document.querySelector("header")].filter(
-    (el): el is Element => el !== null,
+    (el): el is HTMLElement => el !== null,
   );
   const abaixoDoMinimo: string[] = [];
   let abaixoDoConfortavel = 0;
@@ -388,9 +388,7 @@ test.describe("Fase 7 — responsividade e acessibilidade das rotas do App Shell
   let urlDaPessoa: string;
 
   async function entrar(page: Page) {
-    await irParaLogin(page);
-    await entrarComCredencial(page, adminEmail, adminPassword);
-    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+    await primeiroAcesso(page, adminEmail, adminPassword);
   }
 
   async function garantirRegistros(page: Page) {

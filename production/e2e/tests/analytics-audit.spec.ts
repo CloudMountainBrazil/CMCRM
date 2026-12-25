@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 11 (doc 10 §3): critério de validação central — uma ação real de negócio (editar uma
@@ -18,9 +18,7 @@ const orgDisplayName = `Fase11 AnalyticsAudit E2E ${stamp}`;
 const companyName = `Empresa Analytics Audit E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 }
 
 test("edição real de empresa gera linha real de auditoria e Relatórios mostra dado real (não estático)", async ({ page, request }) => {

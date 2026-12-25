@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -93,9 +93,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   });
   expect(bootstrap.ok(), await bootstrap.text()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 
@@ -125,7 +123,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
     data: { managerUserId: gerenteId },
   });
 
-  const usuarios = await request.get(`${apiBase}/users`, { headers: auth });
+  const usuarios = await request.get(`${apiBase}/users?includeInactive=true`, { headers: auth });
   const lista = (await usuarios.json()) as { items?: Array<{ id: string; email: string }> } | Array<{ id: string; email: string }>;
   const todos = Array.isArray(lista) ? lista : (lista.items ?? []);
   const meuId = todos.find((u) => u.email === adminEmail)?.id as string;

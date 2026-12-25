@@ -1,9 +1,11 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { createDb, createPool, withTenant, type Db } from "db";
+import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+
+type Db = ReturnType<typeof createDb>;
 
 /**
  * Fase 4 do doc 20 ("Fila de trabalho decidida") — a pauta do dia contra dado real.
@@ -46,9 +48,7 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 }
 
 async function login(page: Page, email: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, E2E_TEST_PASSWORD);
 }
 
 async function accessToken(page: Page): Promise<string> {

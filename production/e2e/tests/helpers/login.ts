@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { E2E_NEW_PASSWORD } from "./test-credentials.js";
 
 /**
  * Como a suíte chega à tela de entrada e entra — F4 do doc 17: a tela agora é do PRODUTO.
@@ -88,4 +89,21 @@ export async function trocarSenhaObrigatoria(
   await page.locator("#senha-nova").fill(senhaNova);
   await page.locator("#senha-confirmacao").fill(senhaNova);
   await page.getByRole("button", { name: "Salvar senha" }).click();
+}
+
+/** Quem já trocou a senha inicial neste worker — a troca acontece uma vez só por pessoa. */
+const jaTrocaram = new Set<string>();
+
+/**
+ * Primeiro acesso de quem nasceu pelo `/organizations/bootstrap`: o produto exige a troca da
+ * senha inicial. Entra com ela, troca pela tela e espera o Meu Dia. Nas entradas seguintes da
+ * mesma pessoa, usa a senha nova (`E2E_NEW_PASSWORD`).
+ */
+export async function primeiroAcesso(page: Page, email: string, senhaInicial: string): Promise<void> {
+  const primeiraVez = !jaTrocaram.has(email);
+  await irParaLogin(page);
+  await entrarComCredencial(page, email, primeiraVez ? senhaInicial : E2E_NEW_PASSWORD);
+  if (primeiraVez) await trocarSenhaObrigatoria(page, senhaInicial, E2E_NEW_PASSWORD);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  jaTrocaram.add(email);
 }

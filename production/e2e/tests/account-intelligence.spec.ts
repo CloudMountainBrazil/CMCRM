@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * doc 12 Fase 16 (§3), critério de validação real: "conta real marcada como estratégica
@@ -48,9 +48,7 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // --- 1. Empresa COMUM (não estratégica) — enriquecimento nunca dispara sozinho --------
   await page.goto("/app/companies");

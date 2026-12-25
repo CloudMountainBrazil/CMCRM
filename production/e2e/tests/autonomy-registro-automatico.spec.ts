@@ -1,9 +1,11 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { createDb, createPool, withTenant, type Db } from "db";
+import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+
+type Db = ReturnType<typeof createDb>;
 
 /**
  * Fase 1 do doc 20 ("Registro automático do que aconteceu") — validação real dos entregáveis,
@@ -57,9 +59,7 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 }
 
 async function login(page: Page, email: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, E2E_TEST_PASSWORD);
 }
 
 async function accessToken(page: Page): Promise<string> {
@@ -541,12 +541,12 @@ test("update_lead_field (achado A09): o desfazer volta ao VAZIO — o actionType
 
   const entries = await undoEntries(organizationId, aiRunId);
   expect(entries).toHaveLength(1);
-  const payload = parsePayload(entries[0].undoPayload);
+  const payload = parsePayload(entries[0]!.undoPayload);
   // O executor continua gravando o valor anterior exatamente como sempre gravou: nulo.
   expect(payload.previousValue).toBeNull();
 
   // E é justamente esta chamada que devolvia 409 antes desta fase.
-  const undone = await request.post(`${API}/ai-actions/${entries[0].id}/undo`, { headers });
+  const undone = await request.post(`${API}/ai-actions/${entries[0]!.id}/undo`, { headers });
   expect(undone.ok(), await undone.text()).toBeTruthy();
   expect(await leadContactName(organizationId, leadId)).toBeNull();
 });
@@ -665,16 +665,16 @@ test("WhatsApp pelo mesmo caminho: o rascunho vai para a conversa que o originou
   );
   expect(mensagens).toHaveLength(1);
   // Na conversa de WhatsApp, e não na de e-mail (que é a mais recente).
-  expect(mensagens[0].communicationId).toBe(whatsappId);
-  expect(mensagens[0].communicationId).not.toBe(emailId);
+  expect(mensagens[0]!.communicationId).toBe(whatsappId);
+  expect(mensagens[0]!.communicationId).not.toBe(emailId);
   // D02: nota interna, nunca envio. `kind: 'text'` num canal WhatsApp é o que dispararia a
   // Cloud API — e é exatamente o que não acontece aqui.
   // O que prova o não-envio é o `kind`, e não a direção: uma nota interna escrita pelo time é
   // `outbound` por natureza (parte do lado de cá da conversa), e `CommunicationsService
   // .sendMessage` só chama a Cloud API do WhatsApp quando `kind === "text"`. `delivery_status`
   // nulo é a confirmação do outro lado: nada foi entregue a ninguém.
-  expect(mensagens[0].kind).toBe("note");
-  expect(mensagens[0].deliveryStatus).toBeNull();
+  expect(mensagens[0]!.kind).toBe("note");
+  expect(mensagens[0]!.deliveryStatus).toBeNull();
 });
 
 test("D02 é permanente: draft_communication_reply é recusado pelo caminho automático mesmo tendo desfazer que reverte de fato", async ({
@@ -842,7 +842,8 @@ async function decideApproval(
   });
   const response = await request.patch(`${API}/approvals/${approvalId}/items/${itemId}`, {
     headers,
-    data: { status: decision },
+    // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+    data: { decision, justification: "Decisão do teste" },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
 }

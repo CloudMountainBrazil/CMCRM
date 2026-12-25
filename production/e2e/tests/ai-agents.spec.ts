@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
@@ -40,9 +40,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // --- lead real com dado incompleto (sem contactName, sem message) ---------------------
   await page.goto("/app/leads");
@@ -57,7 +55,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   await page.getByRole("button", { name: "Analisar com IA" }).click();
   // Chamada real à OpenAI + persistência real — folga generosa para latência real de rede/modelo.
   await expect(page.locator("#ai-analysis-result")).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText("Sugestão enviada para a fila real de Aprovações")).toBeVisible();
+  await expect(page.getByText("Sugestão enviada para a fila de Aprovações")).toBeVisible();
   await expect(page.getByText("Sugestão de IA pendente")).toBeVisible();
 
   // --- decide na fila real de Aprovações (categoria "IA", reaproveitada — doc 10 prompt) ---
@@ -66,12 +64,14 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   // Evidência real (doc 00 §5 regra 8: "evidência antes de afirmação") — parágrafo itálico real, não fabricado no teste.
   await expect(page.locator("p.italic").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Aprovar" })).toBeVisible();
+  // Toda decisão exige justificativa (D-AUTOAPROVACAO, 08/11).
+  await page.getByPlaceholder(/Justificativa da decisão/).fill("Decisão do teste");
   await page.getByRole("button", { name: "Aprovar" }).click();
-  await expect(page.getByText("Aprovado")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Aprovado", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // --- efeito real: trilha de auditoria mostra a execução com evidência/confiança/resultado reais ---
   await page.goto("/app/admin/audit");
-  const auditRow = page.locator("tbody tr").filter({ hasText: "qualidade-crm" }).first();
+  const auditRow = page.locator("tbody tr").filter({ hasText: "Qualidade do CRM" }).first();
   await expect(auditRow).toBeVisible();
   await expect(auditRow.getByText("Executado")).toBeVisible({ timeout: 15_000 });
   await expect(auditRow.locator("td").nth(3)).not.toHaveText("—"); // evidência
@@ -114,9 +114,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // --- desativa IA para a organização (N0, doc 01 §11.1) — não mexe no .env real ---------
   await page.goto("/app/admin/ai/autonomy");
