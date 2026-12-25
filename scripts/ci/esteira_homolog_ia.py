@@ -26,6 +26,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import esteira_homolog_entrada as entrada  # noqa: E402
+
 
 def falha(msg):
     print(f"FALHA DE VERIFICAÇÃO: {msg}")
@@ -40,7 +43,6 @@ ia = cfg.get("ia") or {}
 BASE = os.environ.get("ZAP_BASE_URL", "").rstrip("/")
 if urllib.parse.urlsplit(BASE).scheme not in ("http", "https"):
     falha("ZAP_BASE_URL ausente ou inválida (secret do repositório)")
-LOGIN = {"caminho": "/api/auth/login", "campo_usuario": "email", "campo_senha": "password", "campo_token": "token", **cfg.get("login", {})}
 PREFIXO = ia.get("prefixo", "")
 
 
@@ -90,15 +92,10 @@ def http(metodo, caminho, corpo=None, token=None, extra=None, repete=(429, 502, 
 
 
 def entrar():
-    p = cfg["papeis"]["admin"]
-    usuario, senha = os.environ.get(p["user_env"]), os.environ.get(p["pass_env"])
-    if not usuario or not senha:
-        falha("credencial do papel admin ausente")
-    st, corpo = http("POST", LOGIN["caminho"], {LOGIN["campo_usuario"]: usuario, LOGIN["campo_senha"]: senha})
-    token = (corpo or {}).get(LOGIN["campo_token"]) if st == 200 else None
-    if not token:
-        falha(f"login do admin falhou (HTTP {st})")
-    return token, senha
+    try:
+        return entrada.token("admin"), ""
+    except entrada.Falha as e:
+        falha(str(e))
 
 
 def exige(st, o_que):
@@ -174,6 +171,15 @@ def aplicar(token, senha, alvo, ligado):
         falha(f"estado da IA NÃO confirmado após as tentativas ({len(dif)} interruptor(es) divergem do esperado: {', '.join(dif)})")
 
 
+try:
+    SEM_ADMIN = "admin" not in entrada.le()
+except entrada.Falha as e:
+    if ACAO == "desligar":
+        falha(str(e))
+    SEM_ADMIN = False
+if SEM_ADMIN:
+    print(f"{entrada.ADMIN_FORA}: a IA da demo não é desligada nem religada por esta rodada")
+    sys.exit(0)
 if ACAO == "desligar":
     token, senha = entrar()
     antes = ler(token)

@@ -57,6 +57,17 @@ jobs:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
           ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
         run: python3 -I scripts/ci/esteira_homolog.py alvo
+      - name: Entrar pelo CMIaM (um login por papel)
+        id: entrar_pelo_cmiam
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
+          ESTEIRA_CMIAM_IP: ${{ vars.ESTEIRA_CMIAM_IP }}
+          ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
+          ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
+          ZAP_USER_USER: ${{ secrets.ZAP_USER_USER }}
+          ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
+        run: python3 -I scripts/ci/esteira_homolog_entrada.py entrar .esteira/homolog.json
       - name: Foto da configuração ANTES (só leitura, mesmo usuário admin)
         id: foto_da_configuracao_antes
         env:
@@ -92,7 +103,8 @@ jobs:
           ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
         run: |
           set -eu
-          k6 run --no-usage-report --quiet -e CONFIG="$GITHUB_WORKSPACE/.esteira/homolog.json" \
+          python3 -I scripts/ci/esteira_homolog_entrada.py renovar .esteira/homolog.json
+          k6 run --no-usage-report --quiet -e CONFIG="$GITHUB_WORKSPACE/.esteira/homolog.json" -e SESSAO="$GITHUB_WORKSPACE/.sessao.json" \
             -e METAS="$GITHUB_WORKSPACE/.esteira/k6-metas.json" -e SAIDA="$GITHUB_WORKSPACE/.homolog-rel.json" \
             scripts/ci/esteira_homolog_k6.js
       - name: Relatório e veredito (ESTEIRA_MODO)
@@ -117,6 +129,9 @@ jobs:
           ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
           ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
         run: python3 -I scripts/ci/esteira_homolog_foto.py depois .esteira/homolog.json .foto-config.json
+      - name: Apagar a sessão da rodada (sem logout)
+        if: always()
+        run: rm -f .sessao.json .sessao.json.novo
       - name: Avisar que a rodada falhou (issue esteira-aviso)
         if: failure()
         env:

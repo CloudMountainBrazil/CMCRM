@@ -63,17 +63,17 @@ def addhost():
     return 0
 
 
-def mapeia_lan(base):
+def mapeia_lan(base, variavel="ESTEIRA_ALVO_IP"):
     """O runner (quality-01) não está no tailnet: o nome do alvo (certificado válido para ele) é
     resolvido para o IP da LAN da demo, declarado na variável do repositório ESTEIRA_ALVO_IP."""
-    ip = os.environ.get("ESTEIRA_ALVO_IP", "").strip()
+    ip = os.environ.get(variavel, "").strip()
     if not ip:
         return
     if not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", ip):
-        falha("ESTEIRA_ALVO_IP inválido (esperado IPv4)")
+        falha(f"{variavel} inválido (esperado IPv4)")
     with open("/etc/hosts", "a", encoding="utf-8") as f:
         f.write(f"{ip} {origem(base)[1]}\n")
-    print("alvo resolvido pela LAN (ESTEIRA_ALVO_IP)")
+    print(f"nome resolvido pela LAN ({variavel})")
 
 
 def versao():
@@ -189,7 +189,7 @@ def falhou():
         f"- Rodada: {limpa(os.environ.get('ESTEIRA_RUN_URL', ''))}",
         f"- Passo que falhou: {', '.join(ruins) or 'não identificado (ver o log da rodada)'}",
         f"- Hora do aviso: {hora}",
-        *(["- Cobertura: entrada pelo CMIaM não coberta."] if check != "homolog-front" else []), "",
+        "",
         "Esta issue é atualizada a cada rodada que falha. Rodada boa não a fecha: feche depois do conserto."])
     api = Forgejo()
     try:

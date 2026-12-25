@@ -4,10 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — homologação noturna (25/12/2026)
 
+- `homolog-zap` e `homolog-k6` entram pelo CMIaM, um login por papel, com a sessão renovada só no CMCRM; a conta de administrador é opcional. Sem IA desligada não há ataque ativo (consertado, não conferido).
 - `homolog-zap`: o scan usa a mesma porta em que o ZAP sobe (consertado, não conferido).
 - `homolog-zap` e `homolog-k6`: rodada que falha abre ou atualiza uma issue `[esteira-aviso]` por workflow.
 - `homolog-k6`: passa para 06:20 UTC e registra as falhas por rota e código HTTP. Metas inalteradas.
-- `homolog-zap` e `homolog-k6`: a rodada reprova se a entrada falhar ou se nenhuma página interna for visitada depois do login (`/health` não conta), mostra a contagem e declara que a entrada pelo CMIaM não é coberta (consertado, não conferido).
+- `homolog-zap` e `homolog-k6`: a rodada reprova se a entrada falhar, se nenhuma página interna for visitada (`/health` não conta) ou se a sessão cair no meio, e mostra a contagem.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
