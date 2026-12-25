@@ -19,7 +19,7 @@ Quem esquece a senha pede a redefinição ao administrador. Não há recuperaç�
 
 ## Sair
 
-Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrada aparece na hora; o aviso ao servidor segue em segundo plano. Em computador compartilhado, feche também o navegador: este passo não diz se o CMIaM vai pedir a senha de novo.
+Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrada aparece na hora; o aviso ao servidor segue em segundo plano. Em computador compartilhado, feche também o navegador.
 
 ## Começar o dia: Meu Dia
 
