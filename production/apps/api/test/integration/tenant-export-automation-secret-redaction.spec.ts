@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AutomationRulesService } from "../../src/modules/automations/automation-rules.service.js";
-import { DataExportService } from "../../src/modules/privacy/data-export.service.js";
+import { exportarTenant } from "../helpers/export.js";
 import {
   closeTestDbConnections,
   createSyntheticOrg,
@@ -71,8 +71,7 @@ describe("exportação do tenant: redige o segredo de webhook em automation_rule
     const ciphertext = (rawRow.action_payload as { secretEncrypted?: string }).secretEncrypted;
     expect(ciphertext).toBeTruthy();
 
-    const service = new DataExportService(getAppDb());
-    const file = await service.exportTenant(tenantOf(org, user));
+    const file = await exportarTenant(getAppDb(), tenantOf(org, user));
 
     const exportedRule = file.data.automation_rules?.find((row) => row.id === created.id);
     expect(exportedRule).toBeDefined();

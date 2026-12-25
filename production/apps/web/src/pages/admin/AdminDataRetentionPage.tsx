@@ -7,7 +7,6 @@ import { Archive, FileDown, FileUser } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
 import {
-  downloadTenantExport,
   executeDataSubjectRequest,
   listDataSubjectRequests,
   listRetentionPolicies,
@@ -20,6 +19,7 @@ import {
   type RetentionSweepResultDto,
 } from "../../api/privacy.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { ExportacaoCard } from "./ExportacaoCard.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -79,8 +79,6 @@ export function AdminDataRetentionPage() {
   const [esquecer, setEsquecer] = useState<DataSubjectRequestDto | null>(null);
   const [atender, setAtender] = useState<DataSubjectRequestDto | null>(null);
   const { pedir, dialogo } = useConfirmacao();
-  const [exporting, setExporting] = useState(false);
-  const [exportInfo, setExportInfo] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,26 +161,6 @@ export function AdminDataRetentionPage() {
     setSweepResult(null);
     setSweepResult(await runRetentionSweep(senha));
     refetch();
-  }
-
-  async function handleExport() {
-    setExporting(true);
-    setError(null);
-    setExportInfo(null);
-    try {
-      const { blob, fileName } = await downloadTenantExport();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = fileName;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      setExportInfo(`Arquivo gerado: ${fileName} (${formatDecimalBR(blob.size / 1024, 0)} KB)`);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível exportar.");
-    } finally {
-      setExporting(false);
-    }
   }
 
   async function recusar(request: DataSubjectRequestDto) {
@@ -464,34 +442,7 @@ export function AdminDataRetentionPage() {
             value: "exportacao",
             label: "Exportação",
             icon: <FileDown />,
-            content: (
-              <SectionCard bodyClassName="flex flex-col gap-3">
-                <p className="max-w-2xl font-sans type-aux text-text-soft">
-                  Gera um arquivo com todos os dados desta organização, inclusive dados pessoais de
-                  usuários, contatos e leads (nomes, e-mails, telefones e mensagens). Ele traz a
-                  contagem de registros e um código para conferir que não foi alterado. Senhas e
-                  chaves de acesso ficam de fora. O pedido fica registrado na trilha.
-                </p>
-                <div>
-                  <Button
-                    type="button"
-                    disabled={exporting}
-                    onClick={() =>
-                      pedir({
-                        titulo: "Exportar dados da organização",
-                        texto:
-                          "O arquivo leva dados pessoais de usuários, contatos e leads, com mensagens. Fora do sistema, ele fica sob a sua guarda. O pedido é registrado na trilha.",
-                        rotulo: "Gerar e baixar",
-                        acao: handleExport,
-                      })
-                    }
-                  >
-                    {exporting ? "Gerando…" : "Exportar dados da organização"}
-                  </Button>
-                </div>
-                {exportInfo ? <p className="type-aux text-text-soft">{exportInfo}</p> : null}
-              </SectionCard>
-            ),
+            content: <ExportacaoCard />,
           },
         ]}
       />

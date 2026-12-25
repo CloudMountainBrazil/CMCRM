@@ -4849,3 +4849,4 @@ Manual do usuário e de administração, organizado por tarefa ("Como faço para
 - Duplicatas deixa de propor registro arquivado ou anonimizado. Substitui, neste ponto, a D-ARQUIVAR de 09/11.
 - Versão nova só é oferecida se a release tem referência de código, não é o commit no ar e foi publicada depois de a imagem em execução ser construída (`CMCRM_BUILD_CREATED`). Sem uma das datas, nada é oferecido.
 
+- Exportação da organização é trabalho do worker (`tenantExportWorkflow`), com arquivo temporário de 24 h no armazenamento. Pedido, término, cancelamento, falha e download vão para a trilha. `GET /privacy/export` deixa de devolver o arquivo.

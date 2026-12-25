@@ -18,7 +18,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AuditEventService } from "../audit/audit-event.service.js";
-import { DataExportService } from "./data-export.service.js";
+import { TenantExportJobService } from "./tenant-export-job.service.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
@@ -47,7 +47,7 @@ import {
 export class PrivacyController {
   constructor(
     @Inject(PrivacyService) private readonly privacy: PrivacyService,
-    @Inject(DataExportService) private readonly dataExport: DataExportService,
+    @Inject(TenantExportJobService) private readonly exportacoes: TenantExportJobService,
     @Inject(PrivacyTemporalClientService)
     private readonly temporal: PrivacyTemporalClientService,
     // Fase 3 (A10): cota de rota pesada, consumida por usuário depois da autenticação.
@@ -268,54 +268,52 @@ export class PrivacyController {
     return this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId);
   }
 
-  /**
-   * Fase 3 do doc 14 (escopo 5 / A10): rota PESADA. O §4.3 item 7 descreve o motivo — esta
-   * exportação é síncrona, lê o tenant inteiro numa transação e serializa duas vezes (checksum +
-   * resposta), então alguns pedidos simultâneos derrubam o processo por memória. Até ela virar job
-   * assíncrono no Temporal, a cota apertada é a contenção real.
-   *
-   * A cota é consumida DENTRO do handler, não por guard: a revisão de segurança desta fase mediu que
-   * um guard global roda antes do `JwtAuthGuard`, então um cliente sem token consumia a cota e negava
-   * esta rota para os admins do mesmo IP. Aqui já existe usuário autenticado, e a cota é por pessoa.
-   */
   @Get("export")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
+  @ApiOperation({ summary: "Situação da última exportação da organização." })
+  async exportacao(@TenantCtx() tenantContext: TenantContext) {
+    return { exportacao: await this.exportacoes.ultima(tenantContext) };
+  }
+
+  @Post("export")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
   @ApiOperation({
-    summary:
-      "Exporta todos os dados da organização em um arquivo JSON com manifesto e checksum SHA-256 verificável.",
+    summary: "Pede a exportação dos dados da organização; o worker gera o arquivo.",
   })
-  async exportTenant(
+  async pedirExportacao(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
+  ) {
+    // Cota por usuário (429 + `retryAfterSeconds`), consumida só depois de autenticado.
+    await this.heavyQuota.consume(viewerEmail, "tenant-export");
+    return { exportacao: await this.exportacoes.pedir(tenantContext) };
+  }
+
+  @Post("export/:id/cancel")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  async cancelarExportacao(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return { exportacao: await this.exportacoes.cancelar(tenantContext, id) };
+  }
+
+  @Get("export/:id/file")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  async arquivoDaExportacao(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
     @Res() reply: FastifyReply,
   ) {
-    // Antes de gastar memória: a cota é por usuário, e estoura com 429 + `retryAfterSeconds`.
-    await this.heavyQuota.consume(viewerEmail, "tenant-export");
-    // AUD5: é a rota de maior vazamento possível (o tenant inteiro) e era só leitura, sem rastro.
-    // Grava ANTES de entregar e é obrigatória: se o registro falhar, o arquivo não sai.
-    await this.auditoria.registrar(
-      {
-        organizationId: tenantContext.organizationId,
-        actorUserId: tenantContext.actorUserId,
-        requestId: tenantContext.requestId,
-        traceId: tenantContext.traceId,
-      },
-      {
-        action: "privacy.export",
-        entityTable: "organizations",
-        entityId: tenantContext.organizationId,
-        detalhes: { rota: "GET /privacy/export" },
-      },
-      { obrigatorio: true },
-    );
-    const file = await this.dataExport.exportTenant(tenantContext);
-    const filename = `cmcrm-export-${tenantContext.organizationId}-${file.manifest.generatedAt.slice(0, 10)}.json`;
-    // `Content-Disposition: attachment` para o navegador salvar em vez de renderizar um JSON
-    // de dezenas de MB na aba.
+    const { arquivo, nome, tamanho } = await this.exportacoes.entregar(tenantContext, id);
     await reply
       .header("content-type", "application/json; charset=utf-8")
-      .header("content-disposition", `attachment; filename="${filename}"`)
-      .send(JSON.stringify(file));
+      .header("content-disposition", `attachment; filename="${nome}"`)
+      .header("content-length", tamanho)
+      .send(arquivo);
   }
 }

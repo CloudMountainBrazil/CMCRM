@@ -94,7 +94,7 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 Antes de salvar ou ativar um prazo, a tela mostra quantos registros passariam a sair e pede confirmação. O mesmo pedido de confirmação aparece nas outras ações da Administração que mudam ou apagam dado.
 
-Ao registrar um pedido de titular, escolha o tipo. A lista mostra o protocolo, quem registrou, quem concluiu, o que foi feito e o prazo (15 dias para acesso e portabilidade; os demais tipos não têm prazo definido). Exportar os dados da organização leva os dados pessoais de usuários, contatos e leads: a tela pede confirmação e a trilha registra.
+Ao registrar um pedido de titular, escolha o tipo. A lista mostra o protocolo, quem registrou, quem concluiu, o que foi feito e o prazo (15 dias para acesso e portabilidade; os demais tipos não têm prazo definido). Exportar os dados da organização leva os dados pessoais de usuários, contatos e leads: a tela pede confirmação e a trilha registra. O arquivo é preparado em segundo plano: você pode sair da tela, o sino avisa quando ficar pronto e o download fica disponível por 24 horas. Só há uma exportação em preparo por vez, e dá para cancelar.
 
 **Atualizações** mostra a versão no ar, a mesma do rodapé e da Saúde do Sistema. A versão nova só aparece quando existe uma publicada depois dela.
 

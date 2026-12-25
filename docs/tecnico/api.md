@@ -135,6 +135,10 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 | --- | --- |
 | `GET /privacy/confirmacao` | Como confirmar a identidade nesta sessão: `senha` ou CMIaM recente (10 min). |
 | `GET /privacy/retention-policies/:dataType/preview?dias=` | Quantos registros um prazo ainda não salvo apagaria e a data de corte. Só administrador. |
+| `GET /privacy/export` | Situação da última exportação (não devolve o arquivo). Só administrador. |
+| `POST /privacy/export` | Pede a exportação; 409 se já há uma em preparo. O worker gera o arquivo. |
+| `POST /privacy/export/:id/cancel` | Cancela a que está em preparo. |
+| `GET /privacy/export/:id/file` | Entrega o arquivo pronto, por 24 horas. Registra na trilha. |
 | `GET /privacy/retention/preview` | Quantos registros o expurgo apagaria, por tipo. |
 | `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
 | `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |

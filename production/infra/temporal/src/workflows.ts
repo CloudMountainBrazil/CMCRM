@@ -1139,3 +1139,29 @@ export async function automationSweepWorkflow(): Promise<activities.AutomationSw
 export async function automationDateSweepWorkflow(): Promise<activities.AutomationDateSweepResult> {
   return runAutomationDateSweepActivity();
 }
+
+const { runTenantExportActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 hour",
+  heartbeatTimeout: "10 minutes",
+  retry: { maximumAttempts: 1 },
+});
+const { falharExportacaoActivity, expirarExportacaoActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 10 },
+});
+
+/** Exportação da organização: gera o arquivo, avisa e, vencido o prazo, apaga. */
+export async function tenantExportWorkflow(
+  input: Parameters<typeof activities.runTenantExportActivity>[0],
+): Promise<void> {
+  let desfecho: Awaited<ReturnType<typeof activities.runTenantExportActivity>>;
+  try {
+    desfecho = await runTenantExportActivity(input);
+  } catch (erro) {
+    await falharExportacaoActivity(input);
+    throw erro;
+  }
+  if (desfecho !== "pronto") return;
+  await sleep("24 hours");
+  await expirarExportacaoActivity(input);
+}

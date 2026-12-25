@@ -9,7 +9,7 @@ import { createDb, createPool } from "db";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { DataExportService } from "../../src/modules/privacy/data-export.service.js";
+import { exportarTenant } from "../helpers/export.js";
 import { canonicalizeExportData } from "../../src/modules/privacy/tenant-export.js";
 
 /**
@@ -17,7 +17,7 @@ import { canonicalizeExportData } from "../../src/modules/privacy/tenant-export.
  * que ninguém consegue carregar de volta cumpre metade do requisito, então este teste faz a
  * volta inteira, com dois bancos Postgres reais:
  *
- *   banco ORIGEM  --(DataExportService)-->  arquivo .json  --(import-tenant-export.ts)-->  banco DESTINO
+ *   banco ORIGEM  --(escreverExportacao)-->  arquivo .json  --(import-tenant-export.ts)-->  banco DESTINO
  *
  * e compara as contagens tabela a tabela no fim. O caminho crítico que ele cobre e que nenhum
  * teste de unidade pegaria: a ORDEM de inserção respeitar as chaves estrangeiras, e o vínculo
@@ -149,7 +149,7 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       // D-AUTOMACOES (migrations 0113/0114/0117), achado da continuação da Fase 4
       // (10/11/2026, contrato f4-cmcrm-fix3): `automation_rules`/`automation_runs` faltavam em
       // `TABLE_ORDER` do importador, e uma regra de `chamar_webhook` carrega
-      // `action_payload.secretEncrypted`, que `DataExportService` troca pelo marcador de
+      // `action_payload.secretEncrypted`, que a exportação troca pelo marcador de
       // redação antes do arquivo sair (`redactAutomationRuleRow`). O ciphertext aqui é só um
       // texto de teste — o round-trip não decifra nada, só prova que o importador nunca religa
       // o marcador como se fosse o segredo.
@@ -192,8 +192,7 @@ describe("exportação do tenant: íntegra e reimportável", () => {
     const sourceDb = createDb(createPool(urlFor(sourceDbName), 1));
     let file;
     try {
-      const service = new DataExportService(sourceDb);
-      file = await service.exportTenant({ organizationId });
+      file = await exportarTenant(sourceDb, { organizationId });
     } finally {
       await sourceDb.destroy();
     }

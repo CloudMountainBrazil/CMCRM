@@ -113,6 +113,20 @@ export class PrivacyTemporalClientService implements OnModuleDestroy {
     });
   }
 
+  /** `start`, não `execute`: a exportação roda no worker e a requisição volta na hora. */
+  async startTenantExport(input: {
+    organizationId: string;
+    exportId: string;
+    actorUserId: string;
+  }): Promise<void> {
+    const client = await this.getClient();
+    await client.start("tenantExportWorkflow", {
+      taskQueue: TASK_QUEUE,
+      workflowId: `tenant-export-${input.exportId}`,
+      args: [input],
+    });
+  }
+
   async onModuleDestroy() {
     await this.connection?.close();
   }

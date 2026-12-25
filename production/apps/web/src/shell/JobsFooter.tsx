@@ -20,6 +20,7 @@ const BATCH_JOB_LABEL: Record<string, string> = {
   digest_proativo: "Digest proativo",
   analises_agendadas: "Análises agendadas",
   prazo_aprovacoes: "Prazo das aprovações",
+  exportacao_organizacao: "Exportação dos dados",
 };
 
 /** Um tipo de execução, com as N execuções daquele tipo já somadas numa linha só. */
