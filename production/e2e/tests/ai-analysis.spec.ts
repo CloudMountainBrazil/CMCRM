@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * doc 12 Fase 19, Parte B — critério de validação real: "pedido real em linguagem natural
@@ -37,9 +37,7 @@ test("Análise de IA real: prompt em linguagem natural gera resposta rica real, 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Dado real mínimo para a IA ter algo para analisar.
   await page.goto("/app/companies");

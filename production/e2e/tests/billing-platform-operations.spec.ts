@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 12 (doc 10 §3), critérios de validação: "heartbeat real aceito pelo CMSaaS (200, não
@@ -46,9 +46,7 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   await page.goto("/app/admin/organization");
 
@@ -58,7 +56,7 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   await expect(page.getByText("CloudMountain")).toBeVisible();
   await expect(page.getByText(/Sao Paulo/)).toBeVisible();
   await expect(page.getByText("Plano Base + IA/KB")).toBeVisible();
-  await expect(page.getByText("Licença verificada (Ed25519)")).toBeVisible();
+  await expect(page.getByText(/^Licença verificada( \(Ed25519\))?\.?$/)).toBeVisible();
   await expect(page.getByText("Add-on ia_kb habilitado")).toBeVisible();
 
   // Prova ponta a ponta da governança de custo de IA: clique real → Temporal

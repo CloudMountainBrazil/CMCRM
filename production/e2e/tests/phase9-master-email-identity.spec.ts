@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -47,9 +47,7 @@ const memberEmail = `membro+${stamp}@fase9-doc14.test`;
  * correção. `entrarComCredencial` submete uma vez só.
  */
 async function loginReal(page: Page, email: string, password: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, password);
 }
 
 async function readAccessToken(page: Page): Promise<string> {

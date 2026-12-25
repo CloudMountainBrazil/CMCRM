@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -53,8 +53,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
 
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
   await esperarTelaDeLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Critério 1: persistiu no Postgres — lido de volta pela API real, sob RLS do novo tenant.
   await expect(page.locator("aside").getByText(orgDisplayName)).toBeVisible();

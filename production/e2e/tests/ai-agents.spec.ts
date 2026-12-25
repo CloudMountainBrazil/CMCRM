@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
@@ -40,9 +40,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // --- lead real com dado incompleto (sem contactName, sem message) ---------------------
   await page.goto("/app/leads");
@@ -114,9 +112,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // --- desativa IA para a organização (N0, doc 01 §11.1) — não mexe no .env real ---------
   await page.goto("/app/admin/ai/autonomy");

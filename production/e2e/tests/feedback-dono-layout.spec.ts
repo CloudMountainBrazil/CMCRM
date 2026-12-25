@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -56,9 +56,7 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
   });
   expect(boot.ok(), await boot.text()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
   const token = await tokenDoNavegador(page);
 
   const usuarios = (await (

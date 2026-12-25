@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -72,9 +72,7 @@ async function tokenDoNavegador(page: Page): Promise<string> {
 }
 
 async function entrar(page: Page): Promise<void> {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
 }
 
 /**

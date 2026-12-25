@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -58,9 +58,7 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
   expect(bootstrapResponse.ok()).toBeTruthy();
   const { organizationId } = (await bootstrapResponse.json()) as { organizationId: string };
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
   const token = await readAccessToken(page);
 
   // --- Dado real, antigo, para o expurgo ter o que apagar --------------------------------
@@ -272,9 +270,7 @@ test("esquecimento anonimiza o titular e remove o dado pessoal também da trilha
     expect(trilhaAntes.length).toBeGreaterThan(0);
     expect(JSON.stringify(trilhaAntes)).toContain(nomeTitular);
 
-    await irParaLogin(page);
-    await entrarComCredencial(page, forgetAdmin, adminPassword);
-    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+    await primeiroAcesso(page, forgetAdmin, adminPassword);
 
     // Pedido registrado pela UI e executado como segundo passo consciente.
     await page.goto("/app/admin/data-retention");

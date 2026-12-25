@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -34,9 +34,7 @@ const orgDisplayName = `Fase20 Copilot E2E ${stamp}`;
 const AI_RESPONSE_TIMEOUT_MS = 100_000; // loop real de tools + chamada real de IA — doc 12 §3 Fase 20, pode levar até ~60-90s
 
 async function loginRealUser(page: Page, email: string, password: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, password);
 }
 
 /** Mesmo caminho de `setup-and-permissions.spec.ts`: resolve a troca de senha temporária que o produto exige no 1º acesso do convidado. */

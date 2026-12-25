@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 import { resumoDePropostaEsperado } from "./helpers/resumo-proposta.js";
 
@@ -40,9 +40,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
   // percentual único (`organizations.discount_approval_threshold_percent`, default 10%) pela escada
@@ -226,9 +224,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail2, adminPassword2);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail2, adminPassword2);
 
   const adminToken = await obterAccessToken(page);
   expect(adminToken).toBeTruthy();

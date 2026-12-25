@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Captura das telas novas/alteradas da Fase 1 (doc 14 §6.2 passo 1: "screenshots em múltiplos
@@ -43,11 +43,7 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  // A senha do assistente nasce provisória (19/09): o primeiro acesso troca.
-  await trocarSenhaObrigatoria(page, adminPassword, "NovaSenha456!");
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Um usuário desativado e um perfil novo, para as telas mostrarem os estados reais da fase.
   await page.goto("/app/admin/users");

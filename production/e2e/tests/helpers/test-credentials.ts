@@ -9,3 +9,6 @@
  * `tests/` usam `./helpers/test-credentials.js`.
  */
 export const E2E_TEST_PASSWORD = "SenhaForte123!";
+
+/** A senha que substitui a inicial no primeiro acesso (`primeiroAcesso`, em `login.ts`). */
+export const E2E_NEW_PASSWORD = "SenhaTrocada456!";

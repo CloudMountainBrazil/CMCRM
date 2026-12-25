@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -19,9 +19,7 @@ const companyBName = `Atlas Logistica E2E ${stamp}`;
 const groupName = `Atlas Holding E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page, email: string, password: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, password);
 }
 
 test("grupo econômico real: criar, vincular/desvincular empresas, marcar/remover pessoa estratégica, painel agregado real", async ({ page, request }) => {

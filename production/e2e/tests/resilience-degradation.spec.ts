@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * **Fase 8 do doc 19 — o que a tela faz quando o backend não colabora.**
@@ -225,9 +225,7 @@ test.describe("Fase 8 — resiliência das rotas quando o backend não colabora"
   let urlDaPessoa: string;
 
   async function entrar(page: Page) {
-    await irParaLogin(page);
-    await entrarComCredencial(page, adminEmail, adminPassword);
-    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+    await primeiroAcesso(page, adminEmail, adminPassword);
   }
 
   async function garantirRegistros(page: Page) {

@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -58,9 +58,7 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 }
 
 async function login(page: Page, email: string, password: string) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, password);
 }
 
 async function tokenFromBrowser(page: Page): Promise<string> {

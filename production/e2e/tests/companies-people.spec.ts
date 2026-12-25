@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -22,9 +22,7 @@ const invitedName = "Visualizador E2E";
 const newPasswordAfterForce = "NovaSenha456!";
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 }
 
 test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando o limite do plano", async ({ page, request }) => {
@@ -115,9 +113,7 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail2, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail2, adminPassword);
 
   await page.goto("/app/admin/users");
   await page.getByRole("button", { name: "Convidar usuário" }).click();

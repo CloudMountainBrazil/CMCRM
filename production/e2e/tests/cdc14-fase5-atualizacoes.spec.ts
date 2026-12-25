@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -78,9 +78,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
 
   // ---- 1. A tela, com a versão real dos dois lados -------------------------------------------
   await page.goto("/app/admin/updates");
@@ -148,9 +146,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     // Token novo: papel de realm viaja dentro do JWT, então o token anterior continua (e deve
     // continuar) sem ele — um papel concedido não pode voltar no tempo para um token já emitido.
     await page.context().clearCookies();
-    await irParaLogin(page);
-    await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+    await primeiroAcesso(page, adminEmail, E2E_TEST_PASSWORD);
 
     await page.goto("/app/admin/updates");
     await expect(page.getByTestId("aviso-somente-leitura")).toHaveCount(0);

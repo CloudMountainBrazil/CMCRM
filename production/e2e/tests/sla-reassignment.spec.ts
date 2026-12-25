@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -42,9 +42,7 @@ test("SLA/reatribuição real via Temporal: dispara com o browser fechado, nunca
 
   // 2. Login real (única forma de obter um access token real emitido pelo Keycloak — mesmo
   // padrão de `companies-people.spec.ts`).
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();

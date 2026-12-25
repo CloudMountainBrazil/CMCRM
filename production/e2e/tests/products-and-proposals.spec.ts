@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { resumoDePropostaEsperado } from "./helpers/resumo-proposta.js";
 
 /**
@@ -36,9 +36,7 @@ test("produto real no catálogo + proposta real anexada a uma oportunidade, com 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Produto real no catálogo (Fase 8, doc 10 §3, "catálogo de produtos real") — preço
   // redondo (R$ 100,00) para a asserção do valor total da proposta ser exata e legível.

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * Fase 4 do doc 21 — prova de que a purga não levou nada de que a interface precisa.
@@ -46,9 +46,7 @@ test("as telas dos painéis abrem com o tenant preservado, depois da purga", asy
 
   // F5 do doc 17: a entrada é pela tela do produto, e sem segundo fator — ele era do realm,
   // e o MFA da autenticação própria é pendência do doc 22.
-  await irParaLogin(page);
-  await entrarComCredencial(page, email!, password!);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email!, password!);
 
   /**
    * O tenant preservado tem de aparecer no chrome do app: é a prova de que a sessão está no

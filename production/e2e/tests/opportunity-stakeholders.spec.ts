@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * F2 do programa CMCRM (aba "Stakeholders" da Oportunidade 360, doc 10 §3) — critério central:
@@ -41,9 +41,7 @@ test("candidato automático, confirmação explícita, card confirmado e desconf
   );
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Empresa real + um contato real vinculado a ela (pré-requisito: candidato vem de
   // `company_people`, não é fabricado pela aba Stakeholders).

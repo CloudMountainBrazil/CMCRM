@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
@@ -60,10 +60,7 @@ test("funções que faltavam, pela tela", async ({ page, request }) => {
   const org = ((await criada.json()) as { organizationId: string }).organizationId;
   const eu = sql(`select id from users where email = '${email}'`);
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
-  await trocarSenhaObrigatoria(page, E2E_TEST_PASSWORD, `${E2E_TEST_PASSWORD}x9`);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, email, E2E_TEST_PASSWORD);
   const token = await obterAccessToken(page);
   const api = async (rota: string, data: object) => {
     const r = await request.post(`${apiBase}${rota}`, {

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { primeiroAcesso } from "./helpers/login.js";
 
 /**
  * doc 12 Fase 19, Parte A — critério de validação real: "usuário monta um relatório manual
@@ -36,9 +36,7 @@ test("relatório manual real: montar (métrica/dimensão/tipo de gráfico), salv
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLogin(page);
-  await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
+  await primeiroAcesso(page, adminEmail, adminPassword);
 
   // Empresa + oportunidade real com valor, para o relatório de pipeline não ficar vazio.
   await page.goto("/app/companies");
