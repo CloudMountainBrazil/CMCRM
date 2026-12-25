@@ -2,6 +2,10 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
 import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
 import {
   assessAccountHealth,
@@ -588,7 +592,11 @@ export class TodayOverviewService {
             .where("status", "=", "aberta")
             // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some do painel de hoje.
             .where("deleted_at", "is", null);
-          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          const scope = await resolveOpportunityScopeCondition(
+            trx,
+            await resolveOpportunityViewer(trx, viewerEmail),
+          );
+          if (scope) builder = builder.where(scope);
           return builder.limit(500).execute();
         }),
       [],
@@ -650,7 +658,11 @@ export class TodayOverviewService {
             .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
             .where("status", "=", "aberta")
             .where("deleted_at", "is", null);
-          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          const scope = await resolveOpportunityScopeCondition(
+            trx,
+            await resolveOpportunityViewer(trx, viewerEmail),
+          );
+          if (scope) builder = builder.where(scope);
           return builder.groupBy("origin").execute();
         }),
       [],
