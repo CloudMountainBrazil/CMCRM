@@ -47,16 +47,14 @@ export class AnalysisSuggestionsService {
     viewerEmail: string,
     now = new Date(),
   ): Promise<AnalysisSuggestion[]> {
-    // Os números são da organização inteira: quem tem recorte de linhas não os recebe.
-    const restrito = await withTenant(this.db, tenantContext, async (trx) =>
-      resolveOpportunityScopeCondition(trx, await resolveOpportunityViewer(trx, viewerEmail)),
-    );
-    if (restrito) return [];
-
     const currentStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const previousStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
 
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
+      // Os números são da organização inteira: quem tem recorte de linhas não os recebe.
+      const viewer = await resolveOpportunityViewer(trx, viewerEmail);
+      if (await resolveOpportunityScopeCondition(trx, viewer)) return null;
+
       const opportunities = await trx
         .selectFrom("opportunities")
         .$call(whereOpportunityNotDeleted)
@@ -99,6 +97,8 @@ export class AnalysisSuggestionsService {
 
       return { opportunities, meetings };
     });
+
+    if (!rows) return [];
 
     const suggestions: AnalysisSuggestion[] = [];
     const push = (
