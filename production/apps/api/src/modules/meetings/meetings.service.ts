@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -16,6 +17,7 @@ import { putObject, buildStorageKey } from "../documents/storage/filesystem-stor
 import type { CreateMeetingDto } from "./dto/create-meeting.dto.js";
 import type { UpdateMeetingDto } from "./dto/update-meeting.dto.js";
 import { MeetingsTemporalClientService } from "./meetings-temporal-client.service.js";
+import { assertSemConflitoDeEdicao } from "../shared/conflito-de-edicao.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
@@ -301,11 +303,10 @@ export class MeetingsService {
   }
 
   /**
-   * D-ARQUIVAR (decisão do dono, 09/11/2026) — `meetings` não tinha nenhum `PATCH` até aqui
-   * (só `POST`/`GET`); este método existe só para o campo `archived` (sem rota `DELETE`,
-   * mesmo padrão das outras 8 tabelas). `true` arquiva sem condição (reunião não tem a regra
-   * de 409 das 2 entidades com vínculo de oportunidade aberta — essa é só companies/people);
-   * `false` desarquiva, restrito ao Administrador da Organização.
+   * Edição (assunto, data/hora, participantes) e D-ARQUIVAR (sem rota `DELETE`). Mesmo escopo
+   * da leitura: fora dele é 404. Reunião arquivada não se edita. `true` arquiva sem condição;
+   * `false` desarquiva, restrito ao Administrador da Organização. O CMCRM não manda convite
+   * de reunião (quem sincroniza agenda externa é `calendar-events`), então não há o que reenviar.
    */
   async update(
     tenantContext: TenantContext,
@@ -317,26 +318,37 @@ export class MeetingsService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("meetings")
-        .select(["id", "archived_at as archivedAt"])
+        .select(["id", "archived_at as archivedAt", "updated_at as updatedAt"])
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
-      const existing = await existingBuilder.executeTakeFirst();
+      const existing = await existingBuilder.forUpdate().executeTakeFirst();
       if (!existing) throw new NotFoundException("reunião não encontrada");
+      assertSemConflitoDeEdicao(existing.updatedAt, dto.expectedUpdatedAt);
 
       if (dto.archived === false && existing.archivedAt) {
         await assertOrgAdminForUnarchive(trx, viewerEmail);
       }
 
-      await trx
-        .updateTable("meetings")
-        .set({
-          ...(dto.archived !== undefined
-            ? { archived_at: dto.archived ? new Date().toISOString() : null }
-            : {}),
-        })
-        .where("id", "=", id)
-        .execute();
+      const edits = {
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.scheduledAt !== undefined ? { scheduled_at: dto.scheduledAt } : {}),
+        ...(dto.attendeeNames !== undefined ? { attendee_names: dto.attendeeNames } : {}),
+      };
+      if (existing.archivedAt && Object.keys(edits).length > 0) {
+        throw new ConflictException("reunião arquivada não é editada — desarquive antes");
+      }
+
+      const changes = {
+        ...edits,
+        ...(dto.archived !== undefined
+          ? { archived_at: dto.archived ? new Date().toISOString() : null }
+          : {}),
+      };
+      // Salvar sem mudar nada: `update` sem coluna é erro de SQL.
+      if (Object.keys(changes).length > 0) {
+        await trx.updateTable("meetings").set(changes).where("id", "=", id).execute();
+      }
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });

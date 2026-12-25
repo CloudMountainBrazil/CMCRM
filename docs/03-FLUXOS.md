@@ -142,3 +142,7 @@ Outros fluxos citados nos módulos (aprovação hierárquica de oportunidade, ex
 4. **Outcomes.** `accepted`: marca reconciliado. `revoke_session`: derruba a sessão limitada daquele login e as renovadas (`AuthService.revogarPorEventoDeContingencia`, motivo `reconciliacao-cmiam`, cache do guard invalidado) ANTES de marcar; audita `contingency.reconciled` e alerta o sino. `rejected`: mantém o registro, conta como confirmado, alerta. `code_consumed` e `deactivation_applied` só marcam (F4). `retry`, item sem resposta ou falha de transporte: segue pendente, `RECOVERING` não sai.
 5. **Saída de `RECOVERING`.** O SDK reporta `reconciliation` com os outcomes; sem pendência (inclusive `reconcile([])`) e 3 sondas `available`, o estado vira `NORMAL`.
 6. **Pendência acima de 24 h.** A cada volta, em qualquer estado, `alertStale` manda UM alerta ao sino por evento sem confirmação há mais de 24 h (`alerted_at`).
+
+## Edição de pessoa e de reunião (lacunas-crm-2412, 24/12/2026)
+
+Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedUpdatedAt`. O serviço trava a linha (`for update`), confere escopo de quem edita e `updated_at`, grava, e o gatilho de banco escreve a trilha. Só os campos alterados são enviados. Reunião (`meetings`) não gera convite; o compromisso sincronizado com Google/Microsoft é o de `calendar_events`, editado no Calendário, que atualiza o mesmo `external_id`.

@@ -25,6 +25,11 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - A barra conta as aprovações pendentes por uma rota própria (`GET /api/approvals/pending-count`), com o mesmo recorte da fila.
 - Migração 0179: tetos de espera na própria migração e contagem de falhas em `bigint` (a API e o worker convertem para número). Migração 0180 (coluna do motivo do lead, código na `defeitos-uso-2412`): os mesmos tetos.
 - Oportunidades: a análise de risco é pedida assim que a sessão responde, sem esperar o resto da barra.
+## Não publicado — editar pessoa e reunião
+
+- Ficha da pessoa: botão **Editar** (nome, e-mail, telefone e cargo). O cargo muda também no vínculo atual que mostrava o cargo antigo. Pessoa arquivada ou anonimizada não se edita.
+- Ficha da reunião: botão **Editar** (assunto, data e hora, participantes). É o mesmo registro, sem duplicar; o CMCRM não manda convite de reunião.
+- Se outra pessoa alterou o registro depois que você o abriu, salvar é recusado e nada é sobrescrito.
 
 ## Não publicado — manual do usuário e de administração
 

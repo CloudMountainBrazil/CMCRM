@@ -32,6 +32,8 @@ O Executivo Comercial abre a ficha das empresas que são suas e das que ainda n�
 
 A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
 
+**Editar uma pessoa.** Na ficha, o botão **Editar** muda nome, e-mail, telefone e cargo. Se outra pessoa salvou depois que você abriu, o CMCRM avisa e não sobrescreve.
+
 **Exportar CSV.** Nas telas de Pessoas e Leads, o botão "Exportar CSV" baixa a lista como está filtrada, para quem tem permissão de ver relatórios. Você exporta só o que a lista mostra para você (até 500 linhas), e quem foi anonimizado a pedido do titular não entra. Cada exportação fica registrada na auditoria.
 
 Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os campos agrupados por assunto. Na empresa, comece pelo CNPJ: os dados públicos preenchem os campos que ainda estiverem vazios. **Cancelar** e o botão de gravar ficam no rodapé da janela, mesmo quando é preciso rolar.
@@ -53,7 +55,7 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 - **Tarefas**: crie, atribua, edite e conclua. Elas aparecem em Meu Dia. **Editar** muda o título e a descrição da tarefa; quem pode concluir pode editar.
 - **Criar ação ao vendedor** (Relatórios › Pipeline em risco): abre uma janela com o título, o que o vendedor vai receber e o prazo. A tarefa só é criada quando você confirma, e confirmar duas vezes cria uma tarefa só.
 - **Calendário**: mostra os eventos das agendas conectadas (Google ou Microsoft, conforme a organização).
-- **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada.
+- **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada. Na ficha, **Editar** muda assunto, data e hora e participantes; o CMCRM não envia convite de reunião.
 
 ## E-mail e mensagens
 

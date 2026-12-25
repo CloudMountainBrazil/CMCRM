@@ -113,7 +113,7 @@ export class MeetingsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Arquiva/desarquiva reunião real (D-ARQUIVAR) — desarquivar é restrito ao Administrador da Organização",
+      "Edita assunto, data/hora e participantes, ou arquiva/desarquiva (desarquivar: só Administrador). 409 em conflito de edição",
   })
   update(
     @TenantCtx() tenantContext: TenantContext,

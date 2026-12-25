@@ -9,6 +9,7 @@ import type { Kysely, RawBuilder, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
+import { assertSemConflitoDeEdicao } from "../shared/conflito-de-edicao.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   completenessTrend,
@@ -402,6 +403,7 @@ export class PeopleService {
           "people.department",
           "people.emails",
           "people.phones",
+          "people.anonymized_at as anonymizedAt",
           "people.influence",
           "people.decision_role as decisionRole",
           "people.owner_user_id as ownerUserId",
@@ -601,16 +603,34 @@ export class PeopleService {
        */
       let existingBuilder = trx
         .selectFrom("people")
-        .select(["id", "archived_at as archivedAt", "owner_user_id as ownerUserId"])
+        .select([
+          "id",
+          "archived_at as archivedAt",
+          "owner_user_id as ownerUserId",
+          "anonymized_at as anonymizedAt",
+          "updated_at as updatedAt",
+          "title",
+          "department",
+        ])
         .where("id", "=", id);
       // CRM-B (A-NEW-03): escrever só na pessoa que é sua; outro dono = 404, como o inexistente.
       const ownerScope = viewerEmail
         ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
         : null;
       if (ownerScope) existingBuilder = existingBuilder.where(ownerScope);
-      if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
+      if (dto.archived !== undefined || dto.expectedUpdatedAt !== undefined) {
+        existingBuilder = existingBuilder.forUpdate();
+      }
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
+      assertSemConflitoDeEdicao(existing.updatedAt, dto.expectedUpdatedAt);
+      // LGPD: titular anonimizado não recebe dado pessoal de volta.
+      if (
+        existing.anonymizedAt &&
+        [dto.name, dto.title, dto.department, dto.emails, dto.phones].some((v) => v !== undefined)
+      ) {
+        throw new ConflictException("pessoa anonimizada não é editada");
+      }
       // D7: só valida quando o responsável MUDA — reenviar o mesmo (talvez já inativo) não bloqueia
       // uma edição de outro campo, igual a `CompaniesService.update`.
       if (dto.ownerUserId && dto.ownerUserId !== existing.ownerUserId) {
@@ -643,28 +663,45 @@ export class PeopleService {
         await assertOrgAdminForUnarchive(trx, viewerEmail);
       }
 
-      await trx
-        .updateTable("people")
-        .set({
-          ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.title !== undefined ? { title: dto.title } : {}),
-          ...(dto.department !== undefined ? { department: dto.department } : {}),
-          ...(dto.emails !== undefined ? { emails: dto.emails } : {}),
-          ...(dto.phones !== undefined ? { phones: dto.phones } : {}),
-          ...(dto.influence !== undefined ? { influence: dto.influence } : {}),
-          ...(dto.decisionRole !== undefined ? { decision_role: dto.decisionRole } : {}),
-          ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
-          ...(dto.lastInteractionAt !== undefined
-            ? { last_interaction_at: dto.lastInteractionAt }
-            : {}),
-          ...(dto.status !== undefined ? { status: dto.status } : {}),
-          ...(dto.archived !== undefined
-            ? { archived_at: dto.archived ? new Date().toISOString() : null }
-            : {}),
-          ...this.enrichedColumnsFromDto(dto),
-        })
-        .where("id", "=", id)
-        .execute();
+      const changes = {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.department !== undefined ? { department: dto.department } : {}),
+        ...(dto.emails !== undefined ? { emails: dto.emails } : {}),
+        ...(dto.phones !== undefined ? { phones: dto.phones } : {}),
+        ...(dto.influence !== undefined ? { influence: dto.influence } : {}),
+        ...(dto.decisionRole !== undefined ? { decision_role: dto.decisionRole } : {}),
+        ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
+        ...(dto.lastInteractionAt !== undefined
+          ? { last_interaction_at: dto.lastInteractionAt }
+          : {}),
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.archived !== undefined
+          ? { archived_at: dto.archived ? new Date().toISOString() : null }
+          : {}),
+        ...this.enrichedColumnsFromDto(dto),
+      };
+      // Salvar sem mudar nada: `update` sem coluna é erro de SQL.
+      if (Object.keys(changes).length > 0) {
+        await trx.updateTable("people").set(changes).where("id", "=", id).execute();
+      }
+
+      /**
+       * Cargo e departamento são copiados para o vínculo com a empresa na criação
+       * (`company_people`), e a ficha mostra o do vínculo. Acompanha a edição só o vínculo atual
+       * que ainda repetia o valor antigo; cargo diferente em outra empresa fica como está.
+       */
+      for (const campo of ["title", "department"] as const) {
+        const novo = dto[campo];
+        if (novo === undefined || novo === existing[campo]) continue;
+        await trx
+          .updateTable("company_people")
+          .set({ [campo]: novo })
+          .where("person_id", "=", id)
+          .where("is_current", "=", true)
+          .where(sql<boolean>`${sql.ref(campo)} is not distinct from ${existing[campo]}`)
+          .execute();
+      }
 
       await this.triggerFieldChangeAutomation(
         trx,

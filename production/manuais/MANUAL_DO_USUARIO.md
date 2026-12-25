@@ -274,6 +274,21 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 > **Atenção:** o botão **+ Pessoa** do menu **Pessoas** cria o contato sem ligar a uma empresa. Crie sempre pela ficha da empresa.
 
+## Como faço para editar um contato? {#editar-contato}
+
+**Para que serve:** corrigir nome, e-mail, telefone ou cargo de uma pessoa.
+
+**Quem pode:** quem altera dados e enxerga a pessoa.
+
+1. Abra **Pessoas** e clique no nome.
+2. Clique em **Editar**.
+3. Corrija o **Nome**, o **E-mail**, o **Telefone** ou o **Cargo**.
+4. Clique em **Salvar alterações**.
+
+**Depois:** a ficha mostra os dados novos. Pessoa arquivada precisa ser desarquivada antes, e pessoa anonimizada não se edita.
+
+**O que pode dar errado:** *"este registro foi alterado depois que você o abriu".* Outra pessoa salvou antes. Feche, recarregue a página e refaça a mudança.
+
 ## Como faço para exportar contatos ou leads? {#exportar}
 
 1. Abra **Pessoas** ou **Leads**.
@@ -585,6 +600,8 @@ Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 5. Para o resumo, abra a reunião e envie o arquivo em **Gravação**.
 
 **Depois:** o CMCRM transcreve e resume, se a integração de reuniões estiver configurada. Avise os participantes antes de gravar.
+
+**Para mudar a reunião:** abra a reunião, clique em **Editar**, altere o **Assunto**, a **Data e hora** ou os **Participantes** e clique em **Salvar alterações**. O CMCRM não manda convite desta tela: avise os participantes. Compromisso com agenda Google ou Microsoft se edita no **Calendário**.
 
 **Nota de voz:** na aba **Reuniões** do negócio, **Gravar nota de voz** registra o que você falar.
 

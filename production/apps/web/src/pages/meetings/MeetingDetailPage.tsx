@@ -15,6 +15,7 @@ import {
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
+import { EditarReuniaoDialog } from "./EditarReuniaoDialog.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -109,8 +110,8 @@ export function MeetingDetailPage() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-xl font-semibold text-text">{meeting.title}</h2>
           <p className="mt-0.5 font-sans text-xs text-text-soft">
             {/* Data e hora são metadado (doc VOCABULARIO §F) — mono; empresa/oportunidade são dado de leitura. */}
@@ -119,9 +120,14 @@ export function MeetingDetailPage() {
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
           </p>
         </div>
-        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
-          {MEETING_STATUS_LABEL[meeting.status]}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+            {MEETING_STATUS_LABEL[meeting.status]}
+          </Badge>
+          {!meeting.archivedAt ? (
+            <EditarReuniaoDialog meeting={meeting} onSaved={setMeeting} />
+          ) : null}
+        </div>
       </div>
 
       <SectionCard title="Participantes">
