@@ -130,6 +130,60 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
         })
         .execute();
     }
+    // Um item de cada dono por tipo; o marco da última visita é de ontem para entrarem no resumo.
+    const agora = new Date().toISOString();
+    for (const [dono, nome] of [
+      [vendedor, "Vendedor"],
+      [preVendas, "PreVendas"],
+      [outro, "Alheio"],
+    ] as const) {
+      await getMigratorDb()
+        .insertInto("communications")
+        .values({
+          organization_id: org.id,
+          contact_name: `Contato ${nome}`,
+          company_id: mista,
+          assignee_user_id: dono.id,
+          created_by_user_id: dono.id,
+          last_message_at: agora,
+          last_message_preview: `Trecho ${nome}`,
+        })
+        .execute();
+      await getMigratorDb()
+        .insertInto("meetings")
+        .values({
+          organization_id: org.id,
+          title: `Reuniao ${nome}`,
+          company_id: mista,
+          scheduled_at: agora,
+          created_by_user_id: dono.id,
+        })
+        .execute();
+      await getMigratorDb()
+        .insertInto("documents")
+        .values({
+          organization_id: org.id,
+          company_id: mista,
+          file_name: `arquivo-${nome}.pdf`,
+          storage_key: `teste/${org.id}/${nome}.pdf`,
+          declared_mime_type: "application/pdf",
+          size_bytes: 10,
+          uploaded_by_user_id: dono.id,
+        })
+        .execute();
+    }
+    for (const user of [vendedor, preVendas, gestor, admin]) {
+      await getMigratorDb()
+        .insertInto("account_visits")
+        .values({
+          organization_id: org.id,
+          user_id: user.id,
+          company_id: mista,
+          last_viewed_at: new Date(Date.now() - 86_400_000).toISOString(),
+        })
+        .execute();
+    }
+
     runId = await analiseEmCache(mista);
     await analiseEmCache(semNegocio);
 
@@ -161,6 +215,41 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
   const painel = (user: SyntheticUser, companyId: string) =>
     companies.getIntelligence(tenantOf(org, user), user.email, companyId);
 
+  /** Quais donos aparecem em cada tipo de novidade: conversa, reunião e documento. */
+  const novidades = (entries: { kind: string; label: string }[]) =>
+    Object.fromEntries(
+      ["comunicacao", "reuniao", "documento"].map((kind) => [
+        kind,
+        entries
+          .filter((e) => e.kind === kind)
+          .map((e) => /Vendedor|PreVendas|Alheio/.exec(e.label)?.[0])
+          .sort(),
+      ]),
+    );
+  const soDe = (...nomes: string[]) => ({
+    comunicacao: nomes,
+    reuniao: nomes,
+    documento: nomes,
+  });
+
+  for (const [papel, quem, dono] of [
+    ["vendedor", () => vendedor, "Vendedor"],
+    ["pré-vendas", () => preVendas, "PreVendas"],
+    ["gestor", () => gestor, "Vendedor"],
+  ] as const) {
+    it(`${papel}: conversas, reuniões e documentos pela regra de cada módulo`, async () => {
+      const result = await painel(quem(), mista);
+      expect(novidades(result.facts.digest.entries)).toEqual(soDe(dono));
+      expect(result.facts.health.metrics.meetings90d).toBe(1);
+    });
+  }
+
+  it("administradora: conversas, reuniões e documentos de todos", async () => {
+    const result = await painel(admin, mista);
+    expect(novidades(result.facts.digest.entries)).toEqual(soDe("Alheio", "PreVendas", "Vendedor"));
+    expect(result.facts.health.metrics.meetings90d).toBe(3);
+  });
+
   for (const [papel, quem, tarefasVencidas] of [
     ["vendedor", () => vendedor, 1],
     ["pré-vendas", () => preVendas, 0],
@@ -180,10 +269,10 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
       await expect(companies.getIntelligenceRun(tenant, user.email, mista, runId)).rejects.toThrow(
         "não está disponível",
       );
-      const rows = await list.list(tenant, {}, user.email);
+      const rows = await list.list(tenant, undefined, {}, user.email);
       const row = rows.find((r) => r.id === mista);
       if (row) expect(row.sowPercent).toBeNull();
-      const filtered = await list.list(tenant, { sowMin: 1 }, user.email);
+      const filtered = await list.list(tenant, undefined, { sowMin: 1 }, user.email);
       expect(filtered.map((r) => r.id)).not.toContain(mista);
     });
   }
@@ -216,10 +305,11 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
     expect(result.facts.health.metrics.openOpportunitiesValue).toBe(501000);
     expect(result.facts.health.metrics.overdueTasks).toBe(2);
     expect(JSON.stringify(result.generated)).toContain("Alheio");
+    const rows = await list.list(tenant, undefined, {}, admin.email);
+    expect(Number(rows.find((r) => r.id === mista)?.sowPercent)).toBe(40);
+    // Depois da lista: consultar a execução a consolida por cima da estimativa gravada no teste.
     const run = await companies.getIntelligenceRun(tenant, admin.email, mista, runId);
     expect(JSON.stringify(run)).toContain("Alheio");
-    const rows = await list.list(tenant, {}, admin.email);
-    expect(Number(rows.find((r) => r.id === mista)?.sowPercent)).toBe(40);
   });
 
   it("conta sem negócio: vendedor continua recebendo a análise", async () => {

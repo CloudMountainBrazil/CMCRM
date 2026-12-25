@@ -8,7 +8,6 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
@@ -18,7 +17,7 @@ import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
 import type { UpdateDocumentDto } from "./dto/update-document.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
-import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { resolveDocumentRowCondition } from "./document-scope.js";
 
 interface ViewerScope {
   userId: string;
@@ -107,28 +106,7 @@ export class DocumentsService {
 
   /** Recorte por posse DIRETA (`uploaded_by_user_id`) — mesmo padrão de `activities`/`tasks` (Fase 4), sem dado real para escopar por vínculo de equipe ainda. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
-    // predicado de dono do fim da função (`isOwnRowsProfile`).
-    if (viewer.role === "org_admin") {
-      return null;
-    }
-    if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx
-        .selectFrom("teams")
-        .select("id")
-        .where("manager_user_id", "=", viewer.userId)
-        .execute();
-      const teamIds = managedTeams.map((t) => t.id);
-      if (teamIds.length === 0) return sql<boolean>`false`;
-      return sql<boolean>`documents.uploaded_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
-    }
-    if (viewer.profileSlug === "pre-vendas") {
-      return sql<boolean>`documents.uploaded_by_user_id = ${viewer.userId}`;
-    }
-    // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
-    // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
-    return sql<boolean>`documents.uploaded_by_user_id = ${viewer.userId}`;
+    return resolveDocumentRowCondition(trx, viewer);
   }
 
   private selectDetail(trx: Transaction<Database>, id?: string) {

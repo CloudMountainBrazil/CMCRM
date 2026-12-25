@@ -179,3 +179,4 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 - `GET /ai-runs` e `GET /ai-runs/:id` devolvem essas execuções sem entrada, saída, evidência e erro.
 - `GET /companies`: `sowPercent`, `purchasingPowerLevel` e demais campos da análise vêm nulos (e não entram nos filtros).
 - O recorte de tarefas está em `modules/permissions/task-scope.ts`, cópia do de `TasksService`, com teste de paridade.
+- `facts.digest` e `meetings90d`: conversas, reuniões e documentos usam a regra de linhas do módulo dono (`communication-scope.ts`, `meeting-scope.ts`, `document-scope.ts`), a mesma das listas de cada módulo.

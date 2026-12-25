@@ -16,6 +16,9 @@ import {
   resolveOpportunityViewer,
 } from "../permissions/opportunity-scope.js";
 import { resolveTaskRowCondition } from "../permissions/task-scope.js";
+import { resolveCommunicationRowCondition } from "../communications/communication-scope.js";
+import { resolveMeetingRowCondition } from "../meetings/meeting-scope.js";
+import { resolveDocumentRowCondition } from "../documents/document-scope.js";
 
 /**
  * Mesmo algoritmo (limiares e abreviação) de `formatCurrencyBRL` em
@@ -58,9 +61,18 @@ function formatCurrencyBRLParaFatos(value: number): string {
 interface FactsScope {
   opportunities: RawBuilder<boolean> | null;
   tasks: RawBuilder<boolean> | null;
+  communications: RawBuilder<boolean> | null;
+  meetings: RawBuilder<boolean> | null;
+  documents: RawBuilder<boolean> | null;
 }
 
-const NO_SCOPE: FactsScope = { opportunities: null, tasks: null };
+const NO_SCOPE: FactsScope = {
+  opportunities: null,
+  tasks: null,
+  communications: null,
+  meetings: null,
+  documents: null,
+};
 
 const SILENT_DAYS = 14;
 const STALE_STAGE_DAYS = 21;
@@ -196,6 +208,9 @@ export class AccountFactsService {
     return {
       opportunities: (await resolveOpportunityScopeCondition(trx, viewer)) ?? null,
       tasks: await resolveTaskRowCondition(trx, viewerEmail),
+      communications: await resolveCommunicationRowCondition(trx, viewer),
+      meetings: await resolveMeetingRowCondition(trx, viewer),
+      documents: await resolveDocumentRowCondition(trx, viewer),
     };
   }
 
@@ -327,6 +342,7 @@ export class AccountFactsService {
         .where("company_id", "=", company.id)
         .where("scheduled_at", ">=", ninetyDaysAgo)
         .where("archived_at", "is", null)
+        .$if(scope.meetings !== null, (qb) => qb.where(scope.meetings!))
         .execute(),
       trx
         .selectFrom("activities")
@@ -570,6 +586,7 @@ export class AccountFactsService {
           .select(["id", "channel", "last_message_at as at", "last_message_preview as preview"])
           .where("company_id", "=", companyId)
           .where("last_message_at", ">", since)
+          .$if(scope.communications !== null, (qb) => qb.where(scope.communications!))
           .orderBy("last_message_at", "desc")
           .limit(10)
           .execute(),
@@ -622,6 +639,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("updated_at", ">", since)
           .where("archived_at", "is", null)
+          .$if(scope.meetings !== null, (qb) => qb.where(scope.meetings!))
           .orderBy("scheduled_at", "desc")
           .limit(10)
           .execute(),
@@ -642,6 +660,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("created_at", ">", since)
           .where("archived_at", "is", null)
+          .$if(scope.documents !== null, (qb) => qb.where(scope.documents!))
           .orderBy("created_at", "desc")
           .limit(10)
           .execute(),

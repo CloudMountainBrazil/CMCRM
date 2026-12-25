@@ -6,6 +6,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - Números, riscos e novidades da conta contam só as oportunidades e tarefas que a pessoa já enxerga (consertado, não conferido).
 - A análise escrita pela IA, as execuções, a pergunta sobre a conta, o pedido de nova análise e as estimativas na lista de empresas ficam com quem enxerga todas as oportunidades da conta. Para os demais, a tela explica que a análise não está disponível para o perfil. Sem migração.
+- "O que mudou desde a última visita" mostra só as conversas, reuniões e documentos que a pessoa vê nos módulos Comunicações, Reuniões e Documentos, e a contagem de reuniões em 90 dias segue o mesmo recorte (consertado, não conferido).
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

@@ -27,7 +27,7 @@ import type { CreateCommunicationDto } from "./dto/create-communication.dto.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
-import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { resolveCommunicationRowCondition } from "./communication-scope.js";
 
 /**
  * Ressalva S2 da revisão de segurança (F2, U-CRMA-26): `create` dispara envio SMTP real sem
@@ -136,28 +136,7 @@ export class CommunicationsService {
 
   /** Mesmo padrão de `TasksService.resolveScopeCondition` (Fase 4, doc 10 §3), aplicado por `assignee_user_id`. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
-    // predicado de dono do fim da função (`isOwnRowsProfile`).
-    if (viewer.role === "org_admin") {
-      return null;
-    }
-    if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx
-        .selectFrom("teams")
-        .select("id")
-        .where("manager_user_id", "=", viewer.userId)
-        .execute();
-      const teamIds = managedTeams.map((t) => t.id);
-      if (teamIds.length === 0) return sql<boolean>`false`;
-      return sql<boolean>`communications.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
-    }
-    if (viewer.profileSlug === "pre-vendas") {
-      return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
-    }
-    // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
-    // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
-    return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
+    return resolveCommunicationRowCondition(trx, viewer);
   }
 
   private selectDetail(trx: Transaction<Database>, id?: string) {
