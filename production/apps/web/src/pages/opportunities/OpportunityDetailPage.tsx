@@ -97,10 +97,15 @@ import {
   formatCloseDate,
   formatCurrencyBRL,
   initialCloseDateValue,
+  avisoDeDataFutura,
+  pedeData,
+  rotuloDaData,
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { CampoMotivoDaPerda } from "./CampoMotivoDaPerda.js";
+import { lerPrevia } from "./previa.js";
 import { nomeNoCatalogo } from "../../shared/vertical.js";
 import {
   AvisoSemVertical,
@@ -451,7 +456,7 @@ function buildAdvancePayload(
   // etapas que o pipeline já marcava com `requiresExpectedCloseDate` — o backend
   // (`moveStage`) recusa sem ela; aqui é o mesmo campo pedido ANTES do 400, não um
   // segundo round-trip.
-  if (stage.requiresExpectedCloseDate || stage.type === "ganha") {
+  if (pedeData(stage)) {
     const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
     if (!iso) return null;
     payload.expectedCloseDate = iso;
@@ -494,28 +499,29 @@ function PendingAdvanceFields({
           />
         </label>
       ) : null}
-      {stage.requiresExpectedCloseDate || stage.type === "ganha" ? (
+      {pedeData(stage) ? (
         <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">
-            {stage.type === "ganha" ? "Data de fechamento" : "Previsão de fechamento"}
-          </span>
+          <span className="type-eyebrow text-text-soft">{rotuloDaData(stage)}</span>
           <Input
             type="date"
             value={pendingAdvance.expectedCloseDate}
             onChange={(event) => onChangeCloseDate(event.target.value)}
-            error={stage.type === "ganha" && pendingAdvance.expectedCloseDate.trim().length === 0}
+            error={stage.type !== "aberta" && pendingAdvance.expectedCloseDate.trim().length === 0}
           />
+          {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate) ? (
+            <span role="status" className="font-sans type-aux text-warning">
+              {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate)}
+            </span>
+          ) : null}
         </label>
       ) : null}
       {stage.type === "perdida" ? (
-        <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">Motivo da perda</span>
-          <Input
-            value={pendingAdvance.outcomeReason}
-            onChange={(event) => onChangeOutcomeReason(event.target.value)}
-            error={pendingAdvance.outcomeReason.trim().length === 0}
-          />
-        </label>
+        <CampoMotivoDaPerda
+          id="avanco-motivo"
+          value={pendingAdvance.outcomeReason}
+          mostrarErro
+          onChange={onChangeOutcomeReason}
+        />
       ) : null}
     </>
   );
@@ -1703,12 +1709,27 @@ export function OpportunityDetailPage() {
   );
 
   if (loading) {
+    const previa = lerPrevia(opportunityId);
     return (
       <div
         className="flex w-full flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
         aria-live="polite"
         aria-busy="true"
       >
+        {previa ? (
+          <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3.5 py-3">
+            <h2 className="type-card-title text-text">{previa.name}</h2>
+            <p className="font-sans type-aux text-text-muted">
+              {previa.companyName} · {previa.stageName}
+            </p>
+            <p className="font-sans type-body font-semibold text-text">
+              {formatCurrencyBRL(opportunityValueNumber(previa), previa.currency)}
+            </p>
+            <p className="font-sans type-aux text-text-muted">
+              Responsável: {previa.ownerName ?? "—"}
+            </p>
+          </div>
+        ) : null}
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );

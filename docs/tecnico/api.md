@@ -21,6 +21,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição e troca de responsável (`PATCH /sem-dono/:id/dono`: Administrador, Gestor da equipe e Diretor trocam, inclusive dono inativo; destino ativo com perfil comercial; a empresa sem dono acompanha), fila sem dono (inclui dono inativo) |
 | Funil | `/api/pipelines` | Etapas e pipeline |
+| Motivos de perda | `/api/pipelines/loss-reasons` | `GET`: ativos, exige `business.write` (quem pode perder). `GET /all`, `POST`, `PATCH /:id`, `DELETE /:id`: só Administrador. Com motivos ativos, `PATCH .../stage` e `PATCH /opportunities/:id` (em negócio perdido) só aceitam um deles, ou `Outro: explicação` se "Outro" estiver cadastrado |
 | Criar oportunidade | `POST /api/opportunities` | `stageId` de etapa ganha/perdida responde 400: a oportunidade nasce em etapa aberta e fecha pelo `PATCH .../stage` (CRM-Q3 c) |
 | Mover etapa | `PATCH /api/opportunities/:id/stage` | Ganha/perdida volta a aberta (limpa o desfecho, grava histórico); mesma etapa responde 400 |
 | Reaberturas | `GET /api/opportunities/:id/reopenings` | Desfecho anterior (ganha/perdida), motivo da perda, quem reabriu e quando; vem da migration 0148 |

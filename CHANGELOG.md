@@ -37,6 +37,19 @@ Junta `perf/meu-dia-2412` e `funcional-2412` (seções abaixo) e acrescenta:
 - 14 imagens de telas com dados fictícios, capturadas por comando repetível (`production/manuais/capturas/`).
 - Rodapé: "Manual do usuário" sempre; "Manual de administração" para quem vê a Administração. Menu da pessoa: "Ajuda desta tela". A variável `VITE_MANUAL_URL` deixou de existir.
 - Publicação: só a imagem do web. Endereço inexistente em `/manuais/` responde 404.
+## Não publicado — motivo da perda
+
+- O motivo da perda é escolhido numa lista, no quadro e na ficha. Antes, o campo era livre e o sistema recusava o que não estivesse cadastrado.
+- O Administrador cadastra os motivos em Pipelines e etapas. O motivo "Outro", se cadastrado, pede explicação.
+- A edição de um negócio perdido passa a seguir a mesma lista.
+
+## Não publicado — funil de oportunidades
+
+- A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".
+- Mover para etapa que pede dados abre uma janela sobre o quadro. A recusa do sistema aparece dentro dela.
+- Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
+- O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
+- "Abrir 360" mostra na hora nome, empresa, valor e responsável.
 
 ## Não publicado — valor com ponto de milhar
 

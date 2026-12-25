@@ -11,6 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { validarMotivoDaPerda } from "./loss-reason.js";
 import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
 import { empresaAcompanhaDono } from "./company-follows-owner.js";
 import { marcosDoNegocio } from "./opportunity-timeline.js";
@@ -749,6 +750,7 @@ export class OpportunitiesService {
           "owner_user_id as ownerUserId",
           "vertical_id as verticalId",
           "subvertical_id as subverticalId",
+          "status",
         ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
@@ -804,6 +806,10 @@ export class OpportunitiesService {
        * "syntax error at or near where": um 500 numa operação que funcionou. Um teste de
        * integração desta fase pegou isso na primeira execução.
        */
+      const motivoEditado =
+        dto.outcomeReason !== undefined && existing.status === "perdida"
+          ? await validarMotivoDaPerda(trx, dto.outcomeReason)
+          : dto.outcomeReason;
       const escolha = await resolverEscolha(trx, dto, existing);
       const mudancas = {
         ...(escolha &&
@@ -823,7 +829,7 @@ export class OpportunitiesService {
         ...(dto.probability !== undefined ? { probability: dto.probability } : {}),
         ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
         ...(dto.nextActionDate !== undefined ? { next_action_date: dto.nextActionDate } : {}),
-        ...(dto.outcomeReason !== undefined ? { outcome_reason: dto.outcomeReason } : {}),
+        ...(motivoEditado !== undefined ? { outcome_reason: motivoEditado } : {}),
         ...(dto.latestProposalSummary !== undefined
           ? { latest_proposal_summary: dto.latestProposalSummary }
           : {}),
@@ -1064,31 +1070,14 @@ export class OpportunitiesService {
         // CMPEX F7 (C13): opção por organização, padrão desligada.
         await assertGanhoComPropostaAceita(trx, tenantContext.organizationId, existing.id);
       }
+      let motivoDaPerda: string | null = null;
       if (targetStage.type === "perdida") {
-        const motivoInformado = dto.outcomeReason?.trim();
-        if (!motivoInformado) {
+        if (!dto.outcomeReason?.trim()) {
           throw new BadRequestException(
             "outcomeReason é obrigatório ao mover para uma etapa de perda",
           );
         }
-        const motivosAtivos = await trx
-          .selectFrom("taxonomy_terms")
-          .select(["label"])
-          .where("kind", "=", "loss_reason")
-          .where("is_active", "=", true)
-          .execute();
-        if (motivosAtivos.length > 0) {
-          const motivoReconhecido = motivosAtivos.some(
-            (termo) => termo.label.trim().toLowerCase() === motivoInformado.toLowerCase(),
-          );
-          if (!motivoReconhecido) {
-            throw new BadRequestException(
-              `motivo da perda deve ser um dos cadastrados: ${motivosAtivos.map((termo) => termo.label).join(", ")}`,
-            );
-          }
-        } else if (motivoInformado.length < 3) {
-          throw new BadRequestException("motivo da perda deve ter ao menos 3 caracteres");
-        }
+        motivoDaPerda = await validarMotivoDaPerda(trx, dto.outcomeReason);
       }
 
       const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
@@ -1103,7 +1092,7 @@ export class OpportunitiesService {
           status,
           next_action: nextAction ?? null,
           expected_close_date: expectedCloseDate ?? null,
-          outcome_reason: status === "aberta" ? null : (dto.outcomeReason ?? null),
+          outcome_reason: status === "aberta" ? null : (motivoDaPerda ?? dto.outcomeReason ?? null),
           last_contact_at: new Date().toISOString(),
         })
         .where("id", "=", id)
@@ -1175,7 +1164,7 @@ export class OpportunitiesService {
        * nenhum para isso, então inventá-lo seria mudar o contrato na implementação.
        */
       const perdida = detalhe.status === "perdida";
-      const motivo = dto.outcomeReason ? `: ${dto.outcomeReason}` : ".";
+      const motivo = detalhe.outcomeReason ? `: ${detalhe.outcomeReason}` : ".";
       const avisoDaPerda = `A oportunidade foi marcada como PERDIDA no CRM${motivo} Isto é um aviso — quem assumiu decide encerrar ou concluir.`;
       await this.presales.avisarMudancaDaOportunidade(
         tenantContext,

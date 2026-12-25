@@ -32,6 +32,7 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { MotivosDePerdaCard } from "./MotivosDePerdaCard.js";
 import { temCapacidade } from "../../shell/useSession.js";
 import { UsuarioDaAdministracao } from "./acesso.js";
 import { Acoes, Grade, InputNumero } from "../../shared/Formulario.js";
@@ -316,6 +317,12 @@ export function AdminPipelinesPage() {
           ))}
         </div>
       )}
+
+      {podeAdministrar ? (
+        <div className="mt-3">
+          <MotivosDePerdaCard />
+        </div>
+      ) : null}
 
       {exclusao ? (
         <ConfirmarDialog

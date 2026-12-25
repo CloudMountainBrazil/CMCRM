@@ -40,9 +40,23 @@ export function initialCloseDateValue(
   iso: string | null | undefined,
   stage: { type: string },
 ): string {
-  const existing = isoToDateInputValue(iso);
-  if (existing || stage.type !== "ganha") return existing;
-  return todayDateInputValue();
+  // Ganhar e perder acontecem hoje, não na data que estava prevista.
+  if (stage.type === "ganha" || stage.type === "perdida") return todayDateInputValue();
+  return isoToDateInputValue(iso);
+}
+
+export function pedeData(stage: { type: string; requiresExpectedCloseDate?: boolean }): boolean {
+  return Boolean(stage.requiresExpectedCloseDate) || stage.type !== "aberta";
+}
+
+export function rotuloDaData(stage: { type: string }): string {
+  return stage.type === "aberta" ? "Previsão de fechamento" : "Data de fechamento";
+}
+
+/** Aviso, sem bloquear, para ganho ou perda com data depois de hoje. */
+export function avisoDeDataFutura(stage: { type: string }, valor: string): string | null {
+  if (stage.type === "aberta" || valor <= todayDateInputValue()) return null;
+  return "Atenção: esta data está no futuro. Confira antes de salvar.";
 }
 
 export function dateInputValueToIso(value: string): string | undefined {
@@ -129,7 +143,7 @@ export function missingEntryRequirements(
   // CRM-NEG D1: ganhar SEMPRE pede a data de fechamento (o backend exige em `moveStage`);
   // antes só as etapas com `requiresExpectedCloseDate` abriam o formulário e o Kanban
   // devolvia 400 sem campo para preencher.
-  if (stage.type === "ganha") {
+  if (stage.type === "ganha" || stage.type === "perdida") {
     missing.push({ field: "expectedCloseDate", label: "Data de fechamento" });
   } else if (stage.requiresExpectedCloseDate && !current.expectedCloseDate) {
     missing.push({ field: "expectedCloseDate", label: "Previsão de fechamento" });

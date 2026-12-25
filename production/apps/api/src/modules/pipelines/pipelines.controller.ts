@@ -6,6 +6,7 @@ import {
   HttpCode,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -14,13 +15,16 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { CreateLossReasonDto, UpdateLossReasonDto } from "./dto/loss-reason.dto.js";
 import { CreatePipelineDto } from "./dto/create-pipeline.dto.js";
 import { CreateStageDto } from "./dto/create-stage.dto.js";
 import { ReorderStageDto } from "./dto/reorder-stage.dto.js";
 import { SetStageActiveDto } from "./dto/set-stage-active.dto.js";
 import { UpdatePipelineDto } from "./dto/update-pipeline.dto.js";
 import { UpdateStageDto } from "./dto/update-stage.dto.js";
+import { LossReasonsService } from "./loss-reasons.service.js";
 import { PipelinesService } from "./pipelines.service.js";
 
 /**
@@ -33,7 +37,60 @@ import { PipelinesService } from "./pipelines.service.js";
 @ApiTags("pipelines")
 @Controller("pipelines")
 export class PipelinesController {
-  constructor(@Inject(PipelinesService) private readonly pipelines: PipelinesService) {}
+  constructor(
+    @Inject(PipelinesService) private readonly pipelines: PipelinesService,
+    @Inject(LossReasonsService) private readonly lossReasons: LossReasonsService,
+  ) {}
+
+  @Get("loss-reasons")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Motivos de perda ativos — para quem pode marcar um negócio como perdido",
+  })
+  listLossReasons(@TenantCtx() tenantContext: TenantContext) {
+    return this.lossReasons.list(tenantContext);
+  }
+
+  @Get("loss-reasons/all")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Todos os motivos de perda, inclusive os desativados (cadastro)" })
+  listAllLossReasons(@TenantCtx() tenantContext: TenantContext) {
+    return this.lossReasons.list(tenantContext, { todos: true });
+  }
+
+  @Post("loss-reasons")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cadastra um motivo de perda" })
+  createLossReason(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateLossReasonDto) {
+    return this.lossReasons.create(tenantContext, dto);
+  }
+
+  @Patch("loss-reasons/:id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Renomeia, desativa ou reativa um motivo de perda" })
+  updateLossReason(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdateLossReasonDto,
+  ) {
+    return this.lossReasons.update(tenantContext, id, dto);
+  }
+
+  @Delete("loss-reasons/:id")
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Exclui um motivo de perda (negócios já perdidos guardam o texto)" })
+  removeLossReason(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.lossReasons.remove(tenantContext, id);
+  }
 
   @Get()
   @UseGuards(JwtAuthGuard)
