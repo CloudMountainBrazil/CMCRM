@@ -102,11 +102,8 @@ export function SkeletonStack({
   className?: string;
 }) {
   return (
-    <div
-      className={`flex max-w-[420px] flex-col gap-2.5 ${className}`}
-      aria-live="polite"
-      aria-busy="true"
-    >
+    <div className={`flex max-w-[420px] flex-col gap-2.5 ${className}`} role="status">
+      <span className="type-aux text-text-muted">Carregando…</span>
       {widths.map((width, index) => (
         <div key={index} className="skeleton-line" style={{ width }} />
       ))}

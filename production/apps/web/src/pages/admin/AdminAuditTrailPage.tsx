@@ -1,6 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useState } from "react";
+import { cartoes } from "../../shared/cartoes.js";
 import { Button, EmptyState, Select, SkeletonStack } from "./ui.js";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { AdminLayout } from "./AdminLayout.js";
@@ -1265,7 +1266,7 @@ export function AdminAuditTrailPage() {
       publishTitle
       description="Registro imutável de criação/edição/exclusão de dados da organização — gravado automaticamente pelo sistema, nunca editável."
       actions={
-        <div className="flex gap-2">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:flex sm:w-auto">
           <Select
             aria-label="Filtrar por quem fez"
             value={autor}
@@ -1274,7 +1275,7 @@ export function AdminAuditTrailPage() {
               setAutor(value as AutorDoRegistro);
             }}
             options={AUTOR_OPTIONS}
-            className="w-44"
+            className="w-full sm:w-44"
           />
           <Select
             aria-label="Filtrar por tabela"
@@ -1284,7 +1285,7 @@ export function AdminAuditTrailPage() {
               setEntityTable(value);
             }}
             options={ENTITY_TABLE_OPTIONS}
-            className="w-44"
+            className="w-full sm:w-44"
           />
           <Select
             aria-label="Filtrar por ação"
@@ -1294,7 +1295,7 @@ export function AdminAuditTrailPage() {
               setAction(value);
             }}
             options={ACTION_OPTIONS}
-            className="w-44"
+            className="w-full sm:w-44"
           />
         </div>
       }
@@ -1311,8 +1312,8 @@ export function AdminAuditTrailPage() {
       ) : (
         <div className="flex flex-col gap-2">
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full font-sans text-xs">
-              <thead>
+            <table className={`w-full font-sans text-xs ${cartoes.bloco}`}>
+              <thead className={cartoes.cabecalho}>
                 <tr className="border-b border-border text-left text-text-muted">
                   <th className="px-3 py-2 type-th text-text-muted">Quando</th>
                   <th className="px-3 py-2 type-th text-text-muted">Quem</th>
@@ -1322,7 +1323,7 @@ export function AdminAuditTrailPage() {
                   <th className="px-3 py-2 type-th text-text-muted">O que mudou</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={cartoes.bloco}>
                 {entries.map((entry) => {
                   const { summary, title } = summarizeChanges(
                     entry.changes,
@@ -1332,19 +1333,42 @@ export function AdminAuditTrailPage() {
                   );
                   const registro = nomeDoRegistro(entry.changes, entry);
                   return (
-                    <tr key={entry.id} className="border-b border-border last:border-0">
-                      <td className="px-3 py-2 font-mono text-text-muted">
+                    <tr
+                      key={entry.id}
+                      className={`border-b border-border last:border-0 ${cartoes.linha}`}
+                    >
+                      <td
+                        data-rotulo="Quando: "
+                        className={`px-3 py-2 font-mono text-text-muted ${cartoes.celula}`}
+                      >
                         {formatEventTimestamp(entry.createdAt)}
                       </td>
-                      <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
-                      <td className="px-3 py-2 text-text-soft">{rotuloDaAcao(entry.action)}</td>
-                      <td className="px-3 py-2 text-text-soft">
+                      <td data-rotulo="Quem: " className={`px-3 py-2 text-text ${cartoes.celula}`}>
+                        {entry.actorUserName ?? "Sistema"}
+                      </td>
+                      <td
+                        data-rotulo="Ação: "
+                        className={`px-3 py-2 text-text-soft ${cartoes.celula}`}
+                      >
+                        {rotuloDaAcao(entry.action)}
+                      </td>
+                      <td
+                        data-rotulo="Tabela: "
+                        className={`px-3 py-2 text-text-soft ${cartoes.celula}`}
+                      >
                         {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>
-                      <td className="px-3 py-2 text-text-soft">
+                      <td
+                        data-rotulo="Registro: "
+                        className={`px-3 py-2 text-text-soft ${cartoes.celula}`}
+                      >
                         {names[entry.entityId] ?? registro}
                       </td>
-                      <td className="max-w-md truncate px-3 py-2 text-text-soft" title={title}>
+                      <td
+                        data-rotulo="O que mudou: "
+                        className={`md:max-w-md md:truncate max-md:break-words px-3 py-2 text-text-soft ${cartoes.celula}`}
+                        title={title}
+                      >
                         {summary}
                       </td>
                     </tr>

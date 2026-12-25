@@ -179,7 +179,7 @@ export function CustomEmailConnectionCard({
             ? "Editar"
             : connection.status === "erro"
               ? "Tentar novamente"
-              : "Conectar"}
+              : "Conectar para envio"}
         </Button>
       </div>
 

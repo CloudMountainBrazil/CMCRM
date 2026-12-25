@@ -69,19 +69,20 @@ function NovoItem({
     if (await onAdd(nome.trim(), setRecusa)) setNome("");
   }
   return (
-    <form className="flex flex-wrap gap-2" onSubmit={(event) => void enviar(event)}>
-      <Input
-        aria-label={rotulo}
-        placeholder={rotulo}
-        maxLength={120}
-        value={nome}
-        disabled={desabilitado}
-        onChange={(event) => {
-          setNome(event.target.value);
-          setRecusa(null);
-        }}
-        className="min-w-0 flex-1"
-      />
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void enviar(event)}>
+      <label className="flex min-w-0 flex-1 flex-col gap-1 type-aux text-text-soft">
+        {rotulo}
+        <Input
+          maxLength={120}
+          value={nome}
+          disabled={desabilitado}
+          onChange={(event) => {
+            setNome(event.target.value);
+            setRecusa(null);
+          }}
+          className="w-full min-w-0"
+        />
+      </label>
       <Button type="submit" disabled={desabilitado || !nome.trim()} title={dica}>
         Adicionar
       </Button>

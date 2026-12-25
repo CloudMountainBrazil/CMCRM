@@ -45,7 +45,7 @@ describe("AdminSystemHealthPage — acesso negado (CMCRM-F4-R2-002)", () => {
     expect(screen.queryByText("Memória")).not.toBeInTheDocument();
     expect(screen.queryByText("Disco")).not.toBeInTheDocument();
     expect(screen.queryByText("Serviços")).not.toBeInTheDocument();
-    expect(screen.queryByText("Sem leitura ainda.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sem leitura ainda/)).not.toBeInTheDocument();
   });
 
   it("outra falha (não 403) continua mostrando o aviso de erro junto dos cartões", async () => {

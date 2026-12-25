@@ -1,6 +1,6 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
-import { InlineError } from "../../shared/InlineError.js";
+import { InlineError, repetirSe } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
@@ -275,7 +275,7 @@ export function ApprovalsPage() {
         <InlineError
           message={error}
           variant="banner"
-          onRetry={approvalsQuery.error ? approvalsQuery.refetch : undefined}
+          onRetry={repetirSe(approvalsQuery.error, approvalsQuery.refetch)}
         />
       ) : null}
 

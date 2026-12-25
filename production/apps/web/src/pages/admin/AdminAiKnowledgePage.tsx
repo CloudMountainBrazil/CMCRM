@@ -184,25 +184,20 @@ export function AdminAiKnowledgePage() {
         headingLevel={3}
         bodyClassName="formulario flex flex-col gap-2"
       >
-        <Input
-          id="knowledge-title"
-          placeholder="Título"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <Textarea
-          id="knowledge-content"
-          placeholder="Conteúdo"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={3}
-        />
-        <Input
-          id="knowledge-source"
-          placeholder="Fonte (opcional)"
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
-        />
+        <Field label="Título" htmlFor="knowledge-title">
+          <Input id="knowledge-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Conteúdo" htmlFor="knowledge-content">
+          <Textarea
+            id="knowledge-content"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            rows={3}
+          />
+        </Field>
+        <Field label="Fonte (opcional)" htmlFor="knowledge-source">
+          <Input id="knowledge-source" value={source} onChange={(e) => setSource(e.target.value)} />
+        </Field>
         {error ? <InlineError message={error} /> : null}
         <Button
           variant="primary"

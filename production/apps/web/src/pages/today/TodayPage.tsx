@@ -1,7 +1,6 @@
 import { useContext } from "react";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
-import { useShellData } from "../../shell/useSession.js";
 import { avisoDeEscopoProprio } from "../../shell/escopoProprio.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
@@ -786,9 +785,9 @@ function CommercialPanelSection({
             description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
             action={
               podeEscrever ? (
-              <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
-                Criar oportunidade
-              </Button>
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                  Criar oportunidade
+                </Button>
               ) : undefined
             }
           />
@@ -815,9 +814,9 @@ function CommercialPanelSection({
             description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
             action={
               podeEscrever ? (
-              <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
-                Preencher origem
-              </Button>
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                  Preencher origem
+                </Button>
               ) : undefined
             }
           />
@@ -931,7 +930,10 @@ function FocusSection({
   navigate: NavigateFn;
 }) {
   const podeEscrever = usePodeEscrever();
-  const podeVerTudo = !avisoDeEscopoProprio(useContext(ShellDataContext)?.user ?? null, "as contas");
+  const podeVerTudo = !avisoDeEscopoProprio(
+    useContext(ShellDataContext)?.user ?? null,
+    "as contas",
+  );
   const opportunities = focus.opportunities.slice(0, FOCUS_LIST_LIMIT);
   const accountsAtRisk = focus.accountsAtRisk.slice(0, FOCUS_LIST_LIMIT);
   return (
@@ -984,9 +986,12 @@ function FocusSection({
               description="Sem carteira aberta não há o que priorizar hoje."
               action={
                 podeEscrever ? (
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
-                  Criar oportunidade
-                </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate({ to: "/app/opportunities" })}
+                  >
+                    Criar oportunidade
+                  </Button>
                 ) : undefined
               }
             />
@@ -1243,9 +1248,9 @@ function AgendaSection({
             description="Nada marcado para hoje na agenda do CRM."
             action={
               podeEscrever ? (
-              <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
-                Agendar reunião
-              </Button>
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
+                  Agendar reunião
+                </Button>
               ) : undefined
             }
           />
@@ -1306,9 +1311,9 @@ function AgendaSection({
             description="Tarefa vencida ou de hoje aparece aqui assim que existir."
             action={
               podeEscrever ? (
-              <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
-                Criar tarefa
-              </Button>
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
+                  Criar tarefa
+                </Button>
               ) : undefined
             }
           />

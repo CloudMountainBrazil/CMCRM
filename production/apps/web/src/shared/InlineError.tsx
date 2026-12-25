@@ -72,3 +72,7 @@ export function InlineError({ message, variant = "text", className, onRetry }: I
     </p>
   );
 }
+
+/** `onRetry` só quando a falha é de carga. */
+export const repetirSe = (falhouACarga: unknown, repetir: () => void = recarregar) =>
+  falhouACarga ? repetir : undefined;
