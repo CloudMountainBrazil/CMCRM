@@ -8,6 +8,15 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - A análise escrita pela IA, as execuções, a pergunta sobre a conta, o pedido de nova análise e as estimativas na lista de empresas ficam com quem enxerga todas as oportunidades da conta. Para os demais, a tela explica que a análise não está disponível para o perfil. Sem migração.
 - "O que mudou desde a última visita" mostra só as conversas, reuniões e documentos que a pessoa vê nos módulos Comunicações, Reuniões e Documentos, e a contagem de reuniões em 90 dias segue o mesmo recorte (consertado, não conferido).
 
+## Não publicado — dado de cliente no Meu Dia e na saída (25/12/2026)
+
+- **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
+- **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.
+- "Sair" com o acesso vencido encerra também a sessão do CMIaM: a saída pelo token de renovação avisa o login único, uma vez; com o CMIaM fora do ar a saída local acontece e o aviso fica na fila (consertado, não conferido; não medido contra um CMIaM real).
+- Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
+- Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
+- Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
+
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.

@@ -245,6 +245,15 @@ export class AiAgentsService {
     }
   }
 
+  /** A trava do pedido direto, para quem agenda o mesmo agente (dono do agendamento). */
+  async assertCanRequest(tenantContext: TenantContext, viewerEmail: string, agentKey: string) {
+    const definition = getAgentDefinition(agentKey);
+    if (!definition) throw new NotFoundException("agente desconhecido");
+    if (agentReadsOrgWideData(definition)) {
+      await this.assertCanReadOrgWideData(tenantContext, viewerEmail, definition.name);
+    }
+  }
+
   async run(
     tenantContext: TenantContext,
     viewerEmail: string,

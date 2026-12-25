@@ -3,6 +3,11 @@ import { sql, type Kysely } from "kysely";
 import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
+import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
+import {
   assessAccountHealth,
   type AccountHealthSeverity,
 } from "../account-intelligence/account-health.js";
@@ -587,7 +592,11 @@ export class TodayOverviewService {
             .where("status", "=", "aberta")
             // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some do painel de hoje.
             .where("deleted_at", "is", null);
-          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          const scope = await resolveOpportunityScopeCondition(
+            trx,
+            await resolveOpportunityViewer(trx, viewerEmail),
+          );
+          if (scope) builder = builder.where(scope);
           return builder.limit(500).execute();
         }),
       [],
@@ -634,7 +643,7 @@ export class TodayOverviewService {
     const accountsAtRisk = await guard(
       ["foco"],
       "as contas em risco",
-      () => this.readAccountsAtRisk(tenantContext),
+      () => this.readAccountsAtRisk(tenantContext, viewerEmail),
       { rows: [], incomplete: true },
     );
 
@@ -649,7 +658,11 @@ export class TodayOverviewService {
             .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
             .where("status", "=", "aberta")
             .where("deleted_at", "is", null);
-          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          const scope = await resolveOpportunityScopeCondition(
+            trx,
+            await resolveOpportunityViewer(trx, viewerEmail),
+          );
+          if (scope) builder = builder.where(scope);
           return builder.groupBy("origin").execute();
         }),
       [],
@@ -865,8 +878,13 @@ export class TodayOverviewService {
    * MESMA regra, sempre. Enquanto houver menos de dois dias de varredura, `incomplete` é
    * `true` e a tela diz que a série ainda não tem passado, em vez de inventar tendência.
    */
-  private async readAccountsAtRisk(tenantContext: TenantContext): Promise<AccountsAtRiskResult> {
+  private async readAccountsAtRisk(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<AccountsAtRiskResult> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // O MESMO recorte da lista de Empresas, na consulta: o corte de 5 é sobre o que a pessoa vê.
+      const ownerScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
       const days = await trx
         .selectFrom("account_health_snapshots")
         .select("captured_on as capturedOn")
@@ -879,7 +897,7 @@ export class TodayOverviewService {
       const latestDay = toDateOnly(days[0]!.capturedOn);
       const previousDay = days[1] ? toDateOnly(days[1]!.capturedOn) : null;
 
-      const rows = await trx
+      let snapshots = trx
         .selectFrom("account_health_snapshots")
         .innerJoin("companies", "companies.id", "account_health_snapshots.company_id")
         .select([
@@ -894,8 +912,9 @@ export class TodayOverviewService {
             : sql<boolean>`account_health_snapshots.captured_on = ${latestDay}::date`,
         )
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada some de Meu Dia.
-        .where("companies.archived_at", "is", null)
-        .execute();
+        .where("companies.archived_at", "is", null);
+      if (ownerScope) snapshots = snapshots.where(ownerScope);
+      const rows = await snapshots.execute();
 
       const byCompany = new Map<string, { name: string; latest?: unknown; previous?: unknown }>();
       for (const row of rows) {

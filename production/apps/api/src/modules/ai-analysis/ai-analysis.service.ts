@@ -8,6 +8,7 @@ import {
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveOrgWideViewer } from "../permissions/org-wide-viewer.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
@@ -127,6 +128,8 @@ export class AiAnalysisService {
     const run = await this.aiRuns.findById(tenantContext, dto.runId);
     if (run.agentKey !== AGENT_KEY)
       throw new BadRequestException("execução informada não é da Análise de IA");
+    // Salvar copia o conteúdo: mesma regra de leitura da execução (dono ou governança de IA).
+    await this.getRun(tenantContext, viewerEmail, dto.runId);
     if (run.status !== "concluido")
       throw new BadRequestException(`análise ainda não concluída (status atual: ${run.status})`);
 
@@ -167,26 +170,35 @@ export class AiAnalysisService {
     });
   }
 
-  async list(tenantContext: TenantContext) {
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+  /** Só o autor e quem vê a organização (mesmo critério do recorte de carteira). */
+  async list(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await resolveOrgWideViewer(trx, viewerEmail);
+      return trx
         .selectFrom("ai_saved_analyses")
         .leftJoin("users as creator", "creator.id", "ai_saved_analyses.created_by_user_id")
         .select(SAVED_COLUMNS)
         .orderBy("ai_saved_analyses.created_at", "desc")
-        .execute(),
-    );
+        .$if(viewer.restricted, (qb) =>
+          qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
+        )
+        .execute();
+    });
   }
 
-  async getSaved(tenantContext: TenantContext, id: string) {
-    const row = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+  async getSaved(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const row = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await resolveOrgWideViewer(trx, viewerEmail);
+      return trx
         .selectFrom("ai_saved_analyses")
         .leftJoin("users as creator", "creator.id", "ai_saved_analyses.created_by_user_id")
         .select(SAVED_COLUMNS)
         .where("ai_saved_analyses.id", "=", id)
-        .executeTakeFirst(),
-    );
+        .$if(viewer.restricted, (qb) =>
+          qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
+        )
+        .executeTakeFirst();
+    });
     if (!row) throw new NotFoundException("análise salva não encontrada");
     return row;
   }

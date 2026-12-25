@@ -7,6 +7,10 @@ vi.mock("db", async (original) => ({
 }));
 
 const { periodoDaMeta } = await import("../../src/modules/today/today-overview-targets.js");
+vi.mock("../../src/modules/permissions/opportunity-scope.js", () => ({
+  resolveOpportunityViewer: vi.fn(),
+  resolveOpportunityScopeCondition: vi.fn().mockResolvedValue(null),
+}));
 const { AnalysisSuggestionsService } =
   await import("../../src/modules/ai-analysis/analysis-suggestions.service.js");
 
@@ -26,9 +30,10 @@ describe("Análise de IA, sugestões", () => {
       opportunities: { lostCurrent: 3, lostPrevious: 0 },
       meetings: { current: 0, previous: 0 },
     };
-    const [perdas] = await new AnalysisSuggestionsService({} as never).list({
-      organizationId: "o",
-    } as never);
+    const [perdas] = await new AnalysisSuggestionsService({} as never).list(
+      { organizationId: "o" } as never,
+      "admin@exemplo.test",
+    );
     expect(perdas).toMatchObject({ direction: "alta", good: false, changePct: null });
     expect(perdas!.detail).not.toContain("100%");
     expect(perdas!.prompt).not.toContain("100%");

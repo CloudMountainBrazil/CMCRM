@@ -14,6 +14,11 @@ import type { CreateCompanyWithGroupDto } from "./dto/create-company-with-group.
 import type { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js";
 import type { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
 import type { UpdateEconomicGroupDto } from "./dto/update-economic-group.dto.js";
+import {
+  isOwnRowsProfile,
+  resolveOwnerRowCondition,
+  resolveOwnRowsViewer,
+} from "../permissions/row-scope.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { somaNaMoedaBase, totaisPorMoeda } from "../shared/moeda.js";
 
@@ -50,6 +55,16 @@ const DETAIL_COLUMNS = [
 /** Só os dígitos — o CNPJ chega da tela formatado (`46.294.688/0001-60`) tanto quanto cru. */
 function normalizeCnpjDigits(raw: string): string {
   return raw.replace(/\D/g, "");
+}
+
+/** Nome e id da controladora que a pessoa não alcança não saem na resposta. */
+function hideForeignController(
+  group: { controllingCompanyId: string | null },
+  visibleCompanyIds: ReadonlySet<string>,
+) {
+  return group.controllingCompanyId && !visibleCompanyIds.has(group.controllingCompanyId)
+    ? { controllingCompanyId: null, controllingCompanyName: null }
+    : {};
 }
 
 @Injectable()
@@ -110,7 +125,14 @@ export class EconomicGroupsService {
       this.usersTeams.listUsers(tenantContext),
     ]);
 
-    return groups.map((group) => {
+    // Carteira: quem só vê o seu recebe os grupos com empresa VISÍVEL (a lista de Empresas).
+    const ownRows = await this.seesOnlyOwnRows(tenantContext, viewerEmail);
+    const visibleCompanyIds = new Set(allCompanies.map((company) => company.id));
+    const visibleGroups = ownRows
+      ? groups.filter((group) => allCompanies.some((c) => c.economicGroupId === group.id))
+      : groups;
+
+    return visibleGroups.map((group) => {
       const memberCompanies = allCompanies.filter(
         (company) => company.economicGroupId === group.id,
       );
@@ -122,6 +144,7 @@ export class EconomicGroupsService {
       const openPipelineValue = somaNaMoedaBase(openMembers);
       return {
         ...group,
+        ...(ownRows ? hideForeignController(group, visibleCompanyIds) : {}),
         responsibleName: users.find((user) => user.id === group.responsibleUserId)?.name ?? null,
         companyCount: memberCompanies.length,
         openPipelineValue,
@@ -135,12 +158,14 @@ export class EconomicGroupsService {
       this.selectDetail(trx, id).executeTakeFirst(),
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
+    const ownRows = await this.seesOnlyOwnRows(tenantContext, viewerEmail);
 
     const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] =
       await Promise.all([
         this.companies.list(tenantContext, undefined, undefined, viewerEmail),
-        withTenant(this.db, tenantContext, (trx) =>
-          trx
+        withTenant(this.db, tenantContext, async (trx) => {
+          const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
+          return trx
             .selectFrom("economic_group_key_people")
             .innerJoin("people", "people.id", "economic_group_key_people.person_id")
             .select([
@@ -152,9 +177,10 @@ export class EconomicGroupsService {
               "economic_group_key_people.created_at as createdAt",
             ])
             .where("economic_group_key_people.economic_group_id", "=", id)
+            .$if(personScope !== null, (qb) => qb.where(personScope!))
             .orderBy("economic_group_key_people.created_at", "asc")
-            .execute(),
-        ),
+            .execute();
+        }),
         this.opportunities.list(tenantContext, viewerEmail),
         this.activities.list(tenantContext, viewerEmail, {}),
         this.documents.list(tenantContext, viewerEmail, {}),
@@ -163,6 +189,9 @@ export class EconomicGroupsService {
 
     const memberCompanies = allCompanies.filter((company) => company.economicGroupId === id);
     const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
+    if (ownRows && memberCompanies.length === 0) {
+      throw new NotFoundException("grupo econômico não encontrado");
+    }
 
     const compareOpportunitiesForGroupSummary = (
       a: (typeof allOpportunities)[number],
@@ -199,6 +228,9 @@ export class EconomicGroupsService {
 
     return {
       ...group,
+      ...(ownRows
+        ? hideForeignController(group, new Set(allCompanies.map((company) => company.id)))
+        : {}),
       responsibleName: users.find((user) => user.id === group.responsibleUserId)?.name ?? null,
       companies: memberCompanies.map((company) => ({
         id: company.id,
@@ -231,7 +263,11 @@ export class EconomicGroupsService {
     };
   }
 
-  async create(tenantContext: TenantContext, dto: CreateEconomicGroupDto) {
+  async create(tenantContext: TenantContext, dto: CreateEconomicGroupDto, viewerEmail?: string) {
+    // A resposta traz o nome da controladora: só empresa que a pessoa alcança.
+    if (viewerEmail && dto.controllingCompanyId) {
+      await this.companies.findById(tenantContext, dto.controllingCompanyId, viewerEmail);
+    }
     const inserted = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.controllingCompanyId) {
         await assertNotArchived(trx, "companies", dto.controllingCompanyId, "a empresa");
@@ -334,7 +370,15 @@ export class EconomicGroupsService {
     dto: UpdateEconomicGroupDto,
     viewerEmail?: string,
   ) {
-    return withTenant(this.db, tenantContext, async (trx) => {
+    await this.assertGroupVisible(tenantContext, id, viewerEmail);
+    if (Object.values(dto).every((value) => value === undefined)) {
+      throw new BadRequestException("nada a alterar");
+    }
+    const ownRows = viewerEmail ? await this.seesOnlyOwnRows(tenantContext, viewerEmail) : false;
+    if (ownRows && dto.controllingCompanyId) {
+      await this.companies.findById(tenantContext, dto.controllingCompanyId, viewerEmail);
+    }
+    const updated = await withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("economic_groups")
         .select(["id", "archived_at as archivedAt"])
@@ -385,6 +429,58 @@ export class EconomicGroupsService {
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
+    if (!ownRows) return updated;
+    const visible = await this.companies.list(tenantContext, undefined, undefined, viewerEmail);
+    return {
+      ...updated,
+      ...hideForeignController(updated, new Set(visible.map((company) => company.id))),
+    };
+  }
+
+  private seesOnlyOwnRows(tenantContext: TenantContext, viewerEmail: string): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
+      return !viewer || isOwnRowsProfile(viewer);
+    });
+  }
+
+  /** Sem `viewerEmail` é chamada interna (cadastro com holding): não há de quem recortar. */
+  private async assertGroupVisible(
+    tenantContext: TenantContext,
+    groupId: string,
+    viewerEmail: string | undefined,
+    options: { emptyAllowed?: boolean } = {},
+  ): Promise<void> {
+    if (!viewerEmail || !(await this.seesOnlyOwnRows(tenantContext, viewerEmail))) return;
+    const visible = await this.companies.list(tenantContext, undefined, undefined, viewerEmail);
+    if (visible.some((company) => company.economicGroupId === groupId)) return;
+    if (options.emptyAllowed) {
+      // Vazio e de ninguém (ou da própria pessoa), sem controladora alheia: nada de outro a ver.
+      const empty = await withTenant(this.db, tenantContext, async (trx) => {
+        const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
+        const group = await trx
+          .selectFrom("economic_groups")
+          .select([
+            "responsible_user_id as responsibleUserId",
+            "controlling_company_id as controllingCompanyId",
+          ])
+          .where("id", "=", groupId)
+          .executeTakeFirst();
+        const member = await trx
+          .selectFrom("companies")
+          .select("id")
+          .where("economic_group_id", "=", groupId)
+          .executeTakeFirst();
+        if (!viewer || !group || member) return false;
+        if (group.responsibleUserId && group.responsibleUserId !== viewer.userId) return false;
+        return (
+          !group.controllingCompanyId ||
+          visible.some((company) => company.id === group.controllingCompanyId)
+        );
+      });
+      if (empty) return;
+    }
+    throw new NotFoundException("grupo econômico não encontrado");
   }
 
   /** Vincula empresa ao grupo — escrita real em `companies` só via `CompaniesService` (dono da tabela). */
@@ -398,6 +494,8 @@ export class EconomicGroupsService {
       trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
+    // Grupo ainda sem empresa nenhuma aceita a primeira: é o caminho de quem acabou de criá-lo.
+    await this.assertGroupVisible(tenantContext, groupId, viewerEmail, { emptyAllowed: true });
     await this.companies.findById(tenantContext, companyId, viewerEmail); // 404 real se a empresa não existir/for de outro tenant (ou de outro dono, CRM-B)
     return this.companies.update(
       tenantContext,
@@ -430,6 +528,7 @@ export class EconomicGroupsService {
       trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
+    await this.assertGroupVisible(tenantContext, groupId, viewerEmail);
     await this.people.findById(tenantContext, dto.personId, viewerEmail); // 404 real se a pessoa não existir/for de outro tenant
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -454,7 +553,17 @@ export class EconomicGroupsService {
     });
   }
 
-  async removeKeyPerson(tenantContext: TenantContext, groupId: string, personId: string) {
+  async removeKeyPerson(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    groupId: string,
+    personId: string,
+  ) {
+    await this.assertGroupVisible(tenantContext, groupId, viewerEmail);
+    // Pessoa estratégica de outra carteira não aparece para quem só vê o seu; nem sai por ele.
+    if (await this.seesOnlyOwnRows(tenantContext, viewerEmail)) {
+      await this.people.findById(tenantContext, personId, viewerEmail);
+    }
     return withTenant(this.db, tenantContext, async (trx) => {
       const deleted = await trx
         .deleteFrom("economic_group_key_people")

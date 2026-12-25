@@ -2,6 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
 
 export interface AnalysisSuggestion {
   key: string;
@@ -38,11 +42,19 @@ const MIN_CHANGE_PCT = 15;
 export class AnalysisSuggestionsService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
-  async list(tenantContext: TenantContext, now = new Date()): Promise<AnalysisSuggestion[]> {
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    now = new Date(),
+  ): Promise<AnalysisSuggestion[]> {
     const currentStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const previousStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
 
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
+      // Os números são da organização inteira: quem tem recorte de linhas não os recebe.
+      const viewer = await resolveOpportunityViewer(trx, viewerEmail);
+      if (await resolveOpportunityScopeCondition(trx, viewer)) return null;
+
       const opportunities = await trx
         .selectFrom("opportunities")
         .$call(whereOpportunityNotDeleted)
@@ -85,6 +97,8 @@ export class AnalysisSuggestionsService {
 
       return { opportunities, meetings };
     });
+
+    if (!rows) return [];
 
     const suggestions: AnalysisSuggestion[] = [];
     const push = (

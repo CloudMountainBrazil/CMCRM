@@ -31,12 +31,13 @@ export class ReadAiController {
   })
   async listUnmatched(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("limit") limitParam?: string,
     @Query("offset") offsetParam?: string,
   ) {
     const limit = Math.min(Math.max(Number(limitParam) || DEFAULT_LIMIT, 1), MAX_LIMIT);
     const offset = Math.max(Number(offsetParam) || 0, 0);
-    return this.readAi.listUnmatched(tenantContext, { limit, offset });
+    return this.readAi.listUnmatched(tenantContext, viewerEmail, { limit, offset });
   }
 
   @Post(":id/match")
@@ -61,7 +62,11 @@ export class ReadAiController {
   @ApiOperation({
     summary: "Marca uma reunião do Read.ai como não pertencente ao CRM (ex. 1:1 interna)",
   })
-  async discard(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.readAi.discard(tenantContext, id);
+  async discard(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.readAi.discard(tenantContext, viewerEmail, id);
   }
 }
