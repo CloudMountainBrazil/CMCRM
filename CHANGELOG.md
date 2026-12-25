@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — dado de cliente no Meu Dia e na saída (25/12/2026)
+
+- Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
+
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.

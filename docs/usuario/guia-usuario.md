@@ -23,7 +23,7 @@ Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrad
 
 ## Começar o dia: Meu Dia
 
-**Meu Dia** reúne o que pede ação hoje: agenda e tarefas, contas em risco, contas sem responsável, mensagens do pré-vendas e um ranking. A área "Onde intervir" aponta o que está parado. Clique num item para abrir o registro.
+**Meu Dia** reúne o que pede ação hoje: agenda e tarefas, contas em risco, contas sem responsável, mensagens do pré-vendas e um ranking. A área "Onde intervir" aponta o que está parado. Clique num item para abrir o registro. Cada pessoa vê ali só as empresas e os negócios que a lista correspondente mostra para o perfil dela.
 
 ## Cadastrar e consultar empresas e pessoas
 
