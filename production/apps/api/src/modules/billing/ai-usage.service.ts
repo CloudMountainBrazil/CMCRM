@@ -316,7 +316,7 @@ export class AiUsageService {
     janela: Janela,
   ): Promise<LinhaLocal[]> {
     const chave = COLUNA_LOCAL[groupBy];
-    let query = trx
+    const query = trx
       .selectFrom("ai_runs")
       .select([
         chave,
@@ -328,28 +328,26 @@ export class AiUsageService {
       .where(sql<boolean>`started_at < ${janela.fim}::timestamptz`)
       .groupBy(chave);
 
-    // `task` só existe localmente para as execuções de SISTEMA, cujo `agent_key` reservado
-    // (`sistema:<tarefa>`, migration 0039) codifica a tarefa — é literalmente o mesmo conceito
-    // que o `task_type` do CMSaaS, e é o que o worker vai mandar quando rotear por lá. As
-    // execuções de agente de catálogo não têm tarefa: elas aparecem no recorte "agente", e
-    // inventar uma tarefa para elas encheria este recorte de uma dimensão que não existe.
-    if (groupBy === "task") {
-      query = query.where(sql<boolean>`agent_key like 'sistema:%'`);
-    }
-
     const rows = await query.execute();
-    return rows.map((r) => {
+    // Duas chaves locais podem virar a mesma linha (todo agente cai em "sem tarefa"): somam.
+    const porChave = new Map<string, LinhaLocal>();
+    for (const r of rows) {
       const bruta = (r as Record<string, unknown>)[chave];
-      const key = bruta === null || bruta === undefined ? null : String(bruta);
-      return {
-        // No recorte por tarefa a chave local é o sufixo de `sistema:<tarefa>` — a tarefa em si,
-        // que é o que o CMSaaS chama de `task_type`.
-        key: key !== null && groupBy === "task" ? key.slice("sistema:".length) : key,
-        runs: r.runs,
-        inputTokens: r.inputTokens,
-        outputTokens: r.outputTokens,
-      };
-    });
+      let key = bruta === null || bruta === undefined ? null : String(bruta);
+      // `task` só existe localmente nas execuções de SISTEMA (`sistema:<tarefa>`, migration
+      // 0039), e o sufixo é o `task_type` do CMSaaS. O resto não é tarefa, mas foi executado:
+      // vai para a linha sem tarefa, para o recorte fechar com o total.
+      if (groupBy === "task") {
+        key = key?.startsWith("sistema:") ? key.slice("sistema:".length) : null;
+      }
+      const id = chaveDoMapa(key);
+      const soma = porChave.get(id) ?? { key, runs: 0, inputTokens: 0, outputTokens: 0 };
+      soma.runs += r.runs;
+      soma.inputTokens += r.inputTokens;
+      soma.outputTokens += r.outputTokens;
+      porChave.set(id, soma);
+    }
+    return [...porChave.values()];
   }
 
   /**
@@ -593,7 +591,7 @@ function montarNotas(
   }
   if (groupBy === "task") {
     notas.push(
-      "No recorte por tarefa, as execuções registradas localmente cobrem só as de sistema (transcrição, briefing, OCR, embeddings) — as de agente aparecem no recorte por agente, e o valor faturado delas fica na linha sem tarefa.",
+      "No recorte por tarefa, só as execuções de sistema (transcrição, briefing, OCR, embeddings) têm tarefa — as de agente ficam na linha sem tarefa, e o detalhe delas está no recorte por agente.",
     );
   }
   if (origemDoCiclo === "mes-corrente") {

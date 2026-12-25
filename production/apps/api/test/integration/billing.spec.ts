@@ -195,16 +195,16 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
     expect(res.body.rows[0].billedCostUsd).toBeNull();
   });
 
-  it("consumo por tarefa cobre so as execucoes de sistema (sistema:<tarefa>), que e o que o CMSaaS chama de task_type", async () => {
+  it("consumo por tarefa: so sistema:<tarefa> tem tarefa; agente fica na linha sem tarefa e a soma fecha", async () => {
     const res = await request(governorApp.getHttpServer())
       .get("/billing/ai-usage?groupBy=task")
       .expect(200);
 
-    // Das 2 execucoes, so `sistema:transcricao` tem tarefa; `qualidade-crm` e agente e aparece
-    // no recorte por agente.
-    expect(res.body.rows).toHaveLength(1);
-    expect(res.body.rows[0].key).toBe("transcricao");
-    expect(res.body.rows[0].localRuns).toBe(1);
+    // Das 2 execucoes, so `sistema:transcricao` tem tarefa; `qualidade-crm` e agente e conta na
+    // linha sem tarefa (nunca listado como tarefa).
+    const linhas = res.body.rows as { key: string | null; localRuns: number }[];
+    expect(linhas.map((l) => l.key).sort()).toEqual([null, "transcricao"].sort());
+    expect(linhas.map((l) => l.localRuns)).toEqual([1, 1]);
 
     // CMCRM-057 (QA F2, 08/11/2026): o cartao do topo ("execucoes registradas") e o TOTAL do
     // ciclo, nao o total DESTE recorte -- antes ele lia a mesma soma filtrada de lerLocais(),
