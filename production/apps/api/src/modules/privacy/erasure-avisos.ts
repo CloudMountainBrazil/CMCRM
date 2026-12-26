@@ -9,6 +9,11 @@ export interface AlcanceNoTexto {
   registros: number;
   trocas: Mention[];
   podeFicar: string[];
+  /**
+   * Trechos onde o nome ficou em dúvida. TÊM o nome (e o de terceiros): vão só na resposta da
+   * prévia, nunca para `data_subject_requests.result`, que a trilha copia.
+   */
+  formas: string[];
 }
 
 const vezes = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
@@ -86,5 +91,6 @@ export async function alcanceNoTexto(
     registros: achados.registros,
     trocas: achados.trocas,
     podeFicar,
+    formas: achados.formas,
   };
 }

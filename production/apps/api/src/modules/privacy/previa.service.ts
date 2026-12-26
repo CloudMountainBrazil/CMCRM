@@ -26,6 +26,12 @@ export interface PreviaDoExpurgo {
   total: number;
 }
 
+/** A prévia só responde a quem pergunta: é o único lugar onde os trechos com o nome aparecem. */
+const avisosDaPrevia = (a: AlcanceNoTexto) =>
+  a.formas.length > 0
+    ? [...a.podeFicar, `Nessas dúvidas o nome aparece como: ${a.formas.join("; ")}.`]
+    : a.podeFicar;
+
 /** O que cada ação sem volta vai fazer, contado ANTES de a pessoa confirmar. Só leitura. */
 @Injectable()
 export class PreviaService {
@@ -179,7 +185,7 @@ export class PreviaService {
       conversas: conversas.map((c) => c.id),
     });
     return {
-      podeFicar: alcance.podeFicar,
+      podeFicar: avisosDaPrevia(alcance),
       titular: p.name,
       contato: [...emails, ...telefones].join(" · "),
       elimina: [{ item: "Conversas e mensagens com a pessoa", quantidade: conversas.length }],
@@ -248,7 +254,7 @@ export class PreviaService {
       conversas: conversas.map((c) => c.id),
     });
     return {
-      podeFicar: alcance.podeFicar,
+      podeFicar: avisosDaPrevia(alcance),
       titular: l.contact_name ?? l.channel_handle,
       contato: l.channel_handle,
       elimina: [{ item: "Conversas e mensagens com o contato", quantidade: conversas.length }],
