@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — negócio reaberto conta no mês certo (26/12/2026)
+
+- **Metas, Meu Dia, relatórios de fechamento e análise de IA.** Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho (e o ganho, reaberto e perdido, no período da perda). Vale o dia do registro. Ganho, reaberto e ganho de novo continua contando no primeiro ganho.
+- **Ficha e painel do negócio.** O campo Encerramento mostra a data de fechamento, junto com o motivo quando houver.
+- **Menu do alto.** O clique logo depois de o menu abrir com o ponteiro não o fecha mais.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.

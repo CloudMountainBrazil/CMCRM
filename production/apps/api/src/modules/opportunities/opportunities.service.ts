@@ -9,7 +9,7 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type DealType, type TenantContext } from "db";
+import { closingDates, withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { validarMotivoDaPerda } from "./loss-reason.js";
 import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
@@ -254,8 +254,8 @@ export class OpportunitiesService {
   /**
    * Oportunidades fechadas (ganhas/perdidas) reais, mesmo recorte de visibilidade de
    * `list()` — usado por `AnalyticsService.closingMetrics()` (win rate, ciclo de vendas,
-   * motivo de perda, doc 12 §3 Fase 18). `closedAt` vem da primeira transição real em
-   * `opportunity_stage_history` para uma etapa `ganha`/`perdida` (nunca
+   * motivo de perda, doc 12 §3 Fase 18). `closedAt` vem de
+   * `closingDates()` (pacote `db`, a mesma regra da IA), sobre `opportunity_stage_history` (nunca
    * `opportunities.updated_at`, que muda em qualquer edição posterior ao fechamento, não só
    * nele) — `create()` sempre grava uma linha de histórico na criação, então toda
    * oportunidade tem ao menos uma transição.
@@ -311,24 +311,14 @@ export class OpportunitiesService {
       const closed = await builder.execute();
       if (closed.length === 0) return [];
 
-      const transitions = await trx
-        .selectFrom("opportunity_stage_history as osh")
-        .innerJoin("stages as closing_stage", "closing_stage.id", "osh.to_stage_id")
-        .select(["osh.opportunity_id as opportunityId", "osh.changed_at as changedAt"])
+      const dates = await closingDates(trx)
         .where(
           "osh.opportunity_id",
           "in",
           closed.map((o) => o.id),
         )
-        .where("closing_stage.type", "in", ["ganha", "perdida"])
         .execute();
-
-      const closedAtByOpportunity = new Map<string, Date>();
-      for (const t of transitions) {
-        const current = closedAtByOpportunity.get(t.opportunityId);
-        if (!current || t.changedAt < current)
-          closedAtByOpportunity.set(t.opportunityId, t.changedAt);
-      }
+      const closedAtByOpportunity = new Map(dates.map((d) => [d.opportunity_id, d.closed_at]));
 
       return closed.map((o) => ({ ...o, closedAt: closedAtByOpportunity.get(o.id)! }));
     });

@@ -146,6 +146,18 @@ describe("AppBar", () => {
    * prova aqui é a gaveta em si: abrir mostra os mesmos itens da barra larga, clicar fecha,
    * Esc fecha e devolve o foco ao botão que abriu.
    */
+  it("o clique que vem depois de o ponteiro abrir o menu não o fecha; o seguinte fecha", async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+    const trabalho = await screen.findByRole("button", { name: "Trabalho" });
+    await user.hover(trabalho);
+    await waitFor(() => expect(trabalho).toHaveAttribute("aria-expanded", "true"));
+    await user.click(trabalho);
+    expect(trabalho).toHaveAttribute("aria-expanded", "true");
+    await user.click(trabalho);
+    expect(trabalho).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("o botão Abrir menu existe e abre a gaveta com os mesmos itens da barra larga", async () => {
     const user = userEvent.setup();
     renderAppBar();

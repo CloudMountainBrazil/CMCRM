@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1930,7 +1930,7 @@ async function executeReadToolListAssignableUsers(db: Kysely<Database>, input: R
   });
 }
 
-async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+export async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
   const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
@@ -1943,8 +1943,7 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
   // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
   // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
   // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
-  // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
-  // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
+  // tudo. Agora o recorte de período, a data real de fechamento (`closingDates`, a mesma da API) e o agrupamento por mês/trimestre/ano acontecem no SQL.
   return withTenant(db, { organizationId }, async (trx) => {
     const startIso = startDate.toISOString();
     const endIso = endDate.toISOString();
@@ -1957,14 +1956,7 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
         join stages s on s.id = o.stage_id
         where o.status in ('ganha', 'perdida') and o.kind = 'standard'
       ),
-      fechamento as (
-        select osh.opportunity_id, min(osh.changed_at) as closed_at
-        from opportunity_stage_history osh
-        join stages closing_stage on closing_stage.id = osh.to_stage_id
-        join fechadas f on f.id = osh.opportunity_id
-        where closing_stage.type in ('ganha', 'perdida')
-        group by osh.opportunity_id
-      )
+      fechamento as ${closingDates(trx)}
       select
         date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
         count(*) filter (where fechadas.stage_type = 'ganha') as won,

@@ -6,6 +6,7 @@ export {
   MIGRATION_STATEMENT_TIMEOUT_MS,
 } from "./migrate-limits.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
+export { closingDates } from "./closing-date.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";

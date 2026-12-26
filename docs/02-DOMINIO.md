@@ -208,3 +208,7 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 ## Sinal de vida da instalação (migration `0179`, 24/12/2026)
 
 `platform_installation_status.heartbeat_failures` e `heartbeat_failing_since`: verificações seguidas sem sucesso e desde quando. Nulo é zero. A contagem é `bigint`: chega do `pg` como texto e quem lê converte.
+
+## Data de fechamento para metas e relatórios (26/12/2026)
+
+`closingDates()` (`production/packages/db/src/closing-date.ts`) é a regra única, usada pela API e pela série de taxa de vitória da IA: conta a primeira entrada em etapa do tipo do desfecho atual, pelo dia do registro. Perdido, reaberto e ganho conta no ganho. Ganho, reaberto e ganho de novo não tem regra escrita e segue no primeiro ganho.

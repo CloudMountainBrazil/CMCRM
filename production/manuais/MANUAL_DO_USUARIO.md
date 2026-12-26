@@ -610,7 +610,7 @@ A meta nova (1) aparece ao lado da de dezembro (2), que mostra o atingimento de 
 
 **[PRINT: p6-meta-na-lista.png | Lista de metas com a de janeiro e a de dezembro de Diego]**
 
-**Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
+**Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
 
 ### Passo 6: conferir o resultado {#p5-resultado}
 
