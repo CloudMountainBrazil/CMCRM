@@ -645,7 +645,7 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
 **Quando acontece:** todo dia de trabalho.
 
-**Quem participa:** o vendedor (no caso, Diego).
+**Quem participa:** o vendedor (no caso, Bruno).
 
 **Precisa estar pronto:** sua conta no CMCRM.
 
@@ -663,9 +663,9 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 1. Clique em **Meu Dia**.
 2. Na **Central de pendências**, cada quadro conta um tipo de coisa esperando. Quadro zerado fica apagado.
 
-No caso, Diego tem uma aprovação (1) e uma tarefa vencida (2).
+No caso, Bruno tem duas tarefas vencidas, ambas de 25/12. A foto foi tirada em 26/12/2026.
 
-**[PRINT: p5-meu-dia.png | Meu Dia de Diego com Aprovações e Tarefas vencidas marcadas]** *(1: aprovações. 2: tarefas vencidas.)*
+**[PRINT: p5-meu-dia.png | Meu Dia de Bruno com o quadro Tarefas vencidas marcado]**
 
 3. Clique em **Tarefas vencidas**. A lista abre logo abaixo, com a data em que venceu.
 
@@ -676,11 +676,11 @@ No caso, Diego tem uma aprovação (1) e uma tarefa vencida (2).
 Faça o combinado e só então dê a tarefa por concluída.
 
 1. No menu, no grupo **Trabalho**, clique em **Tarefas**.
-2. Na linha **Cobrar retorno da diretoria da rede de supermercados sobre o aditivo**, clique em **Concluir**.
+2. Na linha **Cobrar retorno de Renata sobre os pontos de câmera**, clique em **Concluir**.
 
 **[PRINT: p5-concluir.png | Lista de tarefas com o botão Concluir marcado na tarefa vencida]**
 
-A tarefa é concluída no mesmo clique, sem janela de confirmação. Os quadros do alto mudam na hora: **Atrasadas** vai a zero.
+A tarefa é concluída no mesmo clique, sem janela de confirmação. Aparece o aviso **Tarefa concluída.** e os quadros do alto mudam na hora: **Atrasadas** cai de 2 para 1 e **Concluídas** sobe para 1.
 
 **[PRINT: p5-concluida.png | A mesma tarefa já concluída e o aviso Tarefa concluída]**
 
@@ -693,13 +693,15 @@ A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a ho
 
 | Campo | Valor do caso | Por quê |
 | --- | --- | --- |
-| **Título** | Visita técnica no Colégio Horizonte Azul | quem olha o calendário entende sem abrir |
+| **Título** | Visita técnica na Petrobras | quem olha o calendário entende sem abrir |
 | **Início** | 08/01/2027 09:00 | o mesmo dia do prazo da tarefa |
 | **Fim** | 08/01/2027 11:00 | duas horas para os dois prédios |
 | **Descrição** | Levantar pontos de câmera e as 3 portarias com Renata Siqueira. | o que levar pronto |
 
 3. Se outra pessoa da empresa vai junto, clique no nome dela em **Participantes**.
 4. Clique em **Criar**.
+
+Na foto, a lista de participantes está coberta.
 
 **[PRINT: p5-evento.png | Janela Criar evento preenchida com a visita técnica]**
 
@@ -715,11 +717,13 @@ Em **Lista**, o evento aparece na data.
 
 **[PRINT: p5-foco.png | Foco do dia com o botão Definir ação marcado]**
 
-2. A ficha do negócio abre. Com **Definir ação**, a janela **Próxima ação** já vem aberta: escreva o que fazer, escolha o dia e clique em **Salvar**. Com **Ver ação**, o quadro **Próxima ação** mostra o passo combinado.
+2. A ficha do negócio abre. Com **Definir ação**, a janela **Próxima ação** já vem aberta: preencha **O que fazer** com "Visitar os dois prédios e fechar a lista de pontos de câmera", **Quando** com 08/01/2027 e clique em **Salvar**. Com **Ver ação**, o quadro **Próxima ação** mostra o passo combinado.
 
-<!-- IMAGEM: **[PRINT: p5-definir-acao.png | Janela Próxima ação preenchida]** · tela: ficha do negócio aberta por Definir ação; pessoa: Diego; estado: janela Próxima ação com o passo e o dia preenchidos, botão Salvar marcado -->
+**[PRINT: p5-definir-acao.png | Janela Próxima ação preenchida, com o botão Salvar marcado]**
 
-**[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação e o botão Avançar]** *(1: próxima ação. 2: avançar.)*
+**[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação preenchido]**
+
+De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 ### Decisões neste processo {#p4-decisoes}
 
