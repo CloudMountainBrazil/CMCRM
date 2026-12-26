@@ -985,7 +985,20 @@ export class UsersTeamsService {
     viewerEmail?: string,
   ) {
     const target = await this.loadTargetUser(tenantContext, userId);
-    if (target.status === "removido") return this.erasureUnchanged(target);
+    if (target.status === "removido") {
+      // Repetir o pedido não pode dizer "feito" com a troca do nome ainda aberta.
+      const aberta = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("erasure_text_jobs")
+          .select("id")
+          .where("subject_kind", "=", "usuario")
+          .where("subject_id", "=", userId)
+          .where("status", "<>", "concluido")
+          .executeTakeFirst(),
+      );
+      if (aberta) await iniciarLimpezaDeTexto(target.organization_id, aberta.id);
+      return { ...this.erasureUnchanged(target), textoJobId: aberta?.id ?? null };
+    }
     await this.assertNotSelf(tenantContext, target, "remover");
     if (target.is_master_email) throw masterEmailProtected();
     if (dto.reassignToUserId) {

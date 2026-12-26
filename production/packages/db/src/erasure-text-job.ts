@@ -235,14 +235,14 @@ export async function rodarTrabalhoDeTexto(
   db: Kysely<Database>,
   organizationId: string,
   jobId: string,
-  opts: { lote?: number; aCadaLote?: () => void } = {},
+  opts: { lote?: number; aCadaLote?: () => void | Promise<void> } = {},
 ): Promise<TrabalhoDeTexto | null> {
   const ctx = { organizationId };
   try {
     while (
       await withTenant(db, ctx, (trx) => avancar(trx, organizationId, jobId, opts.lote ?? 500))
     ) {
-      opts.aCadaLote?.();
+      await opts.aCadaLote?.();
     }
   } catch (erro) {
     // O lote desfez sozinho; o cursor aponta para o último que entrou.

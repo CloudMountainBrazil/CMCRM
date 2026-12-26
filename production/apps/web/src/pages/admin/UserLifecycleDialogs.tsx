@@ -419,7 +419,13 @@ export function RemoveUserDialog({
       const response = await removeUser(user.id, {
         ...(reassignTo !== NO_REASSIGNMENT ? { reassignToUserId: reassignTo } : {}),
       });
-      setResult(summarizeReassignment(response.reassigned));
+      const carteira = summarizeReassignment(response.reassigned);
+      // Com volume, a troca do nome continua no servidor: não dizer "removido" antes do fim.
+      setResult(
+        response.textoJobId
+          ? `A conta já não entra, mas a remoção não acabou: o nome ainda está sendo trocado nos textos. Acompanhe em Dados e retenção até aparecer como concluído. ${carteira}`
+          : `Usuário removido. ${carteira}`,
+      );
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível remover o usuário.");
@@ -460,7 +466,7 @@ export function RemoveUserDialog({
       >
         {result ? (
           <div className="flex flex-col gap-3">
-            <p className="type-body text-text">Usuário removido. {result}</p>
+            <p className="type-body text-text">{result}</p>
             <Button type="button" onClick={() => setOpen(false)}>
               Fechar
             </Button>

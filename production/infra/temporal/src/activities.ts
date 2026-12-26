@@ -41,6 +41,7 @@ import { coletarSystemInfo } from "./platform/system-info.js";
 import { coletarStatusDosServicos, type ServicoReportado } from "./platform/services-check.js";
 import { checarCanalInterno } from "./ai/autonomy-api-client.js";
 import { logger } from "./observability/logger.js";
+import { rodarLimpezaDeTexto } from "./privacy/erasure-text-run.js";
 import {
   confirmarJanelaDeLogs,
   invalidarCacheDoScan,
@@ -642,6 +643,16 @@ export async function purgeSubjectAuditActivity(
     ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
   return { auditEntriesDeleted: result.auditEntriesDeleted, valueTrailScrubbed };
+}
+
+/** Esquecimento com volume: troca o nome nos textos em segundo plano (só ids atravessam). */
+export async function limparTextoDoEsquecimentoActivity(input: {
+  organizationId: string;
+  jobId: string;
+}) {
+  return rodarLimpezaDeTexto(getDb(), getRetentionDb, input, () =>
+    activityContext.current().heartbeat(),
+  );
 }
 
 export interface RecordErasureInput {

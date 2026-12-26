@@ -3124,7 +3124,20 @@ export class CmiamMachineRoutesService {
       );
       // Depois do commit: a conta já não entra. Falhar aqui libera a chave e a repetição refaz.
       await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_ELIMINACAO);
-      if (textoJobId) await iniciarLimpezaDeTexto(organizationId, textoJobId);
+      // Com volume a troca do nome roda no worker. Enquanto não acabar, R19 NÃO diz "eliminado": a
+      // conta já não entra, a chave fica livre e a repetição do CMIaM confere de novo.
+      const pendentes = await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
+        trx
+          .selectFrom("erasure_text_jobs")
+          .select("id")
+          .where("subject_kind", "=", "usuario")
+          .where("subject_id", "=", done.userId)
+          .where("status", "<>", "concluido")
+          .execute(),
+      );
+      for (const { id } of textoJobId ? [{ id: textoJobId }] : pendentes) {
+        await iniciarLimpezaDeTexto(organizationId, id);
+      }
       // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
       // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
       await this.auditPurger.purge(organizationId, done.userId, {
@@ -3132,6 +3145,9 @@ export class CmiamMachineRoutesService {
         externalId,
         keepActions: [R19_ACTION],
       });
+      if (pendentes.length > 0) {
+        throw new MachineRequestError("DEPENDENCY_UNAVAILABLE", {}, false);
+      }
       return done.result;
     });
   }
