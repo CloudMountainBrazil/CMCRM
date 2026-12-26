@@ -49,7 +49,8 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
     setSearching(true);
     setError(null);
     try {
-      const found = await listPeople(query.trim() || undefined);
+      // Arquivada continua sendo titular: só esta busca a traz, e marcada.
+      const found = await listPeople(query.trim() || undefined, undefined, true);
       setResults(found);
       setSelectedPersonId(found[0]?.id ?? "");
       if (found.length === 0) setError("Nenhuma pessoa encontrada com esse termo.");
@@ -139,7 +140,10 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
               id="dsr-person"
               value={selectedPersonId}
               onValueChange={setSelectedPersonId}
-              options={results.map((person) => ({ value: person.id, label: person.name }))}
+              options={results.map((person) => ({
+                value: person.id,
+                label: person.archivedAt ? `${person.name} (arquivada)` : person.name,
+              }))}
             />
           </Field>
         ) : null}
