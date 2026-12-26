@@ -120,6 +120,8 @@ No sino, cada aviso não lido tem **Marcar como lido**, e o topo da lista tem **
 ### Dados enriquecidos aparecem sozinhos
 Ao criar uma empresa com CNPJ (ou trocar o CNPJ), a ficha já mostra os dados da Receita no painel de enriquecimento, com fonte e data. Se a fonte estiver fora do ar, a empresa é salva e o painel fica vazio; use "Enriquecer agora" quando ela voltar.
 
+Se o CNPJ, ou a raiz dele, já for de uma empresa fora da sua carteira, a tela avisa sem dizer qual é. Fale com o gestor.
+
 **Cliente aceitou a proposta.** O aviso "O cliente aceitou a proposta de …" traz o item **Marcar como ganha** (alcançável pelas setas do teclado e acionado com Enter) (para quem pode editar). Ele abre a oportunidade já com o diálogo de ganho: confira valor e data de fechamento e clique em **Confirmar**. A oportunidade só vira ganha quando você confirma; fechar o diálogo (Esc ou Cancelar) deixa tudo como estava, inclusive o aviso, que continua não lido com o botão **Marcar como ganha** (ele só sai da lista de não lidos quando você confirma o ganho, ou se você usar **Marcar como lido**), e devolve o foco a quem o abriu. O foco entra no diálogo ao abrir e fica preso nele enquanto aberto; leitores de tela o anunciam como diálogo "Confirmar mudança para Ganha?".
 
 

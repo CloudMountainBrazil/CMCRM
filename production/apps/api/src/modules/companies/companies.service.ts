@@ -157,6 +157,12 @@ export interface CompanyCnpjAnalysis extends Omit<EconomicLinkAnalysis, "holding
     | null;
 }
 
+/** Carteira: o aviso de duplicidade continua, sem dado de empresa de outra pessoa. */
+const CNPJ_FORA_DA_CARTEIRA =
+  "já existe uma empresa com este CNPJ, fora da sua carteira; fale com o gestor";
+const RAIZ_FORA_DA_CARTEIRA =
+  "Já existe empresa com esta raiz de CNPJ, fora da sua carteira; fale com o gestor.";
+
 /**
  * Dona de `companies` (doc 10 §2 item 3) — nenhum outro módulo consulta esta tabela direto.
  */
@@ -709,6 +715,27 @@ export class CompaniesService {
   }
 
   /**
+   * Ids que a pessoa pode LER pela carteira (própria e, para quem atribui, sem responsável).
+   * `null`: perfil sem recorte (gestor, administrador, Pré-vendas), que vê tudo.
+   */
+  private async idsLegiveis(
+    trx: Transaction<Database>,
+    viewerEmail: string,
+    ids: string[],
+  ): Promise<Set<string> | null> {
+    const condicao = await resolveCompanyReadCondition(trx, viewerEmail);
+    if (!condicao) return null;
+    if (ids.length === 0) return new Set();
+    const linhas = await trx
+      .selectFrom("companies")
+      .select("companies.id")
+      .where("companies.id", "in", ids)
+      .where(condicao)
+      .execute();
+    return new Set(linhas.map((linha) => linha.id));
+  }
+
+  /**
    * A-C-01: um CNPJ (normalizado) só existe uma vez por organização. Usado por `create` e por
    * `update` — antes só `create` checava, e o PATCH gravava o CNPJ de outra empresa sem aviso.
    * `exceptId` exclui a própria empresa (gravar de volta o próprio CNPJ não é conflito).
@@ -717,6 +744,7 @@ export class CompaniesService {
   private async assertTaxIdFree(
     trx: Transaction<Database>,
     taxId: string | null | undefined,
+    viewerEmail: string | undefined,
     exceptId?: string,
   ) {
     const taxIdNormalizado = taxId ? normalizeCnpj(taxId) : "";
@@ -732,6 +760,13 @@ export class CompaniesService {
     `.execute(trx);
     const existente = duplicada.rows[0];
     if (existente) {
+      // Sem `viewerEmail` é chamada interna.
+      const legiveis = viewerEmail
+        ? await this.idsLegiveis(trx, viewerEmail, [existente.id])
+        : null;
+      if (legiveis && !legiveis.has(existente.id)) {
+        throw new ConflictException({ message: CNPJ_FORA_DA_CARTEIRA });
+      }
       throw new ConflictException({
         message: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existente.name}`,
         existingCompanyId: existente.id,
@@ -778,7 +813,7 @@ export class CompaniesService {
        * para achar "cnpj_igual" — comparar com índice/normalização diferente teria achado um
        * par aqui e outro par ali.
        */
-      await this.assertTaxIdFree(trx, dto.taxId);
+      await this.assertTaxIdFree(trx, dto.taxId, viewerEmail);
 
       const inserted = await trx
         .insertInto("companies")
@@ -942,7 +977,7 @@ export class CompaniesService {
         await this.assertEconomicGroupAssignable(trx, dto.economicGroupId, viewerEmail);
       }
       // A-C-01: mesmo CNPJ de outra empresa da organização é 409 (a própria empresa fica de fora).
-      if (taxIdAtualizado) await this.assertTaxIdFree(trx, taxIdAtualizado, id);
+      if (taxIdAtualizado) await this.assertTaxIdFree(trx, taxIdAtualizado, viewerEmail, id);
 
       /**
        * D-ARQUIVAR (decisão do dono, 09/11/2026): arquivar empresa com oportunidade ABERTA é
@@ -1220,7 +1255,11 @@ export class CompaniesService {
    * (doc 10 §2 item 3) — as regras em si são puras e vivem em `economic-link.ts`, para que
    * cada uma possa ser provada isoladamente.
    */
-  async analyzeCnpj(tenantContext: TenantContext, rawCnpj: string): Promise<CompanyCnpjAnalysis> {
+  async analyzeCnpj(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    rawCnpj: string,
+  ): Promise<CompanyCnpjAnalysis> {
     // `lookup` (e não `tryEnrich`) de propósito: aqui a pessoa está esperando uma resposta,
     // então dígito inválido e CNPJ inexistente precisam VIRAR ERRO, não silêncio.
     const enrichment = await this.cnpjEnrichment.lookup(rawCnpj, tenantContext.organizationId);
@@ -1234,8 +1273,8 @@ export class CompaniesService {
      * leem. Quando a base crescer, o caminho é um índice GIN sobre `partners` ou uma tabela
      * de sócios normalizada — não é hora de pagar por isso com este volume.
      */
-    const rows = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    const { rows, legiveis } = await withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
         .selectFrom("companies")
         .select([
           "id",
@@ -1247,8 +1286,10 @@ export class CompaniesService {
         ])
         // CRM-L4: empresa arquivada saiu de circulação — não entra em vínculo sugerido.
         .where("archived_at", "is", null)
-        .execute(),
-    );
+        .execute();
+      const ids = rows.map((row) => row.id);
+      return { rows, legiveis: await this.idsLegiveis(trx, viewerEmail, ids) };
+    });
     const existingCompanies: ExistingCompanySummary[] = rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -1261,11 +1302,33 @@ export class CompaniesService {
         .filter((document) => document.length > 0),
     }));
 
-    const analysis = analyzeEconomicLink({
-      cnpj: enrichment.cnpj,
-      partners: enrichment.partners,
-      existingCompanies,
-    });
+    /**
+     * Carteira: nome, id e contagem só de empresa que a pessoa lê. Se a única de mesma raiz
+     * está fora, resta o aviso sem dado nenhum dela.
+     */
+    const alcance = legiveis
+      ? existingCompanies.filter((company) => legiveis.has(company.id))
+      : existingCompanies;
+    const analisar = (empresas: ExistingCompanySummary[]) =>
+      analyzeEconomicLink({
+        cnpj: enrichment.cnpj,
+        partners: enrichment.partners,
+        existingCompanies: empresas,
+      });
+    let analysis = analisar(alcance);
+    if (
+      legiveis &&
+      analysis.verdict !== "mesma-empresa" &&
+      analisar(existingCompanies).verdict === "mesma-empresa"
+    ) {
+      analysis = {
+        ...analysis,
+        verdict: "mesma-empresa",
+        explanation: RAIZ_FORA_DA_CARTEIRA,
+        holding: null,
+        personSuggestions: [],
+      };
+    }
 
     if (!analysis.holding) return { ...analysis, enrichment, holding: null };
 
@@ -1279,7 +1342,7 @@ export class CompaniesService {
       tenantContext.organizationId,
     );
     const raizDaHolding = analysis.holding.partnerRoot;
-    const existingHolding = existingCompanies.find((company) => company.cnpjRoot === raizDaHolding);
+    const existingHolding = alcance.find((company) => company.cnpjRoot === raizDaHolding);
     return {
       ...analysis,
       enrichment,
@@ -1425,11 +1488,27 @@ export class CompaniesService {
       }
     }
 
+    // Sem `viewerEmail` é chamada interna.
+    const quem = options.viewerEmail;
+    const legiveis = quem
+      ? await withTenant(this.db, tenantContext, (trx) =>
+          this.idsLegiveis(
+            trx,
+            quem,
+            [...existingByTaxId.values()].map((found) => found.id),
+          ),
+        )
+      : null;
+
     const finalRows: ImportRow[] = [];
     for (const row of afterFileDedup) {
       const normalized = row.taxId ? normalizeCnpj(row.taxId) : "";
       const existingCompany = normalized ? existingByTaxId.get(normalized) : undefined;
       if (existingCompany) {
+        if (legiveis && !legiveis.has(existingCompany.id)) {
+          skipped.push({ row: row.rowNumber, reason: CNPJ_FORA_DA_CARTEIRA });
+          continue;
+        }
         skipped.push({
           row: row.rowNumber,
           reason: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existingCompany.name}`,

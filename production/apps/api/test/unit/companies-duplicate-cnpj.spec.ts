@@ -13,6 +13,7 @@ import {
   closeTestDbConnections,
   createSyntheticCompany,
   createSyntheticOrg,
+  createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
   tenantOf,
@@ -55,9 +56,12 @@ describe("CompaniesService.create recusa CNPJ duplicado (U-CRMA-21/CMCRM-023)", 
       taxId: "11.222.333/0001-81",
     });
 
+    // O 409 só leva nome e id a quem lê a empresa: aqui, a administradora.
+    const admin = await createSyntheticUser(org, `adm-${org.id}@teste.com`, "org_admin");
+
     let erro: unknown;
     try {
-      await service.create(tenantOf(org), "viewer@teste.com", {
+      await service.create(tenantOf(org), admin.email, {
         name: "Empresa Duplicada",
         // Mesmo CNPJ, só sem máscara — o pré-check normaliza os dois lados.
         taxId: "11222333000181",

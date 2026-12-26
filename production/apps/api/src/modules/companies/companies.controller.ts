@@ -323,8 +323,12 @@ export class CompaniesController {
     summary:
       "Análise real de um CNPJ: enriquecimento público (BrasilAPI) + vínculo econômico provado pelo quadro de sócios.",
   })
-  async analyzeCnpj(@TenantCtx() tenantContext: TenantContext, @Body() dto: AnalyzeCnpjDto) {
-    return this.companies.analyzeCnpj(tenantContext, dto.cnpj);
+  async analyzeCnpj(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: AnalyzeCnpjDto,
+  ) {
+    return this.companies.analyzeCnpj(tenantContext, viewerEmail, dto.cnpj);
   }
 
   /**

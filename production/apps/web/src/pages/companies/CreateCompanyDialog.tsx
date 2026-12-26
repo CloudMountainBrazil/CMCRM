@@ -133,7 +133,7 @@ function PainelDeVinculo({
             cabeça
             {analysis.holding.existingCompanyId
               ? " (a holding já está cadastrada e será reaproveitada)"
-              : " (a holding também será cadastrada como empresa)"}
+              : " (se a holding ainda não estiver cadastrada, vira uma empresa)"}
             .
           </span>
         </label>
