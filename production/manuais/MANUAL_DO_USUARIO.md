@@ -1910,6 +1910,8 @@ Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da
 | Estimativa × realidade | Quanto o valor previsto acertou |
 | Relatório manual | Um relatório montado por você |
 
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+
 **O que pode dar errado:** a aba está vazia? Confira o período em **De** e **Até**.
 
 ## Como faço para cobrar ação de um vendedor? {#acao-vendedor}
