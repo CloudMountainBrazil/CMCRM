@@ -91,12 +91,15 @@ export async function separarContatos(
     emailsEmDuvida: [],
     telefonesEmDuvida: [],
   };
-  for (const e of titular.emails) {
+  // Item nulo na lista (importação, gravação direta) vale como vazio.
+  for (const bruto of titular.emails) {
+    const e = bruto ?? "";
     const dele = buildSubjectPatterns({ emails: [e] });
     const outro = dele.length === 0 || (await outroCadastroTem(trx, organizationId, titular, dele));
     (outro ? out.emailsEmDuvida : out.emails).push(e);
   }
-  for (const t of titular.telefones) {
+  for (const bruto of titular.telefones) {
+    const t = bruto ?? "";
     const dele = buildSubjectPatterns({ phones: [t] });
     const outro = dele.length === 0 || (await outroCadastroTem(trx, organizationId, titular, dele));
     (outro ? out.telefonesEmDuvida : out.telefones).push(t);
@@ -104,27 +107,115 @@ export async function separarContatos(
   return out;
 }
 
-const vezes = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
-const registros = (n: number) => (n === 1 ? "1 registro" : `${n} registros`);
-
-/** O valor não entra no aviso: o resultado do pedido é copiado para a trilha. */
-async function avisoDeContatoSemDono(
+/**
+ * As conversas que SÃO do titular: as vinculadas a ele e as gravadas com contato que só ele tem.
+ * Uma regra só para eliminar, prever e exportar.
+ */
+export async function conversasDoTitular(
   trx: Transaction<Database>,
   organizationId: string,
   titularId: string,
-  valores: string[],
+  contatos: Pick<ContatosDoTitular, "emails" | "telefones">,
+): Promise<string[]> {
+  const linhas = await trx
+    .selectFrom("communications")
+    .select("id")
+    .where("organization_id", "=", organizationId)
+    .where((eb) => {
+      const ou = [eb("person_id", "=", titularId)];
+      if (contatos.emails.length > 0) ou.push(eb("contact_email", "in", contatos.emails));
+      if (contatos.telefones.length > 0) ou.push(eb("contact_phone", "in", contatos.telefones));
+      return eb.or(ou);
+    })
+    .execute();
+  return linhas.map((c) => c.id);
+}
+
+const vezes = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
+const registros = (n: number) => (n === 1 ? "1 registro" : `${n} registros`);
+
+interface Valor {
+  coluna: "contact_email" | "contact_phone";
+  v: string;
+}
+
+/** O que o aviso diz conforme o pedido apaga ou entrega as conversas. */
+const DESTINO = {
+  eliminar: {
+    fora: "não são apagadas",
+    semDono: "não serve para apagar conversas nem para trocar textos",
+    compartilhado: "não é trocado nos textos; no cadastro deste titular ele sai",
+    fim: " O valor não diz de quem elas são, e o CMCRM não tem hoje tela para apagar uma conversa: elas ficam.",
+  },
+  exportar: {
+    fora: "não entram no arquivo",
+    semDono: "não serve para juntar conversas ao arquivo",
+    compartilhado: "não serve para juntar conversas ao arquivo",
+    fim: " O valor não diz de quem elas são: entregá-las poderia expor a conversa de outra pessoa.",
+  },
+};
+
+/**
+ * Quantas conversas gravadas com estes valores ficam de fora. Em branco conta toda conversa com o
+ * mesmo campo em branco. O valor não entra no aviso: o resultado é copiado para a trilha.
+ */
+async function conversasQueFicam(
+  trx: Transaction<Database>,
+  organizationId: string,
+  titular: { id: string; conversas?: string[] },
+  valores: Valor[],
+  destino: keyof typeof DESTINO,
 ): Promise<string> {
-  const preenchidos = valores.filter((v) => v.trim() !== "");
-  let n = 0;
-  if (preenchidos.length > 0) {
-    const lista = sql.join(preenchidos);
-    const r = await sql<{ n: number }>`
-      select count(*)::int as n from communications
-      where organization_id = ${organizationId} and person_id is distinct from ${titularId}
-        and (contact_email in (${lista}) or contact_phone in (${lista}))`.execute(trx);
-    n = r.rows[0]?.n ?? 0;
+  const casa = sql.join(
+    valores.map(({ coluna, v }) =>
+      v.trim() === "" ? sql`${sql.ref(coluna)} ~ '^\\s*$'` : sql`${sql.ref(coluna)} = ${v}`,
+    ),
+    sql` or `,
+  );
+  // As que entram no pedido por outro valor (na prévia ainda existem) ficam fora da conta.
+  const r = await sql<{ soltas: number; deoutro: number }>`
+    select count(*) filter (where person_id is null)::int as soltas,
+      count(*) filter (where person_id is not null)::int as deoutro
+    from communications
+    where organization_id = ${organizationId} and person_id is distinct from ${titular.id}
+      and not (id = any(${titular.conversas ?? []}::uuid[])) and (${casa})`.execute(trx);
+  const { soltas, deoutro } = r.rows[0]!;
+  const total = soltas + deoutro;
+  const conta = `Conversas gravadas com esse valor que ${DESTINO[destino].fora}: ${total}`;
+  if (total === 0) return `${conta}.`;
+  return `${conta} (sem vínculo com ninguém: ${soltas}; vinculadas a outro cadastro: ${deoutro}).${DESTINO[destino].fim}`;
+}
+
+/** Um aviso para o valor que não identifica e outro para o compartilhado, cada um com a conta. */
+export async function avisosDasConversas(
+  trx: Transaction<Database>,
+  organizationId: string,
+  titular: { id: string; conversas?: string[] },
+  contatos: Pick<ContatosDoTitular, "emailsEmDuvida" | "telefonesEmDuvida">,
+  destino: keyof typeof DESTINO,
+): Promise<string[]> {
+  const emDuvida: Valor[] = [
+    ...contatos.emailsEmDuvida.map((v) => ({ coluna: "contact_email" as const, v })),
+    ...contatos.telefonesEmDuvida.map((v) => ({ coluna: "contact_phone" as const, v })),
+  ];
+  const identifica = (c: Valor) =>
+    identificaContato(c.coluna === "contact_email" ? "email" : "telefone", c.v);
+  const avisos: string[] = [];
+  const semDono = emDuvida.filter((c) => !identifica(c));
+  if (semDono.length > 0) {
+    const ficam = await conversasQueFicam(trx, organizationId, titular, semDono, destino);
+    avisos.push(
+      `E-mail ou telefone em branco ou incompleto (ramal, por exemplo) não identifica uma pessoa só: ${DESTINO[destino].semDono}. ${ficam}`,
+    );
   }
-  return `E-mail ou telefone em branco ou incompleto (ramal, por exemplo) não identifica uma pessoa só: não foi usado para apagar conversas nem para trocar textos. Conversas sem vínculo com este cadastro gravadas com esse valor: ${n} (decida à mão).`;
+  const compartilhados = emDuvida.filter(identifica);
+  if (compartilhados.length > 0) {
+    const ficam = await conversasQueFicam(trx, organizationId, titular, compartilhados, destino);
+    avisos.push(
+      `E-mail ou telefone que outro cadastro ativo também tem ${DESTINO[destino].compartilhado}. ${ficam}`,
+    );
+  }
+  return avisos;
 }
 
 /** Onde o titular aparece em texto e onde pode continuar aparecendo. Não devolve o nome. */
@@ -215,20 +306,18 @@ export async function alcancePorNomes(
   if ((titular.nome ?? "").trim().split(/\s+/).length < 2) {
     podeFicar.push("Nome de uma palavra só não é procurado nos textos: pode ser outra pessoa.");
   }
-  const emDuvida = [
-    ...(titular.emailsEmDuvida ?? []).map((v) => ({ v, ok: identificaContato("email", v) })),
-    ...(titular.telefonesEmDuvida ?? []).map((v) => ({ v, ok: identificaContato("telefone", v) })),
-  ];
-  const semDono = emDuvida.filter((c) => !c.ok).map((c) => c.v);
-  if (semDono.length > 0) {
-    podeFicar.push(await avisoDeContatoSemDono(trx, organizationId, titular.id, semDono));
-  }
-  const compartilhados = emDuvida.length - semDono.length;
-  if (compartilhados > 0) {
-    podeFicar.push(
-      "E-mail ou telefone que outro cadastro ativo também tem não é trocado nos textos, e as conversas sem vínculo com este cadastro que o usam não são apagadas. No cadastro desta pessoa ele sai.",
-    );
-  }
+  podeFicar.push(
+    ...(await avisosDasConversas(
+      trx,
+      organizationId,
+      titular,
+      {
+        emailsEmDuvida: titular.emailsEmDuvida ?? [],
+        telefonesEmDuvida: titular.telefonesEmDuvida ?? [],
+      },
+      "eliminar",
+    )),
+  );
   for (const m of achados.contatos) {
     podeFicar.push(
       `${m.lugar}: ${vezes(m.vezes)} com e-mail ou telefone que outro cadastro também tem (não trocado; decida à mão).`,

@@ -148,3 +148,5 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 ## Esquecimento: contato que identifica (26/12/2026)
 
 Só vira critério (apagar conversa, trocar texto, reconhecer o próprio titular) o e-mail com "@" ou o telefone com 8 dígitos ou mais que nenhum outro cadastro ativo tem. A regra é `identificaContato` (`packages/db/src/erasure-text-match.ts`), aplicada em `separarContatos` e `countNamesakes`. O que fica de fora entra em `podeFicar`, na prévia e no resultado, sem o valor.
+
+Quais conversas são do titular é uma função só, `conversasDoTitular` (`packages/db/src/erasure-alcance.ts`): as vinculadas a ele e as gravadas com contato que identifica. Eliminação, prévia e exportação (`atendimento-titular.service.ts`) usam a mesma. `avisosDasConversas` conta o que fica de fora, separando as sem vínculo das vinculadas a outro cadastro; na exportação vem em `avisos`, fora do arquivo entregue. Não há rota para apagar uma conversa.

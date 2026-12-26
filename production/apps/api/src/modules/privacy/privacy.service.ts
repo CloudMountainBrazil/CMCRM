@@ -5,6 +5,7 @@ import {
   RETENTION_DATA_TYPES,
   lerTrabalhoDeTexto,
   listarTrabalhosDeTexto,
+  conversasDoTitular,
   nomesDoTitular,
   descartarDemandaRetida,
   listarDemandasRetidas,
@@ -654,34 +655,10 @@ export class PrivacyService {
     // cadastro (e-mail de remetente desconhecido, WhatsApp de número novo). Deixar essas
     // threads para trás manteria o e-mail e o telefone do titular no sistema depois de um
     // pedido de esquecimento — ou seja, o pedido não teria sido atendido.
-    const communications = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) => {
-        const conditions = [eb("person_id", "=", personId)];
-        if (nomes.emails.length > 0) {
-          conditions.push(eb("contact_email", "in", nomes.emails));
-        }
-        if (nomes.telefones.length > 0) {
-          conditions.push(eb("contact_phone", "in", nomes.telefones));
-        }
-        return eb.or(conditions);
-      })
-      .execute();
-
-    await trx
-      .deleteFrom("communications")
-      .where((eb) => {
-        const conditions = [eb("person_id", "=", personId)];
-        if (nomes.emails.length > 0) {
-          conditions.push(eb("contact_email", "in", nomes.emails));
-        }
-        if (nomes.telefones.length > 0) {
-          conditions.push(eb("contact_phone", "in", nomes.telefones));
-        }
-        return eb.or(conditions);
-      })
-      .execute();
+    const communications = await conversasDoTitular(trx, person.organization_id, personId, nomes);
+    if (communications.length > 0) {
+      await trx.deleteFrom("communications").where("id", "in", communications).execute();
+    }
 
     const limpeza = await limparTextos(trx, person.organization_id, {
       kind: "pessoa",
@@ -689,7 +666,7 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
-      purga: { entityIds: [personId, ...communications.map((c) => c.id)] },
+      purga: { entityIds: [personId, ...communications] },
       naHora: opts.textosNaHora,
     });
 
@@ -732,7 +709,7 @@ export class PrivacyService {
       ...relato(limpeza),
       // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
-      auditEntityIds: [personId, ...communications.map((c) => c.id)],
+      auditEntityIds: [personId, ...communications],
     };
   }
 
@@ -774,17 +751,10 @@ export class PrivacyService {
     const nomes = await nomesDoTitular(trx, lead.organization_id, titular);
     // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
     // Compartilhado com outro cadastro: a conversa pode ser da outra pessoa, não se apaga.
-    // Vazio não é contato: comparar com '' levaria toda conversa gravada com o contato em branco.
-    const exclusivo = nomes.emails[0] ?? nomes.telefones[0] ?? "";
-    const communications = exclusivo
-      ? await trx
-          .deleteFrom("communications")
-          .where((eb) =>
-            eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
-          )
-          .returning("id")
-          .execute()
-      : [];
+    const communications = await conversasDoTitular(trx, lead.organization_id, leadId, nomes);
+    if (communications.length > 0) {
+      await trx.deleteFrom("communications").where("id", "in", communications).execute();
+    }
 
     const limpeza = await limparTextos(trx, lead.organization_id, {
       kind: "lead",
@@ -792,7 +762,7 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
-      purga: { entityIds: [leadId, ...communications.map((c) => c.id)] },
+      purga: { entityIds: [leadId, ...communications] },
       naHora: opts.textosNaHora,
     });
 
@@ -821,7 +791,7 @@ export class PrivacyService {
       anonymized: "lead",
       communicationsDeleted: communications.length,
       ...relato(limpeza),
-      auditEntityIds: [leadId, ...communications.map((c) => c.id)],
+      auditEntityIds: [leadId, ...communications],
     };
   }
 }

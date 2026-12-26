@@ -129,6 +129,13 @@ export function AtenderPedidoDialog({
                 </section>
               ))}
             </div>
+            {arquivo.avisos?.length ? (
+              <ul aria-label="O que ficou de fora" className="list-disc pl-5 type-aux text-text">
+                {arquivo.avisos.map((aviso) => (
+                  <li key={aviso}>{aviso}</li>
+                ))}
+              </ul>
+            ) : null}
             <label className="flex items-start gap-2 type-aux text-text">
               <input
                 type="checkbox"

@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — o aviso do esquecimento e da exportação diz quantas conversas ficam (26/12/2026)
+
+- **Exportação dos dados do titular.** Deixa de buscar conversas por telefone em branco, ramal ou contato que outro cadastro também tem: o arquivo de uma pessoa podia levar a conversa de outra. Usa a mesma regra do esquecimento, e a tela diz quantas conversas ficaram de fora.
+- **Esquecimento.** O aviso conta também as conversas com contato em branco (antes dizia 0) e as de contato compartilhado, inclusive quando a troca roda em segundo plano. Item nulo na lista de contatos não derruba mais o pedido. O aviso não manda mais "decidir à mão": diz que as conversas ficam, porque não há tela para apagar uma.
+
 ## Não publicado — o mês fecha no horário da organização (26/12/2026)
 
 - **Metas, relatórios de fechamento, atividade por vendedor, sugestões de análise e IA.** Mês, trimestre e ano começam e terminam no fuso da organização (padrão: São Paulo). Antes o corte era em UTC, e um ganho de 31/12 às 21h30 contava em janeiro.

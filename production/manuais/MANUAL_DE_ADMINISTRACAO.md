@@ -870,7 +870,7 @@ O prazo de resposta é de 15 dias a partir do registro. A lista mostra a data e 
 
 1. Na linha do pedido, clique em **Atender**.
 2. Clique em **1. Preparar o arquivo** e depois em **2. Baixar o arquivo**. Acesso sai como página para ler; portabilidade, como arquivo de dados (JSON).
-3. Confira o conteúdo na tela e marque **Conferi o conteúdo**.
+3. Confira o conteúdo na tela e marque **Conferi o conteúdo**. O arquivo leva as conversas ligadas à pessoa e as gravadas com um e-mail ou telefone que só ela tem. Se ela tem ramal, contato em branco ou contato que outro cadastro também usa, a tela diz quantas conversas ficaram de fora.
 4. Escolha como entregou, escreva a resposta dada ao titular e clique em **Registrar entrega e concluir**.
 
 O CMCRM não envia o arquivo por você. Entregue primeiro e registre depois.
@@ -878,7 +878,7 @@ O CMCRM não envia o arquivo por você. Entregue primeiro e registre depois.
 **Para atender um esquecimento:**
 
 1. Na linha do pedido, clique em **Executar (irreversível)**.
-2. Leia o que será eliminado, o que será anonimizado e o que fica guardado, e por quê.
+2. Leia o que será eliminado, o que será anonimizado e o que fica guardado, e por quê. Conversa sem ligação com a pessoa, achada só por contato em branco, ramal ou contato compartilhado, não é apagada: o aviso diz quantas são. O CMCRM ainda não tem tela para apagar uma conversa.
 3. Confirme quem é. Quem entra com senha do CMCRM digita a senha. Quem entra pelo CMIaM precisa ter entrado há menos de 10 minutos.
 4. Clique em **Eliminar e anonimizar (irreversível)**.
 

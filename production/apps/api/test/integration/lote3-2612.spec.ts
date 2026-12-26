@@ -108,17 +108,21 @@ describe("a2) pessoa: valor que não identifica não apaga conversa dos outros",
     expect(c.antes).toEqual({ das: 4, todas: 5 });
     expect(c.previa.elimina[0]!.quantidade).toBe(1);
     expect(c.depois).toEqual({ das: 4, todas: 4 });
-    expect(c.previa.podeFicar!.join(" ")).toContain("não identifica uma pessoa só");
-    expect(c.aviso).toContain("não identifica uma pessoa só");
+    const conta =
+      "não são apagadas: 4 (sem vínculo com ninguém: 1; vinculadas a outro cadastro: 3)";
+    expect(c.previa.podeFicar!.join(" ")).toContain(conta);
+    expect(c.aviso).toContain(conta);
   });
+
+  const RAMAL = "não são apagadas: 4 (sem vínculo com ninguém: 1; vinculadas a outro cadastro: 3)";
 
   it("ramal de 4 dígitos igual em três pessoas: nada delas sai, e a sem vínculo é contada", async () => {
     const c = await caso(["4321"], "4321");
     expect(c.antes).toEqual({ das: 4, todas: 5 });
     expect(c.previa.elimina[0]!.quantidade).toBe(1);
     expect(c.depois).toEqual({ das: 4, todas: 4 });
-    expect(c.previa.podeFicar!.join(" ")).toContain("esse valor: 1 (decida à mão)");
-    expect(c.aviso).toContain("esse valor: 1 (decida à mão)");
+    expect(c.previa.podeFicar!.join(" ")).toContain(RAMAL);
+    expect(c.aviso).toContain(RAMAL);
   });
 
   it("telefone completo que é só dela: a conversa dela sem vínculo sai, as outras ficam", async () => {

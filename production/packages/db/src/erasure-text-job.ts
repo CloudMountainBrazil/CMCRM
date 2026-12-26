@@ -318,12 +318,16 @@ async function avancar(
     const alcance = await alcancePorNomes(trx, organizationId, {
       id: job.subject_id,
       nome: nomes[0] ?? nomesEmDuvida[0] ?? null,
-      emails: (job.spec.emails ?? []).filter((e): e is string => Boolean(e)),
-      telefones: (job.spec.phones ?? []).filter((e): e is string => Boolean(e)),
+      emails: (job.spec.emails ?? []).filter((e): e is string => typeof e === "string"),
+      telefones: (job.spec.phones ?? []).filter((e): e is string => typeof e === "string"),
       nomes,
       nomesEmDuvida,
-      emailsEmDuvida: (job.spec.doubtEmails ?? []).filter((e): e is string => Boolean(e)),
-      telefonesEmDuvida: (job.spec.doubtPhones ?? []).filter((e): e is string => Boolean(e)),
+      emailsEmDuvida: (job.spec.doubtEmails ?? []).filter(
+        (e): e is string => typeof e === "string",
+      ),
+      telefonesEmDuvida: (job.spec.doubtPhones ?? []).filter(
+        (e): e is string => typeof e === "string",
+      ),
     });
     delete estado.contar;
     estado.registros = alcance.registros;

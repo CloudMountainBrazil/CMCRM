@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   RETENTION_DATA_TYPES,
+  conversasDoTitular,
   separarContatos,
   withTenant,
   type Database,
@@ -180,22 +181,13 @@ export class PreviaService {
       emails,
       telefones,
     });
-    const conversas = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) => {
-        const ou = [eb("person_id", "=", id)];
-        if (so.emails.length > 0) ou.push(eb("contact_email", "in", so.emails));
-        if (so.telefones.length > 0) ou.push(eb("contact_phone", "in", so.telefones));
-        return eb.or(ou);
-      })
-      .execute();
+    const conversas = await conversasDoTitular(trx, organizationId, id, so);
     const alcance = await alcanceNoTexto(trx, organizationId, {
       id,
       nome: p.name,
       emails,
       telefones,
-      conversas: conversas.map((c) => c.id),
+      conversas,
     });
     return {
       podeFicar: avisosDaPrevia(alcance),
@@ -254,24 +246,14 @@ export class PreviaService {
       emails: l.channel_handle.includes("@") ? [l.channel_handle] : [],
       telefones: l.channel_handle.includes("@") ? [] : [l.channel_handle],
     });
-    const exclusivo = so.emails[0] ?? so.telefones[0] ?? "";
-    // Vazio não é contato (a mesma regra da execução).
-    const conversas = exclusivo
-      ? await trx
-          .selectFrom("communications")
-          .select("id")
-          .where((eb) =>
-            eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
-          )
-          .execute()
-      : [];
+    const conversas = await conversasDoTitular(trx, organizationId, id, so);
     const email = l.channel_handle.includes("@");
     const alcance = await alcanceNoTexto(trx, organizationId, {
       id,
       nome: l.contact_name,
       emails: email ? [l.channel_handle] : [],
       telefones: email ? [] : [l.channel_handle],
-      conversas: conversas.map((c) => c.id),
+      conversas,
     });
     return {
       podeFicar: avisosDaPrevia(alcance),

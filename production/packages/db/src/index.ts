@@ -112,6 +112,8 @@ export {
   alcancePorNomes,
   nomesDoTitular,
   separarContatos,
+  conversasDoTitular,
+  avisosDasConversas,
   type AlcanceNoTexto,
 } from "./erasure-alcance.js";
 export {

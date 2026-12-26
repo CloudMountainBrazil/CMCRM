@@ -149,6 +149,8 @@ export interface ArquivoDoTitularDto {
   conteudo: string;
   sha256: string;
   secoes: Array<{ titulo: string; registros: Array<Array<{ campo: string; valor: string }>> }>;
+  /** O que ficou de fora do arquivo e por quê; é para quem atende, não vai ao titular. */
+  avisos?: string[];
 }
 
 export type FormaDeEntrega = "email" | "pessoalmente" | "correio" | "outro";
