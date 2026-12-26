@@ -794,21 +794,17 @@ export class PrivacyService {
     const nomes = await nomesDoTitular(trx, lead.organization_id, titular);
     // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
     // Compartilhado com outro cadastro: a conversa pode ser da outra pessoa, não se apaga.
+    // Vazio não é contato: comparar com '' levaria toda conversa gravada com o contato em branco.
     const exclusivo = nomes.emails[0] ?? nomes.telefones[0] ?? "";
-    const communications = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) =>
-        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
-      )
-      .execute();
-
-    await trx
-      .deleteFrom("communications")
-      .where((eb) =>
-        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
-      )
-      .execute();
+    const communications = exclusivo
+      ? await trx
+          .deleteFrom("communications")
+          .where((eb) =>
+            eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
+          )
+          .returning("id")
+          .execute()
+      : [];
 
     const limpeza = await limparTextos(trx, lead.organization_id, {
       kind: "lead",

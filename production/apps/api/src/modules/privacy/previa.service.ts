@@ -255,13 +255,16 @@ export class PreviaService {
       telefones: l.channel_handle.includes("@") ? [] : [l.channel_handle],
     });
     const exclusivo = so.emails[0] ?? so.telefones[0] ?? "";
-    const conversas = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) =>
-        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
-      )
-      .execute();
+    // Vazio não é contato (a mesma regra da execução).
+    const conversas = exclusivo
+      ? await trx
+          .selectFrom("communications")
+          .select("id")
+          .where((eb) =>
+            eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
+          )
+          .execute()
+      : [];
     const email = l.channel_handle.includes("@");
     const alcance = await alcanceNoTexto(trx, organizationId, {
       id,
