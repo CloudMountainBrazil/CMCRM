@@ -17,6 +17,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import {
   avisoDeDemandas,
   contarDemandasQueCitam,
+  identificaContato,
   separarContatos,
   withTenant,
   type Database,
@@ -978,7 +979,11 @@ export class UsersTeamsService {
         emails: [titular.email],
         telefones: titular.phone ? [titular.phone] : [],
       });
-      const compartilhado = contatos.emailsEmDuvida.length + contatos.telefonesEmDuvida.length > 0;
+      const semDono = [
+        ...contatos.emailsEmDuvida.map((v) => identificaContato("email", v)),
+        ...contatos.telefonesEmDuvida.map((v) => identificaContato("telefone", v)),
+      ];
+      const compartilhado = semDono.includes(true);
       const demandas = await contarDemandasQueCitam(trx, target.organization_id, {
         emails: contatos.emails,
         phones: contatos.telefones,
@@ -989,6 +994,11 @@ export class UsersTeamsService {
           ...(homonimos > 0
             ? [
                 "O nome não será trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
+              ]
+            : []),
+          ...(semDono.includes(false)
+            ? [
+                "E-mail ou telefone incompleto (ramal, por exemplo) não identifica uma pessoa só e não será trocado nos textos; revise à mão.",
               ]
             : []),
           ...(compartilhado

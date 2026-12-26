@@ -116,6 +116,7 @@ export {
 } from "./erasure-alcance.js";
 export {
   buildSubjectPatterns,
+  identificaContato,
   scrubSubjectFreeText,
   scrubAndCheck,
   SCRUB_STEPS,

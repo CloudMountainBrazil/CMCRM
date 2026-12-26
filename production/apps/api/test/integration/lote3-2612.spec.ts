@@ -58,6 +58,91 @@ describe("a) contato exclusivo vazio não apaga nada", () => {
   });
 });
 
+describe("a2) pessoa: valor que não identifica não apaga conversa dos outros", () => {
+  async function caso(telefones: string[], deOutras: string) {
+    const o = await novaOrg();
+    const titular = await createSyntheticPerson(o, "Maria Silva", []);
+    await sql`update people set phones = ${telefones}::text[] where id = ${titular}`.execute(
+      migrator,
+    );
+    const outras: string[] = [];
+    for (const nome of ["Joana Prado", "Paulo Reis", "Rita Luz"]) {
+      const id = await createSyntheticPerson(o, nome, []);
+      await sql`update people set phones = ${[deOutras]}::text[] where id = ${id}`.execute(
+        migrator,
+      );
+      outras.push(id);
+      await sql`insert into communications (organization_id, person_id, contact_name, contact_phone)
+        values (${o.id}, ${id}, ${nome}, ${deOutras})`.execute(migrator);
+    }
+    await sql`insert into communications (organization_id, contact_name, contact_phone)
+      values (${o.id}, 'Sem vínculo', ${deOutras})`.execute(migrator);
+    for (const t of telefones) {
+      await sql`insert into communications (organization_id, person_id, contact_name, contact_phone)
+        values (${o.id}, ${titular}, 'Maria Silva', ${t})`.execute(migrator);
+    }
+    const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
+      kind: "esquecimento",
+      subjectType: "person",
+      subjectId: titular,
+    });
+    const contar = async () => {
+      const r = await sql<{ das: number; todas: number }>`select
+        count(*) filter (where person_id = any(${outras}::uuid[])
+          or contact_name = 'Sem vínculo')::int as das,
+        count(*)::int as todas
+        from communications where organization_id = ${o.id}`.execute(migrator);
+      return r.rows[0]!;
+    };
+    const antes = await contar();
+    const previa = await new PreviaService(getAppDb()).esquecimento(tenantOf(o), pedido.id);
+    await privacidade().executeForgetRequest(tenantOf(o), pedido.id);
+    const depois = await contar();
+    const r = await sql<{ aviso: string }>`select result->>'podeFicar' as aviso
+      from data_subject_requests where id = ${pedido.id}`.execute(migrator);
+    return { antes, depois, previa, aviso: r.rows[0]!.aviso };
+  }
+
+  it('telefone "": as quatro conversas alheias ficam e a prévia avisa', async () => {
+    const c = await caso([""], "");
+    expect(c.antes).toEqual({ das: 4, todas: 5 });
+    expect(c.previa.elimina[0]!.quantidade).toBe(1);
+    expect(c.depois).toEqual({ das: 4, todas: 4 });
+    expect(c.previa.podeFicar!.join(" ")).toContain("não identifica uma pessoa só");
+    expect(c.aviso).toContain("não identifica uma pessoa só");
+  });
+
+  it("ramal de 4 dígitos igual em três pessoas: nada delas sai, e a sem vínculo é contada", async () => {
+    const c = await caso(["4321"], "4321");
+    expect(c.antes).toEqual({ das: 4, todas: 5 });
+    expect(c.previa.elimina[0]!.quantidade).toBe(1);
+    expect(c.depois).toEqual({ das: 4, todas: 4 });
+    expect(c.previa.podeFicar!.join(" ")).toContain("esse valor: 1 (decida à mão)");
+    expect(c.aviso).toContain("esse valor: 1 (decida à mão)");
+  });
+
+  it("telefone completo que é só dela: a conversa dela sem vínculo sai, as outras ficam", async () => {
+    const o = await novaOrg();
+    const titular = await createSyntheticPerson(o, "Maria Silva", []);
+    await sql`update people set phones = ${["11987654321"]}::text[] where id = ${titular}`.execute(
+      migrator,
+    );
+    const outra = await createSyntheticPerson(o, "Joana Prado", []);
+    await sql`insert into communications (organization_id, person_id, contact_name, contact_phone)
+      values (${o.id}, ${outra}, 'Joana Prado', '11912345678'),
+        (${o.id}, null, 'Maria Silva', '11987654321')`.execute(migrator);
+    const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
+      kind: "esquecimento",
+      subjectType: "person",
+      subjectId: titular,
+    });
+    await privacidade().executeForgetRequest(tenantOf(o), pedido.id);
+    const r = await sql<{ t: string }>`select contact_phone as t from communications
+      where organization_id = ${o.id}`.execute(migrator);
+    expect(r.rows.map((x) => x.t)).toEqual(["11912345678"]);
+  });
+});
+
 describe("b) a busca do pedido de titular alcança a pessoa arquivada", () => {
   it("vem com includeArchived e com a data; sem ele, não vem", async () => {
     const o = await novaOrg();

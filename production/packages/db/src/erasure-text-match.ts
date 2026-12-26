@@ -52,6 +52,13 @@ function contactPatterns(ids: SubjectIdentifiers): string[] {
   return [...out];
 }
 
+/**
+ * Vazio, ramal curto e e-mail sem "@" não apontam para uma pessoa só: nunca viram critério, nem
+ * para apagar conversa, nem para trocar texto, nem para tratar um homônimo como o próprio titular.
+ */
+export const identificaContato = (tipo: "email" | "telefone", valor: string): boolean =>
+  contactPatterns(tipo === "email" ? { emails: [valor] } : { phones: [valor] }).length > 0;
+
 /** Padrões (sintaxe do Postgres) do que se TROCA. */
 export function buildSubjectPatterns(ids: SubjectIdentifiers): string[] {
   const names = (ids.names ?? []).map(nameWords).filter((w) => w !== null);

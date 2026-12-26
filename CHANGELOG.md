@@ -20,6 +20,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - A conta do programa não oculta nada na trilha: a ocultação do esquecimento é feita depois, só pelo papel de retenção.
 - Cadastro com contato compartilhado: o esquecimento não apaga conversas gravadas com contato em branco.
+- Telefone em branco, ramal curto ou e-mail incompleto não identifica uma pessoa só: o esquecimento (pessoa, lead ou usuário) não usa esse valor para apagar conversa, trocar texto nem decidir se um homônimo é o próprio titular. A prévia e o resultado dizem quantas conversas sem vínculo ficaram, para o administrador decidir.
 - O pedido de titular encontra a pessoa arquivada, marcada como "(arquivada)".
 - E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
 - O aviso de troca de texto parada nasce sozinho, pela API, com o worker fora do ar.

@@ -2,6 +2,7 @@ import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 import {
   buildMatcher,
+  identificaContato,
   namePattern,
   type Matcher,
   type SubjectIdentifiers,
@@ -722,6 +723,9 @@ export async function countNamesakes(
   const words = (subject.name ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 0;
   const name = words.join(" ").toLowerCase();
+  const proprios = subject.contacts.filter(
+    (c) => identificaContato("email", c) || identificaContato("telefone", c),
+  );
   const same = (col: string) =>
     words.length < 2
       ? sql`lower(trim(${sql.ref(col)})) = ${name}`
@@ -734,7 +738,7 @@ export async function countNamesakes(
          and id <> ${subject.id} and status <> 'removido' and ${same("name")})
       + (select count(*) from leads where organization_id = ${organizationId}
          and id <> ${subject.id} and anonymized_at is null and ${same("contact_name")}
-         and channel_handle <> all(${[...subject.contacts]}::text[]))
+         and channel_handle <> all(${proprios}::text[]))
     )::text as n
   `.execute(trx);
   return Number(res.rows[0]?.n ?? 0);

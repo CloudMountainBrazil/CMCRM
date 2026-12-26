@@ -144,3 +144,7 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 - Contato compartilhado: `separarContatos` procura cada e-mail e telefone em outra pessoa, usuário, lead de outro nome, dado enriquecido e campo personalizado. Se outro cadastro tem, o texto não é trocado, só contado e avisado, e a conversa sem vínculo com o titular não é apagada por esse contato.
 - Aviso de troca parada: `HealthReadinessService` (processo da API) procura a cada 60 s, sem depender do worker nem de alguém abrir o sino. Enumera `organizations.id` com `withScheduler` (registrado em `with-scheduler-allowlist.spec.ts`). Com a API fora do ar não há aviso.
 - CPF, CNPJ, RG e outros documentos em texto livre não são procurados; a tela do pedido diz isso.
+
+## Esquecimento: contato que identifica (26/12/2026)
+
+Só vira critério (apagar conversa, trocar texto, reconhecer o próprio titular) o e-mail com "@" ou o telefone com 8 dígitos ou mais que nenhum outro cadastro ativo tem. A regra é `identificaContato` (`packages/db/src/erasure-text-match.ts`), aplicada em `separarContatos` e `countNamesakes`. O que fica de fora entra em `podeFicar`, na prévia e no resultado, sem o valor.

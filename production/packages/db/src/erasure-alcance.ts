@@ -1,7 +1,7 @@
 import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 import { avisoDeDemandas } from "./erasure-demands.js";
-import { buildSubjectPatterns } from "./erasure-text-match.js";
+import { buildSubjectPatterns, identificaContato } from "./erasure-text-match.js";
 import {
   contarDemandasQueCitam,
   countNamesakes,
@@ -77,7 +77,8 @@ async function outroCadastroTem(
 
 /**
  * Separa o contato que só o titular tem (troca) do compartilhado, como o telefone geral ou
- * contato@empresa (dúvida: trocar apagaria o dado da anotação de outra pessoa).
+ * contato@empresa (dúvida: trocar apagaria o dado da anotação de outra pessoa). Valor que não
+ * identifica ninguém (vazio, ramal) também fica em dúvida: nunca é exclusivo.
  */
 export async function separarContatos(
   trx: Transaction<Database>,
@@ -92,12 +93,12 @@ export async function separarContatos(
   };
   for (const e of titular.emails) {
     const dele = buildSubjectPatterns({ emails: [e] });
-    const outro = await outroCadastroTem(trx, organizationId, titular, dele);
+    const outro = dele.length === 0 || (await outroCadastroTem(trx, organizationId, titular, dele));
     (outro ? out.emailsEmDuvida : out.emails).push(e);
   }
   for (const t of titular.telefones) {
     const dele = buildSubjectPatterns({ phones: [t] });
-    const outro = await outroCadastroTem(trx, organizationId, titular, dele);
+    const outro = dele.length === 0 || (await outroCadastroTem(trx, organizationId, titular, dele));
     (outro ? out.telefonesEmDuvida : out.telefones).push(t);
   }
   return out;
@@ -105,6 +106,26 @@ export async function separarContatos(
 
 const vezes = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
 const registros = (n: number) => (n === 1 ? "1 registro" : `${n} registros`);
+
+/** O valor não entra no aviso: o resultado do pedido é copiado para a trilha. */
+async function avisoDeContatoSemDono(
+  trx: Transaction<Database>,
+  organizationId: string,
+  titularId: string,
+  valores: string[],
+): Promise<string> {
+  const preenchidos = valores.filter((v) => v.trim() !== "");
+  let n = 0;
+  if (preenchidos.length > 0) {
+    const lista = sql.join(preenchidos);
+    const r = await sql<{ n: number }>`
+      select count(*)::int as n from communications
+      where organization_id = ${organizationId} and person_id is distinct from ${titularId}
+        and (contact_email in (${lista}) or contact_phone in (${lista}))`.execute(trx);
+    n = r.rows[0]?.n ?? 0;
+  }
+  return `E-mail ou telefone em branco ou incompleto (ramal, por exemplo) não identifica uma pessoa só: não foi usado para apagar conversas nem para trocar textos. Conversas sem vínculo com este cadastro gravadas com esse valor: ${n} (decida à mão).`;
+}
 
 /** Onde o titular aparece em texto e onde pode continuar aparecendo. Não devolve o nome. */
 export async function alcanceNoTexto(
@@ -194,8 +215,15 @@ export async function alcancePorNomes(
   if ((titular.nome ?? "").trim().split(/\s+/).length < 2) {
     podeFicar.push("Nome de uma palavra só não é procurado nos textos: pode ser outra pessoa.");
   }
-  const compartilhados = [...(titular.emailsEmDuvida ?? []), ...(titular.telefonesEmDuvida ?? [])]
-    .length;
+  const emDuvida = [
+    ...(titular.emailsEmDuvida ?? []).map((v) => ({ v, ok: identificaContato("email", v) })),
+    ...(titular.telefonesEmDuvida ?? []).map((v) => ({ v, ok: identificaContato("telefone", v) })),
+  ];
+  const semDono = emDuvida.filter((c) => !c.ok).map((c) => c.v);
+  if (semDono.length > 0) {
+    podeFicar.push(await avisoDeContatoSemDono(trx, organizationId, titular.id, semDono));
+  }
+  const compartilhados = emDuvida.length - semDono.length;
   if (compartilhados > 0) {
     podeFicar.push(
       "E-mail ou telefone que outro cadastro ativo também tem não é trocado nos textos, e as conversas sem vínculo com este cadastro que o usam não são apagadas. No cadastro desta pessoa ele sai.",
