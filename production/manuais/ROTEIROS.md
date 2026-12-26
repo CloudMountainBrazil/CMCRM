@@ -43,7 +43,7 @@ Colunas: o que a pessoa faz, o que a voz diz e o que está na tela naquele momen
 | Enviar para o CMPCP | "A demanda é entregue e entra na fila." | Cartão Demanda 1, Na fila |
 | CMPCP: Marina assume | "No CMPCP, Marina assume a demanda e abre o projeto, já com a ficha e o documento." | Detalhes da demanda |
 | CMCRM: aba CMPCP | "No CMCRM, Diego vê quem assumiu." | Selo Assumida |
-| Mensagens | "Dúvida se resolve dentro do negócio, onde todos podem ler depois." | Pergunta e resposta |
+| Aba Mensagens | "O que se escreve aqui fica só no CMCRM: a pré-venda não recebe. Para falar com ela, combine por fora do sistema." | Aba Mensagens vazia |
 | CMPCP: preço e proposta | "Marina faz a análise e o preço, e gera a proposta." | Precificação e Estúdio |
 | CMPCP: Rafael aprova | "Rafael, o gerente, aprova. Essa aprovação é a que vale: a alçada do CMCRM não se repete." | Tela de aprovação |
 | CMPCP: liberar e enviar | "Liberada a versão final, ela vai para o CMCRM." | Botão Enviar ao CMCRM |

@@ -11,7 +11,7 @@ Base lida no código: `e43ad790`. Nada abaixo foi visto na tela. As imagens espe
 5. Total no CMPCP com a tabela do caso: R$ 44.224,00 com preços que já incluem impostos, markup máximo zero.
 6. Nomes exatos, no CMPCP, dos botões de enviar para aprovação e de aprovar.
 7. Resolvido pelo código: a subvertical é opcional no envio.
-8. Mensagem enviada antes de haver demanda entregue: chega ao CMPCP?
+8. Resolvido pelo código (6b161cf9): a mensagem escrita no CMCRM não chega ao CMPCP, com ou sem demanda entregue.
 9. Data de entrega, na tabela do CMPCP, do prazo "Prazo do CMPCP" no cartão.
 10. Resolvido pelo código: com a IA fora, os documentos continuam na lista e o envio funciona. Falta a imagem: negócio, aba CMPCP, janela de envio, Diego, IA indisponível.
 

@@ -375,7 +375,9 @@ Este passo é no CMPCP. O detalhe está no manual dele.
 
 Erros deste caminho: "já existe um pedido de cancelamento aguardando decisão nesta demanda" (espere); "só o líder direto que o pedido nomeou, ou um administrador, pode decidir"; "não há o que cancelar" (a demanda não chegou, foi devolvida, cancelada ou concluída).
 
-**A aba Mensagens:** com a demanda assumida, a aba **Mensagens** do negócio mostra **Nenhuma mensagem ainda**, a frase "Mensagens trocadas entre Comercial e Pré-vendas sobre esta oportunidade aparecem aqui.", o botão **Escolher arquivo** e o botão **Enviar**.
+**A aba Mensagens:** com a demanda assumida, a aba **Mensagens** do negócio mostra **Nenhuma mensagem ainda**, a frase "Mensagens trocadas entre Comercial e Pré-vendas sobre esta oportunidade aparecem aqui.", o botão **Escolher arquivo** e o botão **Enviar**. A frase da tela fala em troca de mensagens, mas hoje ela não acontece.
+
+> **Atenção:** o que você escreve na aba **Mensagens** fica só no CMCRM. A pré-venda não recebe. Para falar com ela, combine por fora do sistema.
 
 **Mudou o negócio depois do envio?** Valor, etapa, perda e reabertura vão sozinhos para o pré-vendas como atualização. O trabalho de lá não é sobrescrito: quem assumiu decide o que aproveitar, e o cartão conta as atualizações "aguardando decisão do CMPCP".
 
@@ -399,8 +401,8 @@ No CMCRM, Bruno acompanha pelo funil da demanda: **Enviada**, **Assumida**, **Em
 
 Também no CMPCP.
 
-1. Marina clica em **Enviar para Aprovação de Fluxo**. É preciso haver um fluxo de aprovação ativo.
-2. Rafael aprova a etapa dele. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
+1. Marina clica em **Enviar para Aprovação de Fluxo** e confirma em **Enviar para Aprovação**. É preciso haver um fluxo de aprovação ativo.
+2. Rafael aprova a etapa dele: clica em **Aprovar** e em **Confirmar aprovação**. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
 
 <!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 44.224,00 aguardando a etapa dele, botão de aprovar marcado -->
 
@@ -1794,6 +1796,8 @@ Para cancelar:
 ## Como faço para ver a aba Mensagens do negócio? {#mensagens}
 
 1. Abra o negócio e a aba **Mensagens**.
+
+> **Atenção:** o que você escreve na aba **Mensagens** fica só no CMCRM. A pré-venda não recebe. Para falar com ela, combine por fora do sistema.
 
 Sem mensagens, a tela mostra **Nenhuma mensagem ainda**, a frase "Mensagens trocadas entre Comercial e Pré-vendas sobre esta oportunidade aparecem aqui.", o botão **Escolher arquivo** e o botão **Enviar**.
 
