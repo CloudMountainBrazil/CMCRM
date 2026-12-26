@@ -8,7 +8,7 @@ Base lida no código: `e43ad790`. Nada abaixo foi visto na tela. As imagens espe
 2. Na aprovação interna (antes de **Enviar ao CMCRM**), o CMCRM avisa "Proposta entregue pelo CMPCP" e move o negócio para Proposta Enviada? Pelo código, sim. Ver se a aba Propostas já tem a proposta nessa hora.
 3. Quando a proposta aparece na aba Propostas: só no envio, ou já como rascunho ou em aprovação.
 4. Resolvido pelo código: o aceite recebido do CMPCP põe a proposta em **Aceita** (`STATUS_NO_CRM`).
-5. Total no CMPCP com a tabela do caso: R$ 93.208,00 com preços que já incluem impostos, markup máximo zero.
+5. Total no CMPCP com a tabela do caso: R$ 44.224,00 com preços que já incluem impostos, markup máximo zero.
 6. Nomes exatos, no CMPCP, dos botões de enviar para aprovação e de aprovar.
 7. Resolvido pelo código: a subvertical é opcional no envio.
 8. Mensagem enviada antes de haver demanda entregue: chega ao CMPCP?

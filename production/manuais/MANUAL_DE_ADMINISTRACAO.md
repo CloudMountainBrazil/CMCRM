@@ -25,7 +25,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 <!-- capitulo: Processos -->
 
-## Processo: pôr a empresa para funcionar {#p-implantar}
+## Processo 7: pôr a empresa para funcionar {#p-implantar}
 
 **Quando acontece:** depois da instalação, e a cada equipe ou pessoa nova.
 
@@ -55,7 +55,9 @@ A ordem importa: a equipe vem antes do convite, e o gestor da equipe é quem apr
 - **Automação:** regra que o CMCRM executa sozinho. **Gatilho** é o que dispara a regra, e **Entidade** é o tipo de registro (empresa, pessoa, lead ou oportunidade).
 - **CMSaaS:** o sistema de assinaturas, que informa o consumo de IA.
 
-> **CMIaM:** se a sua empresa usa o CMIaM para contas e senhas, o passo 2 é feito lá.
+> **CMIaM:** é o sistema da CloudMountain que cuida de contas e senhas. Se a sua empresa o usa, o passo 2 é feito lá; se não usa, o convite é feito aqui, como descrito.
+
+As imagens são de uma instalação de exemplo em que a equipe **Vendas Educação** e a regra do passo 6 já existiam. Por isso elas aparecem ao fundo de algumas telas.
 
 ### Passo 1: equipe e gestor {#pi-equipe}
 
@@ -65,7 +67,7 @@ A ordem importa: a equipe vem antes do convite, e o gestor da equipe é quem apr
 
 **[PRINT: p7-equipe.png | Janela Nova equipe preenchida]**
 
-4. A equipe aparece como um cartão, com "0 membros". No cartão, clique em **Editar**.
+4. A equipe aparece como um cartão, com a contagem de membros, o gestor (quando houver) e os botões **Editar**, **Desativar** e **Remover**. No cartão, clique em **Editar**.
 5. Em **Gestor**, escolha a pessoa que lidera a equipe (no caso, **Marcelo Antunes Faria**) e clique em **Salvar equipe**.
 
 **[PRINT: p7-gestora.png | Gestor escolhido e botão Salvar equipe]**
@@ -78,12 +80,10 @@ Sem gestor, os pedidos de desconto da equipe só o administrador decide.
 2. Preencha **Nome** (Caio Menezes Andrade), **E-mail** (o endereço da pessoa; no caso, o que começa com caio.andrade@), **Perfil de acesso** (Executivo Comercial) e **Equipe (opcional)** (Vendas Educação).
 3. Clique em **Convidar**.
 
-**[PRINT: p7-convidar.png | Janela Convidar usuário preenchida; o fim do e-mail está coberto]**
+**[PRINT: p7-convidar.png | Janela Convidar usuário preenchida; o e-mail está coberto depois do @]**
 
 4. Abre a janela "Usuário criado. Senha temporária, válida por 24 horas e para uma única entrada (repasse por um canal seguro — não há envio de e-mail nesta fase):", seguida da senha. Ela aparece **uma vez**. Copie, entregue à pessoa por um meio seguro e clique em **Concluir**. Esta janela não tem imagem, para não mostrar senha.
-5. Na lista, a linha da pessoa mostra **Convite pendente**. No primeiro acesso, ela cria a própria senha.
-
-**[PRINT: p7-usuarios.png | Lista de usuários com o convidado em Convite pendente]**
+5. Na lista, a linha da pessoa mostra **Convite pendente** (sem imagem). No primeiro acesso, ela troca a senha temporária por uma própria.
 
 ### Passo 3: conferir o funil {#pi-funil}
 
@@ -93,18 +93,22 @@ Sem gestor, os pedidos de desconto da equipe só o administrador decide.
 
 **[PRINT: p7-etapas.png | Etapas do funil com os botões Ocultar etapas e + Etapa]**
 
-4. Leia as etapas. No caso, as sete servem: não mude nada e clique em **Ocultar etapas**. Se faltar uma, use **+ Etapa** ([como criar](#funil)). Mudar o funil vale para todos.
+4. Leia as etapas. No caso, as sete servem: não mude nada e clique em **Ocultar etapas**. Se faltar uma, clique em **+ Etapa**, preencha a janela **Nova etapa** e clique em **Criar etapa**. Mudar o funil vale para todos.
 
 ### Passo 4: verticais {#pi-verticais}
 
-Vertical é o ramo de atividade do cliente. Este passo não tem imagem.
+Vertical é o ramo de atividade do cliente.
 
 1. Em **Administração**, **Comercial e Cadastros**, clique na aba **Verticais**.
-2. No quadro **Verticais**, escreva **Educação** no campo **Nova vertical** e clique em **Adicionar**. Ela entra na lista do quadro.
-3. Clique em **Educação** na lista. Ao lado abre o quadro **Subverticais de Educação**.
-4. Escreva **Escolas particulares** no campo **Nova subvertical** e clique em **Adicionar**.
+2. O quadro **Verticais** lista as que existem. Ao lado, o quadro de subverticais mostra as da vertical selecionada. Na imagem há só **Infraestrutura**, sem subverticais.
 
-As duas passam a aparecer no negócio, nos campos **Vertical** e **Subvertical**.
+**[PRINT: p7-verticais.png | Aba Verticais com a vertical Infraestrutura e os campos Nova vertical e Nova subvertical]**
+
+3. Para criar uma vertical (no caso, **Educação**, que não aparece na imagem), escreva o nome no campo **Nova vertical** e clique em **Adicionar**. O botão fica apagado enquanto o campo está vazio.
+4. Clique na vertical nova, na lista. O quadro ao lado passa a ser o das subverticais dela.
+5. Escreva **Escolas particulares** no campo **Nova subvertical** e clique em **Adicionar**.
+
+Vertical e subvertical aparecem nos campos **Vertical** e **Subvertical** da oportunidade.
 
 <!-- modo:com-cmpcp -->
 > **Atenção:** sem pelo menos uma vertical ativa, nada é enviado ao CMPCP.
@@ -113,9 +117,9 @@ As duas passam a aparecer no negócio, nos campos **Vertical** e **Subvertical**
 ### Passo 5: limite de desconto {#pi-desconto}
 
 1. Em **Administração**, **Comercial e Cadastros**, clique na aba **Regras comerciais**.
-2. Confira **Limite de desconto sem aprovação (%)** (1). De fábrica é **15**. No caso, fica 15.
-3. Confira **Permitir aprovação de desconto acima do teto** (2). Deixe marcada. Desmarcada, a fila de aprovação só permite rejeitar: nenhum desconto acima do limite é aprovado, nem pelo Administrador.
-4. Há uma terceira opção, **Permitir que quem solicitou a aprovação decida a própria**. De fábrica vem desmarcada: quem pede nunca aprova o próprio pedido. No caso, fica desmarcada.
+2. Confira **Limite de desconto sem aprovação (%)** (1), à esquerda. De fábrica é **15**. No caso, fica 15.
+3. Confira **Permitir aprovação de desconto acima do teto** (2), no meio. Deixe ligada (com o visto). Desligada, a fila de aprovação só permite rejeitar: nenhum desconto acima do limite é aprovado, nem pelo Administrador.
+4. Há uma terceira opção, **Permitir que quem solicitou a aprovação decida a própria**. à direita. De fábrica vem desligada (círculo vazio): quem pede nunca aprova o próprio pedido. No caso, fica desligada.
 5. Se mudou algo, clique em **Salvar**.
 
 **[PRINT: p7-desconto.png | Limite de desconto, opções de aprovação e escada de alçadas]**
@@ -134,36 +138,47 @@ A **Escada de alçadas** mostra quem decide cada faixa:
 No caso: todo lead novo vira uma tarefa de primeiro contato.
 
 1. Em **Administração**, **Comercial e Cadastros**, clique na aba **Automações** e no botão **Nova regra**.
-2. No alto da janela, escolha o modelo **Lead novo: fazer o primeiro contato**. O nome da regra vem preenchido com esse título.
-3. Confira a ação: criar a tarefa **Fazer o primeiro contato**, prioridade **Alta**, para o responsável pelo lead.
-4. **Regra ativa** já vem marcada. Para a regra funcionar, deixe marcada. (Na imagem ela está desmarcada, porque a instalação de exemplo não devia criar tarefas.)
-5. Clique em **Salvar**.
+2. No alto da janela ficam os modelos prontos.
 
-**[PRINT: p7-automacao.png | Janela Nova regra, com Regra ativa e Salvar]**
+**[PRINT: p7-automacao-modelos.png | Janela Nova regra recém-aberta, com os modelos prontos]**
 
-6. A lista abre filtrada em **Empresa**. Em **Entidade**, escolha **Lead**. A regra aparece com o selo **ligada** ou **desligada**. O gatilho que a janela descreve como "for cadastrado" aparece na lista como **Registro criado**.
+3. Escolha o modelo **Lead novo: fazer o primeiro contato**. O nome da regra vem preenchido com esse título.
 
-**[PRINT: p7-automacao-salva.png | Lista com a regra; na imagem, desligada]**
+**[PRINT: p7-automacao-nome.png | Modelo escolhido: nome da regra e quadro Quando preenchidos]**
 
-**Prove que funciona.** Com a regra ligada, cadastre um lead, espere cerca de um minuto, volte à aba, escolha a entidade **Lead** e clique em **Histórico**. O estado deve ser **concluído**. Se for **falhou**, a coluna **Erro** diz o motivo. A imagem abaixo é de outra instalação de exemplo.
+4. Role a janela até o fim. Confira a ação **Criar tarefa**, o título **Fazer o primeiro contato** e a prioridade **Alta**. A tarefa vai ao responsável pelo lead.
+5. **Regra ativa** fica no fim da janela e já vem com o visto. Deixe assim para a regra funcionar e clique em **Salvar**.
 
-**[PRINT: p7-automacao-historico.png | Histórico de execução da regra]**
+**[PRINT: p7-automacao.png | Fim da janela Nova regra, com Regra ativa e Salvar]**
+
+6. A lista abre filtrada em **Empresa**. Em **Entidade**, escolha **Lead**. A regra aparece com o gatilho **Registro criado**, a ação **Criar tarefa** e o **Status** ligada ou desligada. Na imagem está desligada.
+
+**[PRINT: p7-automacao-salva.png | Lista de regras de Lead, com os botões Histórico, Editar e Excluir]**
+
+**Prove que funciona.** Com a regra ligada, abra o menu **Relacionamentos**, clique em **Leads** e em **+ Lead** e cadastre um lead. Depois volte à aba **Automações**, escolha a entidade **Lead** e clique em **Histórico**. A execução deve aparecer como **concluído**. Se for **falhou**, a coluna **Erro** diz o motivo.
+
+Com a regra desligada, o Histórico fica vazio, como na imagem.
+
+**[PRINT: p7-automacao-historico.png | Histórico sem nenhuma execução, com a regra desligada]**
 
 ### Passo 7: limite de IA {#pi-ia}
 
 1. Em **Administração**, na coluna da esquerda, clique em **Consumo de IA**.
-2. No quadro **Análise automática de empresas**, clique em **Editar limite**.
-3. Informe **5** (análises por usuário a cada 24 horas) e clique em **Salvar limite**.
+2. No quadro **Análise automática de empresas**, clique em **Editar limite**. O valor de fábrica é **20** análises por usuário a cada 24 horas.
+
+**[PRINT: p7-consumo-ia.png | Tela Consumo de IA, com o botão Editar limite]**
+
+3. Na janela **Limite de análises automáticas por usuário**, informe **5** e clique em **Salvar limite**. O máximo é 1000.
 
 **[PRINT: p7-limite-ia.png | Janela do limite de análises automáticas preenchida]**
 
 Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão da própria empresa. O número 0 desliga a análise automática. O teto em dinheiro fica no botão **Editar orçamento**.
 
-> **Limitação:** o consumo vem do CMSaaS. Quando ele não responde, a tela mostra um travessão no valor faturado e "consumo não lido do CMSaaS" no orçamento. Leia como "sem dado", não como "nada gasto".
+> **Limitação:** o consumo vem do CMSaaS. Quando ele não responde ou recusa a consulta, uma faixa vermelha diz o que houve, o valor faturado vira um travessão e o orçamento mostra "consumo não lido do CMSaaS". Nas imagens, o CMSaaS recusou a consulta da instalação de exemplo. Leia como "sem dado", não como "nada gasto".
 
 ### Decisões neste processo {#pi-decisoes}
 
-- **A pessoa não entrou em 24 horas?** Gere outra senha em **⋯**, na linha dela.
+- **A pessoa não entrou em 24 horas?** Na linha dela, clique em **⋯** e em **Redefinir senha**.
 - **A tarefa da automação foi parar em outra pessoa?** Se o registro não tem responsável ativo, a tarefa vai a quem criou o registro e, depois, ao administrador ativo mais antigo. Abra a tarefa e troque o responsável se precisar.
 - **Quer testar sem criar nada?** Na própria regra, escolha um registro em **Testar com um registro**. O teste não executa a ação.
 

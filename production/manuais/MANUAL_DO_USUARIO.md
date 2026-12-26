@@ -32,12 +32,14 @@ Neste manual, "quem altera dados" quer dizer todos os perfis menos o Visualizado
 
 ## O caso que este manual acompanha {#caso}
 
-Os três primeiros processos contam uma venda do começo ao fim. Os dois seguintes mostram o dia do vendedor e o do gestor, com a mesma empresa. Os valores, as datas e as pessoas são inventados. Você pode repetir cada passo numa instalação de teste.
+Os processos 1 a 4 contam uma venda do começo ao fim. Os processos 5 e 6 mostram o dia do vendedor e o do gestor, com a mesma empresa. Os valores, as datas e as pessoas são inventados. Você pode repetir cada passo numa instalação de teste.
+
+Os números dos processos vão de 1 a 7. O 2 é o caminho com pré-vendas e só aparece na edição com CMPCP; o 7, pôr a empresa para funcionar, está no Manual de administração.
 
 - **Cliente:** Petrobras, que quer câmeras e controle de acesso nos dois prédios antes do fim do trimestre. O nome é usado como exemplo: o contato, o e-mail e os valores são inventados.
 - **Contato no cliente:** Renata Siqueira, diretora administrativa.
-- **Vendedor:** nos processos 1 e 4, Bruno Andrade; nos processos 2, 3 e 5, Diego Matos Pereira. São duas instalações de exemplo.
-- **Gestor:** Marcelo Antunes Faria (Gestor Comercial), nos processos 2, 3 e 5.
+- **Vendedor:** nos processos 1 e 5, Bruno Andrade; nos processos 2, 3, 4 e 6, Diego Matos Pereira. São duas instalações de exemplo.
+- **Gestor:** Marcelo Antunes Faria (Gestor Comercial), nos processos 3, 4 e 6.
 - **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 44.224,00 (proposta aceita).
 
 **Antes de começar:**
@@ -244,110 +246,8 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 - **Não sabe o valor:** converta sem valor e preencha depois em **Editar**. Sem valor maior que zero, o negócio não pode ser marcado como ganho.
 - **Ninguém fala com o cliente:** com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
 
-## Processo 2: proposta, desconto e aprovação {#p-desconto}
-
 <!-- modo:com-cmpcp -->
-> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas tem o seu próprio caminho: veja a [proposta feita no CMPCP](#p-prevendas).
-<!-- /modo -->
-
-**Quando acontece:** você já sabe o que o cliente precisa e vai dar o preço.
-
-**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Marcelo).
-
-**Precisa estar pronto:** negócio aberto, produtos no catálogo e, para o desconto, um gestor definido na equipe do vendedor.
-
-**Resultado:** proposta com situação **Enviada**.
-
-**Como chegar:** no menu, no grupo **Vendas**, clique em **Oportunidades**, clique no cartão do negócio e depois em **Abrir 360**. Neste manual, negócio e oportunidade são a mesma coisa. **Alçada** é até que desconto cada pessoa pode aprovar.
-
-Nas imagens, o navegador escreve a data com o mês primeiro: 01/29/2027 é 29/01/2027. No texto, o dia vem primeiro.
-
-**O caminho:**
-
-1. O vendedor monta a proposta e clica em **Marcar como enviada**.
-2. Desconto de até 15% em todos os itens: a proposta já fica **Enviada**.
-3. Desconto maior: fica **Aguardando aprovação** e o gestor é avisado.
-4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto do item baixa para 15%; se todos os itens do pedido forem rejeitados, a proposta volta a Rascunho).
-
-**Limites de fábrica.** Vale o desconto de **cada item**, não a média. O administrador muda as faixas em Regras comerciais.
-
-| Desconto no item | Quem decide | Prazo |
-| --- | --- | --- |
-| até 15% | ninguém, sai direto | não há |
-| acima de 15% até 30% | gestor direto do vendedor | 24 horas |
-| acima de 30% até 50% | gestor direto, se o perfil dele tiver a alçada de exceção; o Administrador sempre pode | 48 horas |
-| acima de 50% | ninguém | o envio é recusado; a proposta continua em Rascunho |
-
-### Passo 1: montar a proposta {#p2-montar}
-
-1. No negócio, abra a aba **Propostas** e clique em **+ Proposta**.
-2. Para cada linha, escolha o **Produto**, a quantidade e o desconto. Use **+ Item** para a próxima.
-
-   **[PRINT: p3-proposta-preenchida.png | Proposta com dois itens e 18% de desconto nas câmeras]**
-
-| Produto | Qtd. | Desc. % | Por quê |
-| --- | --- | --- | --- |
-| Câmera IP (CAM-IP) | 24 | 18 | a direção pediu preço melhor nas câmeras |
-| Hora técnica (HORA-TEC) | 40 | 0 | estimativa da visita |
-
-O catálogo desta instalação tem só esses dois produtos; na sua, escolha os que o negócio leva.
-
-Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até 45 dias após o aceite."), **Válida até** (29/01/2027) e **Responsável** (Diego). Clique em **Criar proposta**.
-
-3. A proposta nasce como **Rascunho**, com R$ 44.224,00. Nada foi enviado.
-
-   **[PRINT: p3-proposta-rascunho.png | Proposta v1 em rascunho]**
-
-**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.800,00 × 0,82 = 35.424,00. A hora técnica: 40 × 220,00 = 8.800,00. Soma: 44.224,00.
-
-### Passo 2: pedir a aprovação {#p2-pedir}
-
-1. Clique em **Marcar como enviada**. Como há item com 18%, a proposta fica **Aguardando aprovação**.
-
-   **[PRINT: p3-aguardando-aprovacao.png | Aviso de desconto acima do limite e proposta aguardando aprovação]**
-
-> **Atenção:** o CMCRM não manda a proposta ao cliente. **Marcar como enviada** registra o envio; o documento você entrega pelo seu e-mail.
-
-### Passo 3: o gestor decide {#p2-decidir}
-
-1. Marcelo recebe o aviso no sino ("Aprovação pendente: Desconto acima do limite — Proposta v1"). O aviso não diz o cliente; o pedido, em Aprovações, diz.
-
-   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino do gestor]**
-
-2. No menu, no grupo **Trabalho**, ele clica em **Aprovações**, lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**. O pedido da Petrobras aparece primeiro; os de outros clientes ficam abaixo, na mesma tela.
-
-   **[PRINT: p3-gestora-decide.png | Justificativa preenchida e botão Aprovar]**
-
-3. O pedido fica **Aprovada**.
-
-   **[PRINT: p3-aprovado.png | Pedido aprovado]**
-
-Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra também quem decidiu, quando e a justificativa. O pedido que você acabou de decidir continua à vista, com a confirmação; os pendentes ficam antes dos decididos.
-
-4. Diego é avisado.
-
-   **[PRINT: p3-aviso-ao-vendedor.png | Aviso de aprovação no sino do vendedor]**
-
-5. A proposta passa sozinha para **Enviada**.
-
-   **[PRINT: p3-proposta-enviada.png | Proposta v1 enviada]**
-
-**O que não muda sozinho:** a etapa e o valor do negócio. Mude a etapa com **Avançar** e o valor em **Editar**.
-
-### Decisões e recusas do sistema {#p2-decisoes}
-
-- **O gestor rejeita:** o desconto daquele item baixa para 15%. Se todos os itens do pedido forem rejeitados, a proposta volta a **Rascunho** (veja o [processo 3](#p3-contraproposta)).
-- **Pedido com vários itens:** cada um é decidido à parte. Com parte aprovada e parte rejeitada, a proposta segue com os aprovados e com os rejeitados em 15%.
-- **O prazo venceu:** os administradores recebem um aviso no sino, uma vez. O pedido continua pendente, e a decisão não passa sozinha para outra pessoa.
-- **"a proposta tem 1 item(ns) com desconto acima da última alçada configurada":** há desconto acima de 50%. Reduza.
-- **"quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização":** outra pessoa precisa decidir.
-- **"só o gestor direto do vendedor que criou a proposta pode decidir este item":** ser Diretor não basta; precisa ser o gestor da equipe do vendedor, ou Administrador.
-- **"o vendedor que criou esta proposta não tem um gestor configurado":** o administrador define o gestor da equipe.
-- **"aprovação de desconto acima do teto está desligada nesta organização":** só dá para rejeitar. O administrador liga em Regras comerciais.
-- **"já existe uma aprovação pendente para esta proposta":** espere a decisão.
-
-<!-- modo:com-cmpcp -->
-## Processo 2, com pré-vendas: a proposta feita no CMPCP {#p-prevendas}
+## Processo 2: a proposta feita no CMPCP, com pré-vendas {#p-prevendas}
 
 **Quando acontece:** o negócio precisa de projeto técnico. Quem monta o preço e a proposta é o pré-vendas, no CMPCP.
 
@@ -375,7 +275,7 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 | 7 | Marina ou Rafael | CMPCP | libera e envia ao CMCRM |
 | 8 | Diego | CMCRM | baixa o PDF e manda ao cliente |
 
-Use este processo **ou** a proposta montada no próprio CMCRM ([processo 2](#p-desconto)), nunca os dois para o mesmo preço.
+Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-desconto)), nunca os dois para o mesmo preço.
 
 ### Passo 1: anexar o pedido do cliente {#p2c-anexar}
 
@@ -491,7 +391,7 @@ A conversa fica no negócio. O menu **Mensagens** mostra todas, com **Aguardando
 Este trabalho é no CMPCP. Em resumo:
 
 1. Marina roda a análise por IA e revisa requisitos, riscos e lista de materiais.
-2. Na precificação, usa os mesmos cinco itens: 24 câmeras, 1 gravador, 1 controladora, 3 leitores e 40 horas de instalação, com **18% de desconto só nas câmeras**. Total do caso: **R$ 93.208,00**, com preços que já incluem os impostos.
+2. Na precificação, usa os mesmos dois itens da proposta do processo 3: 24 câmeras e 40 horas de instalação, com **18% de desconto só nas câmeras**. Total do caso: **R$ 44.224,00**, com preços que já incluem os impostos.
 3. Gera a proposta no Estúdio.
 
 Desconto abaixo do preço mínimo pede justificativa lá. A alçada de desconto do CMCRM **não** vale para esta proposta.
@@ -505,7 +405,7 @@ Também no CMPCP.
 1. Quem tem a permissão envia a proposta para o fluxo de aprovação. De fábrica, o Engenheiro de Pré-Vendas **não** tem; envia o Gerente Comercial, o Administrador ou um perfil criado com ela.
 2. Rafael aprova a etapa dele. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
 
-<!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 93.208,00 aguardando a etapa dele, botão de aprovar marcado -->
+<!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 44.224,00 aguardando a etapa dele, botão de aprovar marcado -->
 
 **Se Rafael recusar:** ele escreve o motivo e o que mudar. O CMCRM avisa "A proposta de ... foi recusada". Marina reabre, corrige e nasce a versão seguinte. O cliente não recebeu nada.
 
@@ -515,13 +415,13 @@ Também no CMPCP.
 2. No CMCRM, o sino avisa **Proposta entregue pelo CMPCP**, com a versão e o valor. O aviso vai ao dono do negócio e a quem enviou a demanda.
 3. Abra o aviso, ou a aba **Propostas** do negócio.
 
-<!-- IMAGEM: **[PRINT: p2c-08-aviso.png | Aviso de proposta entregue]** · tela: sino; pessoa: Diego; estado: aviso "Proposta entregue pelo CMPCP" com Versão 1 e R$ 93.208,00 -->
+<!-- IMAGEM: **[PRINT: p2c-08-aviso.png | Aviso de proposta entregue]** · tela: sino; pessoa: Diego; estado: aviso "Proposta entregue pelo CMPCP" com Versão 1 e R$ 44.224,00 -->
 <!-- IMAGEM: **[PRINT: p2c-09-proposta.png | Proposta do CMPCP na aba Propostas]** · tela: negócio, aba Propostas; pessoa: Diego; estado: versão 1, selos CMPCP e Entregue pelo CMPCP, botão Baixar proposta (PDF) marcado, origem aberta -->
 
 **O que o sistema faz:**
 
 - grava a proposta com itens, condições, validade e PDF. Item cujo código existe no catálogo é ligado ao produto; os outros entram soltos;
-- quando a proposta está aprovada, o **valor do negócio passa a ser o dela** (no caso, de R$ 86.400,00 para R$ 93.208,00) e a **Trilha de valor** registra quem aprovou. Proposta só técnica não mexe no valor;
+- quando a proposta está aprovada, o **valor do negócio passa a ser o dela** (no caso, de R$ 86.400,00 para R$ 44.224,00) e a **Trilha de valor** registra quem aprovou. Proposta só técnica não mexe no valor;
 - leva o negócio para **Proposta Enviada**, se estiver antes. Isso acontece já na aprovação, mesmo que você ainda não tenha mandado nada ao cliente.
 
 A situação mostrada acompanha o CMPCP:
@@ -542,7 +442,7 @@ A situação mostrada acompanha o CMPCP:
 2. Confira cliente, itens, valor, pagamento e validade.
 3. Mande o arquivo a Renata pelo seu e-mail. **Nem o CMCRM nem o CMPCP mandam a proposta ao cliente.**
 4. Registre em **Atividades** que mandou, e quando.
-5. Siga para a negociação ([processo 3](#p-fechar)).
+5. Siga para a negociação ([processo 4](#p-fechar)).
 
 ### Decisões neste processo {#p2c-decisoes}
 
@@ -553,7 +453,109 @@ A situação mostrada acompanha o CMPCP:
 - **A demanda parece parada:** clique em **Atualizar estado**.
 <!-- /modo -->
 
-## Processo 3: negociar, ganhar ou perder {#p-fechar}
+## Processo 3: proposta, desconto e aprovação {#p-desconto}
+
+<!-- modo:com-cmpcp -->
+> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas tem o seu próprio caminho: veja a [proposta feita no CMPCP](#p-prevendas).
+<!-- /modo -->
+
+**Quando acontece:** você já sabe o que o cliente precisa e vai dar o preço.
+
+**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Marcelo).
+
+**Precisa estar pronto:** negócio aberto, produtos no catálogo e, para o desconto, um gestor definido na equipe do vendedor.
+
+**Resultado:** proposta com situação **Enviada**.
+
+**Como chegar:** no menu, no grupo **Vendas**, clique em **Oportunidades**, clique no cartão do negócio e depois em **Abrir 360**. Neste manual, negócio e oportunidade são a mesma coisa. **Alçada** é até que desconto cada pessoa pode aprovar.
+
+Nas imagens, o navegador escreve a data com o mês primeiro: 01/29/2027 é 29/01/2027. No texto, o dia vem primeiro.
+
+**O caminho:**
+
+1. O vendedor monta a proposta e clica em **Marcar como enviada**.
+2. Desconto de até 15% em todos os itens: a proposta já fica **Enviada**.
+3. Desconto maior: fica **Aguardando aprovação** e o gestor é avisado.
+4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto do item baixa para 15%; se todos os itens do pedido forem rejeitados, a proposta volta a Rascunho).
+
+**Limites de fábrica.** Vale o desconto de **cada item**, não a média. O administrador muda as faixas em Regras comerciais.
+
+| Desconto no item | Quem decide | Prazo |
+| --- | --- | --- |
+| até 15% | ninguém, sai direto | não há |
+| acima de 15% até 30% | gestor direto do vendedor | 24 horas |
+| acima de 30% até 50% | gestor direto, se o perfil dele tiver a alçada de exceção; o Administrador sempre pode | 48 horas |
+| acima de 50% | ninguém | o envio é recusado; a proposta continua em Rascunho |
+
+### Passo 1: montar a proposta {#p2-montar}
+
+1. No negócio, abra a aba **Propostas** e clique em **+ Proposta**.
+2. Para cada linha, escolha o **Produto**, a quantidade e o desconto. Use **+ Item** para a próxima.
+
+   **[PRINT: p3-proposta-preenchida.png | Proposta com dois itens e 18% de desconto nas câmeras]**
+
+| Produto | Qtd. | Desc. % | Por quê |
+| --- | --- | --- | --- |
+| Câmera IP (CAM-IP) | 24 | 18 | a direção pediu preço melhor nas câmeras |
+| Hora técnica (HORA-TEC) | 40 | 0 | estimativa da visita |
+
+O catálogo desta instalação tem só esses dois produtos; na sua, escolha os que o negócio leva.
+
+Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até 45 dias após o aceite."), **Válida até** (29/01/2027) e **Responsável** (Diego). Clique em **Criar proposta**.
+
+3. A proposta nasce como **Rascunho**, com R$ 44.224,00. Nada foi enviado.
+
+   **[PRINT: p3-proposta-rascunho.png | Proposta v1 em rascunho]**
+
+**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.800,00 × 0,82 = 35.424,00. A hora técnica: 40 × 220,00 = 8.800,00. Soma: 44.224,00.
+
+### Passo 2: pedir a aprovação {#p2-pedir}
+
+1. Clique em **Marcar como enviada**. Como há item com 18%, a proposta fica **Aguardando aprovação**.
+
+   **[PRINT: p3-aguardando-aprovacao.png | Aviso de desconto acima do limite e proposta aguardando aprovação]**
+
+> **Atenção:** o CMCRM não manda a proposta ao cliente. **Marcar como enviada** registra o envio; o documento você entrega pelo seu e-mail.
+
+### Passo 3: o gestor decide {#p2-decidir}
+
+1. Marcelo recebe o aviso no sino ("Aprovação pendente: Desconto acima do limite — Proposta v1"). O aviso não diz o cliente; o pedido, em Aprovações, diz.
+
+   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino do gestor]**
+
+2. No menu, no grupo **Trabalho**, ele clica em **Aprovações**, lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**. O pedido da Petrobras aparece primeiro; os de outros clientes ficam abaixo, na mesma tela.
+
+   **[PRINT: p3-gestora-decide.png | Justificativa preenchida e botão Aprovar]**
+
+3. O pedido fica **Aprovada**.
+
+   **[PRINT: p3-aprovado.png | Pedido aprovado]**
+
+Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra também quem decidiu, quando e a justificativa. O pedido que você acabou de decidir continua à vista, com a confirmação; os pendentes ficam antes dos decididos.
+
+4. Diego é avisado.
+
+   **[PRINT: p3-aviso-ao-vendedor.png | Aviso de aprovação no sino do vendedor]**
+
+5. A proposta passa sozinha para **Enviada**.
+
+   **[PRINT: p3-proposta-enviada.png | Proposta v1 enviada]**
+
+**O que não muda sozinho:** a etapa e o valor do negócio. Mude a etapa com **Avançar** e o valor em **Editar**.
+
+### Decisões e recusas do sistema {#p2-decisoes}
+
+- **O gestor rejeita:** o desconto daquele item baixa para 15%. Se todos os itens do pedido forem rejeitados, a proposta volta a **Rascunho** (veja o [processo 4](#p3-contraproposta)).
+- **Pedido com vários itens:** cada um é decidido à parte. Com parte aprovada e parte rejeitada, a proposta segue com os aprovados e com os rejeitados em 15%.
+- **O prazo venceu:** os administradores recebem um aviso no sino, uma vez. O pedido continua pendente, e a decisão não passa sozinha para outra pessoa.
+- **"a proposta tem 1 item(ns) com desconto acima da última alçada configurada":** há desconto acima de 50%. Reduza.
+- **"quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização":** outra pessoa precisa decidir.
+- **"só o gestor direto do vendedor que criou a proposta pode decidir este item":** ser Diretor não basta; precisa ser o gestor da equipe do vendedor, ou Administrador.
+- **"o vendedor que criou esta proposta não tem um gestor configurado":** o administrador define o gestor da equipe.
+- **"aprovação de desconto acima do teto está desligada nesta organização":** só dá para rejeitar. O administrador liga em Regras comerciais.
+- **"já existe uma aprovação pendente para esta proposta":** espere a decisão.
+
+## Processo 4: negociar, ganhar ou perder {#p-fechar}
 
 **Quando acontece:** o cliente está com a proposta.
 
@@ -628,7 +630,7 @@ A versão 2 do caso tem só as câmeras, para mostrar a recusa (22% está na fai
 
    **[PRINT: p4-ganha.png | Negócio ganho por R$ 44,2 mil]**
 
-6. A aba **Histórico** conta a venda inteira: quem fez o quê e quando.
+6. A aba **Histórico** conta a venda inteira: quem fez o quê e quando. A linha "Proposta v1 enviada ao cliente" registra que a proposta passou a **Enviada** quando foi aprovada; o CMCRM não manda nada ao cliente. **BRL** quer dizer real.
 
    **[PRINT: p4-historico.png | Linha do tempo do negócio]**
 
@@ -652,7 +654,7 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
 **Voltou atrás?** Um negócio ganho ou perdido pode ser [reaberto](#reabrir). O sistema guarda o resultado e o motivo anteriores.
 
-## Processo 4: o dia do vendedor {#p-dia}
+## Processo 5: o dia do vendedor {#p-dia}
 
 **Quando acontece:** todo dia de trabalho.
 
@@ -772,7 +774,7 @@ De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 - **O prazo mudou?** Clique em **Editar** e troque o **Prazo**.
 - **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14.
 
-## Processo 5: o gestor acompanha, distribui e cobra {#p-gestor}
+## Processo 6: o gestor acompanha, distribui e cobra {#p-gestor}
 
 **Quando acontece:** toda semana, e sempre que chega um pedido de aprovação.
 
@@ -793,7 +795,7 @@ De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 ### Passo 1: o que espera por você {#p5-meu-dia}
 
-Para quem lidera, o **Meu Dia** diz **visão de gestor**. **Tarefas vencidas** e **Pipeline sob sua responsabilidade** contam só o que é seu (no caso, R$ 0,00: o gestor não é dono de negócio). Clique em **Aprovações** e decida como no [processo 2](#p2-decidir).
+Para quem lidera, o **Meu Dia** diz **visão de gestor**. **Tarefas vencidas** e **Pipeline sob sua responsabilidade** contam só o que é seu (no caso, R$ 0,00: o gestor não é dono de negócio). Clique em **Aprovações** e decida como no [processo 3](#p2-decidir).
 
 **[PRINT: p6-meu-dia.png | Meu Dia do gestor com o quadro Aprovações marcado]**
 
@@ -807,7 +809,7 @@ Para quem lidera, o **Meu Dia** diz **visão de gestor**. **Tarefas vencidas** e
 
 Se a empresa tem mais de um funil, os totais trazem **(todos os funis)** no nome e as etapas mostram só um funil, que a tela nomeia. Em **Oportunidades**, o Kanban também mostra só o funil padrão e diz quantos negócios de outros funis ficaram na **Tabela**.
 
-O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra suficiente.
+O quadro **Gargalo** só aparece quando alguma etapa tem pelo menos 3 saídas medidas; ele aponta essa etapa mais demorada. Na imagem nenhuma tem, e no lugar do quadro fica a frase que diz isso.
 
 **[PRINT: p6-pipeline.png | Tabela de etapas do pipeline com permanência e conversão]**
 
@@ -846,7 +848,7 @@ Vira uma tarefa para o responsável pelo negócio. A linha passa a mostrar **Tar
 
 No caso, o Hospital Santa Clara, que estava com Marcelo, passa para Diego.
 
-1. Clique em **Empresas**.
+1. No menu, no grupo **Relacionamentos**, clique em **Empresas**.
 2. Marque a caixa da empresa (1).
 3. Escolha **Diego Matos Pereira** (2).
 4. Clique em **Atribuir responsável** (3).
