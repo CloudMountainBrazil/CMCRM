@@ -30,14 +30,9 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
 
 const OPEN_STATUSES: TaskStatus[] = ["aberta", "em-andamento", "aguardando"];
 
-/**
- * Comparação contra `new Date()` real — o protótipo usava uma data de referência FIXA
- * (`2026-07-28`) só para screenshot determinístico do fixture (doc 10 §6, achado registrado
- * nesta fase); dado real precisa da hora real.
- */
-export function isTaskOverdue(task: Pick<TaskDto, "dueAt" | "status">): boolean {
-  if (!task.dueAt) return false;
-  return OPEN_STATUSES.includes(task.status) && new Date(task.dueAt) < new Date();
+/** A regra (prazo só com data x com hora, fuso) é do servidor: a tela só lê `overdue`. */
+export function isTaskOverdue(task: Pick<TaskDto, "overdue" | "status">): boolean {
+  return OPEN_STATUSES.includes(task.status) && task.overdue === true;
 }
 
 /**

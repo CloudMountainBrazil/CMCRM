@@ -28,6 +28,8 @@ export interface TaskDto {
   assigneeUserName: string | null;
   priority: TaskPriority;
   dueAt: string | null;
+  /** Decidido pelo servidor (regra única, fuso da empresa); vem em toda resposta de tarefa. */
+  overdue?: boolean;
   status: TaskStatus;
   companyId: string | null;
   companyName: string | null;

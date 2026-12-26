@@ -142,6 +142,7 @@ export {
   isCustomFieldConditionField,
   somarDias,
 } from "./automation-condition.js";
+export { situacaoDoPrazo } from "./task-due.js";
 export type {
   AutomationCondition,
   AutomationConditionAll,

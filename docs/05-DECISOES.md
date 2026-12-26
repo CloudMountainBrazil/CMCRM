@@ -4854,3 +4854,7 @@ Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta �
 - Versão nova só é oferecida se a release tem referência de código, não é o commit no ar e foi publicada depois de a imagem em execução ser construída (`CMCRM_BUILD_CREATED`). Sem uma das datas, nada é oferecido.
 
 - Exportação da organização é trabalho do worker (`tenantExportWorkflow`), com arquivo temporário de 24 h no armazenamento. Pedido, término, cancelamento, falha e download vão para a trilha. `GET /privacy/export` deixa de devolver o arquivo.
+
+## 25/12/2026 — uma regra só para "tarefa atrasada"
+
+`situacaoDoPrazo` (`production/packages/db/src/task-due.ts`) é a única regra. Prazo gravado ao meio-dia exato de Brasília é a marca de "só data" (é o que a tela grava) e vence no fim do dia, no fuso de `organizations.timezone` (Brasília quando não houver ou for inválido). Outro instante vence na hora. A API devolve `overdue` em cada tarefa; a web só lê. Sem migração. Consequência: um prazo com hora marcado exatamente às 12h00 de Brasília é tratado como "só data".

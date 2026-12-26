@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import { withScheduler, withTenant, type Database } from "db";
+import { withScheduler, withTenant, situacaoDoPrazo, type Database } from "db";
 
 /**
  * Snapshot diário de saúde POR CONTA (doc 14 §2 Fase 6, escopo 1 e 2).
@@ -44,6 +44,13 @@ export async function captureAccountHealthSnapshots(
   for (const organization of organizations) {
     try {
       await withTenant(db, { organizationId: organization.id }, async (trx) => {
+        const fuso = (
+          await trx
+            .selectFrom("organizations")
+            .select("timezone")
+            .where("id", "=", organization.id)
+            .executeTakeFirst()
+        )?.timezone;
         const rows = await sql<{
           company_id: string;
           open_opportunities: string;
@@ -60,7 +67,8 @@ export async function captureAccountHealthSnapshots(
           registration_irregular: boolean;
           has_owner: boolean;
           open_tasks: string;
-          overdue_tasks: string;
+          /** Candidatas; quem decide o atraso é `situacaoDoPrazo`. */
+          overdue_tasks: string[];
           meetings_90d: string;
         }>`
           select
@@ -83,7 +91,7 @@ export async function captureAccountHealthSnapshots(
             (upper(f_unaccent(coalesce(c.registration_status, ''))) = any(${IRREGULAR_STATUSES})) as registration_irregular,
             (c.owner_user_id is not null) as has_owner,
             (select count(*) from tasks t where t.company_id = c.id and t.status = 'aberta') as open_tasks,
-            (select count(*) from tasks t where t.company_id = c.id and t.status = 'aberta' and t.due_at < now()) as overdue_tasks,
+            (select coalesce(json_agg(t.due_at), '[]') from tasks t where t.company_id = c.id and t.status = 'aberta' and t.due_at < now()) as overdue_tasks,
             (select count(*) from meetings m where m.company_id = c.id and m.scheduled_at >= now() - interval '90 days') as meetings_90d
           from companies c
           left join opportunities o on o.company_id = c.id and o.deleted_at is null and o.kind = 'standard'
@@ -113,7 +121,9 @@ export async function captureAccountHealthSnapshots(
             registrationIrregular: Boolean(row.registration_irregular),
             hasOwner: Boolean(row.has_owner),
             openTasks: Number(row.open_tasks),
-            overdueTasks: Number(row.overdue_tasks),
+            overdueTasks: row.overdue_tasks.filter(
+              (dueAt) => situacaoDoPrazo(dueAt, fuso).atrasada,
+            ).length,
             meetings90d: Number(row.meetings_90d),
           };
 

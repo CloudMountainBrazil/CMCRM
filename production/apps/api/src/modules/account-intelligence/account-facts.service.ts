@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { AccountHealthMetrics, Database, TenantContext } from "db";
-import { withTenant } from "db";
+import { situacaoDoPrazo, withTenant } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   assessOpportunityRisk,
@@ -354,10 +354,11 @@ export class AccountFactsService {
         .execute(),
       trx
         .selectFrom("tasks")
-        .select(["id", "status", "due_at as dueAt"])
-        .where("company_id", "=", company.id)
+        .innerJoin("organizations", "organizations.id", "tasks.organization_id")
+        .select(["tasks.id", "tasks.status", "tasks.due_at as dueAt", "organizations.timezone"])
+        .where("tasks.company_id", "=", company.id)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some do painel.
-        .where("archived_at", "is", null)
+        .where("tasks.archived_at", "is", null)
         .$if(scope.tasks !== null, (qb) => qb.where(scope.tasks!))
         .execute(),
       trx
@@ -411,7 +412,7 @@ export class AccountFactsService {
       hasOwner: company.ownerUserId !== null,
       openTasks: tasks.filter((t) => t.status === "aberta").length,
       overdueTasks: tasks.filter(
-        (t) => t.status === "aberta" && t.dueAt !== null && new Date(t.dueAt) < now,
+        (t) => t.status === "aberta" && situacaoDoPrazo(t.dueAt, t.timezone, now).atrasada,
       ).length,
       meetings90d: meetings.length,
     };

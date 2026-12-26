@@ -316,4 +316,34 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
     const result = await painel(vendedor, semNegocio);
     expect(result.generated).not.toBeNull();
   });
+
+  it("tarefa com prazo de hoje não conta como vencida, e o recorte por pessoa continua", async () => {
+    const dia = (deslocamento: number) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+        new Date(Date.now() + deslocamento * 86_400_000),
+      );
+    const outro = await createSyntheticUser(org, "outro-fuso@teste.cmcrm", "member");
+    for (const [dono, prazo] of [
+      [vendedor.id, dia(0)],
+      [vendedor.id, dia(-1)],
+      [outro.id, dia(-1)],
+    ] as const) {
+      await getMigratorDb()
+        .insertInto("tasks")
+        .values({
+          organization_id: org.id,
+          title: "Prazo só com data",
+          status: "aberta",
+          company_id: semNegocio,
+          assignee_user_id: dono,
+          created_by_user_id: dono,
+          due_at: `${prazo}T12:00:00.000-03:00`,
+        })
+        .execute();
+    }
+    const doVendedor = await painel(vendedor, semNegocio);
+    expect(doVendedor.facts.health.metrics.overdueTasks).toBe(1);
+    const daAdministradora = await painel(admin, semNegocio);
+    expect(daAdministradora.facts.health.metrics.overdueTasks).toBe(2);
+  });
 });

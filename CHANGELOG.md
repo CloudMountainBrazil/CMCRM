@@ -21,6 +21,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
 - Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
 - Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
+## Não publicado — tarefa "Atrasada" (25/12/2026)
+
+- Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora (consertado, não conferido).
+- A mesma regra vale para Tarefas, Meu Dia, relatório, saúde da conta e agente de IA.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
