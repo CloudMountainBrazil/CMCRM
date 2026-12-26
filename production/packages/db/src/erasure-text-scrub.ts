@@ -512,18 +512,26 @@ export async function scrubAndCheck(
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
   if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
-  for (const step of SCRUB_STEPS) {
-    let after: string | null = null;
-    let rows = 0;
-    do {
-      const r: BatchResult = await scrubBatch(trx, organizationId, matcher, step, after, 1000);
-      after = r.next;
-      rows += r.rows;
-      if (r.hits > 0) trocas.set(step.lugar, (trocas.get(step.lugar) ?? 0) + r.hits);
-    } while (after !== null);
-    report[`${step.table}.${step.column}`] = rows;
-    const c = await checkStep(trx, organizationId, matcher, step);
-    if (c.restam > 0) restam.set(step.lugar, (restam.get(step.lugar) ?? 0) + c.restam);
+  // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
+  for (let volta = 1; volta <= 3; volta++) {
+    for (const step of SCRUB_STEPS) {
+      let after: string | null = null;
+      let rows = 0;
+      do {
+        const r: BatchResult = await scrubBatch(trx, organizationId, matcher, step, after, 1000);
+        after = r.next;
+        rows += r.rows;
+        if (r.hits > 0) trocas.set(step.lugar, (trocas.get(step.lugar) ?? 0) + r.hits);
+      } while (after !== null);
+      const chave = `${step.table}.${step.column}`;
+      report[chave] = (report[chave] ?? 0) + rows;
+    }
+    restam.clear();
+    for (const step of SCRUB_STEPS) {
+      const c = await checkStep(trx, organizationId, matcher, step);
+      if (c.restam > 0) restam.set(step.lugar, (restam.get(step.lugar) ?? 0) + c.restam);
+    }
+    if (restam.size === 0) break;
   }
   return { report, trocas: toList(trocas), restam: toList(restam) };
 }

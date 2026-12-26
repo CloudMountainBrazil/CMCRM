@@ -83,7 +83,7 @@ const DEPOIS_DO_NOME = new Set(
 );
 
 /** A palavra (ou "Palavra de") colada antes do nome, na mesma linha, que pareça parte dele. */
-function nomeAntes(before: string): string {
+function nomeAntes(before: string, tudoMinusculo: boolean): string {
   const palavras = before.slice(before.lastIndexOf("\n") + 1).split(/[ \t\u00a0]+/);
   const ultima = palavras.pop() ?? "";
   // Texto terminado em espaço deixa a última posição vazia; senão o nome está colado no que veio antes.
@@ -98,7 +98,11 @@ function nomeAntes(before: string): string {
     palavra = palavras.pop() ?? "";
   }
   const limpa = palavra.replace(/^[^\p{L}]+/u, "");
-  if (!/^\p{Lu}[\p{L}'’-]*$/u.test(limpa) || ANTES_DO_NOME.has(limpa.toLowerCase())) return "";
+  // Nome todo em minúsculas ("ana maria silva"): o prenome também vem assim, e a maiúscula não decide.
+  const forma = tudoMinusculo ? /^\p{L}[\p{L}'’-]*$/u : /^\p{Lu}[\p{L}'’-]*$/u;
+  const baixa = limpa.toLowerCase();
+  if (!forma.test(limpa) || ANTES_DO_NOME.has(baixa)) return "";
+  if (tudoMinusculo && DEPOIS_DO_NOME.has(baixa)) return "";
   return `${limpa} ${conector}`;
 }
 
@@ -126,7 +130,7 @@ export function ocorrenciaDuvidosa(
     }
   }
 
-  const antes = nomeAntes(before);
+  const antes = nomeAntes(before, match === match.toLowerCase());
   return { duvida: depois !== "" || antes !== "", forma: `${antes}${match}${depois}`.trim() };
 }
 
