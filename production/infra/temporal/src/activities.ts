@@ -110,6 +110,7 @@ import {
   gerarEmbeddingsViaGateway,
   chaveDoPasso,
   GatewayConflitoDeIdempotenciaError,
+  LimiteDeChamadasDeIaError,
   type GatewayOptions,
   type NaturezaDaChamada,
   type Atribuicao,
@@ -170,6 +171,7 @@ import {
   extractOpportunityEnrichment,
 } from "./documents/opportunity-enrichment.js";
 import { extractCnpjFromImage } from "./ai/cnpj-vision.js";
+import { contadorDaExecucao } from "./ai/limite-de-chamadas.js";
 import {
   createGoogleOAuth2Client,
   getGmailProfileEmailAddress,
@@ -1175,6 +1177,7 @@ const TRANSCRICAO_MODEL = "whisper-1";
 async function opcoesDoGateway(
   natureza: NaturezaDaChamada,
   idempotencyKey?: string,
+  organizationId?: string,
 ): Promise<GatewayOptions> {
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
   const { apiKey } = await resolveCmsaasApiKey(getDb());
@@ -1184,7 +1187,14 @@ async function opcoesDoGateway(
         "Um administrador precisa cadastrá-la em Administração → Subscrição.",
     );
   }
-  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}) };
+  const antesDeChamar = organizationId ? contadorDaExecucao(getDb(), organizationId) : undefined;
+  return {
+    baseUrl,
+    apiKey,
+    natureza,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(antesDeChamar ? { antesDeChamar } : {}),
+  };
 }
 
 /** 409 do proxy (chave já vista) é definitivo: vira falha NÃO retentável em vez de gastar as tentativas do Temporal. */
@@ -1192,6 +1202,8 @@ async function comConflitoDefinitivo<T>(chamada: () => Promise<T>): Promise<T> {
   try {
     return await chamada();
   } catch (err) {
+    if (err instanceof LimiteDeChamadasDeIaError)
+      throw ApplicationFailure.create({ message: err.message, type: err.name, nonRetryable: true });
     if (err instanceof GatewayConflitoDeIdempotenciaError)
       throw ApplicationFailure.create({
         message: err.message,
@@ -1289,15 +1301,22 @@ export async function embedDocumentChunksActivity(input: {
   let inputTokensTotal = 0;
   let custoCobradoUsdTotal = 0;
   const chaveEfetiva = chaveDaTentativa(input.idempotencyKey);
+  let limiteDeIa: unknown;
   for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
     const resultado = await comConflitoDefinitivo(async () =>
       gerarEmbeddingsViaGateway(
-        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`)),
+        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`), input.organizationId),
         { taskType: "sistema:embeddings-documento", texts: lote },
         { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
       ),
-    );
+    ).catch((err: unknown) => {
+      // Bateu no limite: os lotes já prontos são gravados abaixo e só então a falha sobe.
+      if (!(err instanceof ApplicationFailure && err.type === "LimiteDeChamadasDeIaError")) throw err;
+      limiteDeIa = err;
+      return null;
+    });
+    if (!resultado) break;
     // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
     // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
     if (!resultado.ok) throw new Error(resultado.motivo);
@@ -1343,8 +1362,9 @@ export async function embedDocumentChunksActivity(input: {
     // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
     // daria dois números para a mesma chamada, e o do cliente seria o errado.
     costUsd: custoCobradoUsdTotal,
-    summary: { chunks: input.chunks.length },
+    summary: { chunks: vectors.length },
   });
+  if (limiteDeIa) throw limiteDeIa;
 
   return { embeddedChunks: vectors.length, totalCostUsd: custoCobradoUsdTotal };
 }
@@ -1392,7 +1412,7 @@ export async function extractCnpjFromImageActivity(
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
   const { cnpj, usage } = await comConflitoDefinitivo(async () =>
     extractCnpjFromImage(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
       data,
       input.mimeType,
     ),
@@ -1602,7 +1622,7 @@ export async function proposeOpportunityEnrichmentActivity(
 
   const { campos, usage } = await comConflitoDefinitivo(async () =>
     extractOpportunityEnrichment(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
       {
         opportunityName: documento.opportunityName,
         text: texto,
@@ -1747,7 +1767,7 @@ export async function transcribeMeetingRecordingActivity(
   // aprendeu essa forma de precificar junto com a rota em si.
   const resultado = await comConflitoDefinitivo(async () =>
     transcreverViaGateway(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
       {
         taskType: "sistema:transcricao-reuniao",
         mimeType: input.declaredMimeType,
@@ -1802,7 +1822,7 @@ export async function generateMeetingBriefingActivity(
   // faltava não era caminho, era a decisão de usá-lo.
   const { briefing, usage } = await comConflitoDefinitivo(async () =>
     generateMeetingBriefing(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
       input,
     ),
   );
@@ -2738,7 +2758,7 @@ export async function runAiAgentActivity(
   // do loop, com passos já faturados em `costTotal`, reenviava a conversa inteira do zero na
   // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
 
-  const gateway = await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey));
+  const gateway = await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId);
   const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
   const actorId = actor.id;
   // D12 (23/08/2026) — atribuição com nome legível, enviada ao CMSaaS em toda chamada. Antes
@@ -2811,6 +2831,7 @@ export async function runAiAgentActivity(
         // Deixa o Temporal retentar (`workflows.ts` já configura o retry da Activity).
         await finishAiRun(db, organizationId, input.runId, {
           status: "em_execucao",
+          ...(partial?.output.parcial ? { output: partial.output } : {}),
           errorMessage: `falha transitória (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
         });
         throw err;
@@ -2866,9 +2887,19 @@ export async function runAiAgentActivity(
 
   // Fase 2 (doc 14 §2 item 7): truncamento tem status próprio e NÃO é sucesso.
   if (outcome.status === "truncado") {
+    // A tentativa que bateu no limite pode ter produzido menos que a anterior: fica o maior.
+    const anterior = await withTenant(db, { organizationId }, (trx) =>
+      trx.selectFrom("ai_runs").select("output").where("id", "=", input.runId).executeTakeFirst(),
+    );
+    const guardado = (anterior?.output as { parcial?: string } | null | undefined)?.parcial ?? "";
+    const atual = typeof outputWithTrace.parcial === "string" ? outputWithTrace.parcial : "";
+    const aviso = String(outputWithTrace.summary).split("\n\n")[0];
     await finishAiRun(db, organizationId, input.runId, {
       status: "truncado",
-      output: outputWithTrace,
+      output:
+        guardado.length > atual.length
+          ? { ...outputWithTrace, parcial: guardado, summary: `${aviso}\n\n${guardado}` }
+          : outputWithTrace,
       errorMessage: outcome.errorMessage,
       ...commonPatch,
     });

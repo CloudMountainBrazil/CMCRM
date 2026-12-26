@@ -32,7 +32,17 @@ import {
  */
 
 export type { AiProvider } from "./model-catalog.js";
-import { chatComFerramentasViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, GatewayIndisponivelError, type GatewayOptions, type Atribuicao, type ChatMensagem, type ChatFerramenta } from "ai-gateway";
+import {
+  chatComFerramentasViaGateway,
+  chaveDoPasso,
+  GatewayConflitoDeIdempotenciaError,
+  GatewayIndisponivelError,
+  type GatewayOptions,
+  type Atribuicao,
+  type ChatMensagem,
+  type ChatFerramenta,
+  LimiteDeChamadasDeIaError,
+} from "ai-gateway";
 import {
   resolveModelSpec,
   taskTypeForAgent,
@@ -2444,6 +2454,8 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
   let costTotal = 0;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
+  /** Texto que o modelo já escreveu, para ficar visível se a execução parar no meio. */
+  const textos: string[] = [];
   /**
    * Fechamento comum de todo retorno. ETAPA 3C (doc 20): `costUsd` deixou de ser calculado
    * aqui a partir do usage acumulado e de `spec` (preço estático por modelo, `model-catalog.ts`)
@@ -2482,13 +2494,31 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactText(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
+      const parcial = textos.join("\n\n");
+      if (err instanceof LimiteDeChamadasDeIaError) {
+        return finish({
+          status: "truncado",
+          output: {
+            summary: parcial ? `${err.message}\n\n${parcial}` : err.message,
+            ...(parcial ? { parcial } : {}),
+            blocks: [],
+          },
+          errorMessage: err.message,
+          retryTrace,
+        });
+      }
       // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),
       // que decide entre tentar outro provedor (fallback) e lançar de verdade para o retry do
       // Temporal. Antes desta fase isto virava um outcome 'falha' silencioso e o retry do
       // workflow nunca disparava (doc 14 §2 item 1).
       const failure = err instanceof ModelCallError ? err : new ModelCallError(err instanceof Error ? err.message : String(err), null, false, null);
       throw Object.assign(failure, {
-        partialOutcome: finish({ status: "falha", output: {}, errorMessage: failure.message, retryTrace }),
+        partialOutcome: finish({
+          status: "falha",
+          output: parcial ? { parcial, summary: parcial } : {},
+          errorMessage: failure.message,
+          retryTrace,
+        }),
       });
     }
 
@@ -2497,6 +2527,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
     usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
     costTotal += result.costUsd;
+    if (result.message.content) textos.push(result.message.content);
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {

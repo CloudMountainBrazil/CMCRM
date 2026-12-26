@@ -123,3 +123,7 @@ log {
 Ensaiado contra o servidor `temporalio/auto-setup:1.28.1` descartável: agendamentos criados e disparados com o SDK antigo, dois temporizadores e uma atividade interrompidos, worker trocado. No SDK novo os 16 agendamentos concluem, as três execuções seguem e os históricos antigos passam no replay. O SDK 1.21.1 também lê os históricos gravados pelo novo (56 de 56), então a volta é pela imagem anterior. O ensaio usou atividades simuladas nas três execuções interrompidas e banco sem dado de integração.
 
 O SDK 1.28.0 exige `protobufjs` 8 e `long` como dependências pares (o pnpm instala sozinho; estão no lockfile).
+
+## Limite de chamadas de IA por execução
+
+A tabela `ai_execution_calls` guarda `execution_id` (`workflowId/runId`) e `calls`. Execução parada no limite aparece em Execuções de IA como "Parada no limite". O teto é `LIMITE_DE_CHAMADAS_DE_IA` em `packages/ai-gateway/src/gateway.ts`.

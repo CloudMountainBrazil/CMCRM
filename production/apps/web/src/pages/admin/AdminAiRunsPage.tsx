@@ -49,6 +49,7 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   falha: { label: "Falha", variant: "danger" },
   sem_provedor: { label: "Sem provedor de IA", variant: "inactive" },
   orcamento_excedido: { label: "Orçamento excedido", variant: "danger" },
+  truncado: { label: "Parada no limite", variant: "warning" },
 };
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `""` só no estado (mesmo padrão de `AdminAuditTrailPage.tsx`). */
