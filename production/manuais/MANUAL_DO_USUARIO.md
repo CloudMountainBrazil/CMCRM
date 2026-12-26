@@ -92,7 +92,7 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 | Canal / contato | renata.siqueira@petrobras.example | obrigatório: é por onde se responde |
 | Mensagem | Precisamos de câmeras e controle de acesso nos dois prédios antes do fim do trimestre. | o pedido, nas palavras dela, para não perguntar de novo |
 
-3. Confira a linha nova na lista.
+3. Confira a linha nova na lista. O contador no alto pode mostrar mais de um lead, porque a lista guarda também os que já passaram por ela. A foto mostra só a linha nova.
 
    **[PRINT: p1-lead-na-lista.png | Lead de Renata Siqueira na lista, com 55 Quente]**
 
@@ -226,7 +226,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 | Prazo | 08/01/2027 |
 | Empresa, Oportunidade, Pessoa | as três do caso, para a tarefa aparecer nas três fichas |
 
-8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Bruno.
+8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Bruno. Na foto, a busca está preenchida com o começo do título, para mostrar só essa tarefa.
 
    **[PRINT: p1-tarefa-na-lista.png | Tarefa nova na lista]**
 
@@ -732,9 +732,9 @@ A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a ho
 3. Em **Participantes**, cada colega aparece como um botão com o nome. Clique no nome de quem vai junto: o botão fica preenchido de cor. Clique de novo para desmarcar. No caso, Bruno vai sozinho: não marque ninguém.
 4. Clique em **Criar**.
 
-Na foto, os nomes dos participantes estão cobertos.
+A foto mostra a parte de cima da janela, até a **Descrição** preenchida e os campos logo abaixo; a lista de participantes e o botão **Criar** ficam fora dela.
 
-**[PRINT: p5-evento.png | Janela Criar evento preenchida com a visita técnica]**
+**[PRINT: p5-evento.png | Parte de cima da janela Criar evento, preenchida com a visita técnica]**
 
 5. Clique em **Lista**, no alto à direita do calendário. O evento aparece na data.
 
