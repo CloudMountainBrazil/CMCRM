@@ -132,15 +132,19 @@ export class AiActionsService {
       trx,
       await this.leads["resolveViewer"](trx, viewerEmail),
     );
-    const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
     const companyScope =
       mode === "read"
         ? await resolveCompanyReadCondition(trx, viewerEmail)
         : await resolveOwnerRowCondition(trx, viewerEmail, "companies");
 
-    // Quem aprovou segue vendo e desfazendo a ação que aprovou, tenha o contato o responsável que
-    // tiver. Vale para a ação: a ficha do contato continua com a regra do módulo Pessoas.
-    const approvedByViewer = sql<boolean>`ai_action_undo_log.performed_by_user_id = ${viewer.userId}`;
+    // "Ter aprovado" só abre alcance para quem HOJE é gestor comercial ou pré-vendas; os demais
+    // com recorte (Executivo, Visualizador, perfil próprio, sem perfil) valem como quem não
+    // aprovou. A ação carrega telefones e cargo anteriores, e o desfazer grava no contato.
+    const approvalCounts =
+      viewer.profileSlug === "gestor-comercial" || viewer.profileSlug === "pre-vendas";
+    const approvedByViewer = approvalCounts
+      ? sql<boolean>`ai_action_undo_log.performed_by_user_id = ${viewer.userId}`
+      : sql<boolean>`false`;
 
     return (eb: ExpressionBuilder<Database, "ai_action_undo_log">) => {
       const id = "ai_action_undo_log.entity_id";
@@ -153,17 +157,21 @@ export class AiActionsService {
       if (opportunityScope) opportunity = opportunity.where(opportunityScope);
       let lead = eb.selectFrom("leads").select("leads.id").whereRef("leads.id", "=", id);
       if (leadScope) lead = lead.where(leadScope);
-      let person = eb
+      // O contato precisa existir: apagado, a ação some para quem tem recorte.
+      const person = eb
         .selectFrom("people")
         .select("people.id")
         .whereRef("people.id", "=", id)
-        .where(mine("people.owner_user_id"));
-      if (personScope) person = person.where(personScope);
+        .where((where) =>
+          approvalCounts
+            ? where.or([approvedByViewer, mine("people.owner_user_id")])
+            : where("people.owner_user_id", "=", viewer.userId),
+        );
       let objection = eb
         .selectFrom("account_objections")
         .select("account_objections.id")
         .whereRef("account_objections.id", "=", id)
-        // Conta dele, objeção de um negócio que ele vê, ou aprovada por ele.
+        // Conta dele, objeção de um negócio que ele vê, ou aprovada (gestor e pré-vendas).
         .where((where) =>
           where.or([
             approvedByViewer,
@@ -203,7 +211,7 @@ export class AiActionsService {
         ]),
         eb.and([is("opportunities"), eb.exists(opportunity)]),
         eb.and([is("leads"), eb.exists(lead)]),
-        eb.and([is("people"), eb.or([approvedByViewer, eb.exists(person)])]),
+        eb.and([is("people"), eb.exists(person)]),
         eb.and([is("account_objections"), eb.exists(objection)]),
       ]);
     };
