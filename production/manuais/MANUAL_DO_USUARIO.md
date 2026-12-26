@@ -257,7 +257,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
 - o negócio aberto, depois do [processo 1](#p-interessado);
 - a ligação com o CMPCP ativa (o Administrador confere em **Integrações**);
-- a vertical cadastrada (**Educação**, com **Escolas particulares**);
+- uma vertical cadastrada (no caso, **Logística**);
 - pelo menos um documento do cliente para anexar.
 
 **Resultado:** a proposta chega ao negócio aprovada, com PDF, e o vendedor a envia ao cliente.
@@ -280,32 +280,32 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 ### Passo 1: anexar o pedido do cliente {#p2c-anexar}
 
 1. Abra o negócio em tela cheia e a aba **Documentos**.
-2. Arraste o arquivo para **Arraste documentos aqui ou clique para escolher**. Se o envio do arquivo falhar, a frase que aparece pode ser a do servidor, em termos técnicos: tente de novo e, se repetir, chame o Administrador. No caso: **Pedido-Colegio-Horizonte-Azul.pdf**, com os dois prédios, as 24 câmeras e as 3 portarias.
+2. Arraste o arquivo para **Arraste documentos aqui ou clique para escolher**. Se o envio do arquivo falhar, a frase que aparece pode ser a do servidor, em termos técnicos: tente de novo e, se repetir, chame o Administrador. No caso: **Pedido-Petrobras.pdf**, com os dois prédios, as 24 câmeras e as 3 portarias.
 3. Espere o arquivo ficar disponível. Antes disso, ele passa pelo antivírus e tem o texto lido.
 
 <!-- IMAGEM: **[PRINT: p2c-01-documento.png | Pedido do cliente anexado]** · tela: negócio, aba Documentos; pessoa: Diego; estado: o PDF do caso já disponível, ponto marcado no nome do arquivo -->
 
 **Por quê:** sem documento não há envio. É dele que o pré-vendas parte, e é dele que a IA tira o rascunho da ficha.
 
-**Regra:** cada documento tem no máximo 300 páginas. Arquivo reprovado no antivírus não vai.
+**Regra:** cada documento tem até 25 MB e no máximo 300 páginas. Arquivo reprovado no antivírus não vai.
 
 ### Passo 2: enviar ao pré-vendas {#p2c-enviar}
 
-1. No negócio, clique na aba com o logotipo do **CMPCP**.
+1. No negócio, clique na aba do CMPCP. No logotipo dela se lê **PRESALES**.
 2. Clique em **Enviar para o CMPCP**.
-3. Espere. A IA lê os documentos e propõe a ficha. A janela diz quantos caracteres leu. Se a IA não estiver disponível, a janela avisa em amarelo, mostra os documentos do mesmo jeito e você preenche a ficha à mão.
+3. Espere. Assim que a janela abre, a IA lê os documentos e propõe a ficha, sem você pedir. A janela diz quantos caracteres leu. Se a IA não estiver disponível, a janela avisa em amarelo, mostra os documentos do mesmo jeito e você preenche a ficha à mão.
 4. Confira campo por campo e complete. São obrigatórios o título, a vertical, a descrição, o prazo de entrega, a validade da proposta e a orientação de marca:
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
 | **Título** | Câmeras e controle de acesso nos dois prédios | vem do negócio; o projeto nasce com ele |
-| **Vertical** | Educação | obrigatória no envio; fica gravada também no negócio |
-| **Subvertical** | Escolas particulares | opcional; diz o tipo de cliente |
-| **Descrição** | 24 câmeras nos dois prédios, com 40 horas de instalação antes do ano letivo. | é o resumo que o pré-vendas lê primeiro |
+| **Vertical** | Logística | obrigatória no envio; fica gravada também no negócio |
+| **Subvertical** | Sem subvertical | opcional; diz o tipo de cliente |
+| **Descrição** | 24 câmeras nos dois prédios, com 40 horas de instalação antes do fim do trimestre. | é o resumo que o pré-vendas lê primeiro |
 | **Prazo de entrega** | 13/01/2027 | a direção se reúne em 15/01; a proposta chega antes |
 | **Validade da proposta** | 29/01/2027 | duas semanas depois da reunião |
 | **Orientação de marca** | Neutro entre fabricantes | o cliente não pediu marca |
-| **Modalidade de compra** | Compra direta | é escola particular, sem licitação |
+| **Modalidade de compra** | Compra direta | no caso não há edital |
 | **Subtipo / critério** | em branco | só quando há um critério de julgamento |
 | **Idioma de saída** | Português | idioma da análise |
 | **Idioma da proposta** | Português | idioma do documento do cliente |
