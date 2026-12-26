@@ -429,6 +429,12 @@ export async function scrubBatch(
   return { next, rows: changed.length, hits, retidas };
 }
 
+async function trilhaMascarada(trx: Db): Promise<boolean> {
+  const r = await sql<{ v: string | null }>`
+    select current_setting('cmcrm.erasure_scrub', true) as v`.execute(trx);
+  return r.rows[0]?.v === "on";
+}
+
 /**
  * Liga a máscara da trilha (0184) na transação da troca: o que os gatilhos gravarem até desligar
  * fica sem conteúdo, porque o valor anterior cita o titular.
@@ -554,6 +560,8 @@ export async function scrubAndCheck(
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
   if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
+  // Quem chamou pode já estar com a máscara ligada (anonimização do cadastro): volta como estava.
+  const antes = await trilhaMascarada(trx);
   await mascararTrilha(trx, true);
   // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
   for (let volta = 1; volta <= 3; volta++) {
@@ -576,7 +584,7 @@ export async function scrubAndCheck(
     }
     if (restam.size === 0) break;
   }
-  await mascararTrilha(trx, false);
+  await mascararTrilha(trx, antes);
   return { report, trocas: toList(trocas), restam: toList(restam) };
 }
 

@@ -104,7 +104,7 @@ export {
   PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
   type DemandaRetida,
 } from "./erasure-demands.js";
-export { contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export { mascararTrilha, contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
 export {
   alcanceNoTexto,
   alcancePorNomes,

@@ -10,6 +10,7 @@ import {
   listarDemandasRetidas,
   repetirTrabalhoDeTexto,
   withTenant,
+  mascararTrilha,
   type Database,
   type TenantContext,
 } from "db";
@@ -323,6 +324,8 @@ export class PrivacyService {
           .execute();
       }
 
+      // O valor antigo do pedido (nome, resposta) também não vai para a linha nova da trilha.
+      await mascararTrilha(trx, true);
       // AUD14: todo pedido do titular perde o nome ANTES da ocultação da trilha — este UPDATE
       // grava o valor antigo em `audit_log`, e só a ocultação que vem depois o alcança.
       await trx
@@ -331,6 +334,7 @@ export class PrivacyService {
         .where("subject_id", "=", request.subject_id as string)
         .execute();
       await this.tirarRespostas(trx, request.subject_id as string);
+      await mascararTrilha(trx, false);
 
       return { result, requestId, request };
     }).then(async ({ result, request }) => {
@@ -502,6 +506,7 @@ export class PrivacyService {
           ? await this.anonymizePerson(trx, subjectId)
           : await this.anonymizeLead(trx, subjectId);
 
+      await mascararTrilha(trx, true);
       // AUD14: pedidos anteriores do mesmo titular (ainda pendentes) também perdem o nome.
       await trx
         .updateTable("data_subject_requests")
@@ -509,6 +514,7 @@ export class PrivacyService {
         .where("subject_id", "=", subjectId)
         .execute();
       await this.tirarRespostas(trx, subjectId);
+      await mascararTrilha(trx, false);
       const inserido = await trx
         .insertInto("data_subject_requests")
         .values({
@@ -631,6 +637,8 @@ export class PrivacyService {
 
     const emails = person.emails ?? [];
     const phones = person.phones ?? [];
+    // A trilha nasce sem o conteúdo (0184): o valor anterior de cada linha é o dado do titular.
+    await mascararTrilha(trx, true);
 
     // AUD12, item 1: o texto livre da organização que cita o titular (e-mail, telefone, nome
     // completo) é varrido AQUI, enquanto os identificadores ainda estão na linha.
@@ -705,6 +713,7 @@ export class PrivacyService {
       .execute();
 
     await this.clearCustomFieldText(trx, "person", personId);
+    await mascararTrilha(trx, false);
 
     return {
       anonymized: "pessoa",
@@ -738,6 +747,7 @@ export class PrivacyService {
       .executeTakeFirst();
     if (!lead) throw new NotFoundException("lead não encontrado");
     if (lead.anonymized_at) throw new BadRequestException("lead já foi anonimizado");
+    await mascararTrilha(trx, true);
 
     // Achado da revisão de segurança desta fase: o esquecimento de LEAD deixava as conversas
     // do titular intactas. O lead é justamente quem chegou por WhatsApp/e-mail, e a thread
@@ -801,6 +811,7 @@ export class PrivacyService {
     // também identifica o titular; a linha do valor fica, o texto sai.
     await this.clearCustomFieldText(trx, "lead", leadId);
 
+    await mascararTrilha(trx, false);
     return {
       anonymized: "lead",
       communicationsDeleted: communications.length,

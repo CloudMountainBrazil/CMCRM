@@ -385,6 +385,12 @@ describe("6. a trilha que a troca grava nasce sem o nome", () => {
 });
 
 describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho parado", () => {
+  const temporal = {
+    purgeSubjectAudit: async () => ({ auditEntriesDeleted: 0 }),
+    recordErasure: async () => undefined,
+  };
+  const svc = () => new PrivacyService(getAppDb(), temporal as never);
+
   it("homônimo com 40 mil citações sem e-mail nem telefone: a requisição só enfileira", async () => {
     const o = await novaOrg();
     const id = await createSyntheticPerson(o, NOME, []);
@@ -397,4 +403,73 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     expect(r.trocas).toEqual([]);
     expect(await contar(o.id, NOME)).toBe(40_000);
   }, 900_000);
+
+  const EMAIL = "maria.laudo@exemplo.invalid";
+  const FONE = "11987654321";
+  const idsDaTrilha = async (org: string) =>
+    (
+      await sql<{ id: string }>`
+        select id::text from audit_log where organization_id = ${org}`.execute(migrator)
+    ).rows.map((r) => r.id);
+  const novasDaTrilha = async (org: string, antes: string[]) =>
+    (
+      await sql<{ id: string; t: string }>`
+        select id::text, to_jsonb(a)::text t from audit_log a
+        where organization_id = ${org}`.execute(migrator)
+    ).rows.filter((r) => !antes.includes(r.id));
+  const citam = (linhas: Array<{ t: string }>, ...dados: string[]) => {
+    expect(linhas.length).toBeGreaterThan(0);
+    return linhas.filter((l) => dados.some((d) => l.t.includes(d)));
+  };
+
+  it.each(["pedido", "direta"])(
+    "anonimização (%s): a linha nova da trilha nasce sem nome, e-mail e telefone",
+    async (modo) => {
+      const o = await novaOrg();
+      const pessoa = await createSyntheticPerson(o, NOME, [EMAIL]);
+      await sql`update people set phones = array[${FONE}] where id = ${pessoa}`.execute(migrator);
+      // Volume acima do limite: o trabalho fica para o worker, que aqui não roda.
+      await tarefas(o.id, "Ligar para Maria Silva.", 1100);
+      const ctx = tenantOf(o);
+      const pedido =
+        modo === "pedido"
+          ? await svc().createDataSubjectRequest(ctx, {
+              kind: "esquecimento",
+              subjectType: "pessoa",
+              subjectId: pessoa,
+            })
+          : null;
+      const antes = await idsDaTrilha(o.id);
+      if (pedido) await svc().executeForgetRequest(ctx, pedido.id);
+      else await svc().anonymizeContact(ctx, "pessoa", pessoa);
+      expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL, FONE)).toEqual([]);
+    },
+    120_000,
+  );
+
+  it("anonimização de lead: a linha nova da trilha nasce sem nome e e-mail", async () => {
+    const o = await novaOrg();
+    const id = randomUUID();
+    await sql`insert into leads (id, organization_id, channel_handle, contact_name)
+      values (${id}, ${o.id}, ${EMAIL}, ${NOME})`.execute(migrator);
+    const antes = await idsDaTrilha(o.id);
+    await svc().anonymizeContact(tenantOf(o), "lead", id);
+    expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
+  });
+
+  it("remoção de usuário: a linha nova da trilha nasce sem o dado dele", async () => {
+    const o = await novaOrg();
+    const u = await createSyntheticUser(o, EMAIL);
+    await sql`update users set name = ${NOME} where id = ${u.id}`.execute(migrator);
+    const antes = await idsDaTrilha(o.id);
+    await withTenant(getAppDb(), tenantOf(o), (trx) =>
+      eraseUserAccount(trx, {
+        organizationId: o.id,
+        userId: u.id,
+        actorUserId: null,
+        replacementManagerId: null,
+      }),
+    );
+    expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
+  });
 });
