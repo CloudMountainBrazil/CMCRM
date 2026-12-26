@@ -189,7 +189,7 @@ describe("ReadAiService.match — has_dual_analysis e dedup real (integração)"
   it("discard marca status='descartada'", async () => {
     const row = await insertReadaiMeeting("ext-para-descartar");
     const { service } = makeService();
-    const discarded = await service.discard(tenantOf(org, user), row.id);
+    const discarded = await service.discard(tenantOf(org, user), user.email, row.id);
     expect(discarded.status).toBe("descartada");
   });
 
