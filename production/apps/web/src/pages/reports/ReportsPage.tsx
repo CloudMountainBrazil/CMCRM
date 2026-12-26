@@ -64,6 +64,7 @@ import {
   type WinRateBucketDto,
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
+import { getMyOrganization } from "../../api/organizations.js";
 import { ManualReportsPanel } from "./ManualReportsPanel.js";
 import { ValueAccuracyTab } from "./ValueAccuracyTab.js";
 import {
@@ -110,11 +111,10 @@ function formatDays(value: number | null): string {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} dias`;
 }
 
-function currentMonthRange(): { start: string; end: string } {
-  const now = new Date();
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+function currentMonthRange(timeZone: string): { start: string; end: string } {
+  const [year, month] = new Date().toLocaleDateString("en-CA", { timeZone }).split("-").map(Number);
+  const day = (m: number, d: number) => new Date(Date.UTC(year!, m, d)).toISOString().slice(0, 10);
+  return { start: day(month! - 1, 1), end: day(month!, 0) };
 }
 
 /**
@@ -263,10 +263,9 @@ function ReportsPageConteudo() {
   const [metaEmEdicao, setMetaEmEdicao] = useState<ForecastDto | null>(null);
 
   // Grupo 3 "Atividade por vendedor".
-  const defaultSellerRange = currentMonthRange();
   const [sellerActivity, setSellerActivity] = useState<SellerActivityDto[]>([]);
-  const [sellerPeriodStart, setSellerPeriodStart] = useState(defaultSellerRange.start);
-  const [sellerPeriodEnd, setSellerPeriodEnd] = useState(defaultSellerRange.end);
+  const [sellerPeriodStart, setSellerPeriodStart] = useState("");
+  const [sellerPeriodEnd, setSellerPeriodEnd] = useState("");
   const [sellerActivityLoading, setSellerActivityLoading] = useState(false);
 
   // Grupo 4 "Origem de lead → performance".
@@ -292,6 +291,19 @@ function ReportsPageConteudo() {
      * sem eles não há tela. Esses continuam podendo derrubar o render. Os outros oito degradam
      * sozinhos: o bloco que falhou some, os demais aparecem, e o topo diz o que faltou.
      */
+    // Mês corrente no fuso da organização; sem ela, o servidor escolhe.
+    const atividadeDoMes = () =>
+      getMyOrganization()
+        .then((organizacao) => currentMonthRange(organizacao.timezone))
+        .catch(() => null)
+        .then((mes) => {
+          if (mes) {
+            setSellerPeriodStart(mes.start);
+            setSellerPeriodEnd(mes.end);
+          }
+          return getSellerActivity(mes?.start, mes?.end);
+        });
+
     void (async () => {
       const [
         overviewR,
@@ -312,7 +324,7 @@ function ReportsPageConteudo() {
         listUsers(),
         getClosingMetrics(),
         getForecast(),
-        getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
+        atividadeDoMes(),
         getLeadOriginPerformance(),
         getHealthTrend(30),
       ]);
@@ -352,7 +364,6 @@ function ReportsPageConteudo() {
       }
       setLoading(false);
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- carga inicial única, mesmo padrão do efeito de `overview`/`risky`/`quality` acima.
   }, []);
 
   /**

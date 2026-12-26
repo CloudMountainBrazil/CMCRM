@@ -5,6 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — o mês fecha no horário da organização (26/12/2026)
 
 - **Metas, relatórios de fechamento, atividade por vendedor, sugestões de análise e IA.** Mês, trimestre e ano começam e terminam no fuso da organização (padrão: São Paulo). Antes o corte era em UTC, e um ganho de 31/12 às 21h30 contava em janeiro.
+- **Relatórios.** "Atividade por vendedor" abre no mês corrente da organização também na última noite do mês.
 
 ## Não publicado — negócio reaberto conta no mês certo (26/12/2026)
 
