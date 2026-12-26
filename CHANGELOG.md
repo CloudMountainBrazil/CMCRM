@@ -7,7 +7,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Dados e retenção: andamento e resultado da troca de nome do esquecimento, com botão para continuar quando ela para. Rotas `GET /privacy/erasure-jobs` e `POST /privacy/erasure-jobs/:id/resume`.
 - **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
 - **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
-- **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido. A tela de andamento ainda não existe.
+- **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido.
+- **O volume agora roda de verdade.** O worker ganhou o trabalho em segundo plano (`erasureTextWorkflow`): sem ele, acima de 1.000 registros nenhum texto era trocado. Publique o worker junto com a API.
+- **Remover usuário não diz "removido" antes do fim.** Com muitos registros, a janela avisa que a troca do nome continua; o CMIaM recebe "indisponível, tente de novo" até ela terminar.
+- **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.
+- **Demandas não entregues.** O aviso conta só as que citam a pessoa, aparece também ao remover usuário, e a que falhou pode ser descartada.
+- **Desfazer ação da IA** (cargo ou telefone) não devolve dado a pessoa anonimizada nem apaga o que foi acrescentado depois.
 
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 

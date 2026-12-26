@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import { rodarTrabalhoDeTexto, withTenant } from "db";
+import { contarDemandasQueCitam, rodarTrabalhoDeTexto, withTenant } from "db";
+import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import { PrivacyController } from "../../src/modules/privacy/privacy.controller.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
@@ -247,4 +248,94 @@ describe("5. o que a tela lê pelas rotas", () => {
     expect(await svc().listarTrocas(tenantOf(outra))).toEqual([]);
     expect(await svc().listarTrocas(ctx)).toHaveLength(1);
   }, 60_000);
+});
+
+describe("o nome não fica no resultado nem na trilha do pedido", () => {
+  it("com dúvida: a prévia mostra o trecho; o gravado só diz lugar e contagem", async () => {
+    const o = await novaOrg();
+    const pessoa = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Ana Maria Silva");
+    const ctx = tenantOf(o);
+    const temporal = {
+      purgeSubjectAudit: async () => ({ auditEntriesDeleted: 0 }),
+      recordErasure: async () => undefined,
+    };
+    const svc = new PrivacyService(getAppDb(), temporal as never);
+    const pedido = await svc.createDataSubjectRequest(ctx, {
+      kind: "esquecimento",
+      subjectType: "pessoa",
+      subjectId: pessoa,
+    });
+    const previa = await new PreviaService(getAppDb()).esquecimento(ctx, pedido.id);
+    expect(previa.podeFicar?.join(" ")).toContain("Ana Maria Silva");
+
+    await svc.executeForgetRequest(ctx, pedido.id);
+    const gravado = await sql<{ r: string }>`
+      select result::text r from data_subject_requests where id = ${pedido.id}`.execute(migrator);
+    expect(gravado.rows[0]!.r).toContain("pode ser de outra pessoa");
+    expect(gravado.rows[0]!.r).not.toContain("Maria Silva");
+    const trilha = await sql<{ t: string }>`
+      select to_jsonb(a)::text t from audit_log a
+      where organization_id = ${o.id} and entity_table = 'data_subject_requests'`.execute(migrator);
+    expect(trilha.rows.length).toBeGreaterThan(0);
+    expect(trilha.rows.map((l) => l.t).join()).not.toContain("Maria Silva");
+  });
+});
+
+describe("demanda que citava a pessoa", () => {
+  const demanda = async (org: string, envelope: unknown, status: string) => {
+    const id = randomUUID();
+    await migrator.transaction().execute(async (trx) => {
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`insert into presales_demands (id, organization_id, opportunity_id, demand_ref,
+          idempotency_key, envelope, delivery_status, sequence, sheet, sent_at)
+        values (${id}, ${org}, ${randomUUID()}, ${`D-${id.slice(0, 8)}`}, ${randomUUID()},
+          ${JSON.stringify(envelope)}::jsonb, ${status}, 1, '{}'::jsonb, now())`.execute(trx);
+    });
+    return id;
+  };
+
+  it("conta só as que citam, avisa na remoção e descarta a que falhou", async () => {
+    const o = await novaOrg();
+    const u = await createSyntheticUser(o, `u-${randomUUID()}@exemplo.invalid`);
+    await sql`update users set name = ${NOME} where id = ${u.id}`.execute(migrator);
+    const falhou = await demanda(o.id, { sent_by: { name: NOME } }, "falhou");
+    await demanda(o.id, { sent_by: { name: "Outra Pessoa" } }, "falhou");
+    const ctx = tenantOf(o);
+    const n = await withTenant(getAppDb(), ctx, (trx) =>
+      contarDemandasQueCitam(trx, o.id, { names: [NOME] }),
+    );
+    expect(n).toBe(1);
+    await withTenant(getAppDb(), ctx, (trx) =>
+      eraseUserAccount(trx, {
+        organizationId: o.id,
+        userId: u.id,
+        actorUserId: null,
+        replacementManagerId: null,
+      }),
+    );
+    const svc = service();
+    const retidas = await svc.listarDemandasRetidas(ctx);
+    expect(retidas).toMatchObject([{ id: falhou, podeDescartar: true }]);
+    await expect(svc.descartarDemanda(tenantOf(await novaOrg()), falhou)).rejects.toThrow();
+    await svc.descartarDemanda(ctx, falhou);
+    const r = await sql<{ e: string; d: Date | null }>`
+      select envelope::text e, discarded_at d from presales_demands
+      where id = ${falhou}`.execute(migrator);
+    expect(r.rows[0]!.e).not.toContain(NOME);
+    expect(r.rows[0]!.d).not.toBeNull();
+    expect(await svc.listarDemandasRetidas(ctx)).toEqual([]);
+  });
+});
+
+describe("sobras", () => {
+  it("prenome em minúsculas antes do nome é dúvida, não corte", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "falar com ana maria silva");
+    await tarefas(o.id, "falar com maria silva amanhã");
+    await esquecer(o, id);
+    expect(await contar(o.id, "ana maria silva")).toBe(1);
+    expect(await contar(o.id, "com [removido] amanhã")).toBe(1);
+  });
 });
