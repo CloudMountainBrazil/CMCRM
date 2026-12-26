@@ -271,7 +271,7 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 | 3 | Marina | CMPCP | assume a demanda e abre o projeto |
 | 4 | Marina e quem precifica | CMPCP | analisa, faz o preço e gera a proposta |
 | 5 | Rafael | CMPCP | aprova |
-| 6 | Marina ou Rafael | CMPCP | libera e envia ao CMCRM |
+| 6 | Rafael libera; Marina ou Rafael envia | CMPCP | libera a versão final e envia ao CMCRM |
 | 7 | Bruno | CMCRM | baixa o PDF e manda ao cliente |
 
 Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-desconto)), nunca os dois para o mesmo preço.
@@ -387,9 +387,9 @@ Erros deste caminho: "já existe um pedido de cancelamento aguardando decisão n
 
 Este trabalho é no CMPCP. Em resumo:
 
-1. Marina roda a análise por IA e revisa requisitos, riscos e lista de materiais. Sem a análise, o botão **Gerar proposta** fica desligado.
+1. Marina roda a análise por IA e revisa requisitos, riscos e lista de materiais. Sem a análise, os botões **Gerar** ficam desligados.
 2. Quem tem a permissão de precificação faz o preço (o perfil de Marina não tem). Usa os mesmos dois itens da proposta do processo 3: 24 câmeras e 40 horas de instalação, com **18% de desconto só nas câmeras**. Total do caso: **R$ 44.224,00**, com preços que já incluem os impostos.
-3. Marina gera a proposta no **Estúdio de Propostas**.
+3. Marina abre a **Área de Trabalho**, aba **Estúdio de Geração de Propostas**, e clica em **Gerar Proposta Comercial (DOCX/PDF)**. A proposta pronta aparece no **Estúdio de Propostas**.
 
 Desconto abaixo do preço mínimo pede justificativa lá. A alçada de desconto do CMCRM **não** vale para esta proposta.
 
@@ -401,18 +401,18 @@ No CMCRM, Bruno acompanha pelo funil da demanda: **Enviada**, **Assumida**, **Em
 
 Também no CMPCP.
 
-1. Marina clica em **Enviar para Aprovação de Fluxo** e confirma em **Enviar para Aprovação**. É preciso haver um fluxo de aprovação ativo.
-2. Rafael aprova a etapa dele: clica em **Aprovar** e em **Confirmar aprovação**. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
+1. No **Estúdio de Propostas**, Marina clica em **Enviar para Aprovação de Fluxo** e confirma em **Enviar para Aprovação**. É preciso haver um fluxo de aprovação ativo.
+2. Rafael abre o **Centro de Aprovação**, que só o aprovador designado vê, clica em **Aprovar** e em **Confirmar aprovação**. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
 
 <!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 44.224,00 aguardando a etapa dele, botão de aprovar marcado -->
 
-**Se Rafael recusar:** ele escreve o motivo e o que mudar. O CMCRM avisa "A proposta de ... foi recusada". Marina reabre, corrige e nasce a versão seguinte. O cliente não recebeu nada.
+**Se Rafael recusar:** ele escreve o motivo e o que mudar. O CMCRM avisa "A proposta de ... foi recusada". Rafael clica em **Rejeitar**. Depois Marina clica em **Reabrir e Editar**, corrige e nasce a versão seguinte. O cliente não recebeu nada.
 
 ### Passo 6: a proposta volta {#p2c-voltar}
 
 *Falta foto.*
 
-1. No CMPCP, quem tem a permissão clica em **Liberar Versão Final** e depois em **Enviar ao CMCRM**.
+1. No CMPCP, Rafael clica em **Liberar Versão Final** e confirma na janela, no botão de mesmo nome (são dois cliques). Marina gerou a proposta e por isso não pode liberá-la. Depois Marina, ou Rafael, clica em **Enviar ao CMCRM**, no **Estúdio de Propostas**.
 2. No CMCRM, o sino avisa **Proposta entregue pelo CMPCP**, com a versão e o valor. O aviso vai ao dono do negócio e a quem enviou a demanda.
 3. Abra o aviso, ou a aba **Propostas** do negócio.
 
