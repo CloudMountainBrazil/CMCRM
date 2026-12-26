@@ -19,6 +19,7 @@ import {
   resolveOwnerRowCondition,
   resolveOwnRowsViewer,
 } from "../permissions/row-scope.js";
+import { groupVisibleTo } from "./group-visibility.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { somaNaMoedaBase, totaisPorMoeda } from "../shared/moeda.js";
 
@@ -129,7 +130,13 @@ export class EconomicGroupsService {
     const ownRows = await this.seesOnlyOwnRows(tenantContext, viewerEmail);
     const visibleCompanyIds = new Set(allCompanies.map((company) => company.id));
     const visibleGroups = ownRows
-      ? groups.filter((group) => allCompanies.some((c) => c.economicGroupId === group.id))
+      ? await withTenant(this.db, tenantContext, async (trx) => {
+          const visible: typeof groups = [];
+          for (const group of groups) {
+            if (await groupVisibleTo(trx, viewerEmail, group.id)) visible.push(group);
+          }
+          return visible;
+        })
       : groups;
 
     return visibleGroups.map((group) => {
@@ -159,6 +166,7 @@ export class EconomicGroupsService {
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
     const ownRows = await this.seesOnlyOwnRows(tenantContext, viewerEmail);
+    await this.assertGroupVisible(tenantContext, id, viewerEmail);
 
     const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] =
       await Promise.all([
@@ -189,9 +197,6 @@ export class EconomicGroupsService {
 
     const memberCompanies = allCompanies.filter((company) => company.economicGroupId === id);
     const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
-    if (ownRows && memberCompanies.length === 0) {
-      throw new NotFoundException("grupo econômico não encontrado");
-    }
 
     const compareOpportunitiesForGroupSummary = (
       a: (typeof allOpportunities)[number],
@@ -331,8 +336,25 @@ export class EconomicGroupsService {
         type: "prospect",
       }));
 
+    // O CNPJ da holding vem do cliente: grupo que já existe e a pessoa não vê não recebe
+    // vínculo. A empresa fica cadastrada, sem grupo.
+    const existingGroupId = await this.findGroupControlledBy(tenantContext, holding.id);
+    if (
+      existingGroupId &&
+      !(await withTenant(this.db, tenantContext, (trx) =>
+        groupVisibleTo(trx, viewerEmail, existingGroupId, { emptyAllowed: true }),
+      ))
+    ) {
+      return {
+        company,
+        group: null,
+        holdingCompanyId: holding.id,
+        holdingAlreadyExisted: existingHolding !== undefined,
+      };
+    }
+
     const groupId =
-      (await this.findGroupControlledBy(tenantContext, holding.id)) ??
+      existingGroupId ??
       (
         await this.create(tenantContext, {
           name: dto.groupName,
@@ -451,35 +473,11 @@ export class EconomicGroupsService {
     viewerEmail: string | undefined,
     options: { emptyAllowed?: boolean } = {},
   ): Promise<void> {
-    if (!viewerEmail || !(await this.seesOnlyOwnRows(tenantContext, viewerEmail))) return;
-    const visible = await this.companies.list(tenantContext, undefined, undefined, viewerEmail);
-    if (visible.some((company) => company.economicGroupId === groupId)) return;
-    if (options.emptyAllowed) {
-      // Vazio e de ninguém (ou da própria pessoa), sem controladora alheia: nada de outro a ver.
-      const empty = await withTenant(this.db, tenantContext, async (trx) => {
-        const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
-        const group = await trx
-          .selectFrom("economic_groups")
-          .select([
-            "responsible_user_id as responsibleUserId",
-            "controlling_company_id as controllingCompanyId",
-          ])
-          .where("id", "=", groupId)
-          .executeTakeFirst();
-        const member = await trx
-          .selectFrom("companies")
-          .select("id")
-          .where("economic_group_id", "=", groupId)
-          .executeTakeFirst();
-        if (!viewer || !group || member) return false;
-        if (group.responsibleUserId && group.responsibleUserId !== viewer.userId) return false;
-        return (
-          !group.controllingCompanyId ||
-          visible.some((company) => company.id === group.controllingCompanyId)
-        );
-      });
-      if (empty) return;
-    }
+    if (!viewerEmail) return;
+    const visible = await withTenant(this.db, tenantContext, (trx) =>
+      groupVisibleTo(trx, viewerEmail, groupId, options),
+    );
+    if (visible) return;
     throw new NotFoundException("grupo econômico não encontrado");
   }
 

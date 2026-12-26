@@ -11,6 +11,7 @@ import { removerSociosCandidatosNaoUsados } from "./socios-candidatos.js";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { assertOwnerAssignable } from "./owner-assignable.js";
+import { groupVisibleTo } from "../economic-groups/group-visibility.js";
 import {
   isOwnRowsProfile,
   resolveCompanyReadCondition,
@@ -684,14 +685,26 @@ export class CompaniesService {
    * esta validação, um id de grupo de OUTRO tenant seria aceito (oráculo de existência
    * cross-tenant + referência pendurada), mesmo a leitura de volta já sendo RLS-scoped.
    * Mesmo padrão de checagem já usado em `EconomicGroupsService.linkCompany`.
+   *
+   * Carteira: e, com `viewerEmail`, um grupo que a pessoa pode ver ou um grupo vazio. Senão,
+   * pôr a própria empresa num grupo alheio bastaria para passar a vê-lo. A resposta é a mesma
+   * do grupo inexistente. Sem `viewerEmail` é chamada interna.
    */
-  private async assertEconomicGroupInTenant(trx: Transaction<Database>, economicGroupId: string) {
+  private async assertEconomicGroupAssignable(
+    trx: Transaction<Database>,
+    economicGroupId: string,
+    viewerEmail: string | undefined,
+  ) {
     const group = await trx
       .selectFrom("economic_groups")
       .select(["id"])
       .where("id", "=", economicGroupId)
       .executeTakeFirst();
-    if (!group) throw new BadRequestException("grupo econômico não encontrado");
+    const visible =
+      group &&
+      (!viewerEmail ||
+        (await groupVisibleTo(trx, viewerEmail, economicGroupId, { emptyAllowed: true })));
+    if (!visible) throw new BadRequestException("grupo econômico não encontrado");
     await assertNotArchived(trx, "economic_groups", economicGroupId, "o grupo econômico");
   }
 
@@ -746,7 +759,9 @@ export class CompaniesService {
      */
     const doCartao = enrichment ? companyNameFrom(enrichment) : { name: null, tradeName: null };
     const created = await withTenant(this.db, tenantContext, async (trx) => {
-      if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
+      if (dto.economicGroupId) {
+        await this.assertEconomicGroupAssignable(trx, dto.economicGroupId, viewerEmail);
+      }
       if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
       // CRM-B: quem só enxerga o próprio registro não pode criar uma conta que some da sua
       // própria lista — sem responsável informado, o responsável é quem criou.
@@ -885,6 +900,7 @@ export class CompaniesService {
           "archived_at as archivedAt",
           "owner_user_id as ownerUserId",
           "tax_id as taxId",
+          "economic_group_id as economicGroupId",
         ])
         .where("id", "=", id);
       // CRM-B (A-NEW-03): escrever só na conta que é sua. A adoção da fila sem dono
@@ -921,7 +937,10 @@ export class CompaniesService {
         if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
       }
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
-      if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
+      // Só o vínculo NOVO passa pela trava: regravar o grupo em que a empresa já está não muda nada.
+      if (dto.economicGroupId && dto.economicGroupId !== existing.economicGroupId) {
+        await this.assertEconomicGroupAssignable(trx, dto.economicGroupId, viewerEmail);
+      }
       // A-C-01: mesmo CNPJ de outra empresa da organização é 409 (a própria empresa fica de fora).
       if (taxIdAtualizado) await this.assertTaxIdFree(trx, taxIdAtualizado, id);
 

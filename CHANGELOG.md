@@ -5,12 +5,22 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
+- **Comparação com contas similares.** Para quem tem recorte, a mediana considera só as contas que você lê e cujas oportunidades vê por inteiro; com menos de três, a tela informa que a amostra é insuficiente. A contagem "outra(s) conta(s)" dos produtos segue o mesmo conjunto.
 - **Ações da IA recentes.** A lista e o botão "Desfazer" mostram só ações sobre registros que você pode ver.
 - **Análises de IA, grupos econômicos e reuniões do Read.ai.** Quem trabalha com a própria carteira deixa de ver o que é de outras pessoas. Agendar uma análise passa a pedir a mesma permissão de pedi-la na hora.
 - **Meu Dia.** Foco, fechamentos vencidos, gráfico por origem e "Contas em risco" mostram só os seus negócios e empresas, e os da sua equipe quando você é gestor.
 - **Sair.** Encerra também a sessão do login único, mesmo que o seu acesso já tenha vencido.
 - **Abas CMPCP e Mensagens.** Voltam à oportunidade quando a ligação com o CMPCP está ativa. Sem a ligação, a oportunidade com demanda já enviada mostra as duas só para leitura.
+- **Para quem opera.** A construção da imagem da API passa a reservar 3 GB de memória para o compilador (antes estourava).
 - **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
+- Carteira: o vendedor não põe mais empresa em grupo econômico de outra carteira (cadastro, edição e cadastro pela holding), e passa a ver o grupo vazio que ele mesmo criou.
+
+- **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
+- **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.
+- "Sair" com o acesso vencido encerra também a sessão do CMIaM: a saída pelo token de renovação avisa o login único, uma vez; com o CMIaM fora do ar a saída local acontece e o aviso fica na fila (consertado, não conferido; não medido contra um CMIaM real).
+- Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
+- Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
+- Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

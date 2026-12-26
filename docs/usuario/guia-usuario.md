@@ -32,7 +32,7 @@ Abra o menu do usuário, no canto superior, e escolha **Sair**. A tela de entrad
 O Executivo Comercial abre a ficha das empresas que são suas e das que ainda não têm responsável (as ligadas à fila "Sem responsável" de oportunidades, que ele acessa). Pode ler; só o responsável edita, e na empresa sem responsável os botões de editar não aparecem. O Visualizador, que não acessa essa fila, abre só as próprias. A empresa de outra pessoa não aparece.
 2. Abra a empresa para ver contatos, oportunidades, histórico e documentos.
 3. Em **Pessoas**, cadastre os contatos e vincule cada um à empresa.
-4. **Grupos econômicos** agrupa empresas do mesmo conglomerado. Quem vê só a própria carteira encontra apenas os grupos em que tem empresa, e dentro deles apenas as suas empresas.
+4. **Grupos econômicos** agrupa empresas do mesmo conglomerado. Quem vê só a própria carteira encontra apenas os grupos em que tem empresa, além dos grupos ainda vazios que criou, e dentro deles apenas as suas empresas.
 
 A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
 
@@ -163,6 +163,8 @@ O pedido que você fez não conta como pendência sua e não tem botão: a tela 
 Os números, os riscos e as novidades consideram o que o seu perfil pode consultar. A análise escrita pela IA reúne a conta inteira e só aparece para quem tem acesso completo a ela. Se ela não estiver disponível para o seu perfil, a aba mostra essa informação.
 
 Em "O que mudou desde a última visita" aparecem as conversas, reuniões e documentos que você já vê em Comunicações, Reuniões e Documentos.
+
+Em **Comparação com contas similares**, quem não vê a organização inteira compara só com as contas que consulta e cujas oportunidades vê por completo. Com menos de três, a tela informa que a amostra é insuficiente.
 
 ## Abas CMPCP e Mensagens na oportunidade
 

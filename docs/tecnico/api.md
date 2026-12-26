@@ -179,6 +179,7 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 - `GET /ai-runs` e `GET /ai-runs/:id` devolvem essas execuções sem entrada, saída, evidência e erro.
 - `GET /companies`: `sowPercent`, `purchasingPowerLevel` e demais campos da análise vêm nulos (e não entram nos filtros).
 - O recorte de tarefas está em `modules/permissions/task-scope.ts`, cópia do de `TasksService`, com teste de paridade.
+- `facts.benchmark` e `adoptedByAccounts`: para quem tem recorte, as contas comparadas são as que a pessoa lê (`resolveCompanyReadCondition`) e cujas oportunidades vê por inteiro (`resolveWholeAccountCondition`); o mesmo conjunto no numerador e no divisor. Menos de 3: `metrics: []`. `purchased`/`offered` da conta aberta continuam limitados às oportunidades visíveis.
 - `facts.digest` e `meetings90d`: conversas, reuniões e documentos usam a regra de linhas do módulo dono (`communication-scope.ts`, `meeting-scope.ts`, `document-scope.ts`), a mesma das listas de cada módulo.
 
 ## Saída (`POST /api/auth/logout`)
@@ -206,3 +207,4 @@ Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam 
 ## Ações da IA recentes: recorte (25/12/2026)
 
 `GET /ai-actions` e `POST /ai-actions/:id/undo` seguem, por tipo de registro, a regra da lista dona (tarefa, oportunidade, lead, pessoa, objeção). Tipo fora dessa lista não aparece para quem tem recorte. Entrada fora do recorte responde 404 no desfazer. Pessoa e objeção só são recortadas para Executivo Comercial e Visualizador (`row-scope.ts`).
+Grupo econômico da empresa (25/12/2026): em `POST /api/companies` e `PATCH /api/companies/:id`, quem só vê a própria carteira só põe a empresa em grupo que enxerga ou em grupo vazio sem responsável nem controladora alheios; fora disso, 400 `grupo econômico não encontrado`, igual ao grupo inexistente. Tirar do grupo segue permitido. Em `POST /api/economic-groups/from-cnpj`, se a holding já tem grupo fora dessa regra, a empresa é criada sem grupo e a resposta traz `group: null`. O grupo vazio aparece para quem o criou (autor lido da trilha).

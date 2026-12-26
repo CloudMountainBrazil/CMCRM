@@ -15,6 +15,8 @@ import {
   resolveOpportunityScopeCondition,
   resolveOpportunityViewer,
 } from "../permissions/opportunity-scope.js";
+import { resolveWholeAccountCondition } from "../permissions/account-visibility.js";
+import { resolveCompanyReadCondition } from "../permissions/row-scope.js";
 import { resolveTaskRowCondition } from "../permissions/task-scope.js";
 import { resolveCommunicationRowCondition } from "../communications/communication-scope.js";
 import { resolveMeetingRowCondition } from "../meetings/meeting-scope.js";
@@ -64,6 +66,8 @@ interface FactsScope {
   communications: RawBuilder<boolean> | null;
   meetings: RawBuilder<boolean> | null;
   documents: RawBuilder<boolean> | null;
+  /** Contas que entram em comparações: as que a pessoa lê E cujos negócios vê todos. */
+  peerAccounts: RawBuilder<boolean> | null;
 }
 
 const NO_SCOPE: FactsScope = {
@@ -72,6 +76,7 @@ const NO_SCOPE: FactsScope = {
   communications: null,
   meetings: null,
   documents: null,
+  peerAccounts: null,
 };
 
 const SILENT_DAYS = 14;
@@ -211,7 +216,26 @@ export class AccountFactsService {
       communications: await resolveCommunicationRowCondition(trx, viewer),
       meetings: await resolveMeetingRowCondition(trx, viewer),
       documents: await resolveDocumentRowCondition(trx, viewer),
+      peerAccounts: await this.resolvePeerAccounts(trx, viewerEmail),
     };
+  }
+
+  /**
+   * Numerador e divisor das comparações saem do mesmo conjunto de contas: somar só os negócios
+   * visíveis e dividir por todas as contas leva a mediana a zero. `null` = sem recorte.
+   * A condição se refere a `companies`, que precisa estar na consulta.
+   */
+  private async resolvePeerAccounts(
+    trx: Transaction<Database>,
+    viewerEmail: string,
+  ): Promise<RawBuilder<boolean> | null> {
+    const conditions = [
+      await resolveCompanyReadCondition(trx, viewerEmail),
+      await resolveWholeAccountCondition(trx, viewerEmail, sql`companies.id`),
+    ].filter((condition) => condition !== null);
+    if (conditions.length === 0) return null;
+    const juntas = sql.join(conditions, sql` and `);
+    return sql<boolean>`(${juntas})`;
   }
 
   /** Só as métricas — usado pela varredura diária que grava `account_health_snapshots`. */
@@ -801,6 +825,7 @@ export class AccountFactsService {
       .selectFrom("proposal_items")
       .innerJoin("proposals", "proposals.id", "proposal_items.proposal_id")
       .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
       .innerJoin("products", "products.id", "proposal_items.product_id")
       .select([
         "products.id",
@@ -814,6 +839,10 @@ export class AccountFactsService {
       // CRM-DISC: rascunho descartado no Pre-Sales não é oferta.
       .where("proposals.presales_discarded_at", "is", null)
       .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
+      // Nas OUTRAS contas, só as comparáveis para esta pessoa.
+      .$if(scope.peerAccounts !== null, (qb) =>
+        qb.where((eb) => eb.or([eb("companies.id", "=", companyId), scope.peerAccounts!])),
+      )
       .execute();
 
     const purchased = new Map<string, string>();
@@ -880,6 +909,7 @@ export class AccountFactsService {
       .where("id", "!=", company.id)
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no benchmark.
       .where("archived_at", "is", null)
+      .$if(scope.peerAccounts !== null, (qb) => qb.where(scope.peerAccounts!))
       .limit(200);
     query = company.sector
       ? query.where("sector", "=", company.sector)

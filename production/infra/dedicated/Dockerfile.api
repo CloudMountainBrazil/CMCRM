@@ -54,7 +54,8 @@ RUN pnpm install --frozen-lockfile
 # dependências de workspace (`db`, `integrations-security`) e builda na ordem topológica do
 # grafo de dependências — `integrations-security` primeiro (não depende de nada aqui dentro),
 # depois `db` (depende de `integrations-security`), depois `api`.
-RUN pnpm --filter api... build
+# O tsc da API passou do heap padrão do Node (~2 GB). Só nesta linha: não vai para a imagem final.
+RUN NODE_OPTIONS=--max-old-space-size=3072 pnpm --filter api... build
 
 # Daqui em diante o corepack não baixa nada: se faltar algo na imagem, o comando falha na hora.
 ENV COREPACK_ENABLE_NETWORK=0

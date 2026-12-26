@@ -282,7 +282,8 @@ export interface CreateCompanyWithGroupPayload {
 
 export interface CreateCompanyWithGroupResult {
   company: CompanyDetailDto;
-  group: { id: string; name: string };
+  /** `null`: a holding já tem um grupo fora da carteira de quem cadastrou. */
+  group: { id: string; name: string } | null;
   holdingCompanyId: string;
   holdingAlreadyExisted: boolean;
 }
