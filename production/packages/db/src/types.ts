@@ -2226,6 +2226,8 @@ export interface PresalesDemandsTable {
   delivery_status: Generated<string>;
   delivery_error: string | null;
   delivery_attempts: Generated<number>;
+  /** Demanda que falhou e foi descartada no esquecimento (0184): não se reenvia. */
+  discarded_at: ColumnType<Date | null, string | undefined | null, string | null>;
   delivered_at: ColumnType<Date, string | undefined | null, string | null> | null;
   remote_status: string | null;
   remote_assigned_to: string | null;

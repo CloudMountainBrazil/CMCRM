@@ -14,7 +14,13 @@ import {
   PERFIS_COMERCIAIS_QUE_ATRIBUEM,
 } from "../opportunities/perfis-que-atribuem.js";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  avisoDeDemandas,
+  contarDemandasQueCitam,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import { hasCapability } from "../permissions/capability.js";
@@ -954,17 +960,29 @@ export class UsersTeamsService {
   /** O que a remoção não vai alcançar, dito antes de confirmar. Só leitura. */
   async previaDaRemocao(tenantContext: TenantContext, userId: string) {
     const target = await this.loadTargetUser(tenantContext, userId);
-    const homonimos = await withTenant(this.db, tenantContext, (trx) =>
-      contarHomonimosDoUsuario(trx, target.organization_id, userId),
-    );
-    return {
-      podeFicar:
-        homonimos > 0
-          ? [
-              "O nome não será trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
-            ]
-          : [],
-    };
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const homonimos = await contarHomonimosDoUsuario(trx, target.organization_id, userId);
+      const titular = await trx
+        .selectFrom("users")
+        .select(["name", "email", "phone"])
+        .where("id", "=", userId)
+        .executeTakeFirstOrThrow();
+      const demandas = await contarDemandasQueCitam(trx, target.organization_id, {
+        emails: [titular.email],
+        phones: [titular.phone],
+        names: homonimos > 0 ? [] : [titular.name],
+      });
+      return {
+        podeFicar: [
+          ...(homonimos > 0
+            ? [
+                "O nome não será trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
+              ]
+            : []),
+          ...(demandas > 0 ? [avisoDeDemandas(demandas)] : []),
+        ],
+      };
+    });
   }
 
   /**

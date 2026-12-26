@@ -47,6 +47,8 @@ interface Estado {
   restam: Record<string, number>;
   duvidas: Record<string, number>;
   volta: number;
+  /** Demandas não entregues cuja cópia limpa este trabalho guardou. */
+  demandas?: string[];
   feitos?: number;
   registros?: number;
 }
@@ -98,9 +100,12 @@ async function pedidoDo(trx: Transaction<Database>, jobId: string): Promise<Pedi
   return r.rows[0];
 }
 
-async function aguardando(trx: Transaction<Database>): Promise<number> {
+/** Só as demandas que citam o titular deste trabalho e ainda esperam a entrega. */
+async function aguardando(trx: Transaction<Database>, ids: string[] = []): Promise<number> {
+  if (ids.length === 0) return 0;
   const r = await sql<{ n: string }>`
-    select count(*)::text as n from erasure_demand_envelopes`.execute(trx);
+    select count(*)::text as n from erasure_demand_envelopes
+    where demand_id in (${sql.join(ids)})`.execute(trx);
   return Number(r.rows[0]?.n ?? 0);
 }
 
@@ -139,7 +144,11 @@ export async function lerTrabalhoDeTexto(
 ): Promise<TrabalhoDeTexto | null> {
   const r = await sql<Linha>`select * from erasure_text_jobs where id = ${jobId}`.execute(trx);
   if (!r.rows[0]) return null;
-  return publico(r.rows[0], await aguardando(trx), await pedidoDo(trx, jobId));
+  return publico(
+    r.rows[0],
+    await aguardando(trx, r.rows[0].state.demandas),
+    await pedidoDo(trx, jobId),
+  );
 }
 
 export async function listarTrabalhosDeTexto(
@@ -148,9 +157,9 @@ export async function listarTrabalhosDeTexto(
   const r = await sql<Linha>`
     select * from erasure_text_jobs order by (status = 'concluido'), created_at desc limit 20
   `.execute(trx);
-  const n = await aguardando(trx);
   const trabalhos: TrabalhoDeTexto[] = [];
-  for (const l of r.rows) trabalhos.push(publico(l, n, await pedidoDo(trx, l.id)));
+  for (const l of r.rows)
+    trabalhos.push(publico(l, await aguardando(trx, l.state.demandas), await pedidoDo(trx, l.id)));
   return trabalhos;
 }
 
@@ -189,6 +198,9 @@ async function avancar(
     const b = await scrubBatch(trx, organizationId, matcher, step, depois, lote);
     soma(estado.trocas, step.lugar, b.hits);
     estado.feitos = (estado.feitos ?? 0) + b.rows;
+    if (b.retidas?.length) {
+      estado.demandas = [...new Set([...(estado.demandas ?? []), ...b.retidas])];
+    }
     depois = b.next;
     if (b.next === null) passo++;
   } else if (passo < TOTAL) {
