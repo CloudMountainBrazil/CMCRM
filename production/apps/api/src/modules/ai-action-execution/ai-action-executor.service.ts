@@ -202,6 +202,9 @@ export class AiActionExecutorService {
       phones: phone ? [phone] : undefined,
       decisionRole,
       companyId,
+      // Nasce com quem aprovou, a regra de `PeopleService.create` (o responsável é quem cria, nunca
+      // o dono da empresa). Sem aprovação (caminho automático) segue sem responsável.
+      ownerUserId: ctx.performedByUserId ?? undefined,
     });
     await this.recordUndo(ctx, aiRunId, {
       actionType,

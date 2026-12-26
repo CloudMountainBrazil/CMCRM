@@ -138,6 +138,10 @@ export class AiActionsService {
         ? await resolveCompanyReadCondition(trx, viewerEmail)
         : await resolveOwnerRowCondition(trx, viewerEmail, "companies");
 
+    // Quem aprovou segue vendo o que aprovou quando o registro não tem responsável (contato criado
+    // antes de nascer com dono) ou não é de ninguém da equipe (objeção sem negócio).
+    const approvedByViewer = sql<boolean>`ai_action_undo_log.performed_by_user_id = ${viewer.userId}`;
+
     return (eb: ExpressionBuilder<Database, "ai_action_undo_log">) => {
       const id = "ai_action_undo_log.entity_id";
       const is = (table: string) => eb("ai_action_undo_log.entity_table", "=", table);
@@ -153,15 +157,18 @@ export class AiActionsService {
         .selectFrom("people")
         .select("people.id")
         .whereRef("people.id", "=", id)
-        .where(mine("people.owner_user_id"));
+        .where(
+          sql<boolean>`(${mine("people.owner_user_id")} or (people.owner_user_id is null and ${approvedByViewer}))`,
+        );
       if (personScope) person = person.where(personScope);
       let objection = eb
         .selectFrom("account_objections")
         .select("account_objections.id")
         .whereRef("account_objections.id", "=", id)
-        // Conta dele, ou objeção de um negócio que ele vê.
+        // Conta dele, objeção de um negócio que ele vê, ou aprovada por ele.
         .where((where) =>
           where.or([
+            approvedByViewer,
             where(
               "account_objections.company_id",
               "in",
