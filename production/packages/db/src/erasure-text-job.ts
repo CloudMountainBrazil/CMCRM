@@ -1,0 +1,218 @@
+import { sql, type Kysely, type Transaction } from "kysely";
+import type { Database } from "./types.js";
+import { withTenant } from "./tenant-context.js";
+import {
+  buildMatcher,
+  checkStep,
+  scrubBatch,
+  SCRUB_STEPS,
+  type Mention,
+  type SubjectIdentifiers,
+} from "./erasure-text-scrub.js";
+
+/**
+ * Troca de texto do esquecimento em segundo plano (volume grande). Cada lote é uma transação que
+ * trava o trabalho, troca e avança o cursor juntos: cai no meio e retoma do ponto; rodar duas vezes
+ * não duplica. Só vira `concluido` depois de CONFERIR que nada trocável ainda cita o titular.
+ *
+ * A coluna `spec` guarda os identificadores que se procura, só até concluir (a linha do cadastro já
+ * foi anonimizada). A tabela não tem gatilho de auditoria, para não copiá-los para a trilha.
+ */
+export interface TrabalhoDeTexto {
+  id: string;
+  subjectKind: "pessoa" | "lead" | "usuario";
+  status: "pendente" | "andando" | "concluido" | "incompleto" | "falhou";
+  /** Andamento: passo atual e total (troca + conferência). */
+  passo: number;
+  total: number;
+  trocas: Mention[];
+  restam: Mention[];
+  duvidas: Mention[];
+  /** Demandas não entregues ao CMPCP cuja cópia só muda depois da entrega. */
+  aguardandoEntrega: number;
+  criadoEm: string;
+  concluidoEm: string | null;
+}
+
+interface Estado {
+  trocas: Record<string, number>;
+  restam: Record<string, number>;
+  duvidas: Record<string, number>;
+  volta: number;
+}
+
+const TOTAL = SCRUB_STEPS.length * 2;
+const VOLTAS = 3;
+const zerado = (): Estado => ({ trocas: {}, restam: {}, duvidas: {}, volta: 1 });
+const lista = (m: Record<string, number>): Mention[] =>
+  Object.entries(m).map(([lugar, vezes]) => ({ lugar, vezes }));
+
+export async function criarTrabalhoDeTexto(
+  trx: Transaction<Database>,
+  organizationId: string,
+  input: {
+    kind: TrabalhoDeTexto["subjectKind"];
+    subjectId: string;
+    actorUserId: string | null;
+    ids: SubjectIdentifiers;
+  },
+): Promise<string> {
+  const r = await sql<{ id: string }>`
+    insert into erasure_text_jobs
+      (organization_id, subject_kind, subject_id, actor_user_id, spec, state)
+    values (${organizationId}, ${input.kind}, ${input.subjectId}, ${input.actorUserId},
+      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify(zerado())}::jsonb)
+    returning id`.execute(trx);
+  return r.rows[0]!.id;
+}
+
+interface Linha {
+  id: string;
+  subject_kind: TrabalhoDeTexto["subjectKind"];
+  status: TrabalhoDeTexto["status"];
+  step: number;
+  after_id: string | null;
+  spec: SubjectIdentifiers | null;
+  state: Estado;
+  actor_user_id: string | null;
+  created_at: Date;
+  finished_at: Date | null;
+}
+
+async function aguardando(trx: Transaction<Database>): Promise<number> {
+  const r = await sql<{ n: string }>`
+    select count(*)::text as n from erasure_demand_envelopes`.execute(trx);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+const publico = (l: Linha, aguardandoEntrega: number): TrabalhoDeTexto => ({
+  id: l.id,
+  subjectKind: l.subject_kind,
+  status: l.status,
+  passo: l.step,
+  total: TOTAL,
+  trocas: lista(l.state.trocas),
+  restam: lista(l.state.restam),
+  duvidas: lista(l.state.duvidas),
+  aguardandoEntrega,
+  criadoEm: new Date(l.created_at).toISOString(),
+  concluidoEm: l.finished_at ? new Date(l.finished_at).toISOString() : null,
+});
+
+export async function lerTrabalhoDeTexto(
+  trx: Transaction<Database>,
+  jobId: string,
+): Promise<TrabalhoDeTexto | null> {
+  const r = await sql<Linha>`select * from erasure_text_jobs where id = ${jobId}`.execute(trx);
+  return r.rows[0] ? publico(r.rows[0], await aguardando(trx)) : null;
+}
+
+export async function listarTrabalhosDeTexto(
+  trx: Transaction<Database>,
+): Promise<TrabalhoDeTexto[]> {
+  const r = await sql<Linha>`
+    select * from erasure_text_jobs order by (status = 'concluido'), created_at desc limit 20
+  `.execute(trx);
+  const n = await aguardando(trx);
+  return r.rows.map((l) => publico(l, n));
+}
+
+/** `incompleto` recomeça a conferência; `falhou` e `pendente` retomam do ponto. */
+export async function repetirTrabalhoDeTexto(
+  trx: Transaction<Database>,
+  jobId: string,
+): Promise<void> {
+  await sql`
+    update erasure_text_jobs set status = 'pendente', step = 0, after_id = null,
+      state = state || '{"restam":{},"duvidas":{},"volta":1}'::jsonb, updated_at = now()
+    where id = ${jobId} and status = 'incompleto'`.execute(trx);
+}
+
+/** Um lote (ou a conferência de uma coluna). Devolve `true` enquanto houver o que fazer. */
+async function avancar(
+  trx: Transaction<Database>,
+  organizationId: string,
+  jobId: string,
+  lote: number,
+): Promise<boolean> {
+  const r = await sql<Linha>`
+    select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
+  const job = r.rows[0];
+  if (!job || job.status === "concluido" || job.status === "incompleto" || !job.spec) return false;
+  const matcher = buildMatcher(job.spec);
+  const estado = job.state;
+  let passo = job.step;
+  let depois = job.after_id;
+  const soma = (m: Record<string, number>, lugar: string, n: number) => {
+    if (n > 0) m[lugar] = (m[lugar] ?? 0) + n;
+  };
+
+  if (passo < SCRUB_STEPS.length) {
+    const step = SCRUB_STEPS[passo]!;
+    const b = await scrubBatch(trx, organizationId, matcher, step, depois, lote);
+    soma(estado.trocas, step.lugar, b.hits);
+    depois = b.next;
+    if (b.next === null) passo++;
+  } else if (passo < TOTAL) {
+    const step = SCRUB_STEPS[passo - SCRUB_STEPS.length]!;
+    const c = await checkStep(trx, organizationId, matcher, step);
+    soma(estado.restam, step.lugar, c.restam);
+    soma(estado.duvidas, step.lugar, c.duvidas);
+    passo++;
+  }
+
+  let status: TrabalhoDeTexto["status"] = "andando";
+  if (passo >= TOTAL) {
+    const sobrou = Object.keys(estado.restam).length > 0;
+    if (sobrou && estado.volta < VOLTAS) {
+      // Alguém salvou texto com o nome depois da troca daquela coluna: mais uma volta.
+      estado.volta++;
+      estado.restam = {};
+      estado.duvidas = {};
+      passo = 0;
+    } else {
+      status = sobrou ? "incompleto" : "concluido";
+    }
+  }
+  await sql`
+    update erasure_text_jobs set status = ${status}, step = ${passo}, after_id = ${depois},
+      state = ${JSON.stringify(estado)}::jsonb, updated_at = now(),
+      spec = case when ${status} = 'concluido' then null else spec end,
+      finished_at = case when ${status} in ('concluido', 'incompleto') then now() else null end
+    where id = ${jobId}`.execute(trx);
+  if (status === "concluido") {
+    // O pedido do titular só é concluído agora, com o texto já conferido.
+    await sql`
+      update data_subject_requests set status = 'concluido', executed_at = now(),
+        executed_by_user_id = ${job.actor_user_id},
+        result = (result - 'fase') || jsonb_build_object(
+          'trocas', ${JSON.stringify(lista(estado.trocas))}::jsonb,
+          'conferidoEm', to_jsonb(now()))
+      where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
+  }
+  return status === "andando";
+}
+
+export async function rodarTrabalhoDeTexto(
+  db: Kysely<Database>,
+  organizationId: string,
+  jobId: string,
+  opts: { lote?: number; aCadaLote?: () => void } = {},
+): Promise<TrabalhoDeTexto | null> {
+  const ctx = { organizationId };
+  try {
+    while (
+      await withTenant(db, ctx, (trx) => avancar(trx, organizationId, jobId, opts.lote ?? 500))
+    ) {
+      opts.aCadaLote?.();
+    }
+  } catch (erro) {
+    // O lote desfez sozinho; o cursor aponta para o último que entrou.
+    await withTenant(db, ctx, (trx) =>
+      sql`update erasure_text_jobs set status = 'falhou', updated_at = now()
+        where id = ${jobId} and status <> 'concluido'`.execute(trx),
+    );
+    throw erro;
+  }
+  return withTenant(db, ctx, (trx) => lerTrabalhoDeTexto(trx, jobId));
+}

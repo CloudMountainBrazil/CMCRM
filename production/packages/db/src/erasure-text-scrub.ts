@@ -1,5 +1,13 @@
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
+import {
+  buildMatcher,
+  namePattern,
+  type Matcher,
+  type SubjectIdentifiers,
+} from "./erasure-text-match.js";
+
+export * from "./erasure-text-match.js";
 
 /**
  * AUD12, item 1 — varredura do texto livre na eliminação do titular.
@@ -16,11 +24,9 @@ import type { Database } from "./types.js";
  * - **Telefone**: só os dígitos contam (≥ 8). Casa com até 2 separadores (espaço, `.`, `(`, `)`, `-`)
  *   entre dígitos, com `+55`/`55` opcional na frente quando o cadastro tem o número sem DDI, e não
  *   pode estar colado a outro dígito (outro número maior não casa).
- * - **Nome**: só o NOME COMPLETO (≥ 2 palavras e ≥ 5 letras), sem diferenciar maiúscula, palavra
- *   inteira, espaços entre as palavras flexíveis. Nome de uma palavra só ("Ana", "Silva") NÃO é
- *   procurado: casaria com homônimos e com outras pessoas. Limite assumido: quem tem o nome COMPLETO
- *   igual ao do titular dentro de um nome maior ("Maria Silva Santos" para a titular "Maria Silva")
- *   também é trocado no trecho; o resto do texto fica.
+ * - **Nome**: só o NOME COMPLETO, inteiro e delimitado. Não troca (só conta, para alguém decidir)
+ *   quando há outro cadastro com o mesmo nome ou um nome que o contém, ou quando a palavra ao lado
+ *   parece sobrenome ou prenome (ver `erasure-text-match.ts`).
  * - Acento conta (sem `unaccent`): "José" não casa "Jose".
  *
  * Colunas varridas (todas têm `organization_id` e RLS; a transação é a do tenant do titular):
@@ -32,15 +38,6 @@ import type { Database } from "./types.js";
  *   `UPDATE (note)`) aplica por `applyValueTrailScrub`. O texto nunca passa pelo Temporal.
  * Texto livre que existe mas NÃO é varrido está em docs/tecnico/auditoria.md.
  */
-export const REMOVED_MARK = "[removido]";
-
-export interface SubjectIdentifiers {
-  emails?: readonly (string | null | undefined)[];
-  phones?: readonly (string | null | undefined)[];
-  /** Nomes completos conhecidos (um nome de uma palavra só é ignorado). */
-  names?: readonly (string | null | undefined)[];
-}
-
 /** Primeiras colunas varridas, por UPDATE em SQL. A auditoria não guarda o valor delas (0139 e 0142). */
 export const FREE_TEXT_TARGETS: ReadonlyArray<{ table: string; column: string }> = [
   { table: "company_products", column: "notes" },
@@ -83,55 +80,6 @@ export function buildSubjectPatterns(ids: SubjectIdentifiers): string[] {
     out.add(`(?<![[:alnum:]])${words.map(esc).join("\\s+")}(?![[:alnum:]])`);
   }
   return [...out];
-}
-
-/** Cada alvo varrido: quantas linhas mudaram. */
-export type ScrubReport = Record<string, number>;
-
-export async function scrubSubjectFreeText(
-  trx: Transaction<Database> | Kysely<Database>,
-  organizationId: string,
-  ids: SubjectIdentifiers,
-): Promise<ScrubReport> {
-  const patterns = buildSubjectPatterns(ids);
-  const report: ScrubReport = {};
-  if (patterns.length === 0) return report;
-  for (const { table, column } of FREE_TEXT_TARGETS) {
-    const col = sql.ref(column);
-    const replaced = patterns.reduce(
-      (acc, p) => sql`regexp_replace(${acc}, ${p}, ${REMOVED_MARK}, 'gi')`,
-      sql`${col}`,
-    );
-    const match = sql.join(
-      patterns.map((p) => sql`${col} ~* ${p}`),
-      sql` or `,
-    );
-    const res = await sql`
-      update ${sql.table(table)} set ${col} = ${replaced}
-      where organization_id = ${organizationId} and ${col} is not null and (${match})
-    `.execute(trx);
-    report[`${table}.${column}`] = Number(res.numAffectedRows ?? 0);
-  }
-  report["economic_group_key_people.note"] = await scrubKeyPeopleNotes(
-    trx,
-    organizationId,
-    patterns,
-  );
-  report["opportunity_value_trail.note"] = await queueValueTrailScrub(
-    trx,
-    organizationId,
-    patterns,
-  );
-  for (const place of OTHER_PLACES) {
-    if (place.write === "aviso") continue;
-    report[`${place.table}.${place.column}`] = await scrubPlace(
-      trx,
-      organizationId,
-      patterns,
-      place,
-    );
-  }
-  return report;
 }
 
 /**
@@ -282,80 +230,278 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ),
 ];
 
-/** O mesmo padrão do Postgres em RegExp do JavaScript. */
-const toJs = (pattern: string): RegExp =>
-  new RegExp(
-    pattern
-      .replace(/\[:alnum:\]/g, "\\p{L}\\p{N}")
-      .replace(/\[:digit:\]/g, "0-9")
-      .replace(/\\([^\p{L}\p{N}\\^$.*+?()[\]{}|/])/gu, "$1"),
-    "giu",
-  );
+/** Cada alvo varrido: quantas linhas mudaram. */
+export type ScrubReport = Record<string, number>;
 
-/** Troca (e conta) em todo texto dentro do valor: texto, lista ou objeto. As chaves ficam. */
-export function replaceInValue(
-  value: unknown,
-  patterns: readonly RegExp[],
-): { value: unknown; hits: number } {
-  let hits = 0;
-  const walk = (v: unknown): unknown => {
-    if (typeof v === "string")
-      return patterns.reduce((acc, p) => acc.replace(p, () => (hits++, REMOVED_MARK)), v);
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === "object")
-      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    return v;
-  };
-  return { value: walk(value), hits };
+type Db = Transaction<Database> | Kysely<Database>;
+
+export interface Step {
+  table: string;
+  column: string;
+  lugar: string;
+  write: "update" | "reinsert" | "trilha" | "envelope";
 }
 
-/** Linhas da coluna que citam algum padrão. A quebra de linha escapada do JSON conta como espaço. */
-async function rowsCiting(
-  trx: Transaction<Database> | Kysely<Database>,
+/** Tudo o que a troca percorre, em ordem fixa (o cursor do trabalho em segundo plano é o índice). */
+export const SCRUB_STEPS: readonly Step[] = [
+  ...FREE_TEXT_TARGETS.map((x): Step => ({
+    ...x,
+    lugar: x.table === "account_objections" ? "Objeções" : "Anotações e descrições",
+    write: "update",
+  })),
+  {
+    table: "economic_group_key_people",
+    column: "note",
+    lugar: "Anotações e descrições",
+    write: "reinsert",
+  },
+  {
+    table: "opportunity_value_trail",
+    column: "note",
+    lugar: "Anotações e descrições",
+    write: "trilha",
+  },
+  ...OTHER_PLACES.filter((p) => p.write !== "aviso").map((p): Step => ({
+    ...p,
+    write:
+      p.table === "presales_demands" && p.column === "envelope"
+        ? "envelope"
+        : (p.write as "update" | "reinsert"),
+  })),
+];
+
+const matchAny = (expr: RawBuilder<unknown>, patterns: string[]) =>
+  sql.join(
+    patterns.map((p) => sql`${expr} ~* ${p}`),
+    sql` or `,
+  );
+/** A quebra de linha escapada do JSON conta como espaço. */
+const asText = (v: RawBuilder<unknown>) =>
+  sql`regexp_replace(to_jsonb(${v})::text, ${"\\\\[nrt]"}, ' ', 'g')`;
+
+interface Row {
+  id: string;
+  v: unknown;
+  entregue?: boolean;
+}
+
+/** Um lote de linhas que citam algum padrão, em ordem de id, depois de `after`. */
+async function selectBatch(
+  trx: Db,
   organizationId: string,
   patterns: string[],
-  { table, column }: { table: string; column: string },
+  { table, column, write }: { table: string; column: string; write: string },
+  after: string | null,
+  limit: number,
+  lock: boolean,
   fora: RawBuilder<unknown> = sql``,
-): Promise<Array<{ ctid: string; v: unknown }>> {
-  const text = sql`regexp_replace(to_jsonb(${sql.ref(column)})::text, ${"\\\\[nrt]"}, ' ', 'g')`;
-  const res = await sql<{ ctid: string; v: unknown }>`
-    select ctid::text as ctid, to_jsonb(${sql.ref(column)}) as v from ${sql.table(table)}
-    where organization_id = ${organizationId} and ${sql.ref(column)} is not null
-      and (${matchAny(text, patterns)}) ${fora}
+): Promise<Row[]> {
+  const depois = after === null ? sql`` : sql`and t.id > ${after}`;
+  const forUpdate = lock ? sql`for update of t` : sql``;
+  let value: RawBuilder<unknown> = sql`t.${sql.ref(column)}`;
+  let extra: RawBuilder<unknown> = sql``;
+  let join: RawBuilder<unknown> = sql``;
+  if (write === "trilha") {
+    value = sql`coalesce((select q.new_note from erasure_value_trail_scrub q where q.trail_id = t.id
+      order by q.created_at desc, q.id desc limit 1), t.note)`;
+  }
+  if (write === "envelope") {
+    value = sql`coalesce(e.envelope, t.envelope)`;
+    extra = sql`, t.delivery_status = 'entregue' as entregue`;
+    join = sql`left join erasure_demand_envelopes e on e.demand_id = t.id`;
+  }
+  const res = await sql<Row>`
+    select t.id::text as id, to_jsonb(${value}) as v ${extra}
+    from ${sql.table(table)} t ${join}
+    where t.organization_id = ${organizationId} and ${value} is not null
+      and (${matchAny(asText(value), patterns)}) ${depois} ${fora}
+    order by t.id limit ${limit} ${write === "trilha" ? sql`` : forUpdate}
   `.execute(trx);
   return res.rows;
 }
 
-async function scrubPlace(
-  trx: Transaction<Database> | Kysely<Database>,
+const exactly = (got: bigint | undefined, want: number, onde: string) => {
+  // Menos linhas que o lido = alguém mexeu no meio: desfaz o lote e tenta de novo, não finge.
+  if (Number(got ?? 0) !== want) throw new Error(`troca incompleta em ${onde}: tente novamente`);
+};
+
+export interface BatchResult {
+  /** `null` = a coluna acabou. */
+  next: string | null;
+  rows: number;
+  hits: number;
+}
+
+/**
+ * Troca UM lote de uma coluna. Precisa rodar dentro de uma transação: as linhas lidas ficam travadas
+ * até o commit, então texto salvo por outra pessoa no meio não se perde nem escapa.
+ */
+export async function scrubBatch(
+  trx: Db,
   organizationId: string,
-  patterns: string[],
-  place: TextPlace,
-): Promise<number> {
-  const js = patterns.map(toJs);
-  const t = sql.table(place.table);
-  const col = sql.ref(place.column);
-  let changed = 0;
-  for (const row of await rowsCiting(trx, organizationId, patterns, place)) {
-    const { value, hits } = replaceInValue(row.v, js);
-    if (hits === 0) continue;
-    const patch = JSON.stringify({ [place.column]: value });
-    const where = sql`ctid = ${row.ctid}::tid and organization_id = ${organizationId}`;
-    if (place.write === "reinsert") {
-      const old = await sql<{ linha: unknown }>`
-        delete from ${t} where ${where} returning to_jsonb(${t}.*) as linha`.execute(trx);
-      const linha = { ...(old.rows[0]!.linha as object), [place.column]: value };
-      await sql`insert into ${t} select * from jsonb_populate_record(null::${t}, ${JSON.stringify(linha)}::jsonb)`.execute(
-        trx,
-      );
-    } else {
-      await sql`update ${t} set ${col} = (jsonb_populate_record(null::${t}, ${patch}::jsonb)).${col} where ${where}`.execute(
-        trx,
-      );
-    }
-    changed++;
+  matcher: Matcher,
+  step: Step,
+  after: string | null,
+  limit: number,
+): Promise<BatchResult> {
+  if (matcher.sqlPatterns.length === 0) return { next: null, rows: 0, hits: 0 };
+  const t = sql.table(step.table);
+  const col = sql.ref(step.column);
+  const lock = step.write === "update" || step.write === "envelope";
+  const rows = await selectBatch(
+    trx,
+    organizationId,
+    matcher.sqlPatterns,
+    step,
+    after,
+    limit,
+    lock,
+  );
+  const next = rows.length < limit ? null : rows[rows.length - 1]!.id;
+  let hits = 0;
+  const changed: Array<Row & { novo: unknown }> = [];
+  if (step.write === "reinsert") {
+    // Sem UPDATE para a aplicação: o DELETE trava e devolve a versão atual, que volta com o texto novo.
+    const ids = rows.map((r) => r.id);
+    if (ids.length === 0) return { next, rows: 0, hits: 0 };
+    const old = await sql<{ linha: Record<string, unknown> }>`
+      delete from ${t} where organization_id = ${organizationId} and id in (${sql.join(ids)})
+      returning to_jsonb(${t}.*) as linha`.execute(trx);
+    let n = 0;
+    const linhas = old.rows.map(({ linha }) => {
+      const r = matcher.apply(linha[step.column]);
+      if (r.hits === 0) return linha;
+      hits += r.hits;
+      n++;
+      return { ...linha, [step.column]: r.value };
+    });
+    const res = await sql`insert into ${t}
+      select * from jsonb_populate_recordset(null::${t}, ${JSON.stringify(linhas)}::jsonb)`.execute(
+      trx,
+    );
+    exactly(res.numAffectedRows, linhas.length, step.table);
+    return { next, rows: n, hits };
   }
-  return changed;
+  for (const row of rows) {
+    const r = matcher.apply(row.v);
+    if (r.hits === 0) continue;
+    hits += r.hits;
+    changed.push({ ...row, novo: r.value });
+  }
+  if (changed.length === 0) return { next, rows: 0, hits };
+  if (step.write === "trilha") {
+    const novos = JSON.stringify(changed.map((c) => ({ trail_id: c.id, new_note: c.novo })));
+    const res = await sql`
+      insert into erasure_value_trail_scrub (organization_id, trail_id, new_note)
+      select ${organizationId}, x.trail_id, x.new_note
+      from jsonb_to_recordset(${novos}::jsonb) as x(trail_id uuid, new_note text)`.execute(trx);
+    exactly(res.numAffectedRows, changed.length, step.table);
+    return { next, rows: changed.length, hits };
+  }
+  const direto = step.write === "envelope" ? changed.filter((c) => c.entregue) : changed;
+  if (direto.length > 0) {
+    const patch = JSON.stringify(direto.map((c) => ({ id: c.id, [step.column]: c.novo })));
+    const res = await sql`
+      update ${t} as t set ${col} = s.${col}
+      from jsonb_populate_recordset(null::${t}, ${patch}::jsonb) s
+      where t.id = s.id and t.organization_id = ${organizationId}`.execute(trx);
+    exactly(res.numAffectedRows, direto.length, step.table);
+  }
+  if (step.write === "envelope") {
+    // Demanda ainda não entregue: o corpo é congelado (mesma chave, corpo diferente = 409). A versão
+    // sem o nome fica guardada e o gatilho da 0184 a aplica quando a demanda virar `entregue`.
+    for (const c of changed) {
+      if (c.entregue) {
+        await sql`delete from erasure_demand_envelopes where demand_id = ${c.id}`.execute(trx);
+      } else {
+        await sql`
+          insert into erasure_demand_envelopes (demand_id, organization_id, envelope)
+          values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb)
+          on conflict (demand_id) do update set envelope = excluded.envelope`.execute(trx);
+      }
+    }
+  }
+  return { next, rows: changed.length, hits };
+}
+
+/** Só lê: o que ainda cita o titular numa coluna, depois da troca. */
+export async function checkStep(
+  trx: Db,
+  organizationId: string,
+  matcher: Matcher,
+  step: Step,
+  limit = 1000,
+): Promise<{ restam: number; duvidas: number; formas: string[] }> {
+  let restam = 0;
+  let duvidas = 0;
+  const formas = new Set<string>();
+  if (matcher.sqlPatterns.length === 0) return { restam, duvidas, formas: [] };
+  let after: string | null = null;
+  do {
+    const rows: Row[] = await selectBatch(
+      trx,
+      organizationId,
+      matcher.sqlPatterns,
+      step,
+      after,
+      limit,
+      false,
+    );
+    for (const row of rows) {
+      const r = matcher.apply(row.v);
+      if (r.hits > 0) restam++;
+      duvidas += r.doubts;
+      for (const f of r.formas) if (formas.size < 10) formas.add(f);
+    }
+    after = rows.length < limit ? null : rows[rows.length - 1]!.id;
+  } while (after !== null);
+  return { restam, duvidas, formas: [...formas] };
+}
+
+export interface ScrubOutcome {
+  report: ScrubReport;
+  /** Trocas feitas, por lugar da tela (ocorrências). */
+  trocas: Mention[];
+  /** Registros que ainda citam depois da troca. */
+  restam: Mention[];
+}
+
+const toList = (m: Map<string, number>): Mention[] =>
+  [...m].map(([lugar, vezes]) => ({ lugar, vezes }));
+
+/** A troca inteira na transação de quem chama (volume pequeno), já conferida. */
+export async function scrubAndCheck(
+  trx: Db,
+  organizationId: string,
+  ids: SubjectIdentifiers,
+): Promise<ScrubOutcome> {
+  const matcher = buildMatcher(ids);
+  const report: ScrubReport = {};
+  const trocas = new Map<string, number>();
+  const restam = new Map<string, number>();
+  if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
+  for (const step of SCRUB_STEPS) {
+    let after: string | null = null;
+    let rows = 0;
+    do {
+      const r: BatchResult = await scrubBatch(trx, organizationId, matcher, step, after, 1000);
+      after = r.next;
+      rows += r.rows;
+      if (r.hits > 0) trocas.set(step.lugar, (trocas.get(step.lugar) ?? 0) + r.hits);
+    } while (after !== null);
+    report[`${step.table}.${step.column}`] = rows;
+    const c = await checkStep(trx, organizationId, matcher, step);
+    if (c.restam > 0) restam.set(step.lugar, (restam.get(step.lugar) ?? 0) + c.restam);
+  }
+  return { report, trocas: toList(trocas), restam: toList(restam) };
+}
+
+export async function scrubSubjectFreeText(
+  trx: Db,
+  organizationId: string,
+  ids: SubjectIdentifiers,
+): Promise<ScrubReport> {
+  return (await scrubAndCheck(trx, organizationId, ids)).report;
 }
 
 export interface Mention {
@@ -370,6 +516,12 @@ export interface SubjectMentions {
   soAviso: Mention[];
   /** Registros que citam só o primeiro nome: pode ser outra pessoa, ninguém troca às cegas. */
   primeiroNome: Mention[];
+  /** O nome inteiro aparece, mas pode ser de outra pessoa: não se troca (ocorrências). */
+  duvidas: Mention[];
+  /** Como o nome apareceu nessas dúvidas (no máximo 10). */
+  formas: string[];
+  /** Quantos registros seriam percorridos pela troca: decide se ela roda em segundo plano. */
+  registros: number;
 }
 
 export interface FromSubject {
@@ -385,78 +537,97 @@ function outsideSubject(
 ): RawBuilder<unknown> | undefined {
   if (!subject) return undefined;
   if (place.write === "aviso" && (place.table === "people" || place.table === "leads")) {
-    return sql`and id <> ${subject.id}`;
+    return sql`and t.id <> ${subject.id}`;
   }
   const ids = subject.deletedCommunications ?? [];
   if (ids.length === 0) return undefined;
   const gone = sql`(${sql.join(ids)})`;
-  if (place.table === "communications") return sql`and id not in ${gone}`;
-  if (place.table === "communication_messages") return sql`and communication_id not in ${gone}`;
+  if (place.table === "communications") return sql`and t.id not in ${gone}`;
+  if (place.table === "communication_messages") return sql`and t.communication_id not in ${gone}`;
   if (place.table === "communication_message_attachments") {
-    return sql`and communication_message_id not in (
+    return sql`and t.communication_message_id not in (
       select id from communication_messages where communication_id in ${gone})`;
   }
   return undefined;
 }
 
-/** Conta, sem escrever nada. Rodar ANTES da troca. Não devolve texto nem identificador. */
+/** Conta, sem escrever nada. Rodar ANTES da troca. */
 export async function findSubjectMentions(
-  trx: Transaction<Database> | Kysely<Database>,
+  trx: Db,
   organizationId: string,
   ids: SubjectIdentifiers,
   firstName?: string | null,
   subject?: FromSubject,
 ): Promise<SubjectMentions> {
-  const patterns = buildSubjectPatterns(ids);
+  const matcher = buildMatcher(ids);
   const first = (firstName ?? "").trim().split(/\s+/)[0] ?? "";
   const firstPattern = first.length >= 3 ? [`(?<![[:alnum:]])${esc(first)}(?![[:alnum:]])`] : [];
-  const all: Array<{ table: string; column: string; lugar: string; write: string }> = [
-    ...FREE_TEXT_TARGETS.map((x) => ({
-      ...x,
-      lugar: x.table === "account_objections" ? "Objeções" : "Anotações e descrições",
-      write: "update",
-    })),
-    {
-      table: "economic_group_key_people",
-      column: "note",
-      lugar: "Anotações e descrições",
-      write: "update",
-    },
-    {
-      table: "opportunity_value_trail",
-      column: "note",
-      lugar: "Anotações e descrições",
-      write: "update",
-    },
-    ...OTHER_PLACES,
+  const firstRe =
+    first.length >= 3
+      ? new RegExp(
+          `(?<![\\p{L}\\p{N}])${first.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+          "iu",
+        )
+      : null;
+  const all: ReadonlyArray<{ table: string; column: string; lugar: string; write: string }> = [
+    ...SCRUB_STEPS,
+    ...OTHER_PLACES.filter((p) => p.write === "aviso"),
   ];
-  const sums = { trocas: new Map(), soAviso: new Map(), primeiroNome: new Map() };
+  const sums = {
+    trocas: new Map<string, number>(),
+    soAviso: new Map<string, number>(),
+    primeiroNome: new Map<string, number>(),
+    duvidas: new Map<string, number>(),
+  };
+  const formas = new Set<string>();
+  let registros = 0;
   const add = (m: Map<string, number>, lugar: string, n: number) => {
     if (n > 0) m.set(lugar, (m.get(lugar) ?? 0) + n);
   };
-  const jsFull = patterns.map(toJs);
-  const jsFirst = firstPattern.map(toJs);
+  const search = [...matcher.sqlPatterns, ...firstPattern];
   for (const place of all) {
-    const search = [...patterns, ...firstPattern];
     if (search.length === 0) break;
+    const aviso = place.write === "aviso";
     const fora = outsideSubject(place, subject);
-    for (const row of await rowsCiting(trx, organizationId, search, place, fora)) {
-      const full = replaceInValue(row.v, jsFull);
-      add(place.write === "aviso" ? sums.soAviso : sums.trocas, place.lugar, full.hits);
-      // Nome de outro cadastro não é "citação pelo primeiro nome".
-      if (place.write !== "aviso" && replaceInValue(full.value, jsFirst).hits > 0)
-        add(sums.primeiroNome, place.lugar, 1);
-    }
+    let after: string | null = null;
+    do {
+      const rows: Row[] = await selectBatch(
+        trx,
+        organizationId,
+        search,
+        place,
+        after,
+        1000,
+        false,
+        fora,
+      );
+      for (const row of rows) {
+        const r = matcher.apply(row.v);
+        if (aviso) add(sums.soAviso, place.lugar, r.hits + r.doubts);
+        else {
+          add(sums.trocas, place.lugar, r.hits);
+          add(sums.duvidas, place.lugar, r.doubts);
+          for (const f of r.formas) if (formas.size < 10) formas.add(f);
+          if (r.hits > 0) registros++;
+          // Nome de outro cadastro não é "citação pelo primeiro nome".
+          if (r.doubts === 0 && firstRe?.test(JSON.stringify(r.value).replace(/\\[nrt]/g, " ")))
+            add(sums.primeiroNome, place.lugar, 1);
+        }
+      }
+      after = rows.length < 1000 ? null : rows[rows.length - 1]!.id;
+    } while (after !== null);
   }
-  const list = (m: Map<string, number>) => [...m].map(([lugar, vezes]) => ({ lugar, vezes }));
   return {
-    trocas: list(sums.trocas),
-    soAviso: list(sums.soAviso),
-    primeiroNome: list(sums.primeiroNome),
+    trocas: toList(sums.trocas),
+    soAviso: toList(sums.soAviso),
+    primeiroNome: toList(sums.primeiroNome),
+    duvidas: toList(sums.duvidas),
+    formas: [...formas],
+    registros,
   };
 }
 
-/** Outra pessoa, usuário ou lead com o MESMO nome completo: o nome não decide quem é. */
+/** Outra pessoa, usuário ou lead com o mesmo nome, ou um nome que o CONTÉM: o nome não decide quem é. */
 export async function countNamesakes(
   trx: Transaction<Database> | Kysely<Database>,
   organizationId: string,
@@ -466,10 +637,13 @@ export async function countNamesakes(
     contacts: readonly string[];
   },
 ): Promise<number> {
-  const name = (subject.name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-  if (!name) return 0;
+  const words = (subject.name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 0;
+  const name = words.join(" ").toLowerCase();
   const same = (col: string) =>
-    sql`lower(regexp_replace(trim(${sql.ref(col)}), ${"\\s+"}, ' ', 'g')) = ${name}`;
+    words.length < 2
+      ? sql`lower(trim(${sql.ref(col)})) = ${name}`
+      : sql`${sql.ref(col)} ~* ${namePattern(words)}`;
   const res = await sql<{ n: string }>`
     select (
       (select count(*) from people where organization_id = ${organizationId}
@@ -482,66 +656,6 @@ export async function countNamesakes(
     )::text as n
   `.execute(trx);
   return Number(res.rows[0]?.n ?? 0);
-}
-
-const replaceAll = (expr: RawBuilder<unknown>, patterns: string[]) =>
-  patterns.reduce((acc, p) => sql`regexp_replace(${acc}, ${p}, ${REMOVED_MARK}, 'gi')`, expr);
-const matchAny = (expr: RawBuilder<unknown>, patterns: string[]) =>
-  sql.join(
-    patterns.map((p) => sql`${expr} ~* ${p}`),
-    sql` or `,
-  );
-
-/** `economic_group_key_people` não tem UPDATE para a aplicação: relê, apaga e reinsere com o mesmo id. */
-async function scrubKeyPeopleNotes(
-  trx: Transaction<Database> | Kysely<Database>,
-  organizationId: string,
-  patterns: string[],
-): Promise<number> {
-  const note = sql`note`;
-  const rows = await sql<{
-    id: string;
-    economic_group_id: string;
-    person_id: string;
-    created_at: string;
-    nova: string;
-  }>`
-    select id, economic_group_id, person_id, created_at, ${replaceAll(note, patterns)} as nova
-    from economic_group_key_people
-    where organization_id = ${organizationId} and note is not null and (${matchAny(note, patterns)})
-  `.execute(trx);
-  for (const r of rows.rows) {
-    await sql`delete from economic_group_key_people where id = ${r.id} and organization_id = ${organizationId}`.execute(
-      trx,
-    );
-    await sql`
-      insert into economic_group_key_people (id, organization_id, economic_group_id, person_id, note, created_at)
-      values (${r.id}, ${organizationId}, ${r.economic_group_id}, ${r.person_id}, ${r.nova}, ${r.created_at})
-    `.execute(trx);
-  }
-  return rows.rows.length;
-}
-
-/**
- * Enfileira o texto novo de `opportunity_value_trail.note` (a aplicação só INSERE). Parte do último
- * texto pendente da mesma linha, se houver, para duas eliminações seguidas sem o worker no meio
- * não desfazerem a primeira. Devolve quantas linhas foram enfileiradas.
- */
-async function queueValueTrailScrub(
-  trx: Transaction<Database> | Kysely<Database>,
-  organizationId: string,
-  patterns: string[],
-): Promise<number> {
-  const atual = sql`coalesce(
-    (select q.new_note from erasure_value_trail_scrub q where q.trail_id = t.id
-      order by q.created_at desc, q.id desc limit 1), t.note)`;
-  const res = await sql`
-    insert into erasure_value_trail_scrub (organization_id, trail_id, new_note)
-    select t.organization_id, t.id, ${replaceAll(atual, patterns)}
-    from opportunity_value_trail t
-    where t.organization_id = ${organizationId} and ${atual} is not null and (${matchAny(atual, patterns)})
-  `.execute(trx);
-  return Number(res.numAffectedRows ?? 0);
 }
 
 /**

@@ -95,8 +95,8 @@ export async function reapplyErasures(
         if (opts.dryRun) return { desfecho: "reaplicada" as const };
         const r =
           e.tipo === "pessoa"
-            ? await privacy.anonymizePerson(trx, e.id)
-            : await privacy.anonymizeLead(trx, e.id);
+            ? await privacy.anonymizePerson(trx, e.id, { textosNaHora: true })
+            : await privacy.anonymizeLead(trx, e.id, { textosNaHora: true });
         return { desfecho: "reaplicada" as const, ids: r.auditEntityIds ?? [] };
       });
       desfecho = out.desfecho;
@@ -116,6 +116,7 @@ export async function reapplyErasures(
           userId: e.id,
           actorUserId: null,
           replacementManagerId: null,
+          textosNaHora: true,
         });
         // sessões do dump podem estar vivas: a conta eliminada não entra mais.
         await trx

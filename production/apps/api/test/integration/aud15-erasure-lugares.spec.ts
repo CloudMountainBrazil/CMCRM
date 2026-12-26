@@ -30,6 +30,11 @@ afterAll(async () => {
   await closeTestDbConnections();
 });
 
+const entregar = (org: string) =>
+  sql`update presales_demands set delivery_status = 'entregue' where organization_id = ${org}`.execute(
+    migrator,
+  );
+
 async function novaOrg(): Promise<SyntheticOrg> {
   const org = await createSyntheticOrg("aud15");
   orgs.push(org.id);
@@ -124,6 +129,8 @@ describe("AUD15 — esquecimento alcança o texto restante", () => {
         scrubSubjectFreeText(trx, org.id, { names: [NOME], emails: [EMAIL] }),
       );
       expect(report[chave]).toBe(1);
+      // Demanda não entregue: o envelope só muda quando a entrega é confirmada.
+      if (chave === "presales_demands.envelope") await entregar(org.id);
       const depois = await ler(org.id, p.table, p.column);
       expect(depois).not.toContain("Quinze");
       expect(depois).not.toContain(EMAIL);
@@ -287,6 +294,9 @@ describe("AUD15 — esquecimento alcança o texto restante", () => {
       ).rows[0]!.r;
     const antes = await linha();
     await removerUsuario(o, u.id);
+    expect((await linha()).envelope).toEqual(antes.envelope);
+    await entregar(o.id);
+    antes.delivery_status = "entregue";
     const depois = await linha();
     const resto = ({
       envelope: _e,

@@ -100,9 +100,11 @@ export type {
 export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
+  scrubAndCheck,
+  SCRUB_STEPS,
+  buildMatcher,
   findSubjectMentions,
   countNamesakes,
-  replaceInValue,
   OTHER_PLACES,
   applyValueTrailScrub,
   FREE_TEXT_TARGETS,
@@ -113,7 +115,16 @@ export type {
   ScrubReport,
   SubjectMentions,
   Mention,
+  ScrubOutcome,
 } from "./erasure-text-scrub.js";
+export {
+  criarTrabalhoDeTexto,
+  rodarTrabalhoDeTexto,
+  lerTrabalhoDeTexto,
+  listarTrabalhosDeTexto,
+  repetirTrabalhoDeTexto,
+} from "./erasure-text-job.js";
+export type { TrabalhoDeTexto } from "./erasure-text-job.js";
 export {
   appendErasure,
   readErasuresSince,

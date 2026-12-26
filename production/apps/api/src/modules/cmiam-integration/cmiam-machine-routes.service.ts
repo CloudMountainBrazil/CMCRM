@@ -64,6 +64,7 @@ import {
   eraseUserAccount,
   wasLocallyDeactivated,
 } from "../users-teams/erase-user.js";
+import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
 import { USER_AUDIT_PURGER, type UserAuditPurger } from "../users-teams/user-audit-purger.js";
 import {
   permissionProfileEntryVersion,
@@ -3012,6 +3013,7 @@ export class CmiamMachineRoutesService {
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
 
     return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      let textoJobId: string | null = null;
       const done = await withTenant(
         this.db,
         this.writeContext(req, organizationId),
@@ -3096,12 +3098,12 @@ export class CmiamMachineRoutesService {
             throw new MachineRequestError("LAST_ADMIN_PROTECTED");
           }
 
-          await eraseUserAccount(trx, {
+          ({ textoJobId } = await eraseUserAccount(trx, {
             organizationId,
             userId: user.id,
             actorUserId: adminUserId,
             replacementManagerId: null,
-          });
+          }));
           const result = {
             external_id: externalId,
             local_user_id: user.id,
@@ -3122,6 +3124,7 @@ export class CmiamMachineRoutesService {
       );
       // Depois do commit: a conta já não entra. Falhar aqui libera a chave e a repetição refaz.
       await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_ELIMINACAO);
+      if (textoJobId) await iniciarLimpezaDeTexto(organizationId, textoJobId);
       // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
       // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
       await this.auditPurger.purge(organizationId, done.userId, {

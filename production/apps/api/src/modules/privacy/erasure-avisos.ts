@@ -1,9 +1,12 @@
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import { countNamesakes, findSubjectMentions, type Database, type Mention } from "db";
 
 export interface AlcanceNoTexto {
   /** Nome completo só entra quando ninguém mais na organização se chama igual. */
   nomes: Array<string | null>;
+  /** Com homônimo, o nome é só procurado e contado. */
+  nomesEmDuvida: Array<string | null>;
+  registros: number;
   trocas: Mention[];
   podeFicar: string[];
 }
@@ -30,21 +33,43 @@ export async function alcanceNoTexto(
     contacts: [...titular.emails, ...titular.telefones],
   });
   const nomes = homonimos > 0 ? [] : [titular.nome];
+  const nomesEmDuvida = homonimos > 0 ? [titular.nome] : [];
   const achados = await findSubjectMentions(
     trx,
     organizationId,
-    { emails: titular.emails, phones: titular.telefones, names: nomes },
+    {
+      emails: titular.emails,
+      phones: titular.telefones,
+      names: nomes,
+      doubtNames: nomesEmDuvida,
+    },
     titular.nome,
     { id: titular.id, deletedCommunications: titular.conversas },
   );
   const podeFicar: string[] = [];
   if (homonimos > 0) {
     podeFicar.push(
-      "O nome não foi trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
+      "O nome não foi trocado nos textos: há outro cadastro com o mesmo nome (ou um nome maior que o contém). Só e-mail e telefone saem; revise à mão.",
     );
   }
   if ((titular.nome ?? "").trim().split(/\s+/).length < 2) {
     podeFicar.push("Nome de uma palavra só não é procurado nos textos: pode ser outra pessoa.");
+  }
+  for (const m of achados.duvidas) {
+    podeFicar.push(
+      `${m.lugar}: ${vezes(m.vezes)} em que o nome pode ser de outra pessoa (não trocado; decida à mão).`,
+    );
+  }
+  if (achados.formas.length > 0) {
+    podeFicar.push(`Nessas dúvidas o nome aparece como: ${achados.formas.join("; ")}.`);
+  }
+  const pendentes = await sql<{ n: string }>`
+    select count(*)::text as n from presales_demands
+    where organization_id = ${organizationId} and delivery_status <> 'entregue'`.execute(trx);
+  if (Number(pendentes.rows[0]?.n ?? 0) > 0) {
+    podeFicar.push(
+      "Demandas ainda não entregues ao CMPCP não mudam agora (o reenvio precisa do mesmo conteúdo): a cópia daqui muda depois da entrega.",
+    );
   }
   for (const m of achados.primeiroNome) {
     podeFicar.push(`${m.lugar}: ${registros(m.vezes)} com o primeiro nome sozinho (não trocado).`);
@@ -55,5 +80,11 @@ export async function alcanceNoTexto(
     "Cópias já enviadas ao CMPCP, por e-mail ou exportadas não mudam: peça a eliminação a quem recebeu.",
     "A trilha de auditoria não é alterada e pode guardar o texto anterior; só a rotina de retenção o anonimiza, no prazo.",
   );
-  return { nomes, trocas: achados.trocas, podeFicar };
+  return {
+    nomes,
+    nomesEmDuvida,
+    registros: achados.registros,
+    trocas: achados.trocas,
+    podeFicar,
+  };
 }

@@ -23,6 +23,7 @@ import { PasswordPolicyService } from "../password-policy/password-policy.servic
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
+import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
 import {
   clearLocalDeactivation,
   contarHomonimosDoUsuario,
@@ -1036,7 +1037,8 @@ export class UsersTeamsService {
     // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
     // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
     // SEC-2, achado 5: eliminação completa — o vínculo que saiu entra na purga da trilha.
-    const { accountLinkId, externalId, ...row } = outcome.row;
+    const { accountLinkId, externalId, textoJobId, ...row } = outcome.row;
+    if (textoJobId) await iniciarLimpezaDeTexto(target.organization_id, textoJobId);
     const trail = await this.purgeTrail(target.organization_id, userId, {
       accountLinkId,
       externalId,
@@ -1045,6 +1047,7 @@ export class UsersTeamsService {
     return {
       ...row,
       credencialApagada: true,
+      textoJobId,
       reassigned: outcome.reassigned,
       auditEntriesDeleted: trail.auditEntriesDeleted,
     };

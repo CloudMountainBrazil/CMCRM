@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { countNamesakes, scrubSubjectFreeText, type Database } from "db";
+import { countNamesakes, type Database } from "db";
+import { limparTextos } from "../privacy/erasure-texto.js";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
 /** A contagem que decide a troca do nome, a mesma para a prévia da remoção e para a remoção. */
@@ -42,6 +43,8 @@ export interface EraseUserInput {
   actorUserId: string | null;
   /** Gestor substituto das equipes que a conta gerenciava; `null` deixa as equipes sem gestor. */
   replacementManagerId: string | null;
+  /** Reaplicação pós-restore: troca os textos na transação, sem segundo plano. */
+  textosNaHora?: boolean;
 }
 
 export async function eraseUserAccount(
@@ -56,6 +59,8 @@ export async function eraseUserAccount(
   /** O vínculo que saiu (SEC-2, achado 5: a trilha dele também é purgada); `null` se já não havia. */
   accountLinkId: string | null;
   externalId: string | null;
+  /** Troca de texto que ficou para o segundo plano: iniciar DEPOIS do commit. */
+  textoJobId: string | null;
 }> {
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
@@ -75,14 +80,22 @@ export async function eraseUserAccount(
     .select(["name", "email", "phone"])
     .where("id", "=", userId)
     .executeTakeFirst();
+  let textoJobId: string | null = null;
   if (titular) {
     // Mesma trava de pessoa e lead: com homônimo, o nome não decide quem é; só e-mail e telefone saem.
     const homonimos = await contarHomonimosDoUsuario(trx, organizationId, userId);
-    await scrubSubjectFreeText(trx, organizationId, {
-      emails: [titular.email],
-      phones: [titular.phone],
-      names: homonimos > 0 ? [] : [titular.name],
-    });
+    ({ textoJobId } = await limparTextos(trx, organizationId, {
+      kind: "usuario",
+      subjectId: userId,
+      actorUserId: input.actorUserId,
+      ids: {
+        emails: [titular.email],
+        phones: [titular.phone],
+        names: homonimos > 0 ? [] : [titular.name],
+        doubtNames: homonimos > 0 ? [titular.name] : [],
+      },
+      naHora: input.textosNaHora,
+    }));
   }
 
   const row = await trx
@@ -151,6 +164,7 @@ export async function eraseUserAccount(
     ...row,
     accountLinkId: vinculo?.account_link_id ?? null,
     externalId: vinculo?.external_id ?? null,
+    textoJobId,
   };
 }
 
