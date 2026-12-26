@@ -1,7 +1,26 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { scrubSubjectFreeText, type Database } from "db";
+import { countNamesakes, scrubSubjectFreeText, type Database } from "db";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
+
+/** A contagem que decide a troca do nome, a mesma para a prévia da remoção e para a remoção. */
+export async function contarHomonimosDoUsuario(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+): Promise<number> {
+  const u = await trx
+    .selectFrom("users")
+    .select(["name", "email", "phone"])
+    .where("id", "=", userId)
+    .executeTakeFirst();
+  if (!u) return 0;
+  return countNamesakes(trx, organizationId, {
+    id: userId,
+    name: u.name,
+    contacts: [u.email, u.phone].filter((c): c is string => Boolean(c)),
+  });
+}
 
 /**
  * F4 do CMIaM, C5 — o núcleo ÚNICO da eliminação local de dados pessoais de uma conta (doc 03, R19).
@@ -57,10 +76,12 @@ export async function eraseUserAccount(
     .where("id", "=", userId)
     .executeTakeFirst();
   if (titular) {
+    // Mesma trava de pessoa e lead: com homônimo, o nome não decide quem é; só e-mail e telefone saem.
+    const homonimos = await contarHomonimosDoUsuario(trx, organizationId, userId);
     await scrubSubjectFreeText(trx, organizationId, {
       emails: [titular.email],
       phones: [titular.phone],
-      names: [titular.name],
+      names: homonimos > 0 ? [] : [titular.name],
     });
   }
 

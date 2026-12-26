@@ -24,6 +24,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora.
 - A mesma regra vale para Tarefas, Meu Dia, relatórios, saúde da conta e agente de IA.
 
+## Não publicado — eliminação de dados a pedido do titular (25/12/2026)
+
+- **O esquecimento alcança o resto do texto:** textos da IA, transcrição e resumo de reunião, copiloto, demanda guardada do CMPCP, título de tarefa e outros campos. A prévia e o resultado dizem onde houve troca, quantas vezes e onde o nome ainda pode ter ficado. A trilha de auditoria não é alterada.
+- **Homônimos:** quando há outra pessoa com o mesmo nome, só e-mail e telefone são trocados nos textos, e a tela avisa antes de confirmar.
+
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.
