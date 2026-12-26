@@ -94,6 +94,14 @@ Consequência: um titular eliminado continua legível em backup por até 14 dias
 
 **Regra: a eliminação vale também quando um backup é restaurado (AUD12).** Restaurar um dump anterior a uma eliminação devolve o titular. O produto agora guarda cada eliminação num **livro-razão fora do Postgres** e tem um comando que reaplica, depois do restore, as eliminações posteriores ao dump.
 
+### Troca de texto no esquecimento (26/12/2026)
+
+- **Regra do nome** (`packages/db/src/erasure-text-match.ts`, a mesma na prévia, na troca e na conferência): e-mail e telefone saem sempre; o nome só sai inteiro. Não sai se outro cadastro tem o mesmo nome ou um nome que o contém, ou se a palavra ao lado parece sobrenome ou prenome.
+- **Volume:** até `ERASURE_INLINE_LIMIT` registros (padrão 1.000) a troca roda na requisição. Acima disso vira `erasure_text_jobs` (migração 0184), executado pelo workflow `erasureTextWorkflow` em lotes de 500, com cursor. Cada lote trava as linhas; no fim há conferência, com até três voltas. O pedido do titular fica `pendente` até a conferência passar.
+- **Identificadores:** ficam em `erasure_text_jobs.spec` só até concluir. A tabela não tem gatilho de auditoria.
+- **Demanda não entregue ao CMPCP:** a versão sem o nome fica em `erasure_demand_envelopes` e o gatilho `presales_demands_erasure_envelope` a aplica quando `delivery_status` vira `entregue`.
+- **Limite:** o que for salvo depois da conferência não é procurado.
+
 ### Livro-razão das eliminações (AUD12)
 
 - **O que grava:** uma linha por eliminação de pessoa, lead ou usuário (tela, pedido LGPD e R19): `seq`, `ts`, `org`, `tipo` (`pessoa`/`lead`/`usuario`), `id` do titular, `pedido` (id do pedido, quando há), `origem` (`eliminacao` ou `reaplicacao`), `prev` e `hash`. **Só ids**: nenhum e-mail, telefone nem nome. Repetir a eliminação não duplica a linha.

@@ -25,7 +25,7 @@ const VOLUME = Number(process.env.ESQUECIMENTO_VOLUME ?? 10_000);
 afterAll(async () => {
   for (const id of orgs) await deleteSyntheticOrg(id);
   await closeTestDbConnections();
-});
+}, 300_000);
 
 async function novaOrg(): Promise<SyntheticOrg> {
   const org = await createSyntheticOrg("esq2612");

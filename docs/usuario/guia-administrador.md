@@ -147,3 +147,5 @@ Em Administração, Dados e retenção, Pedidos de titular: escolha o responsáv
 ## Esquecimento: o que conferir antes e depois
 
 A prévia e o resultado do pedido dizem onde o nome, o e-mail ou o telefone são trocados por `[removido]`, quantas vezes, e onde podem continuar aparecendo. Arquivos anexados, PDFs e cópias já enviadas (inclusive ao CMPCP) não mudam: peça a eliminação a quem recebeu. Se houver outra pessoa com o mesmo nome, o nome não é trocado nos textos; revise à mão. O mesmo vale ao remover um usuário, e a janela de remoção avisa antes de confirmar.
+
+Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria Silva Santos" quando o pedido é de "Maria Silva"): a prévia mostra onde. Com mais de 1.000 registros, a troca continua em segundo plano e o pedido segue pendente até terminar. Ainda não há tela de andamento.

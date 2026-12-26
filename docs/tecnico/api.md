@@ -164,6 +164,8 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 
 ## Pedido de titular: responsável (25/12/2026)
 
+`GET /privacy/erasure-jobs` lista as trocas de texto em segundo plano (andamento e contagens, sem texto) e `POST /privacy/erasure-jobs/:id/resume` retoma uma parada. Só administrador.
+
 `POST /privacy/data-subject-requests` aceita `responsibleUserId` (opcional). `POST /privacy/data-subject-requests/:id/responsible` troca o responsável de um pedido pendente. Só administrador; o responsável precisa ser usuário ativo da mesma organização. A troca vai à trilha (`privacy.request_assigned`). Colunas: migrações 0182 (cria) e 0183 (valida).
 
 ## Campos novos (25/12/2026)
