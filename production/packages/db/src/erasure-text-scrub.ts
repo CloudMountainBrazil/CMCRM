@@ -438,8 +438,9 @@ export async function mascararTrilha(trx: Db, ligar: boolean): Promise<void> {
 }
 
 /**
- * Há mais que `limite` registros a trocar? Para assim que passa: é a única leitura que a requisição
- * faz para decidir o segundo plano. Só lê.
+ * Há mais que `limite` registros que CITAM o titular? Conta o que é lido, inclusive o que ficará em
+ * dúvida (homônimo): a troca na requisição percorre e trava essas linhas do mesmo jeito. Para assim
+ * que passa: é a única leitura que a requisição faz para decidir o segundo plano. Só lê.
  */
 export async function passaDoLimite(
   trx: Db,
@@ -462,7 +463,7 @@ export async function passaDoLimite(
         limite + 1,
         false,
       );
-      n += rows.filter((r) => matcher.apply(r.v).hits > 0).length;
+      n += rows.length;
       if (n > limite) return true;
       after = rows.length <= limite ? null : rows[rows.length - 1]!.id;
     } while (after !== null);

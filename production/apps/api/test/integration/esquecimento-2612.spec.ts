@@ -383,3 +383,18 @@ describe("6. a trilha que a troca grava nasce sem o nome", () => {
     300_000,
   );
 });
+
+describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho parado", () => {
+  it("homônimo com 40 mil citações sem e-mail nem telefone: a requisição só enfileira", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, []);
+    await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Maria Silva.", 40_000);
+    const t = Date.now();
+    const r = (await esquecer(o, id)) as { textoJobId?: string; trocas: unknown[] };
+    console.log(`homônimo 40000: requisição ${Date.now() - t} ms`);
+    expect(r.textoJobId).toBeTruthy();
+    expect(r.trocas).toEqual([]);
+    expect(await contar(o.id, NOME)).toBe(40_000);
+  }, 900_000);
+});
