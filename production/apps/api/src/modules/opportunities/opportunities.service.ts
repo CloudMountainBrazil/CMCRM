@@ -9,7 +9,14 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { closingDates, withTenant, type Database, type DealType, type TenantContext } from "db";
+import {
+  closingDates,
+  fusoDaOrganizacao,
+  withTenant,
+  type Database,
+  type DealType,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { validarMotivoDaPerda } from "./loss-reason.js";
 import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
@@ -249,6 +256,13 @@ export class OpportunitiesService {
         customFields: customFieldsByEntityId.get(row.id) ?? {},
       }));
     });
+  }
+
+  /** Fuso em que metas e relatórios cortam mês, trimestre e ano. */
+  async fusoDaOrganizacao(tenantContext: TenantContext): Promise<string> {
+    return withTenant(this.db, tenantContext, (trx) =>
+      fusoDaOrganizacao(trx, tenantContext.organizationId),
+    );
   }
 
   /**

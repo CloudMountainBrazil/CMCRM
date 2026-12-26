@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { closingDates, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1946,11 +1946,12 @@ export async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, in
   // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
   // tudo. Agora o recorte de período, a data real de fechamento (`closingDates`, a mesma da API) e o agrupamento por mês/trimestre/ano acontecem no SQL.
   return withTenant(db, { organizationId }, async (trx) => {
-    const startIso = startDate.toISOString();
-    const endIso = endDate.toISOString();
+    const fuso = await fusoDaOrganizacao(trx, organizationId);
+    const startIso = inicioDoPeriodo(periodStart!, fuso).toISOString();
+    const endIso = fimDoPeriodo(periodEnd!, fuso).toISOString();
     const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
-    const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
+    const rows = await sql<{ bucketStart: string; won: string; lost: string }>`
       with fechadas as (
         select o.id, s.type as stage_type
         from opportunities o
@@ -1959,7 +1960,7 @@ export async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, in
       ),
       fechamento as ${closingDates(trx)}
       select
-        date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
+        to_char(date_trunc(${truncUnit}, fechamento.closed_at at time zone ${fuso}), 'YYYY-MM-DD') as "bucketStart",
         count(*) filter (where fechadas.stage_type = 'ganha') as won,
         count(*) filter (where fechadas.stage_type = 'perdida') as lost
       from fechamento
@@ -1981,7 +1982,7 @@ export async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, in
       buckets: rows.rows.map((row) => {
         const won = Number(row.won);
         const lost = Number(row.lost);
-        return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
+        return { bucketKey: bucketKeyOf(new Date(`${row.bucketStart}T00:00:00.000Z`)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
       }),
     };
   });

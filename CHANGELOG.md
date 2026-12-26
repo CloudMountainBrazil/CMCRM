@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — o mês fecha no horário da organização (26/12/2026)
+
+- **Metas, relatórios de fechamento, atividade por vendedor, sugestões de análise e IA.** Mês, trimestre e ano começam e terminam no fuso da organização (padrão: São Paulo). Antes o corte era em UTC, e um ganho de 31/12 às 21h30 contava em janeiro.
+
 ## Não publicado — negócio reaberto conta no mês certo (26/12/2026)
 
 - **Metas, Meu Dia, relatórios de fechamento e análise de IA.** Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho (e o ganho, reaberto e perdido, no período da perda). Vale o dia do registro. Ganho, reaberto e ganho de novo continua contando no primeiro ganho.

@@ -33,7 +33,7 @@ function relogio(instante: Date, timeZone: string): number {
   );
 }
 
-function fusoValido(fuso: string | null | undefined): string {
+export function fusoValido(fuso: string | null | undefined): string {
   if (!fuso) return FUSO_PADRAO;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: fuso });
@@ -43,7 +43,7 @@ function fusoValido(fuso: string | null | undefined): string {
   }
 }
 
-function inicioDoDia(dia: string, fuso: string): number {
+export function inicioDoDia(dia: string, fuso: string): number {
   const alvo = Date.parse(`${dia}T00:00:00.000Z`);
   let instante = alvo;
   // Duas voltas: a segunda acerta o dia em que o deslocamento do fuso muda.

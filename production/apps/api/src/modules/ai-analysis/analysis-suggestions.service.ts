@@ -2,6 +2,9 @@ import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import {
   closingDates,
+  fusoDaOrganizacao,
+  inicioDoPeriodo,
+  mesNoFuso,
   whereOpportunityNotDeleted,
   withTenant,
   type Database,
@@ -53,13 +56,14 @@ export class AnalysisSuggestionsService {
     viewerEmail: string,
     now = new Date(),
   ): Promise<AnalysisSuggestion[]> {
-    const currentStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const previousStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
       // Os números são da organização inteira: quem tem recorte de linhas não os recebe.
       const viewer = await resolveOpportunityViewer(trx, viewerEmail);
       if (await resolveOpportunityScopeCondition(trx, viewer)) return null;
+
+      const fuso = await fusoDaOrganizacao(trx, tenantContext.organizationId);
+      const currentStart = inicioDoPeriodo(mesNoFuso(now, fuso).primeiroDia, fuso);
+      const previousStart = inicioDoPeriodo(mesNoFuso(now, fuso, -1).primeiroDia, fuso);
 
       const opportunities = await trx
         .selectFrom("opportunities")
