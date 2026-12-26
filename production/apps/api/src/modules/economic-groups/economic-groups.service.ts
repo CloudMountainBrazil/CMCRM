@@ -326,6 +326,14 @@ export class EconomicGroupsService {
 
     const holdingRoot = normalizeCnpjDigits(dto.holdingCnpj).slice(0, 8);
     const existingHolding = await this.companies.findByCnpjRoot(tenantContext, holdingRoot);
+    // O CNPJ da holding vem do cliente: empresa que a pessoa não alcança não é tocada nem
+    // revelada. A filha fica cadastrada, sem grupo.
+    if (
+      existingHolding &&
+      !(await this.canWriteCompany(tenantContext, viewerEmail, existingHolding.id))
+    ) {
+      return { company, group: null, holdingCompanyId: null, holdingAlreadyExisted: false };
+    }
     const holding =
       existingHolding ??
       (await this.companies.create(tenantContext, viewerEmail, {
@@ -336,8 +344,7 @@ export class EconomicGroupsService {
         type: "prospect",
       }));
 
-    // O CNPJ da holding vem do cliente: grupo que já existe e a pessoa não vê não recebe
-    // vínculo. A empresa fica cadastrada, sem grupo.
+    // Grupo que já existe e a pessoa não vê não recebe vínculo: a empresa fica sem grupo.
     const existingGroupId = await this.findGroupControlledBy(tenantContext, holding.id);
     if (
       existingGroupId &&
@@ -356,13 +363,15 @@ export class EconomicGroupsService {
     const groupId =
       existingGroupId ??
       (
-        await this.create(tenantContext, {
-          name: dto.groupName,
-          controllingCompanyId: holding.id,
-        })
+        await this.create(
+          tenantContext,
+          { name: dto.groupName, controllingCompanyId: holding.id },
+          viewerEmail,
+        )
       ).id;
 
-    await this.linkCompany(tenantContext, groupId, holding.id);
+    await this.linkCompany(tenantContext, groupId, holding.id, viewerEmail);
+    // Sem `viewerEmail`: a filha nasceu neste pedido e pode ter sido entregue a outro responsável.
     const linkedCompany = await this.linkCompany(tenantContext, groupId, company.id);
 
     return {
@@ -371,6 +380,24 @@ export class EconomicGroupsService {
       holdingCompanyId: holding.id,
       holdingAlreadyExisted: existingHolding !== undefined,
     };
+  }
+
+  /**
+   * A mesma regra de escrita de `linkCompany`. Para quem só vê o seu, arquivada também fica de
+   * fora: não sustenta grupo visível, e o vínculo falharia com a filha já gravada.
+   */
+  private async canWriteCompany(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ): Promise<boolean> {
+    try {
+      const company = await this.companies.findById(tenantContext, companyId, viewerEmail);
+      return !company.archivedAt || !(await this.seesOnlyOwnRows(tenantContext, viewerEmail));
+    } catch (error) {
+      if (error instanceof NotFoundException) return false;
+      throw error;
+    }
   }
 
   /** Grupo cuja CABEÇA já é esta empresa, se houver — evita criar um segundo grupo da mesma holding. */

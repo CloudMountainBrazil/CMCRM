@@ -15,6 +15,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Para quem opera.** A construção da imagem da API passa a reservar 3 GB de memória para o compilador (antes estourava).
 - **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
 - Carteira: o vendedor não põe mais empresa em grupo econômico de outra carteira (cadastro, edição e cadastro pela holding), e passa a ver o grupo vazio que ele mesmo criou.
+- Carteira: cadastrar uma empresa com o CNPJ da empresa-mãe de outra carteira não puxa mais essa empresa para um grupo. A nova fica sem grupo e a tela avisa (consertado, não conferido).
 
 - **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
 - **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.

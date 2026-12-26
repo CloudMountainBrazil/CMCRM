@@ -201,6 +201,7 @@ function CreateCompanyDialogInterno({
   const [analysis, setAnalysis] = useState<CnpjAnalysisDto | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [criarGrupo, setCriarGrupo] = useState(true);
+  const [semGrupo, setSemGrupo] = useState<CompanyDetailDto | null>(null);
   const [customFieldValues, setCustomFieldValues] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
@@ -230,8 +231,11 @@ function CreateCompanyDialogInterno({
   const { users: ownerUsers, loading: ownersLoading, erro: ownersError } = useOwnerUsers(open);
 
   function handleOpenChange(next: boolean) {
+    // Fechar o aviso de "sem grupo" também entrega a empresa já criada a quem abriu o diálogo.
+    if (!next && semGrupo) onCreated(semGrupo);
     setOpen(next);
     if (!next) {
+      setSemGrupo(null);
       reset();
       setError(null);
       setAnalysis(null);
@@ -268,19 +272,21 @@ function CreateCompanyDialogInterno({
       };
 
       const holding = analysis?.verdict === "grupo-por-holding" ? analysis.holding : null;
-      const company =
-        holding && criarGrupo
-          ? (
-              await createCompanyWithHoldingGroup({
-                company: payload,
-                holdingCnpj: holding.cnpjMatriz,
-                holdingName: holding.legalName ?? undefined,
-                groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
-              })
-            ).company
-          : await createCompany(payload);
-
-      onCreated(company);
+      if (holding && criarGrupo) {
+        const { company, group } = await createCompanyWithHoldingGroup({
+          company: payload,
+          holdingCnpj: holding.cnpjMatriz,
+          holdingName: holding.legalName ?? undefined,
+          groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
+        });
+        if (!group) {
+          setSemGrupo(company);
+          return;
+        }
+        onCreated(company);
+      } else {
+        onCreated(await createCompany(payload));
+      }
       handleOpenChange(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar a empresa.");
@@ -310,7 +316,25 @@ function CreateCompanyDialogInterno({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+      {semGrupo ? (
+        <div className="flex flex-col items-start gap-4">
+          <p role="status" className="type-body text-text">
+            Empresa cadastrada sem grupo econômico.
+          </p>
+          <button
+            type="button"
+            onClick={() => handleOpenChange(false)}
+            className="inline-flex items-center rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          >
+            Abrir empresa
+          </button>
+        </div>
+      ) : null}
+      <form
+        className={semGrupo ? "hidden" : "flex flex-col gap-4"}
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+      >
         <Secao titulo="Identificação">
           <div data-largura="inteiro" className="flex flex-col gap-3">
             {/*
