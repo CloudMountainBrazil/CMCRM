@@ -29,7 +29,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 
 **Quando acontece:** depois da instalação, e a cada equipe ou pessoa nova.
 
-**Quem participa:** o Administrador da Organização (no caso, Lívia Sampaio). O gestor (Marcelo Antunes Faria) e o vendedor novo (Caio Menezes Andrade) recebem o resultado. Os três nomes são inventados: na sua empresa, o gestor é alguém que já está cadastrado.
+**Quem participa:** o Administrador da Organização (no caso, Lívia Sampaio). O gestor (Marcelo Antunes Faria) e o vendedor novo (Caio Menezes Andrade) recebem o resultado. Os três nomes são inventados: na sua empresa, o gestor é alguém que já está cadastrado. Os outros nomes que aparecem nas imagens, como Diego e Renata, também são inventados.
 
 **Precisa estar pronto:** o CMCRM instalado e um administrador com a entrada feita.
 
@@ -55,7 +55,7 @@ A ordem importa: a equipe vem antes do convite, e o gestor da equipe é quem apr
 - **Automação:** regra que o CMCRM executa sozinho. **Gatilho** é o que dispara a regra, e **Entidade** é o tipo de registro (empresa, pessoa, lead ou oportunidade).
 - **CMSaaS:** o sistema de assinaturas, que informa o consumo de IA.
 
-> **CMIaM:** é o sistema da CloudMountain que cuida de contas e senhas. Se a sua empresa o usa, o passo 2 é feito lá; se não usa, o convite é feito aqui, como descrito.
+> **CMIaM:** é o sistema da CloudMountain que cuida de contas e senhas. Se a sua empresa o usa, a tela **Usuários e Acessos** diz que usuários, equipes e perfis de acesso são geridos no CMIaM e que ali você só consulta: clique em **Abrir o CMIaM** e faça lá o convite (passo 2) e a equipe (passo 1). Se não aparece esse aviso, faça aqui, como descrito.
 
 As imagens são de uma instalação de exemplo em que a equipe **Vendas Educação** e a regra do passo 6 já existiam. Por isso elas aparecem ao fundo de algumas telas.
 
@@ -68,7 +68,7 @@ As imagens são de uma instalação de exemplo em que a equipe **Vendas Educaç�
 **[PRINT: p7-equipe.png | Janela Nova equipe preenchida]**
 
 4. A equipe aparece como um cartão, com a contagem de membros, o gestor (quando houver) e os botões **Editar**, **Desativar** e **Remover**. No cartão, clique em **Editar**.
-5. Em **Gestor**, escolha a pessoa que lidera a equipe (no caso, **Marcelo Antunes Faria**) e clique em **Salvar equipe**.
+5. Em **Gestor**, escolha a pessoa que lidera a equipe (no caso, **Marcelo Antunes Faria**) e clique em **Salvar equipe**. O cartão da equipe passa a mostrar **Gestor:** com o nome escolhido.
 
 **[PRINT: p7-gestora.png | Gestor escolhido e botão Salvar equipe]**
 
@@ -104,7 +104,7 @@ Vertical é o ramo de atividade do cliente.
 
 **[PRINT: p7-verticais.png | Aba Verticais com a vertical Infraestrutura e os campos Nova vertical e Nova subvertical]**
 
-3. Para criar uma vertical (no caso, **Educação**, que não aparece na imagem), escreva o nome no campo **Nova vertical** e clique em **Adicionar**. O botão fica apagado enquanto o campo está vazio.
+3. Para criar uma vertical (no caso, **Educação**, que não aparece na imagem), escreva o nome no campo **Nova vertical** e clique em **Adicionar**. O botão fica apagado enquanto o campo está vazio. Quando a vertical é criada, o campo esvazia.
 4. Clique na vertical nova, na lista. O quadro ao lado passa a ser o das subverticais dela.
 5. Escreva **Escolas particulares** no campo **Nova subvertical** e clique em **Adicionar**.
 
@@ -119,8 +119,8 @@ Vertical e subvertical aparecem nos campos **Vertical** e **Subvertical** da opo
 1. Em **Administração**, **Comercial e Cadastros**, clique na aba **Regras comerciais**.
 2. Confira **Limite de desconto sem aprovação (%)** (1), à esquerda. De fábrica é **15**. No caso, fica 15.
 3. Confira **Permitir aprovação de desconto acima do teto** (2), no meio. Deixe ligada (com o visto). Desligada, a fila de aprovação só permite rejeitar: nenhum desconto acima do limite é aprovado, nem pelo Administrador.
-4. Há uma terceira opção, **Permitir que quem solicitou a aprovação decida a própria**. à direita. De fábrica vem desligada (círculo vazio): quem pede nunca aprova o próprio pedido. No caso, fica desligada.
-5. Se mudou algo, clique em **Salvar**.
+4. Há uma terceira opção, **Permitir que quem solicitou a aprovação decida a própria**, à direita. De fábrica vem desligada (círculo vazio): quem pede nunca aprova o próprio pedido. No caso, fica desligada.
+5. Se mudou algo, clique em **Salvar**. Aparece **Salvo.**
 
 **[PRINT: p7-desconto.png | Limite de desconto, opções de aprovação e escada de alçadas]**
 
@@ -151,11 +151,11 @@ No caso: todo lead novo vira uma tarefa de primeiro contato.
 
 **[PRINT: p7-automacao.png | Fim da janela Nova regra, com Regra ativa e Salvar]**
 
-6. A lista abre filtrada em **Empresa**. Em **Entidade**, escolha **Lead**. A regra aparece com o gatilho **Registro criado**, a ação **Criar tarefa** e o **Status** ligada ou desligada. Na imagem está desligada.
+6. A lista abre filtrada em **Empresa**. Em **Entidade**, escolha **Lead**. A regra aparece com o gatilho **Registro criado**, a ação **Criar tarefa** e o **Status**. Se você seguiu o item 5, o esperado é **ligada**. Na imagem está **desligada**: se a sua aparecer assim, clique em **Editar**, marque **Regra ativa** e clique em **Salvar**.
 
 **[PRINT: p7-automacao-salva.png | Lista de regras de Lead, com os botões Histórico, Editar e Excluir]**
 
-**Prove que funciona.** Com a regra ligada, abra o menu **Relacionamentos**, clique em **Leads** e em **+ Lead** e cadastre um lead. Depois volte à aba **Automações**, escolha a entidade **Lead** e clique em **Histórico**. A execução deve aparecer como **concluído**. Se for **falhou**, a coluna **Erro** diz o motivo.
+**Prove que funciona.** Com a regra ligada, abra o menu **Relacionamentos**, clique em **Leads** e em **+ Lead** e cadastre um lead. Depois volte à aba **Automações**, escolha a entidade **Lead** e clique em **Histórico**. A execução deve aparecer como **concluído**. Se for **falhou**, a coluna **Erro** diz o motivo. Feita a prova, clique em **Concluir** na tarefa criada, na tela de tarefas, e em **Arquivar** no lead de teste, na coluna **Arquivamento** da lista de **Leads**.
 
 Com a regra desligada, o Histórico fica vazio, como na imagem.
 
@@ -168,11 +168,11 @@ Com a regra desligada, o Histórico fica vazio, como na imagem.
 
 **[PRINT: p7-consumo-ia.png | Tela Consumo de IA, com o botão Editar limite]**
 
-3. Na janela **Limite de análises automáticas por usuário**, informe **5** e clique em **Salvar limite**. O máximo é 1000.
+3. Na janela **Limite de análises automáticas por usuário**, informe **5** e clique em **Salvar limite**. O máximo é 1000. O quadro passa a mostrar **5 por usuário a cada 24 horas**.
 
 **[PRINT: p7-limite-ia.png | Janela do limite de análises automáticas preenchida]**
 
-Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão da própria empresa. O número 0 desliga a análise automática. O teto em dinheiro fica no botão **Editar orçamento**.
+Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão da própria empresa. O número 0 desliga a análise automática. O valor máximo de gasto em dinheiro se define no botão **Editar orçamento**.
 
 > **Limitação:** o consumo vem do CMSaaS. Quando ele não responde ou recusa a consulta, uma faixa vermelha diz o que houve, o valor faturado vira um travessão e o orçamento mostra "consumo não lido do CMSaaS". Nas imagens, o CMSaaS recusou a consulta da instalação de exemplo. Leia como "sem dado", não como "nada gasto".
 
@@ -180,7 +180,7 @@ Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão
 
 - **A pessoa não entrou em 24 horas?** Na linha dela, clique em **⋯** e em **Redefinir senha**.
 - **A tarefa da automação foi parar em outra pessoa?** Se o registro não tem responsável ativo, a tarefa vai a quem criou o registro e, depois, ao administrador ativo mais antigo. Abra a tarefa e troque o responsável se precisar.
-- **Quer testar sem criar nada?** Na própria regra, escolha um registro em **Testar com um registro**. O teste não executa a ação.
+- **Quer testar sem criar nada?** Na própria regra, escolha um registro em **Testar com um registro** e clique em **Testar**. O teste não executa a ação.
 
 ## Processo: atender um pedido de titular (LGPD) {#p-titular}
 

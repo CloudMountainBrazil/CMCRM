@@ -59,7 +59,7 @@ Colunas: o que a pessoa faz, o que a voz diz e o que está na tela naquele momen
 | Mariana rejeita | "Mariana recusa e explica: acima de dezoito, a margem não fecha." | Recusa com justificativa |
 | Lista de versões | "A versão dois volta a rascunho, com quinze por cento. A primeira continua valendo." | As duas versões |
 | Marcar como aceita na v1 | "O cliente aceitou a primeira." | v1 Aceita |
-| Editar valor | "Corrija o valor do negócio, para os relatórios contarem certo." | Valor 93.208,00 |
+| Editar valor | "Corrija o valor do negócio, para os relatórios contarem certo." | Valor 44.224,00 |
 | Ganhar, Confirmar | "Negócio ganho." | Ficha Ganha |
 | Perder, só mostrar e Cancelar | "Se a resposta fosse não, o motivo seria obrigatório." | Lista de motivos de perda |
 | Histórico | "A venda inteira fica registrada." | Linha do tempo |

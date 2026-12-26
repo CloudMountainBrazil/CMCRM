@@ -301,7 +301,7 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 | **Título** | Câmeras e controle de acesso nos dois prédios | vem do negócio; o projeto nasce com ele |
 | **Vertical** | Educação | obrigatória no envio; fica gravada também no negócio |
 | **Subvertical** | Escolas particulares | opcional; diz o tipo de cliente |
-| **Descrição** | 24 câmeras nos dois prédios e controle de acesso nas 3 portarias, com instalação antes do ano letivo. | é o resumo que o pré-vendas lê primeiro |
+| **Descrição** | 24 câmeras nos dois prédios, com 40 horas de instalação antes do ano letivo. | é o resumo que o pré-vendas lê primeiro |
 | **Prazo de entrega** | 13/01/2027 | a direção se reúne em 15/01; a proposta chega antes |
 | **Validade da proposta** | 29/01/2027 | duas semanas depois da reunião |
 | **Orientação de marca** | Neutro entre fabricantes | o cliente não pediu marca |
@@ -309,7 +309,7 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 | **Subtipo / critério** | em branco | só quando há um critério de julgamento |
 | **Idioma de saída** | Português | idioma da análise |
 | **Idioma da proposta** | Português | idioma do documento do cliente |
-| **O que você precisa da pré-venda** | Dimensionar câmeras, gravador e as 3 portarias e devolver a proposta até 13/01. | diz o que se espera e até quando |
+| **O que você precisa da pré-venda** | Dimensionar as 24 câmeras e as 40 horas de instalação e devolver a proposta até 13/01. | diz o que se espera e até quando |
 | **Trecho que sustenta a orientação de marca** | em branco | só quando o cliente escreveu a exigência |
 | **Margem (%)** | em branco | opcional; vai para quem assumir e não é gravada no negócio |
 

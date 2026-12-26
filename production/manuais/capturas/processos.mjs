@@ -303,7 +303,7 @@ const PASSOS = {
     await foto(p, "p4-proposta-aceita", p.getByText("Aceita", { exact: true }).first());
     await botao(p, "Editar").click();
     await pausa(p, 800);
-    await campo(p, "Valor").fill("93.208,00");
+    await campo(p, "Valor").fill("44.224,00");
     await foto(p, "p4-valor-final", botao(p, "Salvar"));
     await botao(p, "Salvar").click();
     await pausa(p, 2500);
