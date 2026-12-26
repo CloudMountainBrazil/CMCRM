@@ -32,16 +32,7 @@ import {
  */
 
 export type { AiProvider } from "./model-catalog.js";
-import {
-  chatComFerramentasViaGateway,
-  chaveDoPasso,
-  GatewayConflitoDeIdempotenciaError,
-  GatewayIndisponivelError,
-  type GatewayOptions,
-  type Atribuicao,
-  type ChatMensagem,
-  type ChatFerramenta,
-} from "ai-gateway";
+import { chatComFerramentasViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, GatewayIndisponivelError, type GatewayOptions, type Atribuicao, type ChatMensagem, type ChatFerramenta } from "ai-gateway";
 import {
   resolveModelSpec,
   taskTypeForAgent,
@@ -133,12 +124,7 @@ export interface RunAiAgentInput {
 
 interface ToolSchema {
   type: "function";
-  function: {
-    name: string;
-    description: string;
-    parameters: Record<string, unknown>;
-    strict?: boolean;
-  };
+  function: { name: string; description: string; parameters: Record<string, unknown>; strict?: boolean };
 }
 
 /**
@@ -156,11 +142,7 @@ interface ToolSchema {
  * strict-compatível passa inalterado.
  */
 function toStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  if (
-    schema.type !== "object" ||
-    typeof schema.properties !== "object" ||
-    schema.properties === null
-  ) {
+  if (schema.type !== "object" || typeof schema.properties !== "object" || schema.properties === null) {
     if (schema.type === "array" && typeof schema.items === "object" && schema.items !== null) {
       return { ...schema, items: toStrictSchema(schema.items as Record<string, unknown>) };
     }
@@ -168,9 +150,7 @@ function toStrictSchema(schema: Record<string, unknown>): Record<string, unknown
   }
 
   const properties = schema.properties as Record<string, Record<string, unknown>>;
-  const previouslyRequired = new Set(
-    Array.isArray(schema.required) ? (schema.required as string[]) : [],
-  );
+  const previouslyRequired = new Set(Array.isArray(schema.required) ? (schema.required as string[]) : []);
   const nextProperties: Record<string, Record<string, unknown>> = {};
 
   for (const [name, prop] of Object.entries(properties)) {
@@ -182,22 +162,9 @@ function toStrictSchema(schema: Record<string, unknown>): Record<string, unknown
     // Opcional → nullable + obrigatório. `enum` ganha `null` como valor válido junto, senão o
     // provedor rejeita o par (tipo aceita null, enum não lista null).
     const type = converted.type;
-    const nullableType = Array.isArray(type)
-      ? type.includes("null")
-        ? type
-        : [...type, "null"]
-      : typeof type === "string"
-        ? [type, "null"]
-        : type;
-    const nullableEnum =
-      Array.isArray(converted.enum) && !converted.enum.includes(null)
-        ? [...converted.enum, null]
-        : converted.enum;
-    nextProperties[name] = {
-      ...converted,
-      ...(nullableType ? { type: nullableType } : {}),
-      ...(nullableEnum ? { enum: nullableEnum } : {}),
-    };
+    const nullableType = Array.isArray(type) ? (type.includes("null") ? type : [...type, "null"]) : typeof type === "string" ? [type, "null"] : type;
+    const nullableEnum = Array.isArray(converted.enum) && !converted.enum.includes(null) ? [...converted.enum, null] : converted.enum;
+    nextProperties[name] = { ...converted, ...(nullableType ? { type: nullableType } : {}), ...(nullableEnum ? { enum: nullableEnum } : {}) };
   }
 
   return {
@@ -214,54 +181,12 @@ function dropNullArgs(args: Record<string, unknown>): Record<string, unknown> {
 }
 
 const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
-  get_lead: {
-    type: "function",
-    function: {
-      name: "get_lead",
-      description: "Lê o lead real informado como alvo desta execução.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  get_opportunity: {
-    type: "function",
-    function: {
-      name: "get_opportunity",
-      description: "Lê a oportunidade real informada como alvo desta execução.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  list_my_open_tasks: {
-    type: "function",
-    function: {
-      name: "list_my_open_tasks",
-      description: "Lista tarefas reais abertas atribuídas ao usuário que disparou a execução.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  list_my_leads: {
-    type: "function",
-    function: {
-      name: "list_my_leads",
-      description: "Lista leads reais do usuário que disparou a execução.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  list_my_opportunities: {
-    type: "function",
-    function: {
-      name: "list_my_opportunities",
-      description: "Lista oportunidades reais abertas do usuário que disparou a execução.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  list_recent_communications: {
-    type: "function",
-    function: {
-      name: "list_recent_communications",
-      description: "Lista as comunicações reais mais recentes ligadas ao alvo (lead/empresa).",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
+  get_lead: { type: "function", function: { name: "get_lead", description: "Lê o lead real informado como alvo desta execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  get_opportunity: { type: "function", function: { name: "get_opportunity", description: "Lê a oportunidade real informada como alvo desta execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_my_open_tasks: { type: "function", function: { name: "list_my_open_tasks", description: "Lista tarefas reais abertas atribuídas ao usuário que disparou a execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_my_leads: { type: "function", function: { name: "list_my_leads", description: "Lista leads reais do usuário que disparou a execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_my_opportunities: { type: "function", function: { name: "list_my_opportunities", description: "Lista oportunidades reais abertas do usuário que disparou a execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_recent_communications: { type: "function", function: { name: "list_recent_communications", description: "Lista as comunicações reais mais recentes ligadas ao alvo (lead/empresa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   get_company: {
     type: "function",
     function: {
@@ -280,15 +205,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
-  list_recent_meetings: {
-    type: "function",
-    function: {
-      name: "list_recent_meetings",
-      description:
-        "Lista as reuniões reais mais recentes da oportunidade alvo — inclui os itens de ação reais já identificados pelo processamento (`briefingActionItems`) e a empresa dona da reunião (`companyId`).",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
+  list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo — inclui os itens de ação reais já identificados pelo processamento (`briefingActionItems`) e a empresa dona da reunião (`companyId`).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   // Fase 7 do doc 14 — o agente Reuniões precisa citar um `stageId` REAL ao sugerir mudança de
   // etapa (`sync_meeting_to_crm.actionArgs.stageChangeSuggestion`); sem esta tool, a única forma
   // de saber os estágios do pipeline seria inventar, o que viola o princípio "nunca inventar".
@@ -296,20 +213,11 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "list_opportunity_stage_options",
-      description:
-        "Lista os estágios REAIS e ativos do MESMO pipeline da oportunidade alvo (id, nome, posição) — use para citar um stageId real ao sugerir mudança de etapa, nunca invente um id.",
+      description: "Lista os estágios REAIS e ativos do MESMO pipeline da oportunidade alvo (id, nome, posição) — use para citar um stageId real ao sugerir mudança de etapa, nunca invente um id.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
-  list_open_opportunities_summary: {
-    type: "function",
-    function: {
-      name: "list_open_opportunities_summary",
-      description:
-        "Resumo agregado real das oportunidades abertas da organização: quantidade, valor total, quantas estão paradas há mais de 7 dias sem contato, e a oportunidade de maior valor com sua participação percentual sobre o pipeline aberto (`topConcentration`/`shareOfPipeline`) — use para apontar concentração de risco no pipeline.",
-      parameters: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
+  list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização: quantidade, valor total, quantas estão paradas há mais de 7 dias sem contato, e a oportunidade de maior valor com sua participação percentual sobre o pipeline aberto (`topConcentration`/`shareOfPipeline`) — use para apontar concentração de risco no pipeline.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   query_stage_bottlenecks: {
     type: "function",
     function: {
@@ -350,8 +258,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "list_company_opportunities",
-      description:
-        "Lista as oportunidades reais (abertas e fechadas) da empresa alvo — histórico comercial real para embasar a estimativa de SOW.",
+      description: "Lista as oportunidades reais (abertas e fechadas) da empresa alvo — histórico comercial real para embasar a estimativa de SOW.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -402,11 +309,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
         properties: {
           periodStart: { type: "string", description: "Data inicial real, formato YYYY-MM-DD." },
           periodEnd: { type: "string", description: "Data final real, formato YYYY-MM-DD." },
-          bucket: {
-            type: "string",
-            enum: ["month", "quarter", "year"],
-            description: "Granularidade do agrupamento.",
-          },
+          bucket: { type: "string", enum: ["month", "quarter", "year"], description: "Granularidade do agrupamento." },
         },
         required: ["periodStart", "periodEnd", "bucket"],
         additionalProperties: false,
@@ -417,8 +320,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "query_pipeline_snapshot",
-      description:
-        "Retrato real do pipeline aberto agora — valor total e distribuição por estágio/origem/vendedor.",
+      description: "Retrato real do pipeline aberto agora — valor total e distribuição por estágio/origem/vendedor.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -426,19 +328,12 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "query_seller_activity",
-      description:
-        "Reuniões/tarefas concluídas/comunicações reais por vendedor num período (default: mês corrente).",
+      description: "Reuniões/tarefas concluídas/comunicações reais por vendedor num período (default: mês corrente).",
       parameters: {
         type: "object",
         properties: {
-          periodStart: {
-            type: "string",
-            description: "Data inicial, formato YYYY-MM-DD. Opcional — default mês corrente.",
-          },
-          periodEnd: {
-            type: "string",
-            description: "Data final, formato YYYY-MM-DD. Opcional — default mês corrente.",
-          },
+          periodStart: { type: "string", description: "Data inicial, formato YYYY-MM-DD. Opcional — default mês corrente." },
+          periodEnd: { type: "string", description: "Data final, formato YYYY-MM-DD. Opcional — default mês corrente." },
         },
         additionalProperties: false,
       },
@@ -502,10 +397,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: {
         type: "object",
         properties: {
-          query: {
-            type: "string",
-            description: "Termo a procurar dentro dos documentos. Opcional.",
-          },
+          query: { type: "string", description: "Termo a procurar dentro dos documentos. Opcional." },
         },
         additionalProperties: false,
       },
@@ -532,25 +424,13 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_list_opportunities",
-      description:
-        "Lista oportunidades reais dentro do seu escopo de visibilidade (perfil/equipe), opcionalmente filtradas por nome de empresa, nome da oportunidade e/ou status ('aberta'|'ganha'|'perdida'). Cada item traz uma rota real navegável.",
+      description: "Lista oportunidades reais dentro do seu escopo de visibilidade (perfil/equipe), opcionalmente filtradas por nome de empresa, nome da oportunidade e/ou status ('aberta'|'ganha'|'perdida'). Cada item traz uma rota real navegável.",
       parameters: {
         type: "object",
         properties: {
-          companyName: {
-            type: "string",
-            description: "Parte do nome real da empresa a filtrar, opcional.",
-          },
-          opportunityName: {
-            type: "string",
-            description:
-              "Parte do nome real da OPORTUNIDADE (ex. 'Centro Integrado de Operações'), opcional.",
-          },
-          status: {
-            type: "string",
-            enum: ["aberta", "ganha", "perdida"],
-            description: "Status real a filtrar, opcional.",
-          },
+          companyName: { type: "string", description: "Parte do nome real da empresa a filtrar, opcional." },
+          opportunityName: { type: "string", description: "Parte do nome real da OPORTUNIDADE (ex. 'Centro Integrado de Operações'), opcional." },
+          status: { type: "string", enum: ["aberta", "ganha", "perdida"], description: "Status real a filtrar, opcional." },
         },
         additionalProperties: false,
       },
@@ -566,14 +446,8 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
         type: "object",
         properties: {
           opportunityId: { type: "string", description: "Id real da oportunidade, opcional." },
-          opportunityName: {
-            type: "string",
-            description: "Parte do nome da oportunidade ou da empresa, opcional.",
-          },
-          query: {
-            type: "string",
-            description: "Termo a procurar dentro dos documentos, opcional.",
-          },
+          opportunityName: { type: "string", description: "Parte do nome da oportunidade ou da empresa, opcional." },
+          query: { type: "string", description: "Termo a procurar dentro dos documentos, opcional." },
         },
         additionalProperties: false,
       },
@@ -583,13 +457,10 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_get_proposal",
-      description:
-        "Busca a(s) proposta(s) real(is) mais recente(s) de uma empresa por nome, respeitando seu escopo de visibilidade sobre a oportunidade vinculada — inclui prazo de validade (validUntil) e rota real navegável.",
+      description: "Busca a(s) proposta(s) real(is) mais recente(s) de uma empresa por nome, respeitando seu escopo de visibilidade sobre a oportunidade vinculada — inclui prazo de validade (validUntil) e rota real navegável.",
       parameters: {
         type: "object",
-        properties: {
-          companyName: { type: "string", description: "Nome real (ou parte) da empresa." },
-        },
+        properties: { companyName: { type: "string", description: "Nome real (ou parte) da empresa." } },
         required: ["companyName"],
         additionalProperties: false,
       },
@@ -604,16 +475,8 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: {
         type: "object",
         properties: {
-          periodStart: {
-            type: "string",
-            description:
-              "Data inicial real, formato YYYY-MM-DD. Opcional — default início do mês corrente.",
-          },
-          periodEnd: {
-            type: "string",
-            description:
-              "Data final real, formato YYYY-MM-DD. Opcional — default fim do mês corrente.",
-          },
+          periodStart: { type: "string", description: "Data inicial real, formato YYYY-MM-DD. Opcional — default início do mês corrente." },
+          periodEnd: { type: "string", description: "Data final real, formato YYYY-MM-DD. Opcional — default fim do mês corrente." },
         },
         additionalProperties: false,
       },
@@ -627,12 +490,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
         "Lista tarefas reais dentro do seu escopo real de visibilidade por perfil — não é só o que é seu: gestor comercial vê a própria equipe, admin/executivo/visualizador veem a organização inteira, outros perfis seguem o mesmo recorte do resto do produto. Opcionalmente filtradas por status.",
       parameters: {
         type: "object",
-        properties: {
-          status: {
-            type: "string",
-            description: "Status real a filtrar, opcional (ex. 'aberta', 'concluida').",
-          },
-        },
+        properties: { status: { type: "string", description: "Status real a filtrar, opcional (ex. 'aberta', 'concluida')." } },
         additionalProperties: false,
       },
     },
@@ -667,13 +525,10 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_search_help",
-      description:
-        "Busca artigos reais de ajuda do produto (como usar uma tela/fluxo do CMCRM) por palavra-chave. Chame ANTES de responder qualquer dúvida de uso do produto — nunca invente um passo que este artigo não confirma.",
+      description: "Busca artigos reais de ajuda do produto (como usar uma tela/fluxo do CMCRM) por palavra-chave. Chame ANTES de responder qualquer dúvida de uso do produto — nunca invente um passo que este artigo não confirma.",
       parameters: {
         type: "object",
-        properties: {
-          query: { type: "string", description: "Termo de busca real, ex. 'como criar proposta'." },
-        },
+        properties: { query: { type: "string", description: "Termo de busca real, ex. 'como criar proposta'." } },
         required: ["query"],
         additionalProperties: false,
       },
@@ -685,16 +540,8 @@ const NO_ACTION_SCHEMA: ToolSchema = {
   type: "function",
   function: {
     name: "no_action",
-    description:
-      "Encerra a execução sem propor nenhuma ação — use quando a análise não encontrar nada real que precise de aprovação.",
-    parameters: {
-      type: "object",
-      properties: {
-        summary: { type: "string", description: "Resumo real do que foi analisado, em português." },
-      },
-      required: ["summary"],
-      additionalProperties: false,
-    },
+    description: "Encerra a execução sem propor nenhuma ação — use quando a análise não encontrar nada real que precise de aprovação.",
+    parameters: { type: "object", properties: { summary: { type: "string", description: "Resumo real do que foi analisado, em português." } }, required: ["summary"], additionalProperties: false },
   },
 };
 
@@ -745,31 +592,17 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
   type: "function",
   function: {
     name: "propose_suggestion",
-    description:
-      "Propõe UMA ação real concreta, que vai para a fila de aprovação humana (evidência antes de afirmação).",
+    description: "Propõe UMA ação real concreta, que vai para a fila de aprovação humana (evidência antes de afirmação).",
     parameters: {
       type: "object",
       properties: {
         summary: { type: "string", description: "O problema/oportunidade real encontrado." },
-        evidence: {
-          type: "string",
-          description:
-            "O dado real que comprova a sugestão, em português de quem vende: diga qual é o dado e o valor (ex. '12 dias sem contato'), nunca o nome do campo nem da ferramenta.",
-        },
+        evidence: { type: "string", description: "O dado real que comprova a sugestão, em português de quem vende: diga qual é o dado e o valor (ex. '12 dias sem contato'), nunca o nome do campo nem da ferramenta." },
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
         actionType: {
           type: "string",
-          enum: [
-            "create_task",
-            "update_lead_field",
-            "create_meeting_action_items",
-            "mark_opportunity_at_risk",
-            "draft_communication_reply",
-            "sync_meeting_to_crm",
-            "create_lead",
-          ],
-          description:
-            "Tipo de ação proposta — cada tipo tem um executor real próprio. O formato de actionArgs depende do tipo escolhido.",
+          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm", "create_lead"],
+          description: "Tipo de ação proposta — cada tipo tem um executor real próprio. O formato de actionArgs depende do tipo escolhido.",
         },
         actionArgs: {
           type: "object",
@@ -781,20 +614,9 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             dueInDays: { type: "number" },
             field: { type: "string", enum: ["contact_name", "phone", "title"] },
             value: { type: "string" },
-            leadContactName: {
-              type: "string",
-              description: "Nome real do remetente (create_lead), quando conhecido.",
-            },
-            leadChannelHandle: {
-              type: "string",
-              description:
-                "E-mail EXATO do remetente real da mensagem lida (create_lead) — nunca outro.",
-            },
-            leadMessage: {
-              type: "string",
-              description:
-                "Resumo real e objetivo do sinal de oportunidade encontrado na mensagem (create_lead) — cite o que foi pedido/mencionado, nunca invente.",
-            },
+            leadContactName: { type: "string", description: "Nome real do remetente (create_lead), quando conhecido." },
+            leadChannelHandle: { type: "string", description: "E-mail EXATO do remetente real da mensagem lida (create_lead) — nunca outro." },
+            leadMessage: { type: "string", description: "Resumo real e objetivo do sinal de oportunidade encontrado na mensagem (create_lead) — cite o que foi pedido/mencionado, nunca invente." },
             items: {
               type: "array",
               maxItems: 20,
@@ -811,19 +633,12 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             },
             reason: { type: "string" },
             opportunityId: { type: "string" },
-            body: {
-              type: "string",
-              description: "Rascunho real de resposta (draft_communication_reply).",
-            },
+            body: { type: "string", description: "Rascunho real de resposta (draft_communication_reply)." },
             contactUpdate: {
               type: "object",
-              description:
-                "Telefone/cargo real extraído da assinatura, divergente do já cadastrado — opcional.",
+              description: "Telefone/cargo real extraído da assinatura, divergente do já cadastrado — opcional.",
               properties: {
-                email: {
-                  type: "string",
-                  description: "E-mail EXATO do remetente real da mensagem lida — nunca outro.",
-                },
+                email: { type: "string", description: "E-mail EXATO do remetente real da mensagem lida — nunca outro." },
                 name: { type: "string" },
                 field: { type: "string", enum: ["phone", "title"] },
                 value: { type: "string" },
@@ -835,8 +650,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             // extrações novas de draft_communication_reply (newContact/task/objection). ---
             newContact: {
               type: "object",
-              description:
-                "Decisor NOVO, nunca visto antes, extraído de um e-mail real (draft_communication_reply) — opcional.",
+              description: "Decisor NOVO, nunca visto antes, extraído de um e-mail real (draft_communication_reply) — opcional.",
               properties: {
                 name: { type: "string" },
                 title: { type: "string" },
@@ -849,8 +663,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             },
             task: {
               type: "object",
-              description:
-                "Compromisso/tarefa real mencionado no e-mail (draft_communication_reply) — opcional.",
+              description: "Compromisso/tarefa real mencionado no e-mail (draft_communication_reply) — opcional.",
               properties: {
                 title: { type: "string" },
                 description: { type: "string" },
@@ -861,8 +674,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             },
             objection: {
               type: "object",
-              description:
-                "Sinal real de objeção/preocupação do cliente (draft_communication_reply) — opcional.",
+              description: "Sinal real de objeção/preocupação do cliente (draft_communication_reply) — opcional.",
               properties: { text: { type: "string" } },
               required: ["text"],
               additionalProperties: false,
@@ -870,8 +682,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             newContacts: {
               type: "array",
               maxItems: 10,
-              description:
-                "Contatos novos reais extraídos de uma reunião (sync_meeting_to_crm) — nome+papel claros, nunca invente.",
+              description: "Contatos novos reais extraídos de uma reunião (sync_meeting_to_crm) — nome+papel claros, nunca invente.",
               items: {
                 type: "object",
                 properties: {
@@ -888,8 +699,7 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             objections: {
               type: "array",
               maxItems: 10,
-              description:
-                "Objeções/preocupações reais levantadas na reunião (sync_meeting_to_crm) — nunca invente.",
+              description: "Objeções/preocupações reais levantadas na reunião (sync_meeting_to_crm) — nunca invente.",
               items: {
                 type: "object",
                 properties: { text: { type: "string" } },
@@ -899,14 +709,9 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
             },
             stageChangeSuggestion: {
               type: "object",
-              description:
-                "No máximo UMA sugestão real de mudança de etapa (sync_meeting_to_crm) — toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
+              description: "No máximo UMA sugestão real de mudança de etapa (sync_meeting_to_crm) — toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
               properties: {
-                toStageId: {
-                  type: "string",
-                  description:
-                    "Id REAL devolvido por list_opportunity_stage_options — nunca inventado.",
-                },
+                toStageId: { type: "string", description: "Id REAL devolvido por list_opportunity_stage_options — nunca inventado." },
                 toStageName: { type: "string" },
                 reason: { type: "string" },
               },
@@ -961,21 +766,11 @@ const SUBMIT_ACCOUNT_ANALYSIS_SCHEMA: ToolSchema = {
           description:
             "Share of Wallet ESTRUTURADO. Use os valores reais do histórico da conta e do porte/faturamento informados; se não houver base, diga isso em `rationale` e use 0 nos números.",
           properties: {
-            percent: {
-              type: "number",
-              description:
-                "Participação estimada da CloudMountain na carteira do cliente, 0 a 100.",
-            },
+            percent: { type: "number", description: "Participação estimada da CloudMountain na carteira do cliente, 0 a 100." },
             potentialAnnual: { type: "number", description: "Potencial anual estimado, em reais." },
-            currentAnnual: {
-              type: "number",
-              description: "Receita anual atual real com esta conta, em reais.",
-            },
+            currentAnnual: { type: "number", description: "Receita anual atual real com esta conta, em reais." },
             gap: { type: "number", description: "Diferença entre potencial e atual, em reais." },
-            rationale: {
-              type: "string",
-              description: "De onde vieram os números — dado real citado.",
-            },
+            rationale: { type: "string", description: "De onde vieram os números — dado real citado." },
           },
           required: ["percent", "potentialAnnual", "currentAnnual", "gap", "rationale"],
           additionalProperties: false,
@@ -985,40 +780,23 @@ const SUBMIT_ACCOUNT_ANALYSIS_SCHEMA: ToolSchema = {
           description: "Poder de compra JUSTIFICADO (o badge sozinho não diz nada).",
           properties: {
             level: { type: "string", enum: ["alto", "medio", "baixo"] },
-            rationale: {
-              type: "string",
-              description: "Por que este nível — faturamento, porte, headcount reais.",
-            },
-            basedOn: {
-              type: "string",
-              description:
-                "Quais dados reais embasaram (ex. 'faturamento anual informado, porte da Receita').",
-            },
+            rationale: { type: "string", description: "Por que este nível — faturamento, porte, headcount reais." },
+            basedOn: { type: "string", description: "Quais dados reais embasaram (ex. 'faturamento anual informado, porte da Receita')." },
           },
           required: ["level", "rationale", "basedOn"],
           additionalProperties: false,
         },
         influenceMap: {
           type: "array",
-          description:
-            "Contatos reais avaliados — lista vazia se não houver contato cadastrado. NUNCA invente uma pessoa.",
+          description: "Contatos reais avaliados — lista vazia se não houver contato cadastrado. NUNCA invente uma pessoa.",
           items: {
             type: "object",
             properties: {
               name: { type: "string" },
-              role: {
-                type: "string",
-                description: "Cargo/papel real, se conhecido; string vazia se não.",
-              },
+              role: { type: "string", description: "Cargo/papel real, se conhecido; string vazia se não." },
               influenceLevel: { type: "string", enum: ["alto", "medio", "baixo"] },
-              stance: {
-                type: "string",
-                enum: ["promotor", "favoravel", "neutro", "cetico", "opositor", "desconhecido"],
-              },
-              evidence: {
-                type: "string",
-                description: "De onde veio esta avaliação (cargo/histórico/comunicação real).",
-              },
+              stance: { type: "string", enum: ["promotor", "favoravel", "neutro", "cetico", "opositor", "desconhecido"] },
+              evidence: { type: "string", description: "De onde veio esta avaliação (cargo/histórico/comunicação real)." },
             },
             required: ["name", "role", "influenceLevel", "stance", "evidence"],
             additionalProperties: false,
@@ -1026,21 +804,14 @@ const SUBMIT_ACCOUNT_ANALYSIS_SCHEMA: ToolSchema = {
         },
         nextBestActions: {
           type: "array",
-          description:
-            "1 a 5 próximas melhores ações reais, cada uma executável pelo usuário com um clique.",
+          description: "1 a 5 próximas melhores ações reais, cada uma executável pelo usuário com um clique.",
           items: {
             type: "object",
             properties: {
               title: { type: "string", description: "A ação, no imperativo, curta." },
-              why: {
-                type: "string",
-                description: "Por que agora — fato real da conta que motiva.",
-              },
+              why: { type: "string", description: "Por que agora — fato real da conta que motiva." },
               actionType: { type: "string", enum: ["criar_tarefa"] },
-              suggestedDueInDays: {
-                type: "number",
-                description: "Prazo sugerido em dias a partir de hoje.",
-              },
+              suggestedDueInDays: { type: "number", description: "Prazo sugerido em dias a partir de hoje." },
             },
             required: ["title", "why", "actionType", "suggestedDueInDays"],
             additionalProperties: false,
@@ -1050,37 +821,21 @@ const SUBMIT_ACCOUNT_ANALYSIS_SCHEMA: ToolSchema = {
           type: "object",
           description: "Briefing para a próxima conversa com esta conta.",
           properties: {
-            agenda: {
-              type: "array",
-              items: { type: "string" },
-              description: "Pontos de pauta reais.",
-            },
-            questions: {
-              type: "array",
-              items: { type: "string" },
-              description: "Perguntas a fazer.",
-            },
-            watchOuts: {
-              type: "array",
-              items: { type: "string" },
-              description: "O que evitar / onde há sensibilidade.",
-            },
+            agenda: { type: "array", items: { type: "string" }, description: "Pontos de pauta reais." },
+            questions: { type: "array", items: { type: "string" }, description: "Perguntas a fazer." },
+            watchOuts: { type: "array", items: { type: "string" }, description: "O que evitar / onde há sensibilidade." },
           },
           required: ["agenda", "questions", "watchOuts"],
           additionalProperties: false,
         },
         conversation: {
           type: "object",
-          description:
-            "Temas, objeções e sentimento observados nas comunicações/reuniões REAIS lidas.",
+          description: "Temas, objeções e sentimento observados nas comunicações/reuniões REAIS lidas.",
           properties: {
             topics: { type: "array", items: { type: "string" } },
             objections: { type: "array", items: { type: "string" } },
             sentiment: { type: "string", enum: ["positivo", "neutro", "negativo", "sem_dado"] },
-            sentimentEvidence: {
-              type: "string",
-              description: "Trecho/fato real que sustenta o sentimento.",
-            },
+            sentimentEvidence: { type: "string", description: "Trecho/fato real que sustenta o sentimento." },
           },
           required: ["topics", "objections", "sentiment", "sentimentEvidence"],
           additionalProperties: false,
@@ -1124,10 +879,7 @@ const SUBMIT_ACCOUNT_ANSWER_SCHEMA: ToolSchema = {
       type: "object",
       properties: {
         answer: { type: "string", description: "Resposta real, direta, em português." },
-        evidence: {
-          type: "string",
-          description: "Qual dado real sustenta a resposta (ferramenta e conteúdo).",
-        },
+        evidence: { type: "string", description: "Qual dado real sustenta a resposta (ferramenta e conteúdo)." },
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
       },
       required: ["answer", "evidence", "confidence"],
@@ -1150,24 +902,15 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
   type: "function",
   function: {
     name: "submit_ai_report",
-    description:
-      "Encerra a execução entregando a análise real solicitada — decide quantos blocos (gráfico ou tabela) a resposta precisa, sempre com dado real vindo das ferramentas de consulta.",
+    description: "Encerra a execução entregando a análise real solicitada — decide quantos blocos (gráfico ou tabela) a resposta precisa, sempre com dado real vindo das ferramentas de consulta.",
     parameters: {
       type: "object",
       properties: {
-        title: {
-          type: "string",
-          description: "Título curto real da análise, refletindo o pedido do usuário.",
-        },
-        summary: {
-          type: "string",
-          description:
-            "Resumo narrativo real da análise, em português — a resposta em texto ao pedido.",
-        },
+        title: { type: "string", description: "Título curto real da análise, refletindo o pedido do usuário." },
+        summary: { type: "string", description: "Resumo narrativo real da análise, em português — a resposta em texto ao pedido." },
         blocks: {
           type: "array",
-          description:
-            "1 a 6 blocos reais (gráfico ou tabela) que compõem a resposta — quantos a pergunta exigir.",
+          description: "1 a 6 blocos reais (gráfico ou tabela) que compõem a resposta — quantos a pergunta exigir.",
           minItems: 1,
           maxItems: 6,
           items: {
@@ -1177,23 +920,17 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
               title: { type: "string", description: "Título curto do bloco." },
               slices: {
                 type: "array",
-                description:
-                  "Série única (barra/pizza/funil) — lista de {key,label,value} com dado real.",
+                description: "Série única (barra/pizza/funil) — lista de {key,label,value} com dado real.",
                 items: {
                   type: "object",
-                  properties: {
-                    key: { type: "string" },
-                    label: { type: "string" },
-                    value: { type: "number" },
-                  },
+                  properties: { key: { type: "string" }, label: { type: "string" }, value: { type: "number" } },
                   required: ["key", "label", "value"],
                   additionalProperties: false,
                 },
               },
               series: {
                 type: "array",
-                description:
-                  "Uma ou mais séries (linha, ou barra multi-série) — cada uma com pontos reais {x,y} alinhados pelo mesmo eixo x.",
+                description: "Uma ou mais séries (linha, ou barra multi-série) — cada uma com pontos reais {x,y} alinhados pelo mesmo eixo x.",
                 items: {
                   type: "object",
                   properties: {
@@ -1215,8 +952,7 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
               },
               table: {
                 type: "object",
-                description:
-                  "Tabela real (obrigatória quando type='tabela'; opcional como detalhe extra para os outros tipos).",
+                description: "Tabela real (obrigatória quando type='tabela'; opcional como detalhe extra para os outros tipos).",
                 properties: {
                   columns: { type: "array", items: { type: "string" } },
                   rows: { type: "array", items: { type: "array", items: { type: "string" } } },
@@ -1229,10 +965,7 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
             additionalProperties: false,
           },
         },
-        evidence: {
-          type: "string",
-          description: "Evidência real agregada — quais ferramentas/períodos embasam a resposta.",
-        },
+        evidence: { type: "string", description: "Evidência real agregada — quais ferramentas/períodos embasam a resposta." },
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
       },
       required: ["title", "summary", "blocks", "evidence", "confidence"],
@@ -1244,11 +977,7 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
 interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string | null;
-  tool_calls?: Array<{
-    id: string;
-    type: "function";
-    function: { name: string; arguments: string };
-  }>;
+  tool_calls?: Array<{ id: string; type: "function"; function: { name: string; arguments: string } }>;
   tool_call_id?: string;
 }
 
@@ -1260,7 +989,7 @@ interface ChatMessage {
  * `computeCostUsd`) deixaria de corresponder ao modelo real que atendeu — e o acumulado mensal
  * (`addMonthlyUsage`) precisa do custo REAL, não de uma estimativa sobre o modelo errado.
  */
-type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number };
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number;  };
 
 /**
  * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
@@ -1303,11 +1032,9 @@ function isRetryableStatus(status: number): boolean {
 function parseRetryAfterMs(header: string | null): number | null {
   if (!header) return null;
   const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0)
-    return Math.min(seconds * 1000, MODEL_CALL_MAX_BACKOFF_MS);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MODEL_CALL_MAX_BACKOFF_MS);
   const date = Date.parse(header);
-  if (!Number.isNaN(date))
-    return Math.max(0, Math.min(date - Date.now(), MODEL_CALL_MAX_BACKOFF_MS));
+  if (!Number.isNaN(date)) return Math.max(0, Math.min(date - Date.now(), MODEL_CALL_MAX_BACKOFF_MS));
   return null;
 }
 
@@ -1322,33 +1049,23 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * Timeout de chamada (`AbortError`) também é retryável: é indistinguível, do lado do cliente,
  * de uma lentidão momentânea do provedor.
  */
-async function callWithRetry(
-  label: string,
-  attemptFn: () => Promise<ModelCallResult>,
-  onRetry?: (attempt: number, delayMs: number, err: unknown) => void,
-): Promise<ModelCallResult> {
+async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallResult>, onRetry?: (attempt: number, delayMs: number, err: unknown) => void): Promise<ModelCallResult> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= MODEL_CALL_MAX_ATTEMPTS; attempt += 1) {
     try {
       return await attemptFn();
     } catch (err) {
       lastError = err;
-      const isAbort =
-        err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+      const isAbort = err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
       const modelError = err instanceof ModelCallError ? err : null;
       const retryable = modelError ? modelError.retryable : isAbort || err instanceof TypeError; // TypeError = falha de rede do fetch
       if (!retryable || attempt === MODEL_CALL_MAX_ATTEMPTS) throw err;
 
-      const exponential = Math.min(
-        MODEL_CALL_BASE_BACKOFF_MS * 2 ** (attempt - 1),
-        MODEL_CALL_MAX_BACKOFF_MS,
-      );
+      const exponential = Math.min(MODEL_CALL_BASE_BACKOFF_MS * 2 ** (attempt - 1), MODEL_CALL_MAX_BACKOFF_MS);
       const jitter = Math.floor(Math.random() * MODEL_CALL_BASE_BACKOFF_MS);
       const delayMs = modelError?.retryAfterMs ?? exponential + jitter;
       onRetry?.(attempt, delayMs, err);
-      console.warn(
-        `[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactText(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`,
-      );
+      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactText(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
       await sleep(delayMs);
     }
   }
@@ -1383,14 +1100,7 @@ async function callWithRetry(
  * Nunca mandar `tool_choice`/`parallel_tool_calls`/`cache_control` aqui — são decisão do CMSaaS,
  * fixados por ele (ver o cabeçalho de `chatComFerramentasViaGateway`).
  */
-async function callModel(
-  gateway: GatewayOptions,
-  atribuicao: Atribuicao,
-  messages: ChatMessage[],
-  tools: ToolSchema[],
-  rotulo: string,
-  _timeoutMs: number = STEP_TIMEOUT_MS,
-): Promise<ModelCallResult> {
+async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
   const wireMessages: ChatMensagem[] = messages.map((m) => {
     if (m.role === "assistant" && m.tool_calls?.length) {
       return {
@@ -1407,17 +1117,9 @@ async function callModel(
         }),
       };
     }
-    return {
-      role: m.role,
-      content: m.content,
-      ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}),
-    };
+    return { role: m.role, content: m.content, ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}) };
   });
-  const wireTools: ChatFerramenta[] = tools.map((t) => ({
-    name: t.function.name,
-    description: t.function.description,
-    parameters: t.function.parameters,
-  }));
+  const wireTools: ChatFerramenta[] = tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
 
   try {
     const resultado = await chatComFerramentasViaGateway(
@@ -1433,31 +1135,18 @@ async function callModel(
     const message: ChatMessage = {
       role: "assistant",
       content: dados.text.length > 0 ? dados.text : null,
-      tool_calls:
-        dados.toolCalls.length > 0
-          ? dados.toolCalls.map((tc) => ({
-              id: tc.id,
-              type: "function",
-              function: { name: tc.name, arguments: JSON.stringify(tc.arguments ?? {}) },
-            }))
-          : undefined,
+      tool_calls: dados.toolCalls.length > 0 ? dados.toolCalls.map((tc) => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: JSON.stringify(tc.arguments ?? {}) } })) : undefined,
     };
     return {
       message,
-      usage: {
-        inputTokens: dados.inputTokens,
-        outputTokens: dados.outputTokens,
-        cachedInputTokens: 0,
-        cacheWriteTokens: 0,
-      },
+      usage: { inputTokens: dados.inputTokens, outputTokens: dados.outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 },
       costUsd: resultado.custoCobradoUsd,
     };
   } catch (err) {
     // 409 = chave já vista (em andamento ou concluída): definitivo, NUNCA retentável — repetir
     // poderia cobrar duas vezes. Tem de vir antes do ramo abaixo, que trataria o status ausente
     // do provedor como transitório.
-    if (err instanceof GatewayConflitoDeIdempotenciaError)
-      throw new ModelCallError(`${rotulo}: ${err.message} (HTTP 409)`, 409, false, null);
+    if (err instanceof GatewayConflitoDeIdempotenciaError) throw new ModelCallError(`${rotulo}: ${err.message} (HTTP 409)`, 409, false, null);
     if (err instanceof GatewayIndisponivelError) {
       // Reclassifica como `ModelCallError`, com a MESMA distinção definitivo/transitório que
       // `readError` construía antes da Fase 4 do doc 14 a partir do status cru do `fetch` direto
@@ -1477,22 +1166,13 @@ async function callModel(
       // /401/, /429/) continuam afirmando: a mensagem humanizada do CMSaaS sozinha não contém
       // o número.
       const prefixoStatus = status !== null ? ` (HTTP ${status})` : "";
-      throw new ModelCallError(
-        `${rotulo}: ${err.message}${prefixoStatus}`,
-        status,
-        retryable,
-        parseRetryAfterMs(err.providerRetryAfter),
-      );
+      throw new ModelCallError(`${rotulo}: ${err.message}${prefixoStatus}`, status, retryable, parseRetryAfterMs(err.providerRetryAfter));
     }
     throw err;
   }
 }
 
-export async function resolveActorId(
-  db: Kysely<Database>,
-  organizationId: string,
-  email: string,
-): Promise<string | null> {
+export async function resolveActorId(db: Kysely<Database>, organizationId: string, email: string): Promise<string | null> {
   return (await resolveActor(db, organizationId, email)).id;
 }
 
@@ -1510,17 +1190,9 @@ export async function resolveActorId(
  * do CRM é uma pergunta do CRM, e ela se responde por id, não por nome — dois usuários podem se
  * chamar igual.
  */
-export async function resolveActor(
-  db: Kysely<Database>,
-  organizationId: string,
-  email: string,
-): Promise<{ id: string | null; nome: string | null }> {
+export async function resolveActor(db: Kysely<Database>, organizationId: string, email: string): Promise<{ id: string | null; nome: string | null }> {
   return withTenant(db, { organizationId }, async (trx) => {
-    const user = await trx
-      .selectFrom("users")
-      .select(["id", "name"])
-      .where("email", "=", email)
-      .executeTakeFirst();
+    const user = await trx.selectFrom("users").select(["id", "name"]).where("email", "=", email).executeTakeFirst();
     return { id: user?.id ?? null, nome: user?.name ?? null };
   });
 }
@@ -1547,25 +1219,13 @@ type ReadToolHandler = (
   args: Record<string, unknown>,
 ) => Promise<unknown>;
 
-async function executeReadToolGetLead(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolGetLead(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
-  if (input.targetType !== "lead" || !input.targetId)
-    return { error: "esta execução não tem um lead como alvo" };
+  if (input.targetType !== "lead" || !input.targetId) return { error: "esta execução não tem um lead como alvo" };
   return withTenant(db, { organizationId }, async (trx) => {
-    const lead = await trx
-      .selectFrom("leads")
-      .selectAll()
-      .where("id", "=", input.targetId as string)
-      .executeTakeFirst();
+    const lead = await trx.selectFrom("leads").selectAll().where("id", "=", input.targetId as string).executeTakeFirst();
     if (!lead) return { error: "lead não encontrado" };
-    const daysSinceCreated = Math.floor(
-      (Date.now() - new Date(lead.created_at).getTime()) / 86_400_000,
-    );
+    const daysSinceCreated = Math.floor((Date.now() - new Date(lead.created_at).getTime()) / 86_400_000);
     return {
       id: lead.id,
       contactName: lead.contact_name,
@@ -1582,57 +1242,30 @@ async function executeReadToolGetLead(
   });
 }
 
-async function executeReadToolGetOpportunity(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolGetOpportunity(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
-  if (input.targetType !== "opportunity" || !input.targetId)
-    return { error: "esta execução não tem uma oportunidade como alvo" };
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
   return withTenant(db, { organizationId }, async (trx) => {
     const opp = await trx
       .selectFrom("opportunities")
       .leftJoin("stages", "stages.id", "opportunities.stage_id")
-      .select([
-        "opportunities.id",
-        "opportunities.name",
-        "opportunities.value",
-        "opportunities.status",
-        "opportunities.probability",
-        "opportunities.next_action as nextAction",
-        "opportunities.risks",
-        "opportunities.last_contact_at as lastContactAt",
-        "stages.name as stageName",
-      ])
+      .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "opportunities.probability", "opportunities.next_action as nextAction", "opportunities.risks", "opportunities.last_contact_at as lastContactAt", "stages.name as stageName"])
       .where("opportunities.id", "=", input.targetId as string)
       .$call(whereOpportunityNotDeleted)
       .executeTakeFirst();
     if (!opp) return { error: "oportunidade não encontrada" };
-    const daysSinceLastContact = Math.floor(
-      (Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000,
-    );
+    const daysSinceLastContact = Math.floor((Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000);
     return { ...opp, daysSinceLastContact };
   });
 }
 
-async function executeReadToolGetCompany(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolGetCompany(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     let companyId: string | null = null;
     if (input.targetType === "company") companyId = input.targetId;
     else if (input.targetType === "lead" && input.targetId) {
-      const lead = await trx
-        .selectFrom("leads")
-        .select(["converted_company_id as convertedCompanyId"])
-        .where("id", "=", input.targetId)
-        .executeTakeFirst();
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
       companyId = lead?.convertedCompanyId ?? null;
     }
     if (!companyId) return { error: "alvo não tem uma empresa real associada" };
@@ -1662,112 +1295,45 @@ async function executeReadToolGetCompany(
   });
 }
 
-async function executeReadToolListMyOpenTasks(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListMyOpenTasks(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
   return withTenant(db, { organizationId }, (trx) =>
     // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
-    trx
-      .selectFrom("tasks")
-      .select(["id", "title", "priority", "due_at as dueAt", "status"])
-      .where("assignee_user_id", "=", actorId)
-      .where("status", "in", ["aberta", "em-andamento", "aguardando"])
-      .where("archived_at", "is", null)
-      .orderBy("due_at", "asc")
-      .limit(10)
-      .execute(),
+    trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).where("archived_at", "is", null).orderBy("due_at", "asc").limit(10).execute(),
   );
 }
 
-async function executeReadToolListMyLeads(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListMyLeads(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
   // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista lead arquivado sem pedido explícito.
-  return withTenant(db, { organizationId }, (trx) =>
-    trx
-      .selectFrom("leads")
-      .select(["id", "contact_name as contactName", "status", "created_at as createdAt"])
-      .where("owner_user_id", "=", actorId)
-      .where("archived_at", "is", null)
-      .orderBy("created_at", "desc")
-      .limit(10)
-      .execute(),
-  );
+  return withTenant(db, { organizationId }, (trx) => trx.selectFrom("leads").select(["id", "contact_name as contactName", "status", "created_at as createdAt"]).where("owner_user_id", "=", actorId).where("archived_at", "is", null).orderBy("created_at", "desc").limit(10).execute());
 }
 
-async function executeReadToolListMyOpportunities(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListMyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
   return withTenant(db, { organizationId }, (trx) =>
-    trx
-      .selectFrom("opportunities")
-      .select(["id", "name", "value", "status", "last_contact_at as lastContactAt"])
-      .where("owner_user_id", "=", actorId)
-      .where("status", "=", "aberta")
-      .$call(whereOpportunityNotDeleted)
-      .orderBy("last_contact_at", "asc")
-      .limit(10)
-      .execute(),
+    trx.selectFrom("opportunities").select(["id", "name", "value", "status", "last_contact_at as lastContactAt"]).where("owner_user_id", "=", actorId).where("status", "=", "aberta").$call(whereOpportunityNotDeleted).orderBy("last_contact_at", "asc").limit(10).execute(),
   );
 }
 
-async function executeReadToolListRecentCommunications(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListRecentCommunications(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     let companyId: string | null = null;
     if (input.targetType === "company") companyId = input.targetId;
     else if (input.targetType === "lead" && input.targetId) {
-      const lead = await trx
-        .selectFrom("leads")
-        .select(["converted_company_id as convertedCompanyId"])
-        .where("id", "=", input.targetId)
-        .executeTakeFirst();
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
       companyId = lead?.convertedCompanyId ?? null;
     }
-    if (!companyId)
-      return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
-    return trx
-      .selectFrom("communications")
-      .select([
-        "id",
-        "channel",
-        "status",
-        "last_message_preview as lastMessagePreview",
-        "last_message_at as lastMessageAt",
-      ])
-      .where("company_id", "=", companyId)
-      .orderBy("last_message_at", "desc")
-      .limit(5)
-      .execute();
+    if (!companyId) return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
+    return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(5).execute();
   });
 }
 
-async function executeReadToolListOpportunityActivities(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListOpportunityActivities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   // Fase 2 (doc 14 §2 item 12) — **catálogos duplicados sincronizados**. Esta tool era
   // anunciada por `apps/api/src/modules/ai-agents/agent-catalog.ts` (e portanto exibida na
@@ -1776,8 +1342,7 @@ async function executeReadToolListOpportunityActivities(
   // "ferramenta desconhecida". Em vez de apagar a linha do catálogo da API, a tool foi
   // implementada de verdade — é informação legítima para avaliar risco. O teste
   // `agent-catalog-parity.spec.ts` passa a impedir que os dois catálogos divirjam de novo.
-  if (input.targetType !== "opportunity" || !input.targetId)
-    return { error: "esta execução não tem uma oportunidade como alvo" };
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
   return withTenant(db, { organizationId }, async (trx) => {
     const activities = await trx
       .selectFrom("activities")
@@ -1799,15 +1364,9 @@ async function executeReadToolListOpportunityActivities(
   });
 }
 
-async function executeReadToolListRecentMeetings(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListRecentMeetings(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
-  if (input.targetType !== "opportunity" || !input.targetId)
-    return { error: "esta execução não tem uma oportunidade como alvo" };
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
   // Fase 7 do doc 14 — achado real registrado no plano: `briefing_action_items` nunca entrava
   // aqui, então o agente que deveria transformar os itens de ação reais em tarefas NUNCA
   // conseguia vê-los (causa raiz de "action items nunca viraram nada"). `company_id` também
@@ -1815,15 +1374,7 @@ async function executeReadToolListRecentMeetings(
   return withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("meetings")
-      .select([
-        "id",
-        "title",
-        "status",
-        "scheduled_at as scheduledAt",
-        "briefing_summary as briefingSummary",
-        "briefing_action_items as briefingActionItems",
-        "company_id as companyId",
-      ])
+      .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
       .where("opportunity_id", "=", input.targetId as string)
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
       .where("archived_at", "is", null)
@@ -1833,15 +1384,9 @@ async function executeReadToolListRecentMeetings(
   );
 }
 
-async function executeReadToolListOpportunityStageOptions(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListOpportunityStageOptions(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
-  if (input.targetType !== "opportunity" || !input.targetId)
-    return { error: "esta execução não tem uma oportunidade como alvo" };
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
   return withTenant(db, { organizationId }, async (trx) => {
     const opp = await trx
       .selectFrom("opportunities")
@@ -1861,63 +1406,24 @@ async function executeReadToolListOpportunityStageOptions(
   });
 }
 
-async function executeReadToolListOpenOpportunitiesSummary(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListOpenOpportunitiesSummary(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
-    const rows = await trx
-      .selectFrom("opportunities")
-      .select([
-        "id",
-        "name",
-        "value",
-        "owner_user_id as ownerUserId",
-        "last_contact_at as lastContactAt",
-      ])
-      .where("status", "=", "aberta")
-      .$call(whereOpportunityNotDeleted)
-      .execute();
+    const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").$call(whereOpportunityNotDeleted).execute();
     const totalValue = rows.reduce((sum, row) => sum + Number(row.value), 0);
-    const staleCount = rows.filter(
-      (row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000,
-    ).length;
+    const staleCount = rows.filter((row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000).length;
     // doc 12 §3 Fase 17 — a oportunidade real de maior valor e sua participação real sobre o
     // pipeline aberto, para o agente Gestor Comercial poder citar uma oportunidade real
     // concreta ao propor `mark_opportunity_at_risk` (antes só existiam números agregados,
     // sem nenhum id individual — nunca dava pra agir sobre nada específico).
-    const top = rows.reduce<(typeof rows)[number] | null>(
-      (max, row) => (!max || Number(row.value) > Number(max.value) ? row : max),
-      null,
-    );
+    const top = rows.reduce<(typeof rows)[number] | null>((max, row) => (!max || Number(row.value) > Number(max.value) ? row : max), null);
     const topConcentration =
-      top && totalValue > 0
-        ? {
-            id: top.id,
-            name: top.name,
-            value: Number(top.value),
-            ownerUserId: top.ownerUserId,
-            shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000,
-          }
-        : null;
-    return {
-      openCount: rows.length,
-      totalValue,
-      staleOverSevenDaysCount: staleCount,
-      topConcentration,
-    };
+      top && totalValue > 0 ? { id: top.id, name: top.name, value: Number(top.value), ownerUserId: top.ownerUserId, shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000 } : null;
+    return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount, topConcentration };
   });
 }
 
-async function executeReadToolQueryStageBottlenecks(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryStageBottlenecks(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const rows = await trx
@@ -1937,8 +1443,7 @@ async function executeReadToolQueryStageBottlenecks(
       .$call(whereOpportunityNotDeleted)
       .orderBy("osh.changed_at", "asc")
       .execute();
-    if (rows.length === 0)
-      return { note: "ainda não há histórico de transição de etapa nesta organização" };
+    if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };
 
     const byOpportunity = new Map<string, typeof rows>();
     for (const row of rows) {
@@ -1946,45 +1451,24 @@ async function executeReadToolQueryStageBottlenecks(
       list.push(row);
       byOpportunity.set(row.opportunityId, list);
     }
-    const acc = new Map<
-      string,
-      {
-        stageName: string;
-        stageOrder: number;
-        entries: number;
-        completed: number[];
-        current: number[];
-        advanced: number;
-      }
-    >();
+    const acc = new Map<string, { stageName: string; stageOrder: number; entries: number; completed: number[]; current: number[]; advanced: number }>();
     for (const [, history] of byOpportunity) {
       for (let i = 0; i < history.length; i += 1) {
         const current = history[i]!;
         const next = history[i + 1];
-        const bucket = acc.get(current.toStageId) ?? {
-          stageName: current.toStageName,
-          stageOrder: current.toStageOrder,
-          entries: 0,
-          completed: [],
-          current: [],
-          advanced: 0,
-        };
+        const bucket = acc.get(current.toStageId) ?? { stageName: current.toStageName, stageOrder: current.toStageOrder, entries: 0, completed: [], current: [], advanced: 0 };
         bucket.entries += 1;
         const enteredAt = new Date(current.changedAt).getTime();
         if (next) {
           bucket.completed.push((new Date(next.changedAt).getTime() - enteredAt) / 86_400_000);
-          if (next.toStageOrder > current.toStageOrder && next.toStageType !== "perdida")
-            bucket.advanced += 1;
+          if (next.toStageOrder > current.toStageOrder && next.toStageType !== "perdida") bucket.advanced += 1;
         } else if (current.status === "aberta") {
           bucket.current.push((Date.now() - enteredAt) / 86_400_000);
         }
         acc.set(current.toStageId, bucket);
       }
     }
-    const avg = (values: number[]) =>
-      values.length > 0
-        ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10
-        : null;
+    const avg = (values: number[]) => (values.length > 0 ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null);
     const oldest = Math.min(...rows.map((r) => new Date(r.changedAt).getTime()));
     return {
       historyDays: Math.round((Date.now() - oldest) / 86_400_000),
@@ -1998,19 +1482,13 @@ async function executeReadToolQueryStageBottlenecks(
           avgDaysCompleted: avg(bucket.completed),
           currentCount: bucket.current.length,
           avgDaysCurrent: avg(bucket.current),
-          conversionRate:
-            bucket.entries > 0 ? Math.round((bucket.advanced / bucket.entries) * 100) / 100 : null,
+          conversionRate: bucket.entries > 0 ? Math.round((bucket.advanced / bucket.entries) * 100) / 100 : null,
         })),
     };
   });
 }
 
-async function executeReadToolQueryPipelineForecast(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryPipelineForecast(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const rows = await trx
@@ -2025,10 +1503,7 @@ async function executeReadToolQueryPipelineForecast(
       .where("opportunities.status", "=", "aberta")
       .$call(whereOpportunityNotDeleted)
       .execute();
-    const byMonth = new Map<
-      string,
-      { month: string; value: number; weighted: number; count: number }
-    >();
+    const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
     let withoutProbability = 0;
     let withoutDate = 0;
     for (const row of rows) {
@@ -2045,8 +1520,7 @@ async function executeReadToolQueryPipelineForecast(
     return {
       openCount: rows.length,
       totalValue: rows.reduce((sum, r) => sum + Number(r.value), 0),
-      weightedForecastValue:
-        Math.round([...byMonth.values()].reduce((sum, b) => sum + b.weighted, 0) * 100) / 100,
+      weightedForecastValue: Math.round([...byMonth.values()].reduce((sum, b) => sum + b.weighted, 0) * 100) / 100,
       opportunitiesWithoutProbability: withoutProbability,
       opportunitiesWithoutCloseDate: withoutDate,
       byMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
@@ -2054,12 +1528,7 @@ async function executeReadToolQueryPipelineForecast(
   });
 }
 
-async function executeReadToolQueryPipelineHygiene(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryPipelineHygiene(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const row = await sql<{
@@ -2093,12 +1562,7 @@ async function executeReadToolQueryPipelineHygiene(
   });
 }
 
-async function executeReadToolGetAccountContacts(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolGetAccountContacts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   // doc 12 §3 Fase 17 — generalizado para também resolver via lead convertido (mesmo padrão
   // já usado por `get_company`/`list_recent_communications`), não só empresa direta: permite
@@ -2108,78 +1572,51 @@ async function executeReadToolGetAccountContacts(
     let companyId: string | null = null;
     if (input.targetType === "company") companyId = input.targetId;
     else if (input.targetType === "lead" && input.targetId) {
-      const lead = await trx
-        .selectFrom("leads")
-        .select(["converted_company_id as convertedCompanyId"])
-        .where("id", "=", input.targetId)
-        .executeTakeFirst();
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
       companyId = lead?.convertedCompanyId ?? null;
     }
-    if (!companyId)
-      return { note: "alvo ainda não tem empresa real associada — nenhum contato real para ler" };
-    return (
-      trx
-        .selectFrom("company_people")
-        .innerJoin("people", "people.id", "company_people.person_id")
-        .select([
-          "people.id",
-          "people.name",
-          "company_people.title",
-          "company_people.department",
-          "people.emails",
-          "people.phones",
-          "people.influence",
-          "people.decision_role as decisionRole",
-          "people.relationship_strength as relationshipStrength",
-          "people.enrichment_source as enrichmentSource",
-        ])
-        .where("company_people.company_id", "=", companyId)
-        // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista pessoa arquivada sem pedido explícito.
-        .where("people.archived_at", "is", null)
-        .execute()
-    );
+    if (!companyId) return { note: "alvo ainda não tem empresa real associada — nenhum contato real para ler" };
+    return trx
+      .selectFrom("company_people")
+      .innerJoin("people", "people.id", "company_people.person_id")
+      .select([
+        "people.id",
+        "people.name",
+        "company_people.title",
+        "company_people.department",
+        "people.emails",
+        "people.phones",
+        "people.influence",
+        "people.decision_role as decisionRole",
+        "people.relationship_strength as relationshipStrength",
+        "people.enrichment_source as enrichmentSource",
+      ])
+      .where("company_people.company_id", "=", companyId)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista pessoa arquivada sem pedido explícito.
+      .where("people.archived_at", "is", null)
+      .execute();
   });
 }
 
-// ── Fase 6 do doc 14 — as 4 tools que faltavam ao `inteligencia-conta` + o ranking de contas.
-// Todas resolvem a empresa alvo pelo MESMO caminho de `get_company`/`get_account_contacts`
-// (empresa direta, ou empresa convertida do lead), para nenhum agente descobrir um jeito
-// diferente de responder "qual é a conta desta execução".
-async function executeReadToolCompanySubTool(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  args: Record<string, unknown>,
-  toolName: string,
-): Promise<unknown> {
+  // ── Fase 6 do doc 14 — as 4 tools que faltavam ao `inteligencia-conta` + o ranking de contas.
+  // Todas resolvem a empresa alvo pelo MESMO caminho de `get_company`/`get_account_contacts`
+  // (empresa direta, ou empresa convertida do lead), para nenhum agente descobrir um jeito
+  // diferente de responder "qual é a conta desta execução".
+async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>, toolName: string): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     let companyId: string | null = null;
     if (input.targetType === "company") companyId = input.targetId;
     else if (input.targetType === "lead" && input.targetId) {
-      const lead = await trx
-        .selectFrom("leads")
-        .select(["converted_company_id as convertedCompanyId"])
-        .where("id", "=", input.targetId)
-        .executeTakeFirst();
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
       companyId = lead?.convertedCompanyId ?? null;
     }
-    if (!companyId)
-      return { note: "esta execução não tem uma empresa real como alvo — nada real para ler" };
+    if (!companyId) return { note: "esta execução não tem uma empresa real como alvo — nada real para ler" };
 
     if (toolName === "list_company_meetings") {
       const rows = await trx
         .selectFrom("meetings")
-        .select([
-          "id",
-          "title",
-          "kind",
-          "scheduled_at as scheduledAt",
-          "status",
-          "briefing_summary as briefingSummary",
-          "briefing_action_items as briefingActionItems",
-          "attendee_names as attendeeNames",
-        ])
+        .select(["id", "title", "kind", "scheduled_at as scheduledAt", "status", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "attendee_names as attendeeNames"])
         .where("company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
         .where("archived_at", "is", null)
@@ -2197,16 +1634,7 @@ async function executeReadToolCompanySubTool(
         .selectFrom("tasks")
         .leftJoin("users", "users.id", "tasks.assignee_user_id")
         .innerJoin("organizations", "organizations.id", "tasks.organization_id")
-        .select([
-          "tasks.id",
-          "tasks.title",
-          "tasks.status",
-          "tasks.priority",
-          "tasks.due_at as dueAt",
-          "tasks.origin",
-          "users.name as assigneeName",
-          "organizations.timezone as fuso",
-        ])
+        .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName", "organizations.timezone as fuso"])
         .where("tasks.company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
         .where("tasks.archived_at", "is", null)
@@ -2223,16 +1651,7 @@ async function executeReadToolCompanySubTool(
       const proposals = await trx
         .selectFrom("proposals")
         .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
-        .select([
-          "proposals.id",
-          "proposals.version",
-          "proposals.status",
-          "proposals.total_value as totalValue",
-          "proposals.currency",
-          "proposals.sent_at as sentAt",
-          "opportunities.name as opportunityName",
-          "opportunities.status as opportunityStatus",
-        ])
+        .select(["proposals.id", "proposals.version", "proposals.status", "proposals.total_value as totalValue", "proposals.currency", "proposals.sent_at as sentAt", "opportunities.name as opportunityName", "opportunities.status as opportunityStatus"])
         .where("opportunities.company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista proposta arquivada sem pedido explícito.
         .where("proposals.archived_at", "is", null)
@@ -2240,32 +1659,16 @@ async function executeReadToolCompanySubTool(
         .orderBy("proposals.created_at", "desc")
         .limit(10)
         .execute();
-      if (proposals.length === 0)
-        return { note: "nenhuma proposta real registrada para esta conta" };
+      if (proposals.length === 0) return { note: "nenhuma proposta real registrada para esta conta" };
       const items = await trx
         .selectFrom("proposal_items")
         .leftJoin("products", "products.id", "proposal_items.product_id")
-        .select([
-          "proposal_items.proposal_id as proposalId",
-          "proposal_items.description",
-          "proposal_items.quantity",
-          "proposal_items.unit_price as unitPrice",
-          "proposal_items.discount_percent as discountPercent",
-          "proposal_items.line_total as lineTotal",
-          "products.name as productName",
-          "products.category as productCategory",
-        ])
-        .where(
-          "proposal_items.proposal_id",
-          "in",
-          proposals.map((proposal) => proposal.id),
-        )
+        .select(["proposal_items.proposal_id as proposalId", "proposal_items.description", "proposal_items.quantity", "proposal_items.unit_price as unitPrice", "proposal_items.discount_percent as discountPercent", "proposal_items.line_total as lineTotal", "products.name as productName", "products.category as productCategory"])
+        .where("proposal_items.proposal_id", "in", proposals.map((proposal) => proposal.id))
         .execute();
       return proposals.map((proposal) => ({
         ...proposal,
-        items: items
-          .filter((item) => item.proposalId === proposal.id)
-          .map(({ proposalId, ...rest }) => rest),
+        items: items.filter((item) => item.proposalId === proposal.id).map(({ proposalId, ...rest }) => rest),
       }));
     }
 
@@ -2284,33 +1687,16 @@ async function executeReadToolCompanySubTool(
     // do modelo viram curinga e transformam a busca numa varredura completa dos trechos da
     // conta. Escapados, o termo é procurado literalmente.
     const escapedTerm = term.replace(/([%_\\])/g, "\\$1");
-    query =
-      term.length > 0
-        ? query.where(sql`document_chunks.text`, "ilike", `%${escapedTerm}%`)
-        : query.orderBy("document_chunks.chunk_index", "asc");
+    query = term.length > 0 ? query.where(sql`document_chunks.text`, "ilike", `%${escapedTerm}%`) : query.orderBy("document_chunks.chunk_index", "asc");
     const chunks = await query.execute();
     if (chunks.length === 0) {
-      return {
-        note:
-          term.length > 0
-            ? `nenhum trecho real com "${term}" nos documentos desta conta`
-            : "nenhum documento processado nesta conta",
-      };
+      return { note: term.length > 0 ? `nenhum trecho real com "${term}" nos documentos desta conta` : "nenhum documento processado nesta conta" };
     }
-    return chunks.map((chunk) => ({
-      fileName: chunk.fileName,
-      page: chunk.page,
-      excerpt: chunk.text.slice(0, 600),
-    }));
+    return chunks.map((chunk) => ({ fileName: chunk.fileName, page: chunk.page, excerpt: chunk.text.slice(0, 600) }));
   });
 }
 
-async function executeReadToolQueryTopAccounts(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const rows = await trx
@@ -2319,16 +1705,10 @@ async function executeReadToolQueryTopAccounts(
       .select([
         "companies.id",
         "companies.name",
-        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'aberta'), 0)`.as(
-          "openValue",
-        ),
+        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'aberta'), 0)`.as("openValue"),
         sql<number>`count(*) filter (where opportunities.status = 'aberta')`.as("openCount"),
-        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as(
-          "wonValue12m",
-        ),
-        sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as(
-          "wonCount12m",
-        ),
+        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
+        sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
       ])
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no ranking de contas do agente de IA.
       .where("companies.archived_at", "is", null)
@@ -2350,27 +1730,14 @@ async function executeReadToolQueryTopAccounts(
   });
 }
 
-async function executeReadToolListCompanyOpportunities(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListCompanyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
-  if (input.targetType !== "company" || !input.targetId)
-    return { error: "esta execução não tem uma empresa como alvo" };
+  if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
   return withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("opportunities")
       .leftJoin("stages", "stages.id", "opportunities.stage_id")
-      .select([
-        "opportunities.id",
-        "opportunities.name",
-        "opportunities.value",
-        "opportunities.status",
-        "stages.name as stageName",
-        "opportunities.last_contact_at as lastContactAt",
-      ])
+      .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
       .where("opportunities.company_id", "=", input.targetId as string)
       .$call(whereOpportunityNotDeleted)
       .orderBy("opportunities.created_at", "desc")
@@ -2379,12 +1746,7 @@ async function executeReadToolListCompanyOpportunities(
   );
 }
 
-async function executeReadToolGetLatestInboundMessage(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   // doc 12 §3 Fase 13 — o modelo precisa do corpo REAL e completo (não só o preview de 140
   // caracteres de `list_recent_communications`) para conseguir ler uma assinatura real no
@@ -2392,22 +1754,8 @@ async function executeReadToolGetLatestInboundMessage(
   // de um e-mail anormalmente grande — nunca trunca no meio de um corpo normal.
   const MAX_BODY_CHARS = 12_000;
   return withTenant(db, { organizationId }, async (trx) => {
-    const communicationColumns = [
-      "id",
-      "contact_email as contactEmail",
-      "contact_name as contactName",
-      "contact_phone as contactPhone",
-      "channel",
-    ] as const;
-    let communication:
-      | {
-          id: string;
-          contactEmail: string | null;
-          contactName: string | null;
-          contactPhone: string | null;
-          channel: string;
-        }
-      | undefined;
+    const communicationColumns = ["id", "contact_email as contactEmail", "contact_name as contactName", "contact_phone as contactPhone", "channel"] as const;
+    let communication: { id: string; contactEmail: string | null; contactName: string | null; contactPhone: string | null; channel: string } | undefined;
 
     // Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — `communicationId` real,
     // quando o gatilho o conhece, identifica a conversa SOZINHO: passou a ser o caminho
@@ -2417,13 +1765,8 @@ async function executeReadToolGetLatestInboundMessage(
     // chegado — o próprio descarte silencioso que motivou a correção. `withTenant` já garante
     // o escopo por organização; não precisa (e não deve) também exigir empresa.
     if (input.communicationId) {
-      communication = await trx
-        .selectFrom("communications")
-        .select(communicationColumns)
-        .where("id", "=", input.communicationId)
-        .executeTakeFirst();
-      if (!communication)
-        return { note: "a comunicação real informada pelo gatilho não foi encontrada" };
+      communication = await trx.selectFrom("communications").select(communicationColumns).where("id", "=", input.communicationId).executeTakeFirst();
+      if (!communication) return { note: "a comunicação real informada pelo gatilho não foi encontrada" };
     } else {
       // Sem `communicationId` (execução manual pela tela, ou `ai_run` anterior à Fase 1 do doc
       // 20): único caso em que ainda precisamos de uma empresa para adivinhar "a comunicação
@@ -2431,17 +1774,10 @@ async function executeReadToolGetLatestInboundMessage(
       let companyId: string | null = null;
       if (input.targetType === "company") companyId = input.targetId;
       else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx
-          .selectFrom("leads")
-          .select(["converted_company_id as convertedCompanyId"])
-          .where("id", "=", input.targetId)
-          .executeTakeFirst();
+        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
         companyId = lead?.convertedCompanyId ?? null;
       }
-      if (!companyId)
-        return {
-          error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler",
-        };
+      if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
       communication = await trx
         .selectFrom("communications")
         .select(communicationColumns)
@@ -2466,27 +1802,20 @@ async function executeReadToolGetLatestInboundMessage(
     // `channel` e `fromPhone` entram na resposta porque o modelo precisa saber em qual canal
     // está para propor um `contactUpdate` conferível: numa thread de WhatsApp não há e-mail do
     // remetente, e propor um seria propor um dado que o executor vai (corretamente) recusar.
-    return {
-      fromEmail: communication.contactEmail,
-      fromPhone: communication.contactPhone,
-      fromName: communication.contactName,
-      channel: communication.channel,
-      sentAt: message.sentAt,
-      body,
-    };
+    return { fromEmail: communication.contactEmail, fromPhone: communication.contactPhone, fromName: communication.contactName, channel: communication.channel, sentAt: message.sentAt, body };
   });
 }
 
-// ─────────────────────────────────────────────────────────────────────────────────────────
-// Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — ferramentas de consulta
-// real com parâmetro (período/trimestre/comparativo), único caso deste runtime em que o
-// modelo controla `args` de uma tool de leitura (as demais são sempre zero-arg, escopadas
-// só por `input.targetType`/`targetId`). Agregação org-wide direta via Kysely — mesmo
-// padrão já usado por `list_open_opportunities_summary` (sem recorte por perfil de viewer,
-// decisão já tomada para esse tool), reimplementada aqui (não importável de
-// `AnalyticsService`/`OpportunitiesService`, `apps/api`, processo separado sem DI — mesmo
-// motivo de duplicação já documentado no topo de `agent-catalog.ts`).
-// ─────────────────────────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────────────────────
+  // Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — ferramentas de consulta
+  // real com parâmetro (período/trimestre/comparativo), único caso deste runtime em que o
+  // modelo controla `args` de uma tool de leitura (as demais são sempre zero-arg, escopadas
+  // só por `input.targetType`/`targetId`). Agregação org-wide direta via Kysely — mesmo
+  // padrão já usado por `list_open_opportunities_summary` (sem recorte por perfil de viewer,
+  // decisão já tomada para esse tool), reimplementada aqui (não importável de
+  // `AnalyticsService`/`OpportunitiesService`, `apps/api`, processo separado sem DI — mesmo
+  // motivo de duplicação já documentado no topo de `agent-catalog.ts`).
+  // ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Fase 4 do doc 20 — o sinal de TEMPO PARADO, escopado ao vendedor.
@@ -2496,12 +1825,7 @@ async function executeReadToolGetLatestInboundMessage(
  * `reports.view`, e o assistente comercial é o agente do vendedor comum. O recorte é o mesmo de
  * `list_my_opportunities` — só o que é dele.
  */
-async function executeReadToolListMyStalledOpportunities(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListMyStalledOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   if (!actorId) return { error: "esta execução não tem um vendedor real associado" };
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const rows = await trx
@@ -2541,22 +1865,12 @@ async function executeReadToolListMyStalledOpportunities(
  * Fase 4 do doc 20 — o sinal de HIGIENE, escopado ao vendedor. Mesmo raciocínio da ferramenta
  * acima: `query_pipeline_hygiene` existe e é org-wide.
  */
-async function executeReadToolListMyPipelineGaps(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListMyPipelineGaps(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   if (!actorId) return { error: "esta execução não tem um vendedor real associado" };
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const rows = await trx
       .selectFrom("opportunities")
-      .select([
-        "id",
-        "name",
-        "next_action as nextAction",
-        "expected_close_date as expectedCloseDate",
-      ])
+      .select(["id", "name", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
       .where("owner_user_id", "=", actorId)
       .where("status", "=", "aberta")
       .$call(whereOpportunityNotDeleted)
@@ -2566,11 +1880,9 @@ async function executeReadToolListMyPipelineGaps(
     const gaps = rows
       .map((o) => {
         const motivos: string[] = [];
-        if (!o.nextAction || !String(o.nextAction).trim())
-          motivos.push("sem próxima ação definida");
+        if (!o.nextAction || !String(o.nextAction).trim()) motivos.push("sem próxima ação definida");
         if (!o.expectedCloseDate) motivos.push("sem data prevista de fechamento");
-        else if (new Date(o.expectedCloseDate) < hoje)
-          motivos.push("data prevista de fechamento já venceu");
+        else if (new Date(o.expectedCloseDate) < hoje) motivos.push("data prevista de fechamento já venceu");
         return { id: o.id, name: o.name, motivos };
       })
       .filter((o) => o.motivos.length > 0);
@@ -2586,12 +1898,7 @@ async function executeReadToolListMyPipelineGaps(
  * usuário existe, está ativo e é da mesma organização antes de rotear qualquer coisa — um id
  * alucinado não vira atribuição, vira uma linha em `failures`.
  */
-async function executeReadToolListAssignableUsers(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolListAssignableUsers(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const rows = await trx
       .selectFrom("users")
@@ -2623,22 +1930,14 @@ async function executeReadToolListAssignableUsers(
   });
 }
 
-async function executeReadToolQueryWinRateSeries(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
   const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
   const bucketUnit = args.bucket === "quarter" || args.bucket === "year" ? args.bucket : "month";
   const startDate = parseToolDate(periodStart);
   const endDate = parseToolDate(periodEnd, true);
-  if (!startDate || !endDate)
-    return {
-      error: "periodStart e periodEnd são obrigatórios no formato YYYY-MM-DD, entre 2000 e 2100",
-    };
+  if (!startDate || !endDate) return { error: "periodStart e periodEnd são obrigatórios no formato YYYY-MM-DD, entre 2000 e 2100" };
   if (startDate > endDate) return { error: "periodStart precisa ser anterior a periodEnd" };
 
   // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
@@ -2649,8 +1948,7 @@ async function executeReadToolQueryWinRateSeries(
   return withTenant(db, { organizationId }, async (trx) => {
     const startIso = startDate.toISOString();
     const endIso = endDate.toISOString();
-    const truncUnit =
-      bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
+    const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
     const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
       with fechadas as (
@@ -2690,181 +1988,99 @@ async function executeReadToolQueryWinRateSeries(
       buckets: rows.rows.map((row) => {
         const won = Number(row.won);
         const lost = Number(row.lost);
-        return {
-          bucketKey: bucketKeyOf(new Date(row.bucketStart)),
-          won,
-          lost,
-          winRate: won + lost > 0 ? won / (won + lost) : 0,
-        };
+        return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
       }),
     };
   });
 }
 
-async function executeReadToolQueryPipelineSnapshot(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  _actorId: string | null,
-  _args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolQueryPipelineSnapshot(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const openOpportunities = await trx
       .selectFrom("opportunities")
       .innerJoin("stages", "stages.id", "opportunities.stage_id")
       .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
-      .select([
-        "opportunities.value",
-        "opportunities.origin",
-        "stages.name as stageName",
-        "owner.name as ownerName",
-      ])
+      .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
       .where("opportunities.status", "=", "aberta")
       .$call(whereOpportunityNotDeleted)
       .execute();
 
     const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);
 
-    function groupBy(
-      keyOf: (o: (typeof openOpportunities)[number]) => string | null,
-      fallbackLabel: string,
-    ) {
+    function groupBy(keyOf: (o: (typeof openOpportunities)[number]) => string | null, fallbackLabel: string) {
       const buckets = new Map<string, number>();
       for (const o of openOpportunities) {
         const key = keyOf(o) ?? fallbackLabel;
         buckets.set(key, (buckets.get(key) ?? 0) + Number(o.value));
       }
-      return [...buckets.entries()]
-        .map(([label, value]) => ({ label, value }))
-        .sort((a, b) => b.value - a.value);
+      return [...buckets.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
     }
 
     return {
       openOpportunitiesCount: openOpportunities.length,
       openPipelineValue,
       byStage: groupBy((o) => o.stageName, "Sem estágio"),
-      byOrigin: groupBy(
-        (o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null),
-        "Não informado",
-      ),
+      byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
       bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
     };
   });
 }
 
-// ───────────────────────────────────────────────────────────────────────────────────────
-// Fase 20 (copiloto flutuante) — dispatch das tools com recorte real (`copilot-scoped-
-// tools.ts`). Todas exigem `actorId` real (o copiloto sempre roda disparado por um usuário
-// autenticado identificável, nunca um alvo de entidade) — mesma guarda já usada por
-// `list_my_*` acima.
-// ───────────────────────────────────────────────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────────────────────────────────
+  // Fase 20 (copiloto flutuante) — dispatch das tools com recorte real (`copilot-scoped-
+  // tools.ts`). Todas exigem `actorId` real (o copiloto sempre roda disparado por um usuário
+  // autenticado identificável, nunca um alvo de entidade) — mesma guarda já usada por
+  // `list_my_*` acima.
+  // ───────────────────────────────────────────────────────────────────────────────────────
 
-async function executeReadToolCopilotListOpportunities(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotListOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return copilotListOpportunities(db, organizationId, actorId, {
-    companyName: typeof args.companyName === "string" ? args.companyName : undefined,
-    opportunityName: typeof args.opportunityName === "string" ? args.opportunityName : undefined,
-    status: typeof args.status === "string" ? args.status : undefined,
-  });
+  return copilotListOpportunities(db, organizationId, actorId, { companyName: typeof args.companyName === "string" ? args.companyName : undefined, opportunityName: typeof args.opportunityName === "string" ? args.opportunityName : undefined, status: typeof args.status === "string" ? args.status : undefined });
 }
 
-async function executeReadToolCopilotSearchOpportunityDocuments(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotSearchOpportunityDocuments(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   if (!actorId) return { error: "usuário não encontrado" };
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
   const id = str(args.opportunityId);
   // O modelo às vezes manda um nome no lugar do id: só UUID válido vira filtro por id.
-  const isUuid =
-    id !== undefined && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-  return copilotSearchOpportunityDocuments(db, input.organizationId, actorId, {
-    opportunityId: isUuid ? id : undefined,
-    opportunityName: str(args.opportunityName) ?? (isUuid ? undefined : id),
-    query: str(args.query),
-  });
+  const isUuid = id !== undefined && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  return copilotSearchOpportunityDocuments(db, input.organizationId, actorId, { opportunityId: isUuid ? id : undefined, opportunityName: str(args.opportunityName) ?? (isUuid ? undefined : id), query: str(args.query) });
 }
 
-async function executeReadToolCopilotGetProposal(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotGetProposal(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  if (typeof args.companyName !== "string" || !args.companyName.trim())
-    return { error: "companyName é obrigatório" };
+  if (typeof args.companyName !== "string" || !args.companyName.trim()) return { error: "companyName é obrigatório" };
   return copilotGetProposal(db, organizationId, actorId, { companyName: args.companyName });
 }
 
-async function executeReadToolCopilotSellerPerformance(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotSellerPerformance(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return copilotSellerPerformance(db, organizationId, actorId, {
-    periodStart: typeof args.periodStart === "string" ? args.periodStart : undefined,
-    periodEnd: typeof args.periodEnd === "string" ? args.periodEnd : undefined,
-  });
+  return copilotSellerPerformance(db, organizationId, actorId, { periodStart: typeof args.periodStart === "string" ? args.periodStart : undefined, periodEnd: typeof args.periodEnd === "string" ? args.periodEnd : undefined });
 }
 
-async function executeReadToolCopilotListTasks(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotListTasks(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return copilotListTasks(db, organizationId, actorId, {
-    status: typeof args.status === "string" ? args.status : undefined,
-  });
+  return copilotListTasks(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
 }
 
-async function executeReadToolCopilotListMeetings(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotListMeetings(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return copilotListMeetings(db, organizationId, actorId, {
-    status: typeof args.status === "string" ? args.status : undefined,
-  });
+  return copilotListMeetings(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
 }
 
-async function executeReadToolCopilotListCommunications(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotListCommunications(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return copilotListCommunications(db, organizationId, actorId, {
-    status: typeof args.status === "string" ? args.status : undefined,
-  });
+  return copilotListCommunications(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
 }
 
-async function executeReadToolCopilotSearchHelp(
-  _db: Kysely<Database>,
-  _input: RunAiAgentInput,
-  _actorId: string | null,
-  args: Record<string, unknown>,
-): Promise<unknown> {
+async function executeReadToolCopilotSearchHelp(_db: Kysely<Database>, _input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   return copilotSearchHelp({ query: typeof args.query === "string" ? args.query : undefined });
 }
 
@@ -2884,14 +2100,10 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
   query_pipeline_forecast: executeReadToolQueryPipelineForecast,
   query_pipeline_hygiene: executeReadToolQueryPipelineHygiene,
   get_account_contacts: executeReadToolGetAccountContacts,
-  list_company_meetings: (db, input, actorId, args) =>
-    executeReadToolCompanySubTool(db, input, actorId, args, "list_company_meetings"),
-  list_company_tasks: (db, input, actorId, args) =>
-    executeReadToolCompanySubTool(db, input, actorId, args, "list_company_tasks"),
-  list_company_proposals: (db, input, actorId, args) =>
-    executeReadToolCompanySubTool(db, input, actorId, args, "list_company_proposals"),
-  search_company_documents: (db, input, actorId, args) =>
-    executeReadToolCompanySubTool(db, input, actorId, args, "search_company_documents"),
+  list_company_meetings: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_meetings"),
+  list_company_tasks: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_tasks"),
+  list_company_proposals: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_proposals"),
+  search_company_documents: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "search_company_documents"),
   query_top_accounts: executeReadToolQueryTopAccounts,
   list_company_opportunities: executeReadToolListCompanyOpportunities,
   get_latest_inbound_message: executeReadToolGetLatestInboundMessage,
@@ -2916,13 +2128,7 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
  * só reduz a complexidade cognitiva de um único bloco de 671 linhas (cc86) para um mapa
  * de funções pequenas e testáveis isoladamente.
  */
-async function executeReadTool(
-  db: Kysely<Database>,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  toolName: string,
-  args: Record<string, unknown> = {},
-): Promise<unknown> {
+async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const handler = READ_TOOL_HANDLERS[toolName];
   if (handler) return handler(db, input, actorId, args);
   return { error: `ferramenta desconhecida: ${toolName}` };
@@ -2944,10 +2150,7 @@ function buildUserPrompt(input: RunAiAgentInput): string {
     // benchmark). O modelo interpreta e sintetiza; contar é trabalho do Postgres. O alvo
     // continua explícito, porque as tools desta execução dependem dele.
     if (input.agentKey === "inteligencia-conta") {
-      const target =
-        input.targetType && input.targetId
-          ? `Alvo desta execução: ${input.targetType} id=${input.targetId}.`
-          : "";
+      const target = input.targetType && input.targetId ? `Alvo desta execução: ${input.targetType} id=${input.targetId}.` : "";
       return `${target}\n\n${input.prompt.trim()}`;
     }
     // Fase 19 (doc 12 §3, Parte B) — pedido real do usuário, em linguagem natural. Mesmo
@@ -3000,13 +2203,7 @@ export interface AgentLoopOptions {
 }
 
 /** Tools que ENCERRAM a execução — um argumento malformado numa delas não tem como ser corrigido no passo seguinte. */
-const TERMINAL_TOOL_NAMES = new Set([
-  "no_action",
-  "propose_suggestion",
-  "submit_account_analysis",
-  "submit_account_answer",
-  "submit_ai_report",
-]);
+const TERMINAL_TOOL_NAMES = new Set(["no_action", "propose_suggestion", "submit_account_analysis", "submit_account_answer", "submit_ai_report"]);
 
 /**
  * Fase 2 (doc 14 §2 item 6) — **`dry_run` para de gastar dinheiro real**.
@@ -3025,13 +2222,7 @@ const TERMINAL_TOOL_NAMES = new Set([
  * Trade-off registrado: o teste não exercita mais o julgamento do modelo. Quem quiser isso
  * roda em modo real e paga — que é o comportamento honesto, e agora explícito na UI.
  */
-export async function runAgentDryRun(
-  provider: AiProvider,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  db: Kysely<Database>,
-  options: AgentLoopOptions = {},
-): Promise<RunAiAgentOutcome> {
+export async function runAgentDryRun(provider: AiProvider, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
   const taskType = taskTypeForAgent(input.agentKey);
   const resolved = resolveModelSpec(provider, taskType);
   const base = {
@@ -3048,13 +2239,7 @@ export async function runAgentDryRun(
   } as const;
 
   const definition = getAgentRuntimeDefinition(input.agentKey);
-  if (!definition)
-    return {
-      ...base,
-      status: "falha",
-      output: {},
-      errorMessage: `agente desconhecido: ${input.agentKey}`,
-    };
+  if (!definition) return { ...base, status: "falha", output: {}, errorMessage: `agente desconhecido: ${input.agentKey}` };
 
   const readOnlyByAutonomy = options.autonomyLevel === "sempre_humana";
   const availableTools = [
@@ -3072,12 +2257,9 @@ export async function runAgentDryRun(
   const readSamples: Record<string, unknown> = {};
   for (const toolName of definition.tools) {
     const schema = READ_TOOL_SCHEMAS[toolName];
-    const required =
-      (schema?.function.parameters as { required?: string[] } | undefined)?.required ?? [];
+    const required = (schema?.function.parameters as { required?: string[] } | undefined)?.required ?? [];
     if (required.length > 0) {
-      readSamples[toolName] = {
-        skipped: "tool exige argumentos que só o modelo decidiria — não executada no dry_run",
-      };
+      readSamples[toolName] = { skipped: "tool exige argumentos que só o modelo decidiria — não executada no dry_run" };
       continue;
     }
     toolTrace.push({ tool: toolName, args: {} });
@@ -3119,10 +2301,7 @@ export const TETO_DO_CONHECIMENTO = 6000;
  * A base de conhecimento da Administração (`ai_knowledge_entries`), só as entradas não arquivadas
  * da própria organização, das mais novas para as antigas, até o teto. Vazia = nada acrescentado.
  */
-export async function conhecimentoDaEmpresa(
-  db: Kysely<Database>,
-  organizationId: string,
-): Promise<string> {
+export async function conhecimentoDaEmpresa(db: Kysely<Database>, organizationId: string): Promise<string> {
   const entradas = await withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("ai_knowledge_entries")
@@ -3180,7 +2359,7 @@ export const USER_LANGUAGE_INSTRUCTION =
   "com palavras comuns, e nunca cite o nome de uma ferramenta, de uma coluna de banco ou de um campo " +
   "interno (ex. get_lead, contactName, daysSinceCreated) - traduza o dado para linguagem natural antes " +
   "de escrever. Isto vale tambem para o campo evidence/justificativa que voce grava em todo terminal " +
-  'estruturado: mesmo descrito como "de onde veio o dado", e texto que o usuario final le na tela de ' +
+  "estruturado: mesmo descrito como \"de onde veio o dado\", e texto que o usuario final le na tela de " +
   "Auditoria, entao sai em portugues do Brasil e em linguagem natural, nunca em ingles nem citando nome " +
   "de ferramenta/campo interno.\n\n";
 
@@ -3190,15 +2369,7 @@ export const USER_LANGUAGE_INSTRUCTION =
  * `no_action` ou `propose_suggestion` (ou, se esgotar os passos, encerra com um resumo real
  * de "limite de passos atingido" — controle real, não decorativo, ADR 0005 §3.7).
  */
-export async function runAgentToolLoop(
-  provider: AiProvider,
-  gateway: GatewayOptions,
-  atribuicao: Atribuicao,
-  input: RunAiAgentInput,
-  actorId: string | null,
-  db: Kysely<Database>,
-  options: AgentLoopOptions = {},
-): Promise<RunAiAgentOutcome> {
+export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
   const taskType = taskTypeForAgent(input.agentKey);
   const resolved: ResolvedModel = resolveModelSpec(provider, taskType);
   const spec = resolved.spec;
@@ -3215,14 +2386,7 @@ export async function runAgentToolLoop(
 
   const definition = getAgentRuntimeDefinition(input.agentKey);
   if (!definition) {
-    return {
-      status: "falha",
-      output: {},
-      evidence: null,
-      confidence: null,
-      ...emptyOutcomeBase,
-      errorMessage: `agente desconhecido: ${input.agentKey}`,
-    };
+    return { status: "falha", output: {}, evidence: null, confidence: null, ...emptyOutcomeBase, errorMessage: `agente desconhecido: ${input.agentKey}` };
   }
 
   // Fase 2 (doc 14 §2 item 5) — `autonomy_level` com EFEITO REAL. Antes desta fase o campo era
@@ -3244,24 +2408,16 @@ export async function runAgentToolLoop(
    * honesto (lista vazia, 0, sentimento `sem_dado`); o que ele não permite é sumir com as
    * seções. Os outros 8 agentes seguem com `no_action` exatamente como antes.
    */
-  const requiresStructuredTerminal = Boolean(
-    definition.canSubmitAnalysis || definition.canSubmitReport,
-  );
-  const structuredTerminalName = definition.canSubmitAnalysis
-    ? "submit_account_analysis (ou submit_account_answer, se o pedido for uma pergunta pontual)"
-    : "submit_ai_report";
+  const requiresStructuredTerminal = Boolean(definition.canSubmitAnalysis || definition.canSubmitReport);
+  const structuredTerminalName = definition.canSubmitAnalysis ? "submit_account_analysis (ou submit_account_answer, se o pedido for uma pergunta pontual)" : "submit_ai_report";
   let structuredReminders = 0;
 
   const declaredTools: ToolSchema[] = [
-    ...definition.tools
-      .map((name) => READ_TOOL_SCHEMAS[name])
-      .filter((schema): schema is ToolSchema => Boolean(schema)),
+    ...definition.tools.map((name) => READ_TOOL_SCHEMAS[name]).filter((schema): schema is ToolSchema => Boolean(schema)),
     ...(requiresStructuredTerminal ? [] : [NO_ACTION_SCHEMA]),
   ];
-  if (definition.canProposeAction && !readOnlyByAutonomy)
-    declaredTools.push(PROPOSE_SUGGESTION_SCHEMA);
-  if (definition.canSubmitAnalysis)
-    declaredTools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA, SUBMIT_ACCOUNT_ANSWER_SCHEMA);
+  if (definition.canProposeAction && !readOnlyByAutonomy) declaredTools.push(PROPOSE_SUGGESTION_SCHEMA);
+  if (definition.canSubmitAnalysis) declaredTools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA, SUBMIT_ACCOUNT_ANSWER_SCHEMA);
   if (definition.canSubmitReport) declaredTools.push(SUBMIT_AI_REPORT_SCHEMA);
 
   // Fase 2 (doc 14 §2 item 9) — `strict: true` em todas as tools, com o schema convertido
@@ -3270,11 +2426,7 @@ export async function runAgentToolLoop(
   // garantir o formato na geração.
   const tools: ToolSchema[] = declaredTools.map((tool) => ({
     type: "function",
-    function: {
-      ...tool.function,
-      parameters: toStrictSchema(tool.function.parameters),
-      strict: true,
-    },
+    function: { ...tool.function, parameters: toStrictSchema(tool.function.parameters), strict: true },
   }));
 
   // Fase 20 (copiloto flutuante) — `input.history` (turnos anteriores JÁ persistidos da
@@ -3283,27 +2435,12 @@ export async function runAgentToolLoop(
   // `copiloto`) mantém o comportamento single-shot original desta função inalterado.
   const conhecimento = await conhecimentoDaEmpresa(db, input.organizationId);
   const messages: ChatMessage[] = [
-    {
-      role: "system",
-      content:
-        PROMPT_INJECTION_GUARDRAIL +
-        USER_LANGUAGE_INSTRUCTION +
-        definition.systemPrompt +
-        conhecimento,
-    },
-    ...(input.history ?? []).map((turn): ChatMessage => ({
-      role: turn.role,
-      content: turn.content,
-    })),
+    { role: "system", content: PROMPT_INJECTION_GUARDRAIL + USER_LANGUAGE_INSTRUCTION + definition.systemPrompt + conhecimento },
+    ...(input.history ?? []).map((turn): ChatMessage => ({ role: turn.role, content: turn.content })),
     { role: "user", content: buildUserPrompt(input) },
   ];
 
-  const usageTotal: TokenUsage = {
-    inputTokens: 0,
-    outputTokens: 0,
-    cachedInputTokens: 0,
-    cacheWriteTokens: 0,
-  };
+  const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   let costTotal = 0;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
@@ -3315,9 +2452,7 @@ export async function runAgentToolLoop(
    * ERRADO. `costTotal` soma `billed_cost_usd` de cada chamada (`callModel`, via `resultado.
    * custoCobradoUsd`), que é o valor que o próprio CMSaaS bilhetou de verdade.
    */
-  const finish = (
-    patch: Partial<RunAiAgentOutcome> & { status: string; output: Record<string, unknown> },
-  ): RunAiAgentOutcome => ({
+  const finish = (patch: Partial<RunAiAgentOutcome> & { status: string; output: Record<string, unknown> }): RunAiAgentOutcome => ({
     evidence: null,
     confidence: null,
     ...patch,
@@ -3343,48 +2478,24 @@ export async function runAgentToolLoop(
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () =>
-          callModel(
-            { ...gateway, idempotencyKey: chaveDoPasso(chaveBase, step) },
-            atribuicao,
-            messages,
-            tools,
-            "ai-proxy generate-text (ai-agents)",
-            stepTimeoutFor(input.agentKey),
-          ),
-        (attempt, delayMs, err) =>
-          retryTrace.push({
-            step: step + 1,
-            attempt,
-            delayMs,
-            error: err instanceof Error ? redactText(err.message).slice(0, 300) : String(err),
-          }),
+        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(chaveBase, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
+        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactText(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
       // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),
       // que decide entre tentar outro provedor (fallback) e lançar de verdade para o retry do
       // Temporal. Antes desta fase isto virava um outcome 'falha' silencioso e o retry do
       // workflow nunca disparava (doc 14 §2 item 1).
-      const failure =
-        err instanceof ModelCallError
-          ? err
-          : new ModelCallError(err instanceof Error ? err.message : String(err), null, false, null);
+      const failure = err instanceof ModelCallError ? err : new ModelCallError(err instanceof Error ? err.message : String(err), null, false, null);
       throw Object.assign(failure, {
-        partialOutcome: finish({
-          status: "falha",
-          output: {},
-          errorMessage: failure.message,
-          retryTrace,
-        }),
+        partialOutcome: finish({ status: "falha", output: {}, errorMessage: failure.message, retryTrace }),
       });
     }
 
     usageTotal.inputTokens += result.usage.inputTokens;
     usageTotal.outputTokens += result.usage.outputTokens;
-    usageTotal.cachedInputTokens =
-      (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
-    usageTotal.cacheWriteTokens =
-      (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
+    usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
+    usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
     costTotal += result.costUsd;
 
     const toolCalls = result.message.tool_calls ?? [];
@@ -3419,18 +2530,10 @@ export async function runAgentToolLoop(
         });
       }
       // Modelo respondeu sem chamar nenhuma tool terminal — trata como informativo real (mesmo texto vira o resumo), nunca inventa uma sugestão que o modelo não propôs explicitamente.
-      return finish({
-        status: "concluido",
-        output: { summary: result.message.content ?? "", blocks: [] },
-        retryTrace,
-      });
+      return finish({ status: "concluido", output: { summary: result.message.content ?? "", blocks: [] }, retryTrace });
     }
 
-    messages.push({
-      role: "assistant",
-      content: result.message.content ?? null,
-      tool_calls: toolCalls,
-    });
+    messages.push({ role: "assistant", content: result.message.content ?? null, tool_calls: toolCalls });
 
     let terminalOutcome: RunAiAgentOutcome | null = null;
     /**
@@ -3441,21 +2544,14 @@ export async function runAgentToolLoop(
      * remontado pelo índice), então o histórico enviado de volta é idêntico ao do caminho
      * serial — só o tempo de parede muda.
      */
-    const pendingReads: Array<{
-      index: number;
-      name: string;
-      args: Record<string, unknown>;
-      toolCallId: string;
-    }> = [];
+    const pendingReads: Array<{ index: number; name: string; args: Record<string, unknown>; toolCallId: string }> = [];
     const resolvedMessages: Array<ChatMessage | null> = toolCalls.map(() => null);
 
     for (const [index, toolCall] of toolCalls.entries()) {
       const name = toolCall.function.name;
       let args: Record<string, unknown>;
       try {
-        args = dropNullArgs(
-          JSON.parse(toolCall.function.arguments || "{}") as Record<string, unknown>,
-        );
+        args = dropNullArgs(JSON.parse(toolCall.function.arguments || "{}") as Record<string, unknown>);
       } catch (err) {
         // Fase 2 (doc 14 §2 item 9): falha de parse deixa de ser engolida com `args = {}`.
         // Antes, um argumento malformado virava silenciosamente "chamada sem argumento" e a
@@ -3464,20 +2560,11 @@ export async function runAgentToolLoop(
         // no trace; se era uma tool terminal, a execução falha de forma visível.
         const detail = `argumentos inválidos para '${name}': ${err instanceof Error ? err.message : String(err)}`;
         if (TERMINAL_TOOL_NAMES.has(name)) {
-          terminalOutcome = finish({
-            status: "falha",
-            output: {},
-            errorMessage: detail,
-            retryTrace,
-          });
+          terminalOutcome = finish({ status: "falha", output: {}, errorMessage: detail, retryTrace });
           break;
         }
         toolTrace.push({ tool: name, args: { erro: detail } });
-        resolvedMessages[index] = {
-          role: "tool",
-          tool_call_id: toolCall.id,
-          content: JSON.stringify({ error: detail }),
-        };
+        resolvedMessages[index] = { role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ error: detail }) };
         continue;
       }
 
@@ -3500,17 +2587,12 @@ export async function runAgentToolLoop(
           };
           continue;
         }
-        terminalOutcome = finish({
-          status: "concluido",
-          output: { summary: args.summary ?? "" },
-          retryTrace,
-        });
+        terminalOutcome = finish({ status: "concluido", output: { summary: args.summary ?? "" }, retryTrace });
         break;
       }
 
       if (name === "propose_suggestion") {
-        const proposedActionType =
-          typeof args.actionType === "string" ? args.actionType : undefined;
+        const proposedActionType = typeof args.actionType === "string" ? args.actionType : undefined;
         // Achado MÉDIO da revisão de segurança desta fase: antes desta checagem, QUALQUER
         // agente com `canProposeAction: true` podia propor QUALQUER `actionType` do catálogo —
         // a única barreira era o texto do `systemPrompt`, que o próprio `PROMPT_INJECTION_
@@ -3518,10 +2600,7 @@ export async function runAgentToolLoop(
         // `lead.message`). Verificação real em código, lista fechada por agente
         // (`allowedActionTypes`, `agent-catalog.ts`) — nunca cria uma aprovação para um
         // `actionType` fora do que aquele agente está autorizado a propor.
-        if (
-          !proposedActionType ||
-          !(definition.allowedActionTypes ?? []).includes(proposedActionType)
-        ) {
+        if (!proposedActionType || !(definition.allowedActionTypes ?? []).includes(proposedActionType)) {
           terminalOutcome = finish({
             status: "falha",
             output: {},
@@ -3544,14 +2623,9 @@ export async function runAgentToolLoop(
         }
         terminalOutcome = finish({
           status: "proposto",
-          output: {
-            summary: args.summary,
-            actionType: args.actionType,
-            actionArgs: args.actionArgs,
-          },
+          output: { summary: args.summary, actionType: args.actionType, actionArgs: args.actionArgs },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
-          confidence:
-            typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
+          confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           retryTrace,
         });
         break;
@@ -3573,9 +2647,7 @@ export async function runAgentToolLoop(
           resolvedMessages[index] = {
             role: "tool",
             tool_call_id: toolCall.id,
-            content: JSON.stringify({
-              error: `tool '${name}' fora do escopo do agente '${definition.key}'`,
-            }),
+            content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
           };
           continue;
         }
@@ -3595,8 +2667,7 @@ export async function runAgentToolLoop(
             conversation: args.conversation,
           },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
-          confidence:
-            typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
+          confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           retryTrace,
         });
         break;
@@ -3609,9 +2680,7 @@ export async function runAgentToolLoop(
           resolvedMessages[index] = {
             role: "tool",
             tool_call_id: toolCall.id,
-            content: JSON.stringify({
-              error: `tool '${name}' fora do escopo do agente '${definition.key}'`,
-            }),
+            content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
           };
           continue;
         }
@@ -3619,8 +2688,7 @@ export async function runAgentToolLoop(
           status: "concluido",
           output: { summary: args.answer, answer: args.answer, kind: "answer" },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
-          confidence:
-            typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
+          confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           retryTrace,
         });
         break;
@@ -3633,9 +2701,7 @@ export async function runAgentToolLoop(
           resolvedMessages[index] = {
             role: "tool",
             tool_call_id: toolCall.id,
-            content: JSON.stringify({
-              error: `tool '${name}' fora do escopo do agente '${definition.key}'`,
-            }),
+            content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
           };
           continue;
         }
@@ -3643,8 +2709,7 @@ export async function runAgentToolLoop(
           status: "concluido",
           output: { title: args.title, summary: args.summary, blocks: args.blocks ?? [] },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
-          confidence:
-            typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
+          confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           retryTrace,
         });
         break;
@@ -3658,13 +2723,7 @@ export async function runAgentToolLoop(
       // uma mesmo assim. Mesma allowlist já aplicada a `allowedActionTypes` (Fase 17) para
       // `propose_suggestion`, replicada aqui para tools de leitura.
       if (!definition.tools.includes(name)) {
-        resolvedMessages[index] = {
-          role: "tool",
-          tool_call_id: toolCall.id,
-          content: JSON.stringify({
-            error: `tool '${name}' fora do escopo do agente '${definition.key}'`,
-          }),
-        };
+        resolvedMessages[index] = { role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }) };
         continue;
       }
 
@@ -3681,19 +2740,13 @@ export async function runAgentToolLoop(
           } catch (err) {
             // Erro de UMA tool não derruba as demais nem a execução: volta ao modelo como
             // resultado de erro (mesma disciplina de `is_error` do protocolo de tool use).
-            return {
-              error: `falha ao executar '${read.name}': ${err instanceof Error ? err.message : String(err)}`,
-            };
+            return { error: `falha ao executar '${read.name}': ${err instanceof Error ? err.message : String(err)}` };
           }
         }),
       );
       results.forEach((toolResult, i) => {
         const read = pendingReads[i]!;
-        resolvedMessages[read.index] = {
-          role: "tool",
-          tool_call_id: read.toolCallId,
-          content: JSON.stringify(toolResult),
-        };
+        resolvedMessages[read.index] = { role: "tool", tool_call_id: read.toolCallId, content: JSON.stringify(toolResult) };
       });
     }
 

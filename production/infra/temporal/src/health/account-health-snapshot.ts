@@ -117,14 +117,13 @@ export async function captureAccountHealthSnapshots(
             contactsWithDecisionRole: Number(row.contacts_with_decision_role),
             contactsHostileWithoutPlan: Number(row.contacts_hostile_without_plan),
             daysSinceLastInteraction:
-              row.days_since_last_interaction === null
-                ? null
-                : Number(row.days_since_last_interaction),
+              row.days_since_last_interaction === null ? null : Number(row.days_since_last_interaction),
             registrationIrregular: Boolean(row.registration_irregular),
             hasOwner: Boolean(row.has_owner),
             openTasks: Number(row.open_tasks),
-            overdueTasks: row.overdue_tasks.filter((dueAt) => situacaoDoPrazo(dueAt, fuso).atrasada)
-              .length,
+            overdueTasks: row.overdue_tasks.filter(
+              (dueAt) => situacaoDoPrazo(dueAt, fuso).atrasada,
+            ).length,
             meetings90d: Number(row.meetings_90d),
           };
 
@@ -139,10 +138,7 @@ export async function captureAccountHealthSnapshots(
             .onConflict((oc) =>
               oc
                 .columns(["organization_id", "company_id", "captured_on"])
-                .doUpdateSet({
-                  metrics: JSON.stringify(metrics),
-                  updated_at: new Date().toISOString(),
-                }),
+                .doUpdateSet({ metrics: JSON.stringify(metrics), updated_at: new Date().toISOString() }),
             )
             .execute();
           result.snapshotsWritten += 1;
