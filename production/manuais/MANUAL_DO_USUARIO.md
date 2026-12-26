@@ -64,7 +64,7 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 **Quem participa:** o vendedor (no caso, Bruno). Quem só consulta (Visualizador) não faz estes passos.
 
-**Precisa estar pronto:** sua conta no CMCRM.
+**Precisa estar pronto:** sua conta no CMCRM, já com a entrada feita (veja [Como faço para entrar?](#entrar)).
 
 **Resultado:** um negócio no funil, ligado à empresa e ao contato, com o primeiro contato registrado e uma tarefa marcada.
 
@@ -77,7 +77,7 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 ### Passo 1: registrar o lead {#p1-lead}
 
-1. No menu, abra **Leads** e clique em **+ Lead**.
+1. No menu, no grupo **Vendas**, clique em **Leads**. Depois clique em **+ Lead**.
 
    **[PRINT: p1-leads.png | Tela de Leads com o botão + Lead marcado]**
 
@@ -112,7 +112,7 @@ A pontuação não bloqueia nada. Ela ajuda a decidir quem atender primeiro.
 
 O lead não se converte sem empresa cadastrada.
 
-1. Abra **Empresas**, clique em **+ Empresa**, preencha e clique em **Criar empresa**.
+1. No menu, no grupo **Relacionamentos**, clique em **Empresas**. Clique em **+ Empresa**, preencha e clique em **Criar empresa**.
 
    **[PRINT: p1-empresa-preenchida.png | Janela Nova empresa preenchida]**
 
@@ -125,13 +125,15 @@ O lead não se converte sem empresa cadastrada.
 | Setor | Energia | separa a carteira nos filtros |
 | Status do relacionamento | Em prospecção | ainda não é cliente |
 | Responsável | Bruno Andrade | quem cuida da conta |
-| CNPJ | em branco, neste exercício | numa venda real, informe: o CMCRM busca os dados na Receita |
+| CNPJ | em branco, neste exercício | numa venda real, informe: ao criar a empresa, o CMCRM busca os dados públicos na Receita |
 
-2. Abra a ficha da empresa.
+2. Na lista de empresas, clique no nome **Petrobras**. A ficha abre.
 
-   **[PRINT: p1-empresa-criada.png | Ficha da Petrobras recém-criada]**
+   **[PRINT: p1-empresa-criada.png | Ficha da Petrobras recém-criada, com o Health score da conta marcado]**
 
-A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois somem nos próximos passos.
+O quadro **Health score da conta** (a saúde da conta) começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois descontos somem nos próximos passos, e a nota passa a considerar outros pontos.
+
+O quadro **Dados enriquecidos** avisa que a empresa não tem CNPJ e cita o botão **Enriquecer agora**. Neste exercício é o esperado: não clique em nada. Numa venda real sem CNPJ, clique antes em **Cadastrar CNPJ**.
 
 3. Na aba **Pessoas**, clique em **+ Pessoa**, preencha como abaixo e clique em **Criar pessoa**.
 
@@ -153,7 +155,9 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
 ### Passo 3: converter o lead em oportunidade {#p1-converter}
 
-1. Em **Leads**, clique no nome do lead e depois em **Converter em oportunidade**.
+1. No menu, no grupo **Vendas**, clique em **Leads**. Clique no nome do lead e depois em **Converter em oportunidade**.
+
+   A ficha do lead ainda diz **Nenhuma empresa associada ainda**, mesmo com a Petrobras já cadastrada. Está certo: você escolhe a empresa na conversão, no próximo passo.
 
    **[PRINT: p1-lead-ficha.png | Ficha do lead com o botão Converter em oportunidade]**
 
@@ -201,22 +205,23 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
 Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
-5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo em **Assunto da atividade** e clique em **Registrar**. No caso: "Renata confirmou 2 prédios, 24 câmeras e controle nas 3 portarias. Decide com a direção em janeiro."
+5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo no campo que mostra o exemplo **Ex.: Ligação de alinhamento** e clique em **Registrar**. No caso: "Renata confirmou 2 prédios, 24 câmeras e controle nas 3 portarias. Decide com a direção em janeiro."
 
    **[PRINT: p1-ligacao-preenchida.png | Resumo da ligação antes de registrar]**
 
-6. A ligação fica no histórico do negócio.
+6. A ligação fica no histórico do negócio. Renata queria tudo antes do fim do trimestre, mas a direção decide em janeiro: registrar a conversa guarda essa mudança.
 
    **[PRINT: p1-ligacao-registrada.png | Ligação registrada na aba Atividades]**
 
 7. No menu, no grupo **Trabalho**, clique em **Tarefas**. Clique em **+ Tarefa**, preencha e clique em **Criar tarefa**.
 
-   **[PRINT: p1-tarefa-preenchida.png | Tarefa de visita técnica preenchida]**
+   **[PRINT: p1-tarefa-preenchida.png | Janela Nova tarefa preenchida, com o botão Criar tarefa marcado]**
 
 | Campo | No caso |
 | --- | --- |
 | Título | Visita técnica nos dois prédios |
 | Responsável | Bruno Andrade |
+| Descrição | Levantar pontos de câmera e as 3 portarias. |
 | Prioridade | Alta |
 | Prazo | 08/01/2027 |
 | Empresa, Oportunidade, Pessoa | as três do caso, para a tarefa aparecer nas três fichas |
@@ -225,18 +230,19 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
    **[PRINT: p1-tarefa-na-lista.png | Tarefa nova na lista]**
 
-9. Volte ao negócio: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Clique em **Avançar** e confirme. Ele vai para **Diagnóstico**.
+9. Volte ao negócio: na lista de tarefas, na linha **Visita técnica nos dois prédios**, coluna **Relacionado a**, clique em **Câmeras e controle de acesso nos dois prédios**. A ficha do negócio abre. Clique em **Avançar** e depois em **Confirmar**. Ele vai para **Diagnóstico**.
 
    **[PRINT: p1-diagnostico.png | Negócio na etapa Diagnóstico]**
 
 ### Decisões neste processo {#p1-decisoes}
 
+- **Confirmou o papel errado:** na aba **Stakeholders**, use **Editar** ou **Desconfirmar**.
 - **A empresa já está cadastrada:** não crie outra. Na conversão, escolha a que existe.
 - **O interesse não vai adiante:** não converta. Abra o lead e clique em **Descartar**, escreva o **Motivo do descarte** (obrigatório) e confirme. O motivo fica na ficha, para quem for atender o mesmo contato depois.
 - **O interesse é real, mas ainda não é hora de converter:** clique em **Qualificar**. O motivo é opcional.
 - **O lead é repetido ou foi criado por engano:** use **Arquivar**.
 - **Não sabe o valor:** converta sem valor e preencha depois em **Editar**. Sem valor maior que zero, o negócio não pode ser marcado como ganho.
-- **Ninguém fala com o cliente:** com o prazo de fábrica, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
+- **Ninguém fala com o cliente:** com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
 
 ## Processo 2: proposta, desconto e aprovação {#p-desconto}
 
