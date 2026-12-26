@@ -16,7 +16,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
 - **Grupos econômicos.** Quem trabalha com a própria carteira não põe mais uma empresa em grupo de outra pessoa (cadastro, edição e cadastro pela empresa-mãe) e passa a ver o grupo vazio que criou. Se a empresa-mãe é de outra carteira, o cadastro fica sem grupo e a tela avisa.
 - **CNPJ de outra carteira.** A análise de CNPJ, o aviso de CNPJ repetido e a importação por planilha não mostram mais o nome de empresa de outra carteira: a tela informa que a empresa já existe e pede para falar com o gestor.
-- **Ações da IA, pré-vendas e gestor.** Sobre contatos e objeções, pré-vendas e gestor passam a ver e desfazer só o que é deles, da equipe ou o que eles mesmos aprovaram. O contato criado pela IA nasce com quem aprovou como responsável.
+- **Ações da IA, pré-vendas e gestor.** Sobre contatos e objeções, pré-vendas e gestor passam a ver e desfazer só o que é deles, da equipe ou o que eles mesmos aprovaram. O contato criado pela IA nasce com quem aprovou como responsável. Quem aprovou uma mudança de telefone ou cargo continua podendo ver e desfazer essa ação, mesmo que o contato seja de outra equipe.
 - **Sugestões da análise de IA.** A variação de receita, perdas, oportunidades e reuniões da empresa inteira aparece só para quem vê a empresa inteira.
 
 ## Não publicado — tarefa "Atrasada" (25/12/2026)

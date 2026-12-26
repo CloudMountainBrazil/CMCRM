@@ -1095,6 +1095,8 @@ export class PeopleService {
       name: string | null;
       field: "phone" | "title";
       value: string;
+      /** Quem aprovou: responsável do contato, se ele precisar ser criado. */
+      ownerUserId?: string | null;
     },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -1152,6 +1154,7 @@ export class PeopleService {
           emails: contact.email ? [contact.email] : [],
           phones: initialPhones,
           status: "ativo",
+          owner_user_id: contact.ownerUserId ?? null,
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();

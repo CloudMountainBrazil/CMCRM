@@ -802,6 +802,7 @@ export class AiActionExecutorService {
       name: typeof contactUpdate.name === "string" ? contactUpdate.name : null,
       field: contactUpdate.field,
       value: contactUpdate.value,
+      ownerUserId: ctx.performedByUserId,
     });
     output.updatedContactId = applied.person.id;
     output.updatedContactField = contactUpdate.field;

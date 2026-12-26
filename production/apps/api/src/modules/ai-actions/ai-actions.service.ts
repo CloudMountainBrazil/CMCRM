@@ -138,8 +138,8 @@ export class AiActionsService {
         ? await resolveCompanyReadCondition(trx, viewerEmail)
         : await resolveOwnerRowCondition(trx, viewerEmail, "companies");
 
-    // Quem aprovou segue vendo o que aprovou quando o registro não tem responsável (contato criado
-    // antes de nascer com dono) ou não é de ninguém da equipe (objeção sem negócio).
+    // Quem aprovou segue vendo e desfazendo a ação que aprovou, tenha o contato o responsável que
+    // tiver. Vale para a ação: a ficha do contato continua com a regra do módulo Pessoas.
     const approvedByViewer = sql<boolean>`ai_action_undo_log.performed_by_user_id = ${viewer.userId}`;
 
     return (eb: ExpressionBuilder<Database, "ai_action_undo_log">) => {
@@ -157,9 +157,7 @@ export class AiActionsService {
         .selectFrom("people")
         .select("people.id")
         .whereRef("people.id", "=", id)
-        .where(
-          sql<boolean>`(${mine("people.owner_user_id")} or (people.owner_user_id is null and ${approvedByViewer}))`,
-        );
+        .where(mine("people.owner_user_id"));
       if (personScope) person = person.where(personScope);
       let objection = eb
         .selectFrom("account_objections")
@@ -205,7 +203,7 @@ export class AiActionsService {
         ]),
         eb.and([is("opportunities"), eb.exists(opportunity)]),
         eb.and([is("leads"), eb.exists(lead)]),
-        eb.and([is("people"), eb.exists(person)]),
+        eb.and([is("people"), eb.or([approvedByViewer, eb.exists(person)])]),
         eb.and([is("account_objections"), eb.exists(objection)]),
       ]);
     };
