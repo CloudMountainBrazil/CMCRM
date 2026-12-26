@@ -143,6 +143,8 @@ No caso: todo lead novo vira uma tarefa de primeiro contato.
 
 Passado o limite, a empresa é criada do mesmo jeito; a análise sai pelo botão da própria empresa. O número 0 desliga a análise automática. O teto em dinheiro fica em **Editar orçamento**.
 
+> **Limitação:** o consumo vem do sistema de assinaturas (CMSaaS). Quando ele não responde, o cartão pode mostrar US$ 0,00 usados: leia como "sem dado", não como "nada gasto". Não há aviso ao chegar a 80% do teto.
+
 ### Decisões neste processo {#pi-decisoes}
 
 - **A pessoa não entrou em 24 horas?** Gere outra senha em **⋯**, na linha dela.
@@ -180,7 +182,8 @@ Para repetir o caso numa instalação de teste, cadastre o titular antes. Ele n�
 3. Em **Tipo de pedido**, escolha **Esquecimento (anonimizar)**.
 4. Em **Buscar pessoa**, escreva "Otávio", clique em **Buscar** e confira o **Titular**.
 5. Em **Observações**, escreva como o pedido chegou e como a identidade foi conferida. No caso: "Pedido recebido por e-mail; identidade conferida por documento."
-6. Clique em **Registrar pedido**.
+6. Em **Responsável (opcional)**, escolha quem vai atender. No caso, **Marcos**. Dá para definir ou trocar depois, na coluna **Responsável** da lista; a troca fica na trilha.
+7. Clique em **Registrar pedido**.
 
 **[PRINT: p8-pedido-preenchido.png | Pedido de esquecimento preenchido]**
 
@@ -188,11 +191,16 @@ Registrar não apaga nada.
 
 ### Passo 2: executar {#pt-executar}
 
-Confira o nome na linha e clique em **Executar (irreversível)**.
+1. Confira o nome na linha e clique em **Executar (irreversível)**.
+2. Leia o que será eliminado, o que será anonimizado e o que fica guardado, e por quê.
+3. Confirme quem é. Quem entra com senha do CMCRM digita a senha. Quem entra pelo CMIaM precisa ter entrado há menos de 10 minutos.
+4. Clique em **Eliminar e anonimizar (irreversível)**.
+
+<!-- IMAGEM: **[PRINT: p8-previa-eliminacao.png | O que será eliminado e anonimizado]** · tela: janela aberta por Executar (irreversível); pessoa: Marcos; estado: prévia do titular Otávio, senha em branco, botão Eliminar e anonimizar marcado -->
 
 **[PRINT: p8-pedido-pendente.png | Pedido pendente com o botão Executar]**
 
-> **Atenção:** o botão age no primeiro clique, sem perguntar. Não há como desfazer.
+> **Atenção:** não há como desfazer. Leia a prévia antes de confirmar. Com muito histórico pode levar minutos; deixe a janela aberta e, se o pedido continuar pendente, execute de novo.
 
 O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 
@@ -206,27 +214,27 @@ O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 
 **[PRINT: p8-sumiu-da-lista.png | Busca por Otávio sem resultado]**
 
-2. Em **Auditoria e Diagnóstico**, **Trilha de auditoria**, há a linha **Eliminação de titular (LGPD)**. Os registros antigos continuam, com o que era pessoal mostrado como **[oculto]**.
+2. Em **Auditoria e Diagnóstico**, **Trilha de auditoria**, há a linha **Eliminação de titular (LGPD)**. A tela abre mostrando só o que foi **Feito por pessoas**; para ver o que o sistema fez sozinho, troque para **Feito pelo sistema** ou **Tudo**. Os registros antigos continuam, com o que era pessoal mostrado como **[oculto]**.
 
 **[PRINT: p8-trilha.png | Trilha de auditoria com a eliminação e dados ocultos]**
 
 ### Se o pedido for de acesso ou portabilidade {#pt-acesso}
 
 1. Registre o pedido com o tipo correspondente.
-2. Na aba **Exportação**, clique em **Exportar dados da organização**. Confirme. O arquivo é preparado em segundo plano; quando o sino avisar, volte à aba e clique em **Baixar arquivo** (disponível por 24 horas). Ele leva **todos** os dados da empresa, inclusive dados pessoais, sem as senhas das integrações.
+2. Na aba **Exportação**, clique em **Exportar dados da organização** e confirme em **Preparar arquivo**. O arquivo é preparado em segundo plano; quando o sino avisar, volte à aba e clique em **Baixar arquivo** (disponível por 24 horas). Ele leva **todos** os dados da empresa, inclusive dados pessoais, sem as senhas das integrações.
 
 **[PRINT: p8-exportacao.png | Aba Exportação com o botão marcado]**
 
 3. Separe só o que é da pessoa antes de entregar. Nunca mande o arquivo inteiro.
 
-Para concluir um pedido de acesso ou portabilidade, em **Pedidos de titular** clique em **Atender**: prepare e baixe o arquivo, confira, entregue e registre a resposta. O prazo é de 15 dias.
+Para concluir um pedido de acesso ou portabilidade, em **Pedidos de titular** clique em **Atender**: clique em **1. Preparar o arquivo**, baixe e confira o conteúdo, entregue, preencha **Entregue por** e **Resposta dada ao titular** e clique em **Registrar entrega e concluir**. O prazo é de 15 dias.
 
 ### E o prazo de guarda {#pt-retencao}
 
 Na aba **Retenção**, cada tipo de dado tem um prazo. Nenhum vem ligado.
 
-1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1).
-2. Clique em **Ativar** (2). A ativação vale no primeiro clique, sem pedir confirmação. Para voltar, clique em **Desligar**.
+1. Em **Comunicações**, escreva 730 e clique em **Salvar prazo** (1). A janela diz quantos registros passariam a sair; confirme. Com a política desligada, salvar não apaga nada.
+2. **Ativar** (2) mostra quantos registros passam a sair, a partir de que data, e pede confirmação. Para voltar atrás, clique em **Desligar**; o que já foi apagado não volta.
 
 No caso o prazo não é ativado: a imagem só mostra onde fica o botão.
 
