@@ -14,25 +14,22 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Abas CMPCP e Mensagens.** Voltam à oportunidade quando a ligação com o CMPCP está ativa. Sem a ligação, a oportunidade com demanda já enviada mostra as duas só para leitura.
 - **Para quem opera.** A construção da imagem da API passa a reservar 3 GB de memória para o compilador (antes estourava).
 - **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
-- Carteira: o vendedor não põe mais empresa em grupo econômico de outra carteira (cadastro, edição e cadastro pela holding), e passa a ver o grupo vazio que ele mesmo criou.
-- Carteira: cadastrar uma empresa com o CNPJ da empresa-mãe de outra carteira não puxa mais essa empresa para um grupo. A nova fica sem grupo e a tela avisa (consertado, não conferido).
-- Carteira: a análise de CNPJ no cadastro, o aviso de CNPJ repetido (cadastro e edição) e a importação CSV não mostram mais nome nem identificador de empresa de outra carteira; o vendedor recebe "já existe empresa…, fora da sua carteira; fale com o gestor" (consertado, não conferido).
+- **Grupos econômicos.** Quem trabalha com a própria carteira não põe mais uma empresa em grupo de outra pessoa (cadastro, edição e cadastro pela empresa-mãe) e passa a ver o grupo vazio que criou. Se a empresa-mãe é de outra carteira, o cadastro fica sem grupo e a tela avisa.
+- **CNPJ de outra carteira.** A análise de CNPJ, o aviso de CNPJ repetido e a importação por planilha não mostram mais o nome de empresa de outra carteira: a tela informa que a empresa já existe e pede para falar com o gestor.
+- **Ações da IA, pré-vendas e gestor.** Sobre contatos e objeções, pré-vendas e gestor passam a ver e desfazer só o que é deles ou da equipe.
+- **Sugestões da análise de IA.** A variação de receita, perdas, oportunidades e reuniões da empresa inteira aparece só para quem vê a empresa inteira.
 
-- **Análise agendada (25/12).** Criar, religar e rodar exigem a mesma permissão do pedido direto (relatórios e visão da organização inteira). Agendamento de quem não tem é desligado na hora de rodar, com aviso ao dono.
-- **Recorte por carteira (25/12).** Quem só vê o que é seu deixa de alcançar: análises de IA salvas e agendadas de outras pessoas (inclusive salvar a execução alheia); grupos econômicos sem empresa sua, e, no grupo misto, as empresas, a controladora e as pessoas-chave de outra carteira (leitura e gravação); a fila de reuniões do Read.ai sem vínculo (ver, casar e descartar). Alteração de grupo com corpo vazio responde 400.
-- "Sair" com o acesso vencido encerra também a sessão do CMIaM: a saída pelo token de renovação avisa o login único, uma vez; com o CMIaM fora do ar a saída local acontece e o aviso fica na fila (consertado, não conferido; não medido contra um CMIaM real).
-- Análise de IA, sugestões: a variação de receita, perdas, oportunidades e reuniões da organização só aparece para quem vê a organização inteira (consertado, não conferido).
-- Meu Dia, Foco, fechamentos vencidos e gráfico por origem: mostram só os negócios que a lista de Oportunidades mostra à pessoa; o gestor comercial vê os seus e os da equipe (consertado, não conferido).
-- Meu Dia, "Contas em risco": quem só vê a própria carteira não vê mais nome, nota e motivo de empresa de outra pessoa; vale o mesmo recorte da lista de Empresas, antes do corte de 5 (consertado, não conferido).
 ## Não publicado — tarefa "Atrasada" (25/12/2026)
 
-- Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora (consertado, não conferido).
-- A mesma regra vale para Tarefas, Meu Dia, relatório, saúde da conta e agente de IA.
+- Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora.
+- A mesma regra vale para Tarefas, Meu Dia, relatórios, saúde da conta e agente de IA.
+
+## Não publicado — eliminação de dados a pedido do titular (25/12/2026)
+
+- **O esquecimento alcança o resto do texto:** textos da IA, transcrição e resumo de reunião, copiloto, demanda guardada do CMPCP, título de tarefa e outros campos. A prévia e o resultado dizem onde houve troca, quantas vezes e onde o nome ainda pode ter ficado. A trilha de auditoria não é alterada.
+- **Homônimos:** quando há outra pessoa com o mesmo nome, só e-mail e telefone são trocados nos textos, e a tela avisa antes de confirmar.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
-
-- Eliminação de usuário com homônimo não troca mais o nome nos textos (só e-mail e telefone), e a janela de remoção avisa antes de confirmar. A prévia do esquecimento deixa de contar as conversas que serão apagadas e o cadastro do próprio titular.
-- **Esquecimento (LGPD) alcança o resto do texto** (consertado, não conferido): textos da IA, reuniões (transcrição e resumo), copiloto, demanda guardada do CMPCP, título de tarefa e demais colunas. A prévia e o resultado dizem onde trocou, quantas vezes e onde pode ter ficado. Com homônimo, o nome não é trocado nos textos (só e-mail e telefone), com aviso. A trilha de auditoria não é alterada. Sem migração.
 
 - Com a entrada só pelo CMIaM, a sessão aberta com a senha do produto não se renova mais: é encerrada e registrada na trilha (consertado, não conferido). A conta de emergência, a contingência, a sessão vinda do CMIaM e a empresa em modo local seguem como antes.
 
