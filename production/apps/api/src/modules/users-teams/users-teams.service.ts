@@ -1015,7 +1015,7 @@ export class UsersTeamsService {
           .executeTakeFirst(),
       );
       if (aberta) await iniciarLimpezaDeTexto(target.organization_id, aberta.id);
-      return { ...this.erasureUnchanged(target), textoJobId: aberta?.id ?? null };
+      return { ...(await this.erasureUnchanged(target)), textoJobId: aberta?.id ?? null };
     }
     await this.assertNotSelf(tenantContext, target, "remover");
     if (target.is_master_email) throw masterEmailProtected();
