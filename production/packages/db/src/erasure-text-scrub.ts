@@ -418,9 +418,8 @@ export async function scrubBatch(
         await sql`delete from erasure_demand_envelopes where demand_id = ${c.id}`.execute(trx);
       } else {
         await sql`
-          insert into erasure_demand_envelopes (demand_id, organization_id, envelope, ref)
-          values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb,
-            nullif(current_setting('cmcrm.erasure_ref', true), '')::uuid)
+          insert into erasure_demand_envelopes (demand_id, organization_id, envelope)
+          values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb)
           on conflict (demand_id) do update set envelope = excluded.envelope, ref = excluded.ref`.execute(
           trx,
         );
@@ -432,27 +431,22 @@ export async function scrubBatch(
   return { next, rows: changed.length, hits, retidas };
 }
 
-async function trilhaMascarada(trx: Db): Promise<boolean> {
-  const r = await sql<{ v: string | null }>`
-    select current_setting('cmcrm.erasure_scrub', true) as v`.execute(trx);
-  return r.rows[0]?.v === "on";
-}
-
 /**
- * Liga a máscara da trilha (0184) na transação da troca: o que os gatilhos gravarem até desligar
- * fica sem conteúdo, porque o valor anterior cita o titular.
+ * Máscara da trilha (0184) na transação do esquecimento: o que os gatilhos gravarem até desligar
+ * fica sem conteúdo, porque o valor anterior cita o titular. Abrir exige dizer de quem e por qual
+ * pedido ou trabalho, e o banco confere no commit. Sem `por`, só liga de novo o que esta mesma
+ * transação já abriu.
  */
 export async function mascararTrilha(
   trx: Db,
   ligar: boolean,
-  por?: { tipo: "pedido" | "trabalho" | "titular"; id: string },
+  por?: { tipo: "pedido" | "trabalho" | "titular"; id: string; titular: string },
 ): Promise<void> {
-  await sql`select set_config('cmcrm.erasure_scrub', ${ligar ? "on" : "off"}, true)`.execute(trx);
-  // Vai na própria linha ocultada (0184): sem isso não se acha quem usou a marca fora de um pedido.
   if (por) {
-    await sql`select set_config('cmcrm.erasure_ref_kind', ${por.tipo}, true),
-      set_config('cmcrm.erasure_ref', ${por.id}, true)`.execute(trx);
+    await sql`select erasure_mask_open(${por.tipo}, ${por.id}, ${por.titular})`.execute(trx);
+    if (ligar) return;
   }
+  await sql`select erasure_mask_set(${ligar})`.execute(trx);
 }
 
 /**
@@ -572,9 +566,7 @@ export async function scrubAndCheck(
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
   if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
-  // Quem chamou pode já estar com a máscara ligada (anonimização do cadastro): volta como estava.
-  const antes = await trilhaMascarada(trx);
-  await mascararTrilha(trx, true);
+  // A máscara da trilha é de quem chama (a anonimização do cadastro já a abriu).
   // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
   for (let volta = 1; volta <= 3; volta++) {
     for (const step of SCRUB_STEPS) {
@@ -596,7 +588,6 @@ export async function scrubAndCheck(
     }
     if (restam.size === 0) break;
   }
-  await mascararTrilha(trx, antes);
   return { report, trocas: toList(trocas), restam: toList(restam) };
 }
 

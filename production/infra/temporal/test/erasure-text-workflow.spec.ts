@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { criarTrabalhoDeTexto, withTenant } from "db";
+import { criarTrabalhoDeTexto, mascararTrilha, withTenant } from "db";
 import { config } from "dotenv";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
   closeTestDbConnections,
   createSyntheticCompany,
   createSyntheticOpportunity,
+  createSyntheticPerson,
   createSyntheticOrg,
   createSyntheticPipelineStage,
   deleteSyntheticOrg,
@@ -25,6 +26,23 @@ import { avisarTrocaParada } from "../src/privacy/erasure-text-run.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
 const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
+
+/** O trabalho só nasce dentro de um esquecimento de verdade (0184): abre, anonimiza e enfileira. */
+async function novoTrabalho(): Promise<string> {
+  const pessoa = await createSyntheticPerson(org, "Maria Silva", []);
+  return withTenant(getAppDb(), tenantOf(org), async (trx) => {
+    await mascararTrilha(trx, true, { tipo: "titular", id: pessoa, titular: pessoa });
+    const jobId = await criarTrabalhoDeTexto(trx, org.id, {
+      kind: "pessoa",
+      subjectId: pessoa,
+      actorUserId: null,
+      ids: { names: ["Maria Silva"] },
+    });
+    await sql`update people set anonymized_at = now(), name = 'anonimizado'
+      where id = ${pessoa}`.execute(trx);
+    return jobId;
+  });
+}
 
 describe("erasureTextWorkflow", () => {
   let env: TestWorkflowEnvironment;
@@ -49,14 +67,7 @@ describe("erasureTextWorkflow", () => {
     await sql`insert into opportunity_value_trail (organization_id, opportunity_id, new_value,
         source, note)
       values (${org.id}, ${negocio}, 1, 'vendedor', 'Falar com Maria Silva.')`.execute(migrator);
-    const jobId = await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      criarTrabalhoDeTexto(trx, org.id, {
-        kind: "pessoa",
-        subjectId: org.id,
-        actorUserId: null,
-        ids: { names: ["Maria Silva"] },
-      }),
-    );
+    const jobId = await novoTrabalho();
     const worker = await Worker.create({
       connection: env.nativeConnection,
       taskQueue: "test-erasure-text",
@@ -83,14 +94,7 @@ describe("erasureTextWorkflow", () => {
 
   it("trabalho parado avisa os administradores uma vez só", async () => {
     const migrator = getMigratorDb();
-    const jobId = await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      criarTrabalhoDeTexto(trx, org.id, {
-        kind: "pessoa",
-        subjectId: org.id,
-        actorUserId: null,
-        ids: { names: ["Maria Silva"] },
-      }),
-    );
+    const jobId = await novoTrabalho();
     await sql`update erasure_text_jobs set status = 'incompleto' where id = ${jobId}`.execute(
       migrator,
     );

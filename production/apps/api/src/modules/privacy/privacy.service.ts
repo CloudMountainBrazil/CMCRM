@@ -94,8 +94,8 @@ function lerFaseAnonimizado(valor: unknown):
 
 const porQuem = (subjectId: string, opts: { pedidoId?: string }) =>
   opts.pedidoId
-    ? ({ tipo: "pedido", id: opts.pedidoId } as const)
-    : ({ tipo: "titular", id: subjectId } as const);
+    ? ({ tipo: "pedido", id: opts.pedidoId, titular: subjectId } as const)
+    : ({ tipo: "titular", id: subjectId, titular: subjectId } as const);
 
 /** O que a troca procura: o que é só do titular sai; o compartilhado só é contado. */
 const idsDaTroca = (t: Awaited<ReturnType<typeof nomesDoTitular>>) => ({
@@ -343,7 +343,8 @@ export class PrivacyService {
       }
 
       // O valor antigo do pedido (nome, resposta) também não vai para a linha nova da trilha.
-      await mascararTrilha(trx, true);
+      // Na retomada o nome já saiu na primeira transação: não há o que ocultar.
+      if (!retomada) await mascararTrilha(trx, true);
       // AUD14: todo pedido do titular perde o nome ANTES da ocultação da trilha — este UPDATE
       // grava o valor antigo em `audit_log`, e só a ocultação que vem depois o alcança.
       await trx
@@ -352,7 +353,7 @@ export class PrivacyService {
         .where("subject_id", "=", request.subject_id as string)
         .execute();
       await this.tirarRespostas(trx, request.subject_id as string);
-      await mascararTrilha(trx, false);
+      if (!retomada) await mascararTrilha(trx, false);
 
       return { result, requestId, request };
     }).then(async ({ result, request }) => {

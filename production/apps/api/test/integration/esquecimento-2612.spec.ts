@@ -614,7 +614,13 @@ describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na tri
     const o = await novaOrg();
     const id = await createSyntheticPerson(o, NOME, []);
     await tarefas(o.id, "Ligar para Maria Silva.", 3);
-    const pedidoId = randomUUID();
+    const pedidoId = (
+      await svc().createDataSubjectRequest(tenantOf(o), {
+        kind: "esquecimento",
+        subjectType: "pessoa",
+        subjectId: id,
+      })
+    ).id;
     const desde = await agora();
     await withTenant(getAppDb(), tenantOf(o), (trx) =>
       service().anonymizePerson(trx, id, { pedidoId }),

@@ -67,7 +67,7 @@ export async function eraseUserAccount(
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
   // A trilha do próprio cadastro também nasce sem o conteúdo (0184): o valor anterior é o dado.
-  await mascararTrilha(trx, true, { tipo: "titular", id: userId });
+  await mascararTrilha(trx, true, { tipo: "titular", id: userId, titular: userId });
 
   // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id de um
   // usuário removido como gestor manteria um nome anonimizado no topo da equipe.

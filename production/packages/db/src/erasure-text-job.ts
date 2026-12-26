@@ -268,11 +268,12 @@ async function avancar(
   if (!job || job.status === "concluido" || job.status === "incompleto" || !job.spec) return false;
   // O que esta transação gravar na trilha (textos e o próprio pedido) nasce sem conteúdo.
   const pedido = await pedidoDo(trx, jobId);
-  await mascararTrilha(
-    trx,
-    true,
-    pedido ? { tipo: "pedido", id: pedido.id } : { tipo: "trabalho", id: jobId },
-  );
+  await mascararTrilha(trx, true, {
+    ...(pedido
+      ? { tipo: "pedido" as const, id: pedido.id }
+      : { tipo: "trabalho" as const, id: jobId }),
+    titular: job.subject_id,
+  });
   const matcher = buildMatcher(job.spec);
   const estado = job.state;
   if (estado.contar) {
