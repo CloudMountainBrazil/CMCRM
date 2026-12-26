@@ -9,7 +9,6 @@ import {
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { alcanceNoTexto } from "./erasure-avisos.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
@@ -531,7 +530,11 @@ export class PrivacyService {
 
     // AUD12, item 1: o texto livre da organização que cita o titular (e-mail, telefone, nome
     // completo) é varrido AQUI, enquanto os identificadores ainda estão na linha.
-    // As conversas do titular saem ANTES da contagem e da troca: o que some não conta como trocado.
+    const scrubbed = await scrubSubjectFreeText(trx, person.organization_id, {
+      emails,
+      phones,
+      names: [person.name],
+    });
 
     // Apagar só por `person_id` não basta: `communications` guarda `contact_email`/
     // `contact_phone` próprios e uma thread pode ter chegado sem nunca ter sido vinculada ao
@@ -558,18 +561,6 @@ export class PrivacyService {
         return eb.or(conditions);
       })
       .execute();
-
-    const alcance = await alcanceNoTexto(trx, person.organization_id, {
-      id: personId,
-      nome: person.name,
-      emails,
-      telefones: phones,
-    });
-    const scrubbed = await scrubSubjectFreeText(trx, person.organization_id, {
-      emails,
-      phones,
-      names: alcance.nomes,
-    });
 
     await trx
       .updateTable("people")
@@ -608,8 +599,6 @@ export class PrivacyService {
       communicationsDeleted: communications.length,
       matchedByContact: emails.length + phones.length > 0,
       freeTextScrubbed: scrubbed,
-      trocas: alcance.trocas,
-      podeFicar: alcance.podeFicar,
       // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
       auditEntityIds: [personId, ...communications.map((c) => c.id)],
@@ -645,6 +634,11 @@ export class PrivacyService {
     // última mensagem e todas as mensagens acessíveis em Comunicações.
     const handle = lead.channel_handle;
     // AUD12, item 1: o handle é e-mail ou telefone; o nome do contato só vale se for completo.
+    const scrubbed = await scrubSubjectFreeText(trx, lead.organization_id, {
+      emails: [handle],
+      phones: [handle],
+      names: [lead.contact_name],
+    });
     const communications = await trx
       .selectFrom("communications")
       .select("id")
@@ -655,19 +649,6 @@ export class PrivacyService {
       .deleteFrom("communications")
       .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
       .execute();
-
-    const alcance = await alcanceNoTexto(trx, lead.organization_id, {
-      id: leadId,
-      nome: lead.contact_name,
-      emails: handle.includes("@") ? [handle] : [],
-      telefones: handle.includes("@") ? [] : [handle],
-    });
-    // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
-    const scrubbed = await scrubSubjectFreeText(trx, lead.organization_id, {
-      emails: [handle],
-      phones: [handle],
-      names: alcance.nomes,
-    });
 
     await trx
       .updateTable("leads")
@@ -694,8 +675,6 @@ export class PrivacyService {
       anonymized: "lead",
       communicationsDeleted: communications.length,
       freeTextScrubbed: scrubbed,
-      trocas: alcance.trocas,
-      podeFicar: alcance.podeFicar,
       auditEntityIds: [leadId, ...communications.map((c) => c.id)],
     };
   }

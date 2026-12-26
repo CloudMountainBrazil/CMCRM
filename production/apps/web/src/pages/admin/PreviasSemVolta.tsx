@@ -7,7 +7,7 @@ import {
 } from "../../api/privacy.js";
 import { AcaoSemVolta } from "./AcaoSemVolta.js";
 
-export function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
+function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
   return (
     <section className="flex flex-col gap-1">
       <h3 className="font-mono text-xs font-bold text-text">{titulo}</h3>
@@ -49,12 +49,6 @@ export function EsquecimentoDialog({
           <Grupo titulo="Será eliminado" itens={p.elimina} />
           <Grupo titulo="Será anonimizado" itens={p.anonimiza} />
           <Grupo titulo="Fica guardado, e por quê" itens={p.guarda} />
-          {p.podeFicar?.length ? (
-            <Grupo
-              titulo="Pode continuar aparecendo"
-              itens={p.podeFicar.map((item) => ({ item, quantidade: null }))}
-            />
-          ) : null}
         </>
       )}
     />

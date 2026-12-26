@@ -100,20 +100,11 @@ export type {
 export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
-  findSubjectMentions,
-  countNamesakes,
-  replaceInValue,
-  OTHER_PLACES,
   applyValueTrailScrub,
   FREE_TEXT_TARGETS,
   REMOVED_MARK,
 } from "./erasure-text-scrub.js";
-export type {
-  SubjectIdentifiers,
-  ScrubReport,
-  SubjectMentions,
-  Mention,
-} from "./erasure-text-scrub.js";
+export type { SubjectIdentifiers, ScrubReport } from "./erasure-text-scrub.js";
 export {
   appendErasure,
   readErasuresSince,

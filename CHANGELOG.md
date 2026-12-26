@@ -16,18 +16,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Para quem opera.** As verificações noturnas de segurança e de carga passam a entrar pelo login único e avisam quando falham.
 - **Grupos econômicos.** Quem trabalha com a própria carteira não põe mais uma empresa em grupo de outra pessoa (cadastro, edição e cadastro pela empresa-mãe) e passa a ver o grupo vazio que criou. Se a empresa-mãe é de outra carteira, o cadastro fica sem grupo e a tela avisa.
 - **CNPJ de outra carteira.** A análise de CNPJ, o aviso de CNPJ repetido e a importação por planilha não mostram mais o nome de empresa de outra carteira: a tela informa que a empresa já existe e pede para falar com o gestor.
-- **Ações da IA, pré-vendas e gestor.** Sobre contatos e objeções, pré-vendas e gestor passam a ver e desfazer só o que é deles ou da equipe.
+- **Ações da IA, pré-vendas e gestor.** Sobre contatos e objeções, pré-vendas e gestor passam a ver e desfazer só o que é deles, da equipe ou o que eles mesmos aprovaram. O contato criado pela IA nasce com quem aprovou como responsável.
 - **Sugestões da análise de IA.** A variação de receita, perdas, oportunidades e reuniões da empresa inteira aparece só para quem vê a empresa inteira.
 
 ## Não publicado — tarefa "Atrasada" (25/12/2026)
 
 - Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora.
 - A mesma regra vale para Tarefas, Meu Dia, relatórios, saúde da conta e agente de IA.
-
-## Não publicado — eliminação de dados a pedido do titular (25/12/2026)
-
-- **O esquecimento alcança o resto do texto:** textos da IA, transcrição e resumo de reunião, copiloto, demanda guardada do CMPCP, título de tarefa e outros campos. A prévia e o resultado dizem onde houve troca, quantas vezes e onde o nome ainda pode ter ficado. A trilha de auditoria não é alterada.
-- **Homônimos:** quando há outra pessoa com o mesmo nome, só e-mail e telefone são trocados nos textos, e a tela avisa antes de confirmar.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

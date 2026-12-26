@@ -172,14 +172,6 @@ export class UsersController {
     return this.usersTeams.reactivateUser(tenantContext, id);
   }
 
-  @Get(":id/remove-preview")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "O que a remoção do usuário não vai alcançar. Restrito a org_admin." })
-  previaDaRemocao(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.usersTeams.previaDaRemocao(tenantContext, id);
-  }
-
   // POST (e não DELETE) de propósito: remover carrega um corpo — para quem vai a carteira —
   // e não é uma exclusão de linha, e sim uma transição de estado com anonimização.
   @Post(":id/remove")

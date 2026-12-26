@@ -23,12 +23,7 @@ import { PasswordPolicyService } from "../password-policy/password-policy.servic
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
-import {
-  clearLocalDeactivation,
-  contarHomonimosDoUsuario,
-  enqueueProductEvent,
-  eraseUserAccount,
-} from "./erase-user.js";
+import { clearLocalDeactivation, enqueueProductEvent, eraseUserAccount } from "./erase-user.js";
 import { USER_AUDIT_PURGER, type UserAuditPurger } from "./user-audit-purger.js";
 import {
   countTeamMembers,
@@ -947,22 +942,6 @@ export class UsersTeamsService {
       status: "removido" as const,
       unchanged: true as const,
       auditEntriesDeleted: trail.auditEntriesDeleted,
-    };
-  }
-
-  /** O que a remoção não vai alcançar, dito antes de confirmar. Só leitura. */
-  async previaDaRemocao(tenantContext: TenantContext, userId: string) {
-    const target = await this.loadTargetUser(tenantContext, userId);
-    const homonimos = await withTenant(this.db, tenantContext, (trx) =>
-      contarHomonimosDoUsuario(trx, target.organization_id, userId),
-    );
-    return {
-      podeFicar:
-        homonimos > 0
-          ? [
-              "O nome não será trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
-            ]
-          : [],
     };
   }
 
