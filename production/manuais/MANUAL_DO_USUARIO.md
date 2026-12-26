@@ -1910,7 +1910,7 @@ Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da
 | Estimativa × realidade | Quanto o valor previsto acertou |
 | Relatório manual | Um relatório montado por você |
 
-Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos. As sugestões de análise contavam pela data da última edição do negócio. Agora contam pela data em que ele foi ganho ou perdido; por isso o valor do mês anterior pode mudar bastante.
 
 **O que pode dar errado:** a aba está vazia? Confira o período em **De** e **Até**.
 
