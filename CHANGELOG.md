@@ -7,7 +7,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Metas, relatórios de fechamento, atividade por vendedor, sugestões de análise e IA.** Mês, trimestre e ano começam e terminam no fuso da organização (padrão: São Paulo). Antes o corte era em UTC, e um ganho de 31/12 às 21h30 contava em janeiro.
 - **Relatórios.** "Atividade por vendedor" abre no mês corrente da organização também na última noite do mês.
 - **Meu Dia.** "Meta vigente" e "Minhas metas" viram o dia no fuso da organização, não mais no de São Paulo.
-- Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+- Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos. As sugestões de análise contavam pela data da última edição do negócio. Agora contam pela data em que ele foi ganho ou perdido; por isso o valor do mês anterior pode mudar bastante.
 
 ## Não publicado — negócio reaberto conta no mês certo (26/12/2026)
 
