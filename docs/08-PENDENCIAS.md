@@ -1371,7 +1371,8 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 ## Achados em defeitos-admin-2412 (24/12/2026)
 
 - Read.ai: "Janela de comparação" e "Fonte de análise preferida" são gravadas e nenhum código as lê.
-- Esquecimento: com até 1.000 registros a citar, a resposta ainda espera a ocultação na trilha, que varre a trilha da organização (3 a 6 min com 148 mil linhas). Acima disso a ocultação ficou com o worker (26/12/2026). Remoção de usuário e R19 seguem a mesma regra.
+- Esquecimento: o pedido espera a ocultação na trilha, que varre a trilha da organização (3 a 6 min com 148 mil linhas, medido antes da 0184), com qualquer volume. Remoção de usuário e R19 seguem a mesma regra.
+- "Continuar a troca" não conclui um trabalho cujo pedido não chegou a ocultar a trilha (worker fora na hora): é preciso repetir o pedido ou a remoção. A tela ainda não diz isso (26/12/2026).
 - Publicar o esquecimento com volume: API e worker juntos (0184). Antes, confirmar no `worker.env` da instalação a variável `RETENTION_DATABASE_URL` (`grep -c '^RETENTION_DATABASE_URL=' worker.env` deve dar 1; nunca imprimir o valor). No desenvolvimento ela existe no `cmcrm-dedicated-worker` (conferido em 26/12, só a contagem).
 - CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
 - Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.

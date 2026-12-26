@@ -936,7 +936,7 @@ export class UsersTeamsService {
   private async purgeTrail(
     organizationId: string,
     userId: string,
-    scope?: { accountLinkId?: string | null; externalId?: string | null; adiada?: boolean },
+    scope?: { accountLinkId: string | null; externalId: string | null },
   ) {
     try {
       return await this.auditPurger.purge(organizationId, userId, scope);
@@ -948,12 +948,8 @@ export class UsersTeamsService {
   }
 
   /** Repetir a eliminação é seguro (R19: `unchanged`): refaz só a trilha, único passo fora da transação. */
-  private async erasureUnchanged(target: { id: string; organization_id: string }, adiada = false) {
-    const trail = await this.purgeTrail(
-      target.organization_id,
-      target.id,
-      adiada ? { adiada } : undefined,
-    );
+  private async erasureUnchanged(target: { id: string; organization_id: string }) {
+    const trail = await this.purgeTrail(target.organization_id, target.id);
     return {
       id: target.id,
       status: "removido" as const,
@@ -1031,12 +1027,9 @@ export class UsersTeamsService {
           .where("status", "<>", "concluido")
           .executeTakeFirst(),
       );
+      const repetido = await this.erasureUnchanged(target);
       if (aberta) await iniciarLimpezaDeTexto(target.organization_id, aberta.id);
-      // Com a troca aberta, a ocultação é do worker: repetir responde logo e não abre outro trabalho.
-      return {
-        ...(await this.erasureUnchanged(target, Boolean(aberta))),
-        textoJobId: aberta?.id ?? null,
-      };
+      return { ...repetido, textoJobId: aberta?.id ?? null };
     }
     await this.assertNotSelf(tenantContext, target, "remover");
     if (target.is_master_email) throw masterEmailProtected();
@@ -1083,30 +1076,19 @@ export class UsersTeamsService {
       });
       return { already: false as const, row, reassigned };
     });
-    if (outcome.already) {
-      // Perdeu a corrida: com a troca aberta, a ocultação é do worker, no fim dela.
-      const aberta = await withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .selectFrom("erasure_text_jobs")
-          .select("id")
-          .where("subject_id", "=", userId)
-          .where("status", "<>", "concluido")
-          .executeTakeFirst(),
-      );
-      return this.erasureUnchanged(target, Boolean(aberta));
-    }
+    if (outcome.already) return this.erasureUnchanged(target);
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
     // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
     // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
     // SEC-2, achado 5: eliminação completa — o vínculo que saiu entra na purga da trilha.
     const { accountLinkId, externalId, textoJobId, ...row } = outcome.row;
-    if (textoJobId) await iniciarLimpezaDeTexto(target.organization_id, textoJobId);
     const trail = await this.purgeTrail(target.organization_id, userId, {
       accountLinkId,
       externalId,
-      ...(textoJobId ? { adiada: true } : {}),
     });
+    // Só depois da ocultação: a passada do fim da troca usa o registro que ela deixa.
+    if (textoJobId) await iniciarLimpezaDeTexto(target.organization_id, textoJobId);
 
     return {
       ...row,

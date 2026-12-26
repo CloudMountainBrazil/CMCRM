@@ -6,7 +6,6 @@ import {
   type Database,
   type AlcanceNoTexto,
   type Mention,
-  type PurgaPendente,
   type ScrubReport,
 } from "db";
 
@@ -37,7 +36,6 @@ export async function limparTextos(
     /** Conta o que pode ficar, ANTES da troca. Só roda quando a troca é feita aqui. */
     alcance?: () => Promise<AlcanceNoTexto>;
     /** Se for para o segundo plano: a trilha que o worker oculta antes de trocar. */
-    purga?: PurgaPendente;
     /** Reaplicação pós-restore (linha de comando): sem prazo de requisição. */
     naHora?: boolean;
   },

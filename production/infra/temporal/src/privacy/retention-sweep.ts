@@ -431,3 +431,27 @@ export async function purgeSubjectAuditTrail(params: {
     return { auditEntriesDeleted: 0, auditEntriesAnonymized: res.rows.length, anonymizedByTable };
   });
 }
+
+/**
+ * Passada do fim da troca de texto: oculta o que nasceu no meio, com o alvo e os termos guardados
+ * no pedido (`erasure_mask_records`, 0184). Sem registro a função do banco recusa e nada muda.
+ */
+export async function reocultarTrilha(params: {
+  retentionDb: Kysely<Database>;
+  organizationId: string;
+  jobId: string;
+}): Promise<void> {
+  await withTenant(params.retentionDb, { organizationId: params.organizationId }, (trx) =>
+    sql`select audit_log_subject_remask(${params.jobId}::uuid)`.execute(trx),
+  );
+}
+
+export async function esquecerRegistroDaOcultacao(
+  retentionDb: Kysely<Database>,
+  organizationId: string,
+  subjectId: string,
+): Promise<void> {
+  await withTenant(retentionDb, { organizationId }, (trx) =>
+    sql`delete from erasure_mask_records where subject_id = ${subjectId}::uuid`.execute(trx),
+  );
+}

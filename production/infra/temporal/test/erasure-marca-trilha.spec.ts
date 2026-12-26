@@ -14,6 +14,7 @@ import {
   type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
 import { rodarLimpezaDeTexto } from "../src/privacy/erasure-text-run.js";
+import { purgeSubjectAuditTrail } from "../src/privacy/retention-sweep.js";
 
 /** 0184 sem máscara: quem oculta é a retenção, depois da troca, e só o de cadastro eliminado. */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +69,7 @@ const rodar = (o: SyntheticOrg, jobId: string) =>
     () => {},
   );
 
-describe("a ocultação é só a do papel de retenção, depois da troca", () => {
+describe("a ocultação é só a do papel de retenção, no pedido e no fim da troca", () => {
   it("LEGITIMO: oculta o que cita o titular; o alheio sai inteiro; outra empresa não é tocada", async () => {
     const o = await novaOrg();
     const outra = await novaOrg();
@@ -84,13 +85,13 @@ describe("a ocultação é só a do papel de retenção, depois da troca", () =>
         subjectId: p,
         actorUserId: null,
         ids: { names: [nome] },
-        purga: { entityIds: [p] },
       });
       await anonimizar(trx, p);
       await sql`update people set name = 'anonimizado' where id = ${p}`.execute(trx);
       await mudar(alheia).execute(trx);
       return j;
     });
+    await purgeSubjectAuditTrail({ retentionDb: retention, organizationId: o.id, entityIds: [p] });
     expect((await rodar(o, jobId as string)).status).toBe("concluido");
     expect((await linhas(o.id, dele)).join()).not.toContain(nome);
     expect((await linhas(o.id, p)).join()).not.toContain(nome);
@@ -99,34 +100,5 @@ describe("a ocultação é só a do papel de retenção, depois da troca", () =>
     expect((await linhas(outra.id, vizinha)).join()).toContain(nome);
     await cadeia(o);
     await cadeia(outra);
-  }, 60_000);
-
-  it("FORJADO: trabalho gravado pela conta não manda ocultar o que não é de cadastro eliminado", async () => {
-    const o = await novaOrg();
-    const alheia = await tarefa(o);
-    const vivo = await createSyntheticPerson(o, "Fulano Vivo", []);
-    const descartavel = await createSyntheticPerson(o, "Descartavel Ficticia", []);
-    for (const [sujeito, apagar] of [
-      [vivo, false],
-      [descartavel, true],
-    ] as const) {
-      const jobId = (await comoPrograma(o, async (trx) => {
-        if (apagar) await anonimizar(trx, sujeito);
-        return criarTrabalhoDeTexto(trx, o.id, {
-          kind: "pessoa",
-          subjectId: sujeito,
-          actorUserId: null,
-          ids: { names: ["Ninguem Aqui"] },
-          purga: {
-            entityIds: [sujeito, alheia],
-            localUserIds: [alheia],
-            externalIds: ["valor antigo"],
-          },
-        });
-      })) as string;
-      await rodar(o, jobId);
-      expect(await ocultadas(alheia)).toBe(0);
-    }
-    await cadeia(o);
   }, 60_000);
 });

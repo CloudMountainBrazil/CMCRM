@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { criarTrabalhoDeTexto, withTenant } from "db";
+import { createDb, createPool, criarTrabalhoDeTexto, withTenant } from "db";
 import { config } from "dotenv";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -21,6 +21,7 @@ import {
 } from "../../../apps/api/test/helpers/test-db.js";
 import { limparTextoDoEsquecimentoActivity } from "../src/activities.js";
 import { avisarTrocaParada } from "../src/privacy/erasure-text-run.js";
+import { purgeSubjectAuditTrail } from "../src/privacy/retention-sweep.js";
 
 /** O workflow e a atividade que a API inicia existem no worker e concluem o trabalho. */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,7 @@ const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.u
 /** Trabalho como o do esquecimento: enfileira e anonimiza. */
 async function novoTrabalho(org: Awaited<ReturnType<typeof createSyntheticOrg>>): Promise<string> {
   const pessoa = await createSyntheticPerson(org, "Maria Silva", []);
-  return withTenant(getAppDb(), tenantOf(org), async (trx) => {
+  const jobId = await withTenant(getAppDb(), tenantOf(org), async (trx) => {
     const jobId = await criarTrabalhoDeTexto(trx, org.id, {
       kind: "pessoa",
       subjectId: pessoa,
@@ -41,6 +42,11 @@ async function novoTrabalho(org: Awaited<ReturnType<typeof createSyntheticOrg>>)
       where id = ${pessoa}`.execute(trx);
     return jobId;
   });
+  // O pedido oculta a trilha e deixa o registro que a passada do fim usa.
+  const retentionDb = createDb(createPool(process.env.RETENTION_DATABASE_URL!, 1));
+  await purgeSubjectAuditTrail({ retentionDb, organizationId: org.id, entityIds: [pessoa] });
+  await retentionDb.destroy();
+  return jobId;
 }
 
 describe("erasureTextWorkflow", () => {

@@ -391,8 +391,8 @@ describe("6. a trilha que a troca grava fica sem o nome depois da purga", () => 
       const job = await sql<{ id: string }>`
         select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
       expect(job.rows).toHaveLength(n > 1000 ? 1 : 0);
+      await purgar(o.id, [id]); // o pedido: oculta e deixa o registro
       for (const j of job.rows) await rodarNoWorker(o.id, j.id);
-      if (job.rows.length === 0) await purgar(o.id, [id]);
       expect(await contar(o.id, NOME)).toBe(0);
       const trilha = await nomeNaTrilhaNova(o.id, desde);
       // O ato fica (uma linha por registro trocado); a identificação não.

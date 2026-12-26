@@ -1,14 +1,14 @@
 import {
-  alvoDaPurga,
   applyValueTrailScrub,
   marcarAvisoDeParada,
   rodarTrabalhoDeTexto,
+  titularSemTrocaAberta,
   withTenant,
   type Database,
   type TrabalhoDeTexto,
 } from "db";
 import type { Kysely, Transaction } from "kysely";
-import { purgeSubjectAuditTrail } from "./retention-sweep.js";
+import { esquecerRegistroDaOcultacao, reocultarTrilha } from "./retention-sweep.js";
 
 /**
  * Troca de texto do esquecimento, no worker. Retomável: o cursor está no banco, então rodar de novo
@@ -35,9 +35,7 @@ export async function rodarLimpezaDeTexto(
     const job = await rodarTrabalhoDeTexto(db, organizationId, jobId, {
       ...(lote ? { lote } : {}),
       purgar: async () => {
-        const purga = await withTenant(db, ctx, (trx) => alvoDaPurga(trx, jobId));
-        if (!purga) return;
-        await purgeSubjectAuditTrail({ retentionDb: retentionDb(), organizationId, ...purga });
+        await reocultarTrilha({ retentionDb: retentionDb(), organizationId, jobId });
       },
       aCadaLote: async () => {
         sinalDeVida();
@@ -45,6 +43,9 @@ export async function rodarLimpezaDeTexto(
       },
     });
     await aplicarNotas();
+    // O registro tem dado do titular: sai assim que não há mais passada a fazer.
+    const titular = await withTenant(db, ctx, (trx) => titularSemTrocaAberta(trx, jobId));
+    if (titular) await esquecerRegistroDaOcultacao(retentionDb(), organizationId, titular);
     return { status: job?.status ?? null };
   } finally {
     clearInterval(pulso);

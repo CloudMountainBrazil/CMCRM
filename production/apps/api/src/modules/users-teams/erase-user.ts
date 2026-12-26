@@ -113,12 +113,6 @@ export async function eraseUserAccount(
         doubtNames: homonimos > 0 ? [titular.name] : [],
       },
       naHora: input.textosNaHora,
-      purga: {
-        entityIds: vinculo?.account_link_id ? [userId, vinculo.account_link_id] : [userId],
-        localUserIds: [userId],
-        ...(vinculo?.external_id ? { externalIds: [vinculo.external_id] } : {}),
-        ...(input.manterNaTrilha ? { keepActions: input.manterNaTrilha } : {}),
-      },
     }));
   }
 

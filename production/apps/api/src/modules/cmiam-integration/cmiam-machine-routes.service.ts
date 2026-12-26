@@ -3136,6 +3136,14 @@ export class CmiamMachineRoutesService {
           .where("status", "<>", "concluido")
           .execute(),
       );
+      // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
+      // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
+      await this.auditPurger.purge(organizationId, done.userId, {
+        accountLinkId: done.accountLinkId,
+        externalId,
+        keepActions: [R19_ACTION],
+      });
+      // Só depois da ocultação: a passada do fim da troca usa o registro que ela deixa.
       for (const { id } of textoJobId ? [{ id: textoJobId }] : pendentes) {
         // Trabalho `incompleto` volta para a fila; sem isto a repetição do CMIaM nunca avançaria.
         await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
@@ -3143,15 +3151,6 @@ export class CmiamMachineRoutesService {
         );
         await iniciarLimpezaDeTexto(organizationId, id);
       }
-      // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
-      // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
-      await this.auditPurger.purge(organizationId, done.userId, {
-        accountLinkId: done.accountLinkId,
-        externalId,
-        keepActions: [R19_ACTION],
-        // Troca ainda aberta: ocultar agora apagaria os identificadores que o worker usa no fim.
-        ...(textoJobId || pendentes.length > 0 ? { adiada: true } : {}),
-      });
       if (pendentes.length > 0) {
         throw new MachineRequestError("DEPENDENCY_UNAVAILABLE", {}, false);
       }

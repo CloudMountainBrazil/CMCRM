@@ -349,13 +349,10 @@ export class PrivacyService {
       // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
       // como concluído sem que a remoção tivesse acontecido — achado ALTO da revisão de
       // segurança desta fase.
-      // Com volume, a trilha é ocultada pelo worker, antes da troca: a requisição só enfileira.
-      const trail = (result as { textoJobId?: string }).textoJobId
-        ? { auditEntriesDeleted: 0 }
-        : await this.temporal.purgeSubjectAudit(
-            tenantContext.organizationId,
-            result.auditEntityIds ?? [],
-          );
+      const trail = await this.temporal.purgeSubjectAudit(
+        tenantContext.organizationId,
+        result.auditEntityIds ?? [],
+      );
       // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
@@ -540,12 +537,10 @@ export class PrivacyService {
 
       return { subjectLabel, requestId: inserido.id, result };
     }).then(async ({ subjectLabel, requestId, result }) => {
-      const trail = (result as { textoJobId?: string }).textoJobId
-        ? { auditEntriesDeleted: 0 }
-        : await this.temporal.purgeSubjectAudit(
-            tenantContext.organizationId,
-            (result.auditEntityIds as string[] | undefined) ?? [],
-          );
+      const trail = await this.temporal.purgeSubjectAudit(
+        tenantContext.organizationId,
+        (result.auditEntityIds as string[] | undefined) ?? [],
+      );
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
         kind: subjectType,
@@ -689,7 +684,6 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
-      purga: { entityIds: [personId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,
     });
 
@@ -792,7 +786,6 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
-      purga: { entityIds: [leadId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,
     });
 

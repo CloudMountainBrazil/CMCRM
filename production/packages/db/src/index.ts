@@ -142,8 +142,12 @@ export {
   repetirTrabalhoDeTexto,
   avisarTrocasParadas,
 } from "./erasure-text-job.js";
-export type { PurgaPendente, TrabalhoDeTexto } from "./erasure-text-job.js";
-export { concluirPurga, alvoDaPurga, marcarAvisoDeParada } from "./erasure-text-job.js";
+export type { TrabalhoDeTexto } from "./erasure-text-job.js";
+export {
+  marcarReocultado,
+  titularSemTrocaAberta,
+  marcarAvisoDeParada,
+} from "./erasure-text-job.js";
 export {
   appendErasure,
   readErasuresSince,

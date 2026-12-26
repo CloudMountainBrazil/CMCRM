@@ -426,6 +426,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "registro da correção única de donos (CRM-B3, migration 0146): ids para desfazer, sem dado do cliente; não se restaura",
   erasure_text_jobs:
     "estado do esquecimento em andamento; guarda por pouco tempo os identificadores que se está apagando",
+  erasure_mask_records:
+    "alvo e termos de um esquecimento em andamento, lidos só pela retenção; saem quando a troca termina",
   erasure_demand_envelopes:
     "derivada do esquecimento: cópia já limpa do envelope, aplicada na entrega da demanda",
   erasure_value_trail_scrub:
