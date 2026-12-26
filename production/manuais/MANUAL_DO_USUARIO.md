@@ -32,17 +32,17 @@ Neste manual, "quem altera dados" quer dizer todos os perfis menos o Visualizado
 
 ## O caso que este manual acompanha {#caso}
 
-Os três primeiros processos contam uma venda do começo ao fim. Os dois seguintes mostram o dia do vendedor e o do gestor, com a mesma empresa. Os nomes, valores e datas são inventados. Você pode repetir cada passo numa instalação de teste.
+Os três primeiros processos contam uma venda do começo ao fim. Os dois seguintes mostram o dia do vendedor e o do gestor, com a mesma empresa. Os valores, as datas e as pessoas são inventados. Você pode repetir cada passo numa instalação de teste.
 
-- **Cliente:** Colégio Horizonte Azul, que quer câmeras e controle de acesso nos dois prédios antes do ano letivo.
+- **Cliente:** Petrobras, que quer câmeras e controle de acesso nos dois prédios antes do fim do trimestre. O nome é usado como exemplo: o contato, o e-mail e os valores são inventados.
 - **Contato no cliente:** Renata Siqueira, diretora administrativa.
-- **Vendedor:** Diego Matos Pereira (Executivo Comercial).
-- **Gestora de Diego:** Mariana Costa (Gestor Comercial).
+- **Vendedor:** Bruno Andrade (Executivo Comercial).
+- **Gestora de Bruno:** Mariana Costa (Gestor Comercial).
 - **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 93.208,00 (proposta aceita).
 
 **Antes de começar:**
 
-- O menu muda com a largura da tela. Em tela larga, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, como a das imagens, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
+- O menu muda com a largura da tela. Em tela larga, como a das imagens, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
 - Para abrir um negócio em tela cheia: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Só o clique no cartão abre um resumo ao lado, sem os botões **Avançar**, **Ganhar** e **Perder**.
 
 | Processo | Começa quando | Termina com |
@@ -62,7 +62,7 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 **Quando acontece:** alguém demonstra interesse por formulário, telefone, e-mail, evento ou indicação.
 
-**Quem participa:** o vendedor (no caso, Diego). Quem só consulta (Visualizador) não faz estes passos.
+**Quem participa:** o vendedor (no caso, Bruno). Quem só consulta (Visualizador) não faz estes passos.
 
 **Precisa estar pronto:** sua conta no CMCRM.
 
@@ -89,8 +89,8 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 | --- | --- | --- |
 | Nome do contato | Renata Siqueira | é quem pediu |
 | Origem | Formulário | ela escreveu pelo formulário do site. A origem entra na pontuação |
-| Canal / contato | renata.siqueira@horizonteazul.example | obrigatório: é por onde se responde |
-| Mensagem | o pedido, nas palavras dela | evita perguntar de novo |
+| Canal / contato | renata.siqueira@petrobras.example | obrigatório: é por onde se responde |
+| Mensagem | Precisamos de câmeras e controle de acesso nos dois prédios antes do fim do trimestre. | o pedido, nas palavras dela, para não perguntar de novo |
 
 3. Confira a linha nova na lista.
 
@@ -118,18 +118,18 @@ O lead não se converte sem empresa cadastrada.
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
-| Nome | Colégio Horizonte Azul | é como a equipe vai procurar |
-| Razão social | Colégio Horizonte Azul Ltda | nome do contrato |
-| Domínio | horizonteazul.example | o que vem depois do @ no e-mail deles |
+| Nome | Petrobras | é como a equipe vai procurar |
+| Razão social | Petróleo Brasileiro S.A. | nome do contrato |
+| Domínio | petrobras.example | o que vem depois do @ no e-mail deles |
 | Tipo | Prospecto (já vem escolhido) | ainda não comprou |
-| Setor | Educação | separa a carteira nos filtros |
+| Setor | Energia | separa a carteira nos filtros |
 | Status do relacionamento | Em prospecção | ainda não é cliente |
-| Responsável | Diego Matos Pereira | quem cuida da conta |
-| CNPJ | em branco, porque o colégio é fictício | numa venda real, informe: o CMCRM busca os dados na Receita |
+| Responsável | Bruno Andrade | quem cuida da conta |
+| CNPJ | em branco, neste exercício | numa venda real, informe: o CMCRM busca os dados na Receita |
 
 2. Abra a ficha da empresa.
 
-   **[PRINT: p1-empresa-criada.png | Ficha do Colégio Horizonte Azul recém-criada]**
+   **[PRINT: p1-empresa-criada.png | Ficha da Petrobras recém-criada]**
 
 A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois somem nos próximos passos.
 
@@ -140,7 +140,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 | Campo | No caso | Por quê |
 | --- | --- | --- |
 | Nome | Renata Siqueira | a mesma pessoa do lead |
-| E-mail | renata.siqueira@horizonteazul.example | o mesmo do lead |
+| E-mail | renata.siqueira@petrobras.example | o mesmo do lead |
 | Telefone | (11) 5550-0142 | para ligar |
 | Cargo | Diretora administrativa | ajuda a saber quem decide |
 | Departamento | Administração | separa as áreas do cliente |
@@ -157,22 +157,22 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
    **[PRINT: p1-lead-ficha.png | Ficha do lead com o botão Converter em oportunidade]**
 
-2. Preencha e clique em **Converter**.
+2. Preencha e clique em **Converter**. O campo **Nome da oportunidade** já vem como "Oportunidade — Renata Siqueira": troque pelo nome do negócio.
 
    **[PRINT: p1-converter-preenchido.png | Janela de conversão preenchida]**
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
-| Empresa | Colégio Horizonte Azul | digite parte do nome e escolha na lista |
+| Empresa | Petrobras | digite parte do nome e escolha na lista |
 | Valor | 86.400,00 | primeira estimativa; será corrigido |
-| Responsável | Diego Matos Pereira | já vem do lead |
+| Responsável | Bruno Andrade | já vem do lead |
 | Nome da oportunidade | Câmeras e controle de acesso nos dois prédios | diz o que se vende |
 
 3. O negócio está criado.
 
    **[PRINT: p1-negocio-criado.png | Ficha da oportunidade na etapa Novo Lead]**
 
-**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo. Se a sua empresa tiver uma automação para negócio novo, ela roda agora. Na instalação de teste há uma: em **Tarefas** aparece "Qualificar a oportunidade e levantar requisitos", sem prazo, para o responsável.
+**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo. Se a sua empresa tiver uma automação para negócio novo, ela roda agora. Essa automação é criada por quem administra o CMCRM; sem ela, nenhuma tarefa aparece sozinha.
 
 ### Passo 4: qualificar {#p1-qualificar}
 
@@ -192,7 +192,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 | --- | --- | --- |
 | Papel na decisão | Decisor econômico | é ela quem libera a verba |
 | Influência nesta oportunidade | Alta | sem ela não há venda |
-| Interesse neste negócio | Alto | tem data: o ano letivo |
+| Interesse neste negócio | Alto | tem data: o fim do trimestre |
 | Postura nesta oportunidade | Favorável | procurou a empresa |
 
 4. Confira.
@@ -216,12 +216,12 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 | Campo | No caso |
 | --- | --- |
 | Título | Visita técnica nos dois prédios |
-| Responsável | Diego Matos Pereira |
+| Responsável | Bruno Andrade |
 | Prioridade | Alta |
 | Prazo | 08/01/2027 |
 | Empresa, Oportunidade, Pessoa | as três do caso, para a tarefa aparecer nas três fichas |
 
-8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Diego.
+8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Bruno.
 
    **[PRINT: p1-tarefa-na-lista.png | Tarefa nova na lista]**
 
