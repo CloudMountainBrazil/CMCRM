@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
 import { rodarTrabalhoDeTexto, withTenant } from "db";
+import { PrivacyController } from "../../src/modules/privacy/privacy.controller.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
 import {
@@ -175,4 +176,75 @@ describe("3 e 4. volume em segundo plano", () => {
     const de_novo = await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!);
     expect(de_novo?.trocas).toEqual(job?.trocas);
   }, 1_500_000);
+});
+
+describe("5. o que a tela lê pelas rotas", () => {
+  const temporal = {
+    purgeSubjectAudit: async () => ({ auditEntriesDeleted: 0 }),
+    recordErasure: async () => undefined,
+  };
+  const svc = () => new PrivacyService(getAppDb(), temporal as never);
+  const pedir = async (n: number) => {
+    const o = await novaOrg();
+    const pessoa = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Maria Silva.", n);
+    await tarefas(o.id, "Ana Maria Silva pediu retorno");
+    const ctx = tenantOf(o);
+    const pedido = await svc().createDataSubjectRequest(ctx, {
+      kind: "esquecimento",
+      subjectType: "pessoa",
+      subjectId: pessoa,
+    });
+    await svc().executeForgetRequest(ctx, pedido.id);
+    return { o, ctx, pedido };
+  };
+
+  it("em andamento, parado e concluído; repetir não abre outro", async () => {
+    const { o, ctx, pedido } = await pedir(1500);
+    const [antes] = await svc().listarTrocas(ctx);
+    expect(antes).toMatchObject({
+      status: "pendente",
+      parado: false,
+      feitos: 0,
+      pedidoId: pedido.id,
+    });
+    expect(antes!.registros).toBeGreaterThanOrEqual(1500);
+
+    await svc().executeForgetRequest(ctx, pedido.id);
+    expect(await svc().listarTrocas(ctx)).toHaveLength(1);
+
+    let lotes = 0;
+    await expect(
+      rodarTrabalhoDeTexto(getAppDb(), o.id, antes!.id, {
+        lote: 200,
+        aCadaLote: () => {
+          if (++lotes === 25) throw new Error("queda simulada");
+        },
+      }),
+    ).rejects.toThrow("queda simulada");
+    const [caiu] = await svc().listarTrocas(ctx);
+    expect(caiu).toMatchObject({ status: "falhou", parado: true });
+
+    await rodarTrabalhoDeTexto(getAppDb(), o.id, antes!.id);
+    const [fim] = await svc().listarTrocas(ctx);
+    expect(fim).toMatchObject({ status: "concluido", parado: false, feitos: 1500 });
+    expect(fim!.duvidas).toContainEqual({ lugar: "Tarefas", vezes: 1 });
+    await expect(svc().continuarTroca(ctx, antes!.id)).rejects.toThrow("Não há troca pendente");
+  }, 120_000);
+
+  it("só o administrador da organização lê e continua", () => {
+    for (const nome of ["andamentoDaTroca", "continuarTroca", "executeRequest"] as const) {
+      const guards = Reflect.getMetadata("__guards__", PrivacyController.prototype[nome]) as Array<{
+        name: string;
+      }>;
+      expect(guards.map((g) => g.name)).toEqual(["JwtAuthGuard", "OrgAdminGuard"]);
+    }
+  });
+
+  it("outra organização não vê o trabalho", async () => {
+    const { ctx } = await pedir(1100);
+    const outra = await novaOrg();
+    expect(await svc().listarTrocas(tenantOf(outra))).toEqual([]);
+    expect(await svc().listarTrocas(ctx)).toHaveLength(1);
+  }, 60_000);
 });

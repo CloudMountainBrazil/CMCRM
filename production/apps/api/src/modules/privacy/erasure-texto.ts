@@ -40,7 +40,10 @@ export async function limparTextos(
     const registros =
       input.registros ?? (await findSubjectMentions(trx, organizationId, input.ids)).registros;
     if (registros > limiteNaRequisicao()) {
-      const textoJobId = await criarTrabalhoDeTexto(trx, organizationId, input);
+      const textoJobId = await criarTrabalhoDeTexto(trx, organizationId, {
+        ...input,
+        registros,
+      });
       return { textoJobId, report: {}, trocas: [], restam: [] };
     }
   }

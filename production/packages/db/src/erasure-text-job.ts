@@ -30,6 +30,14 @@ export interface TrabalhoDeTexto {
   duvidas: Mention[];
   /** Demandas não entregues ao CMPCP cuja cópia só muda depois da entrega. */
   aguardandoEntrega: number;
+  /** Registros já trocados e quantos havia na contagem feita ao pedir. */
+  feitos: number;
+  registros: number;
+  /** Sem andar: falhou, sobrou citação, ou está há mais de 2 minutos sem avançar. */
+  parado: boolean;
+  /** Pedido do titular (nulo na remoção de usuário) e o que ele avisou que pode ter ficado. */
+  pedidoId: string | null;
+  avisos: string[];
   criadoEm: string;
   concluidoEm: string | null;
 }
@@ -39,6 +47,8 @@ interface Estado {
   restam: Record<string, number>;
   duvidas: Record<string, number>;
   volta: number;
+  feitos?: number;
+  registros?: number;
 }
 
 const TOTAL = SCRUB_STEPS.length * 2;
@@ -55,13 +65,14 @@ export async function criarTrabalhoDeTexto(
     subjectId: string;
     actorUserId: string | null;
     ids: SubjectIdentifiers;
+    registros?: number;
   },
 ): Promise<string> {
   const r = await sql<{ id: string }>`
     insert into erasure_text_jobs
       (organization_id, subject_kind, subject_id, actor_user_id, spec, state)
     values (${organizationId}, ${input.kind}, ${input.subjectId}, ${input.actorUserId},
-      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify(zerado())}::jsonb)
+      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify({ ...zerado(), registros: input.registros ?? 0 })}::jsonb)
     returning id`.execute(trx);
   return r.rows[0]!.id;
 }
@@ -77,6 +88,14 @@ interface Linha {
   actor_user_id: string | null;
   created_at: Date;
   finished_at: Date | null;
+  updated_at: Date;
+}
+
+async function pedidoDo(trx: Transaction<Database>, jobId: string): Promise<Pedido | undefined> {
+  const r = await sql<Pedido>`
+    select id, result->'podeFicar' as "podeFicar" from data_subject_requests
+    where result->>'textoJobId' = ${jobId} limit 1`.execute(trx);
+  return r.rows[0];
 }
 
 async function aguardando(trx: Transaction<Database>): Promise<number> {
@@ -85,7 +104,14 @@ async function aguardando(trx: Transaction<Database>): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-const publico = (l: Linha, aguardandoEntrega: number): TrabalhoDeTexto => ({
+const PARADO_APOS_MS = 2 * 60_000;
+
+interface Pedido {
+  id: string;
+  podeFicar: string[] | null;
+}
+
+const publico = (l: Linha, aguardandoEntrega: number, pedido?: Pedido): TrabalhoDeTexto => ({
   id: l.id,
   subjectKind: l.subject_kind,
   status: l.status,
@@ -95,6 +121,14 @@ const publico = (l: Linha, aguardandoEntrega: number): TrabalhoDeTexto => ({
   restam: lista(l.state.restam),
   duvidas: lista(l.state.duvidas),
   aguardandoEntrega,
+  feitos: l.state.feitos ?? 0,
+  registros: l.state.registros ?? 0,
+  parado:
+    l.status === "falhou" ||
+    l.status === "incompleto" ||
+    (l.status !== "concluido" && Date.now() - new Date(l.updated_at).getTime() > PARADO_APOS_MS),
+  pedidoId: pedido?.id ?? null,
+  avisos: pedido?.podeFicar ?? [],
   criadoEm: new Date(l.created_at).toISOString(),
   concluidoEm: l.finished_at ? new Date(l.finished_at).toISOString() : null,
 });
@@ -104,7 +138,8 @@ export async function lerTrabalhoDeTexto(
   jobId: string,
 ): Promise<TrabalhoDeTexto | null> {
   const r = await sql<Linha>`select * from erasure_text_jobs where id = ${jobId}`.execute(trx);
-  return r.rows[0] ? publico(r.rows[0], await aguardando(trx)) : null;
+  if (!r.rows[0]) return null;
+  return publico(r.rows[0], await aguardando(trx), await pedidoDo(trx, jobId));
 }
 
 export async function listarTrabalhosDeTexto(
@@ -114,7 +149,9 @@ export async function listarTrabalhosDeTexto(
     select * from erasure_text_jobs order by (status = 'concluido'), created_at desc limit 20
   `.execute(trx);
   const n = await aguardando(trx);
-  return r.rows.map((l) => publico(l, n));
+  const trabalhos: TrabalhoDeTexto[] = [];
+  for (const l of r.rows) trabalhos.push(publico(l, n, await pedidoDo(trx, l.id)));
+  return trabalhos;
 }
 
 /** `incompleto` recomeça a conferência; `falhou` e `pendente` retomam do ponto. */
@@ -151,6 +188,7 @@ async function avancar(
     const step = SCRUB_STEPS[passo]!;
     const b = await scrubBatch(trx, organizationId, matcher, step, depois, lote);
     soma(estado.trocas, step.lugar, b.hits);
+    estado.feitos = (estado.feitos ?? 0) + b.rows;
     depois = b.next;
     if (b.next === null) passo++;
   } else if (passo < TOTAL) {

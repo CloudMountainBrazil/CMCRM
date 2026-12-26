@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — esquecimento de pessoa (26/12/2026)
 
+- Dados e retenção: andamento e resultado da troca de nome do esquecimento, com botão para continuar quando ela para. Rotas `GET /privacy/erasure-jobs` e `POST /privacy/erasure-jobs/:id/resume`.
 - **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
 - **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
 - **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido. A tela de andamento ainda não existe.

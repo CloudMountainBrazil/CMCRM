@@ -4,6 +4,7 @@ import {
   findRetentionDataType,
   RETENTION_DATA_TYPES,
   lerTrabalhoDeTexto,
+  listarTrabalhosDeTexto,
   repetirTrabalhoDeTexto,
   withTenant,
   type Database,
@@ -394,6 +395,18 @@ export class PrivacyService {
       if (andando) await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId!);
       return atualizado;
     });
+  }
+
+  listarTrocas(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) => listarTrabalhosDeTexto(trx));
+  }
+
+  async continuarTroca(tenantContext: TenantContext, jobId: string) {
+    if (!(await this.limpezaPendente(tenantContext, jobId))) {
+      throw new NotFoundException("Não há troca pendente com este identificador.");
+    }
+    await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId);
+    return withTenant(this.db, tenantContext, (trx) => lerTrabalhoDeTexto(trx, jobId));
   }
 
   /** Ainda há texto por trocar? Um trabalho `incompleto` volta para a fila. */

@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState } from "react";
+import { Circle, CircleCheck } from "lucide-react";
+
+import {
+  continuarTrocaDeTexto,
+  listarTrocasDeTexto,
+  type TrocaDeTextoDto,
+} from "../../api/privacy.js";
+import { ApiError } from "../../api/client.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { formatDecimalBR } from "../../shared/number.js";
+import { Button, SectionCard } from "./ui.js";
+import { protocoloDoPedido } from "./AtenderPedidoDialog.js";
+
+const INTERVALO_MS = 3000;
+
+const ETAPAS = ["Cadastro anonimizado", "Troca do nome nos textos", "Conferência", "Concluído"];
+
+/** Onde abrir cada lugar para decidir à mão. Sem entrada = não há uma tela só. */
+const TELAS: Array<[string, string]> = [
+  ["Tarefas", "/app/tasks"],
+  ["Reuniões", "/app/meetings"],
+  ["Agenda", "/app/calendar"],
+  ["Negócios", "/app/opportunities"],
+  ["Empresas", "/app/companies"],
+  ["Grupos econômicos", "/app/groups"],
+  ["Produtos", "/app/products"],
+  ["Leads", "/app/leads"],
+  ["Mensagens", "/app/messages"],
+  ["Propostas", "/app/proposals"],
+  ["Aprovações", "/app/approvals"],
+];
+
+const telaDo = (lugar: string) => TELAS.find(([nome]) => lugar.startsWith(nome))?.[1];
+const numero = (n: number) => formatDecimalBR(n, 0);
+
+/** Avisos que a troca conferida já mostra linha a linha. */
+const repetido = (aviso: string) =>
+  /pode ser de outra pessoa|Nessas dúvidas|não entregues ao CMPCP/.test(aviso);
+
+function etapasFeitas(t: TrocaDeTextoDto): number {
+  if (t.status === "concluido") return ETAPAS.length;
+  return t.passo >= t.total / 2 ? 2 : 1;
+}
+
+function Lugar({ lugar, texto }: { lugar: string; texto: string }) {
+  const tela = telaDo(lugar);
+  return (
+    <li>
+      {lugar}: {texto}{" "}
+      {tela ? (
+        <a href={tela} className="underline">
+          Abrir {lugar.split(" (")[0]}
+        </a>
+      ) : (
+        "Procure pelo nome nas telas desse tipo de registro."
+      )}
+    </li>
+  );
+}
+
+function NaoTrocado({ troca }: { troca: TrocaDeTextoDto }) {
+  const avisos = troca.avisos.filter((a) => !repetido(a));
+  const demandas = troca.aguardandoEntrega;
+  if (!troca.duvidas.length && !avisos.length && !demandas) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="font-semibold text-text">O que não foi trocado, e por quê</h4>
+      <ul className="list-disc pl-4">
+        {troca.duvidas.map((d) => (
+          <Lugar
+            key={d.lugar}
+            lugar={d.lugar}
+            texto={`${numero(d.vezes)} vez(es) com nome parecido ou de homônimo, que pode ser de outra pessoa. Confira e edite o que for do titular.`}
+          />
+        ))}
+        {demandas ? (
+          <li>
+            {numero(demandas)} demanda(s) da organização ainda não entregue(s) ao CMPCP guardam o
+            texto anterior, porque o reenvio precisa do mesmo conteúdo. A troca acontece na entrega.{" "}
+            <a href="/app/opportunities" className="underline">
+              Abrir os negócios para reenviar
+            </a>
+          </li>
+        ) : null}
+        {avisos.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Falha({
+  troca,
+  continuando,
+  continuar,
+}: {
+  troca: TrocaDeTextoDto;
+  continuando: boolean;
+  continuar: () => void;
+}) {
+  const falta = troca.restam.length
+    ? troca.restam.map((r) => `${r.lugar} (${numero(r.vezes)} registro(s) ainda citam)`).join("; ")
+    : ETAPAS.slice(etapasFeitas(troca)).join(", ").toLowerCase();
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <InlineError message={`A troca não acabou. Falta: ${falta}.`} />
+      <Button type="button" onClick={continuar} disabled={continuando}>
+        {continuando ? "Continuando…" : "Continuar a troca"}
+      </Button>
+    </div>
+  );
+}
+
+function Resultado({ troca }: { troca: TrocaDeTextoDto }) {
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <h4 className="font-semibold text-text">O que foi trocado e conferido</h4>
+        {troca.trocas.length ? (
+          <ul className="list-disc pl-4">
+            {troca.trocas.map((t) => (
+              <li key={t.lugar}>
+                {t.lugar}: {numero(t.vezes)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nenhum texto precisou ser trocado.</p>
+        )}
+      </div>
+      <NaoTrocado troca={troca} />
+    </>
+  );
+}
+
+function Troca({
+  troca,
+  continuando,
+  continuar,
+}: {
+  troca: TrocaDeTextoDto;
+  continuando: boolean;
+  continuar: () => void;
+}) {
+  const feitas = etapasFeitas(troca);
+  const concluida = troca.status === "concluido";
+  const falhou = !concluida && troca.parado;
+  const percentual = Math.round((feitas / ETAPAS.length) * 100);
+  const de = Math.max(troca.registros, troca.feitos);
+  const quem = troca.subjectKind === "usuario" ? "Usuário removido" : "Esquecimento de titular";
+  const titulo = concluida
+    ? `${quem}: concluído`
+    : falhou
+      ? `${quem}: não acabou`
+      : `${quem}: em andamento`;
+
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3 font-sans type-aux text-text-soft">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-text">
+          {titulo}
+          {troca.pedidoId ? ` · protocolo ${protocoloDoPedido(troca.pedidoId)}` : ""}
+        </h3>
+        <span className="text-text-muted">
+          {feitas} de {ETAPAS.length} etapas
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={titulo}
+        aria-valuemin={0}
+        aria-valuemax={ETAPAS.length}
+        aria-valuenow={feitas}
+        className="h-2 overflow-hidden rounded-full bg-border"
+      >
+        <div
+          className={`h-full rounded-full ${concluida ? "bg-success" : falhou ? "bg-danger" : "bg-primary"}`}
+          style={{ width: `${percentual}%` }}
+        />
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {ETAPAS.map((etapa, i) => (
+          <li key={etapa} className="flex items-center gap-2">
+            {i < feitas ? (
+              <CircleCheck
+                className={`size-4 ${concluida ? "text-success" : "text-text-muted"}`}
+                aria-label="feita"
+              />
+            ) : (
+              <Circle className="size-4 text-text-muted" aria-label="pendente" />
+            )}
+            <span className={i <= feitas ? "text-text" : "text-text-muted"}>{etapa}</span>
+          </li>
+        ))}
+      </ul>
+
+      {!concluida ? (
+        <p>
+          {numero(troca.feitos)} de {numero(de)} registros trocados.
+        </p>
+      ) : null}
+      {!concluida && !falhou ? (
+        <p>Você pode sair desta tela e voltar depois: a troca continua no servidor.</p>
+      ) : null}
+      {falhou ? <Falha troca={troca} continuando={continuando} continuar={continuar} /> : null}
+      {concluida ? <Resultado troca={troca} /> : null}
+    </SectionCard>
+  );
+}
+
+/**
+ * Andamento e resultado da troca de texto do esquecimento. Tudo é lido do servidor: sair e voltar
+ * mostra o mesmo. Só aparece quando há trabalho em segundo plano.
+ */
+export function TrocasDeTexto({ versao, onMudou }: { versao: number; onMudou: () => void }) {
+  const [falhaAoContinuar, setErro] = useState<string | null>(null);
+  const [continuando, setContinuando] = useState<string | null>(null);
+  const { data, error, refetch } = useAsyncData(listarTrocasDeTexto, [versao]);
+  const trocas = data ?? [];
+  const erro =
+    falhaAoContinuar ??
+    (error ? mensagemDeCarregamento(error, "o andamento do esquecimento") : null);
+
+  const andando = trocas.some((t) => t.status !== "concluido" && !t.parado);
+  useEffect(() => {
+    if (!andando) return;
+    const id = setInterval(refetch, INTERVALO_MS);
+    return () => clearInterval(id);
+  }, [andando, refetch]);
+
+  // Acabou de andar: a lista de pedidos precisa reler o status.
+  const antes = useRef(false);
+  useEffect(() => {
+    if (antes.current && !andando) onMudou();
+    antes.current = andando;
+  }, [andando, onMudou]);
+
+  async function continuar(id: string) {
+    setContinuando(id);
+    try {
+      await continuarTrocaDeTexto(id);
+      refetch();
+    } catch (err) {
+      setErro(err instanceof ApiError ? err.message : "Não foi possível continuar a troca.");
+    } finally {
+      setContinuando(null);
+    }
+  }
+
+  // Todas as abertas e as três concluídas mais recentes (o servidor manda as abertas primeiro).
+  const concluidas = trocas.filter((t) => t.status === "concluido").slice(0, 3);
+  const visiveis = [...trocas.filter((t) => t.status !== "concluido"), ...concluidas];
+
+  return (
+    <div className="mb-3 flex flex-col gap-3 empty:hidden">
+      {erro ? <InlineError message={erro} onRetry={refetch} /> : null}
+      {visiveis.map((t) => (
+        <Troca
+          key={t.id}
+          troca={t}
+          continuando={continuando === t.id}
+          continuar={() => void continuar(t.id)}
+        />
+      ))}
+    </div>
+  );
+}

@@ -175,3 +175,30 @@ export function registrarEntrega(
 ): Promise<unknown> {
   return apiPost(`/privacy/data-subject-requests/${id}/deliver`, payload);
 }
+
+export interface TrocaDeTextoDto {
+  id: string;
+  subjectKind: "pessoa" | "lead" | "usuario";
+  status: "pendente" | "andando" | "concluido" | "incompleto" | "falhou";
+  passo: number;
+  total: number;
+  trocas: { lugar: string; vezes: number }[];
+  restam: { lugar: string; vezes: number }[];
+  duvidas: { lugar: string; vezes: number }[];
+  aguardandoEntrega: number;
+  feitos: number;
+  registros: number;
+  parado: boolean;
+  pedidoId: string | null;
+  avisos: string[];
+  criadoEm: string;
+  concluidoEm: string | null;
+}
+
+export function listarTrocasDeTexto(): Promise<TrocaDeTextoDto[]> {
+  return apiGet("/privacy/erasure-jobs");
+}
+
+export function continuarTrocaDeTexto(id: string): Promise<TrocaDeTextoDto> {
+  return apiPost(`/privacy/erasure-jobs/${id}/resume`, {});
+}
