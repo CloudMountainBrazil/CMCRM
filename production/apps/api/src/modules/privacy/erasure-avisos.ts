@@ -1,5 +1,12 @@
-import { sql, type Transaction } from "kysely";
-import { countNamesakes, findSubjectMentions, type Database, type Mention } from "db";
+import type { Transaction } from "kysely";
+import {
+  avisoDeDemandas,
+  contarDemandasQueCitam,
+  countNamesakes,
+  findSubjectMentions,
+  type Database,
+  type Mention,
+} from "db";
 
 export interface AlcanceNoTexto {
   /** Nome completo só entra quando ninguém mais na organização se chama igual. */
@@ -65,17 +72,12 @@ export async function alcanceNoTexto(
       `${m.lugar}: ${vezes(m.vezes)} em que o nome pode ser de outra pessoa (não trocado; decida à mão).`,
     );
   }
-  if (achados.formas.length > 0) {
-    podeFicar.push(`Nessas dúvidas o nome aparece como: ${achados.formas.join("; ")}.`);
-  }
-  const pendentes = await sql<{ n: string }>`
-    select count(*)::text as n from presales_demands
-    where organization_id = ${organizationId} and delivery_status <> 'entregue'`.execute(trx);
-  if (Number(pendentes.rows[0]?.n ?? 0) > 0) {
-    podeFicar.push(
-      "Demandas ainda não entregues ao CMPCP não mudam agora (o reenvio precisa do mesmo conteúdo): a cópia daqui muda depois da entrega.",
-    );
-  }
+  const demandas = await contarDemandasQueCitam(trx, organizationId, {
+    emails: titular.emails,
+    phones: titular.telefones,
+    names: nomes,
+  });
+  if (demandas > 0) podeFicar.push(avisoDeDemandas(demandas));
   for (const m of achados.primeiroNome) {
     podeFicar.push(`${m.lugar}: ${registros(m.vezes)} com o primeiro nome sozinho (não trocado).`);
   }

@@ -307,7 +307,8 @@ async function selectBatch(
   }
   if (write === "envelope") {
     value = sql`coalesce(e.envelope, t.envelope)`;
-    extra = sql`, t.delivery_status = 'entregue' as entregue`;
+    // `espelho` e descartada não têm entrega a esperar: a cópia muda já.
+    extra = sql`, (t.delivery_status in ('entregue', 'espelho') or t.discarded_at is not null) as entregue`;
     join = sql`left join erasure_demand_envelopes e on e.demand_id = t.id`;
   }
   const res = await sql<Row>`
@@ -330,6 +331,8 @@ export interface BatchResult {
   next: string | null;
   rows: number;
   hits: number;
+  /** Demandas não entregues cuja cópia limpa ficou guardada para a entrega. */
+  retidas?: string[];
 }
 
 /**
@@ -421,7 +424,36 @@ export async function scrubBatch(
       }
     }
   }
-  return { next, rows: changed.length, hits };
+  const retidas =
+    step.write === "envelope" ? changed.filter((c) => !c.entregue).map((c) => c.id) : [];
+  return { next, rows: changed.length, hits, retidas };
+}
+
+/** Demandas ainda não entregues cuja cópia CITA o titular (seria trocada). Só lê. */
+export async function contarDemandasQueCitam(
+  trx: Db,
+  organizationId: string,
+  ids: SubjectIdentifiers,
+): Promise<number> {
+  const matcher = buildMatcher(ids);
+  if (matcher.sqlPatterns.length === 0) return 0;
+  const step = { table: "presales_demands", column: "envelope", write: "envelope" };
+  let n = 0;
+  let after: string | null = null;
+  do {
+    const rows: Row[] = await selectBatch(
+      trx,
+      organizationId,
+      matcher.sqlPatterns,
+      step,
+      after,
+      1000,
+      false,
+    );
+    n += rows.filter((r) => !r.entregue && matcher.apply(r.v).hits > 0).length;
+    after = rows.length < 1000 ? null : rows[rows.length - 1]!.id;
+  } while (after !== null);
+  return n;
 }
 
 /** Só lê: o que ainda cita o titular numa coluna, depois da troca. */

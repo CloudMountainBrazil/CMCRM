@@ -6,6 +6,8 @@ import { TrocasDeTexto } from "./TrocasDeTexto.js";
 
 const api = vi.hoisted(() => ({
   listarTrocasDeTexto: vi.fn(),
+  listarDemandasRetidas: vi.fn().mockResolvedValue([]),
+  descartarDemandaRetida: vi.fn(),
   continuarTrocaDeTexto: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("../../api/privacy.js", () => api);
@@ -62,7 +64,7 @@ describe("andamento do esquecimento", () => {
       "href",
       "/app/tasks",
     );
-    expect(screen.getByText(/ainda não entregue\(s\) ao CMPCP/)).toBeInTheDocument();
+    expect(screen.getByText(/se não for entregue, o nome permanece/)).toBeInTheDocument();
   });
 
   it("3. falha no meio: diz o que falta, continua e nunca fica verde", async () => {
@@ -74,5 +76,18 @@ describe("andamento do esquecimento", () => {
     expect(document.querySelector('[class*="success"]')).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Continuar a troca" }));
     expect(api.continuarTrocaDeTexto).toHaveBeenCalledWith("j1");
+  });
+
+  it("demanda que falhou: avisa que o nome permanece e só descarta depois de confirmar", async () => {
+    api.listarDemandasRetidas.mockResolvedValue([
+      { id: "d1", demandRef: "D-1", status: "falhou", opportunityId: "o1", podeDescartar: true },
+    ]);
+    api.descartarDemandaRetida.mockResolvedValue({ descartada: true });
+    mostrar({ status: "concluido" });
+    expect(await screen.findByText(/Se não for entregue, o nome permanece/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Descartar demanda" }));
+    expect(api.descartarDemandaRetida).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Descartar de vez" }));
+    expect(api.descartarDemandaRetida).toHaveBeenCalledWith("d1");
   });
 });

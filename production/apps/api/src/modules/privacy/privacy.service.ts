@@ -5,6 +5,8 @@ import {
   RETENTION_DATA_TYPES,
   lerTrabalhoDeTexto,
   listarTrabalhosDeTexto,
+  descartarDemandaRetida,
+  listarDemandasRetidas,
   repetirTrabalhoDeTexto,
   withTenant,
   type Database,
@@ -395,6 +397,18 @@ export class PrivacyService {
       if (andando) await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId!);
       return atualizado;
     });
+  }
+
+  listarDemandasRetidas(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) => listarDemandasRetidas(trx));
+  }
+
+  async descartarDemanda(tenantContext: TenantContext, demandId: string) {
+    const ok = await withTenant(this.db, tenantContext, (trx) =>
+      descartarDemandaRetida(trx, demandId),
+    );
+    if (!ok) throw new NotFoundException("Não há demanda que falhou para descartar.");
+    return { descartada: true as const };
   }
 
   listarTrocas(tenantContext: TenantContext) {

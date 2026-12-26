@@ -98,6 +98,14 @@ export type {
   PlatformOperatorsTable,
 } from "./types.js";
 export {
+  avisoDeDemandas,
+  descartarDemandaRetida,
+  listarDemandasRetidas,
+  PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
+  type DemandaRetida,
+} from "./erasure-demands.js";
+export { contarDemandasQueCitam } from "./erasure-text-scrub.js";
+export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
   scrubAndCheck,

@@ -3,10 +3,11 @@ import { sql, type Kysely } from "kysely";
 /**
  * Esquecimento com volume: trabalho em lotes (`erasure_text_jobs`) e a versão já limpa do envelope
  * de demanda ainda não entregue (`erasure_demand_envelopes`), aplicada por gatilho na entrega.
- * Só aditiva. Nenhuma das duas tem gatilho de auditoria, de propósito.
+ * `presales_demands.discarded_at` marca a demanda que falhou e foi descartada. Só aditiva. Nenhuma das duas tem gatilho de auditoria, de propósito.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`alter table presales_demands add column discarded_at timestamptz`.execute(db);
   await sql`
     create table erasure_text_jobs (
       id uuid primary key default gen_random_uuid(),
@@ -70,4 +71,5 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`drop function if exists erasure_apply_demand_envelope()`.execute(db);
   await sql`drop table if exists erasure_demand_envelopes`.execute(db);
   await sql`drop table if exists erasure_text_jobs`.execute(db);
+  await sql`alter table presales_demands drop column if exists discarded_at`.execute(db);
 }

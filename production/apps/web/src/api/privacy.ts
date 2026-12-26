@@ -202,3 +202,19 @@ export function listarTrocasDeTexto(): Promise<TrocaDeTextoDto[]> {
 export function continuarTrocaDeTexto(id: string): Promise<TrocaDeTextoDto> {
   return apiPost(`/privacy/erasure-jobs/${id}/resume`, {});
 }
+
+export interface DemandaRetidaDto {
+  id: string;
+  demandRef: string;
+  status: string;
+  opportunityId: string;
+  podeDescartar: boolean;
+}
+
+export function listarDemandasRetidas(): Promise<DemandaRetidaDto[]> {
+  return apiGet("/privacy/erasure-demands");
+}
+
+export function descartarDemandaRetida(id: string): Promise<{ descartada: true }> {
+  return apiPost(`/privacy/erasure-demands/${id}/discard`, {});
+}
