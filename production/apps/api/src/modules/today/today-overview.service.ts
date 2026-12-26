@@ -1,6 +1,12 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
+import {
+  closingDates,
+  withTenant,
+  type AccountHealthMetrics,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   resolveOpportunityScopeCondition,
@@ -986,7 +992,13 @@ export class TodayOverviewService {
 
       const opportunities = await trx
         .selectFrom("opportunities")
+        .leftJoin(
+          closingDates(trx).as("fechamento"),
+          "fechamento.opportunity_id",
+          "opportunities.id",
+        )
         .select([
+          "fechamento.closed_at as closedAt",
           "owner_user_id as ownerUserId",
           "status",
           "value",
@@ -1013,7 +1025,8 @@ export class TodayOverviewService {
               .filter(
                 (row) =>
                   row.status === "ganha" &&
-                  new Date(row.updatedAt).getTime() >= Date.now() - 365 * DAY_MS,
+                  row.closedAt !== null &&
+                  new Date(row.closedAt).getTime() >= Date.now() - 365 * DAY_MS,
               )
               .reduce((sum, row) => sum + valorNaMoedaBase(row), 0),
           };

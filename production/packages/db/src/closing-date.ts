@@ -2,7 +2,8 @@ import { sql, type Kysely } from "kysely";
 import type { Database } from "./types.js";
 
 /**
- * Data em que cada negócio fechado conta (metas, Meu Dia, relatórios de fechamento e IA): a
+ * Data em que cada negócio fechado conta (metas, Meu Dia, relatórios de fechamento, inteligência e saúde da
+ * conta, sugestões de análise e IA): a
  * primeira entrada em etapa do MESMO tipo do desfecho atual. Perdido em novembro, reaberto e ganho
  * em dezembro conta em dezembro (manual do usuário: o ganho conta quando o negócio entrou em etapa
  * ganha). Ganho, reaberto e ganho de novo não tem regra escrita: segue o primeiro ganho. O
