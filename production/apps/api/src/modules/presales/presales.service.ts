@@ -1153,11 +1153,16 @@ export class PresalesService {
     const demanda = await withTenant(this.db, tenantContext, async (trx) =>
       trx
         .selectFrom("presales_demands")
-        .select(["id", "delivery_status as deliveryStatus"])
+        .select(["id", "delivery_status as deliveryStatus", "discarded_at as discardedAt"])
         .where("id", "=", demandId)
         .executeTakeFirst(),
     );
     if (!demanda) throw new NotFoundException("demanda não encontrada");
+    if (demanda.discardedAt) {
+      throw new ConflictException(
+        "Esta demanda foi descartada porque citava uma pessoa eliminada. Envie uma nova.",
+      );
+    }
 
     const docs = await withTenant(this.db, tenantContext, async (trx) =>
       trx

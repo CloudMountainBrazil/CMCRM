@@ -2188,6 +2188,14 @@ export interface PlatformCmpexPairTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** 0184: só o que se lê por aqui; o resto do trabalho vive em `erasure-text-job.ts`. */
+export interface ErasureTextJobsTable {
+  id: Generated<string>;
+  subject_kind: string;
+  subject_id: string;
+  status: Generated<string>;
+}
+
 /**
  * Dono: módulo `presales` (migration 0074, F2 do doc 16) — a Demanda enviada ao PreSales.
  *
@@ -2218,6 +2226,8 @@ export interface PresalesDemandsTable {
   delivery_status: Generated<string>;
   delivery_error: string | null;
   delivery_attempts: Generated<number>;
+  /** Demanda que falhou e foi descartada no esquecimento (0184): não se reenvia. */
+  discarded_at: ColumnType<Date | null, string | undefined | null, string | null>;
   delivered_at: ColumnType<Date, string | undefined | null, string | null> | null;
   remote_status: string | null;
   remote_assigned_to: string | null;
@@ -3323,6 +3333,7 @@ export interface Database {
   rate_limit_counters: RateLimitCountersTable;
   platform_presales_pair: PlatformPresalesPairTable;
   platform_cmpex_pair: PlatformCmpexPairTable;
+  erasure_text_jobs: ErasureTextJobsTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;

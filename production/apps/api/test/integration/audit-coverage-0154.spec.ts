@@ -130,9 +130,11 @@ describe("0154: cobertura das 55 tabelas", () => {
       ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
+    // 0184: controle da troca de texto do esquecimento. Guardam o identificador procurado e a cópia
+    // limpa da demanda; um gatilho levaria o nome para a trilha, por isso não têm, de propósito.
     const sem = await sql<{ tabela: string }>`
       select c.relname as tabela from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'audit_chain_head', 'audit_chain_tombstone', 'cmpex_outbox', 'cmpex_opportunity_revisions')
+       where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'audit_chain_head', 'audit_chain_tombstone', 'cmpex_outbox', 'cmpex_opportunity_revisions', 'erasure_text_jobs', 'erasure_demand_envelopes')
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid
                       and a.attname = 'organization_id' and not a.attisdropped)
          and not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid

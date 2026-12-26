@@ -143,3 +143,21 @@ Quem vê a **Administração** tem no rodapé o link **Manual de administração
 ## Responsável pelo pedido de titular
 
 Em Administração, Dados e retenção, Pedidos de titular: escolha o responsável ao registrar o pedido, ou na coluna Responsável enquanto ele estiver pendente.
+
+## Esquecimento: o que conferir antes e depois
+
+A prévia e o resultado do pedido dizem onde o nome, o e-mail ou o telefone são trocados por `[removido]`, quantas vezes, e onde podem continuar aparecendo. Arquivos anexados, PDFs e cópias já enviadas (inclusive ao CMPCP) não mudam: peça a eliminação a quem recebeu. Desfazer uma ação da IA não devolve cargo nem telefone a quem foi esquecido. Se houver outra pessoa com o mesmo nome, o nome não é trocado nos textos; revise à mão. O mesmo vale ao remover um usuário, e a janela de remoção avisa antes de confirmar.
+
+Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria Silva Santos" quando o pedido é de "Maria Silva"): a prévia mostra onde. Com mais de 1.000 registros, a troca continua em segundo plano e o pedido segue pendente até terminar.
+
+### Acompanhar o esquecimento
+
+Se a troca parar sem terminar, os administradores recebem um aviso no sino.
+
+Quando há muitos registros, a troca do nome continua no servidor e aparece no topo de **Dados e retenção**, com a etapa e quantos registros já foram trocados. Você pode sair e voltar. Se ela parar, a tela diz o que falta e oferece **Continuar a troca**. No fim, a tela lista o que foi trocado, o que não foi e por quê. Ela indica o tipo de registro, não o registro exato.
+
+Ao remover um usuário com muitos registros, a janela avisa que a remoção ainda não acabou. Acompanhe aqui até aparecer como concluído.
+
+### Demandas que não chegaram ao CMPCP
+
+A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.

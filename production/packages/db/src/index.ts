@@ -100,13 +100,50 @@ export type {
   PlatformOperatorsTable,
 } from "./types.js";
 export {
+  avisoDeDemandas,
+  descartarDemandaRetida,
+  listarDemandasRetidas,
+  PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
+  type DemandaRetida,
+} from "./erasure-demands.js";
+export { mascararTrilha, contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export {
+  alcanceNoTexto,
+  alcancePorNomes,
+  nomesDoTitular,
+  separarContatos,
+  type AlcanceNoTexto,
+} from "./erasure-alcance.js";
+export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
+  scrubAndCheck,
+  SCRUB_STEPS,
+  buildMatcher,
+  findSubjectMentions,
+  countNamesakes,
+  OTHER_PLACES,
   applyValueTrailScrub,
   FREE_TEXT_TARGETS,
   REMOVED_MARK,
 } from "./erasure-text-scrub.js";
-export type { SubjectIdentifiers, ScrubReport } from "./erasure-text-scrub.js";
+export type {
+  SubjectIdentifiers,
+  ScrubReport,
+  SubjectMentions,
+  Mention,
+  ScrubOutcome,
+} from "./erasure-text-scrub.js";
+export {
+  criarTrabalhoDeTexto,
+  rodarTrabalhoDeTexto,
+  lerTrabalhoDeTexto,
+  listarTrabalhosDeTexto,
+  repetirTrabalhoDeTexto,
+  avisarTrocasParadas,
+} from "./erasure-text-job.js";
+export type { PurgaPendente, TrabalhoDeTexto } from "./erasure-text-job.js";
+export { concluirPurga, lerPurgaPendente, marcarAvisoDeParada } from "./erasure-text-job.js";
 export {
   appendErasure,
   readErasuresSince,

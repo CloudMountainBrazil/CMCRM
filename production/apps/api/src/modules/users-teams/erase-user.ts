@@ -1,7 +1,27 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { scrubSubjectFreeText, type Database } from "db";
+import { mascararTrilha, countNamesakes, separarContatos, type Database } from "db";
+import { limparTextos } from "../privacy/erasure-texto.js";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
+
+/** A contagem que decide a troca do nome, a mesma para a prévia da remoção e para a remoção. */
+export async function contarHomonimosDoUsuario(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+): Promise<number> {
+  const u = await trx
+    .selectFrom("users")
+    .select(["name", "email", "phone"])
+    .where("id", "=", userId)
+    .executeTakeFirst();
+  if (!u) return 0;
+  return countNamesakes(trx, organizationId, {
+    id: userId,
+    name: u.name,
+    contacts: [u.email, u.phone].filter((c): c is string => Boolean(c)),
+  });
+}
 
 /**
  * F4 do CMIaM, C5 — o núcleo ÚNICO da eliminação local de dados pessoais de uma conta (doc 03, R19).
@@ -23,6 +43,10 @@ export interface EraseUserInput {
   actorUserId: string | null;
   /** Gestor substituto das equipes que a conta gerenciava; `null` deixa as equipes sem gestor. */
   replacementManagerId: string | null;
+  /** Reaplicação pós-restore: troca os textos na transação, sem segundo plano. */
+  textosNaHora?: boolean;
+  /** Ações que a ocultação da trilha deixa intactas (a auditoria do R19). */
+  manterNaTrilha?: string[];
 }
 
 export async function eraseUserAccount(
@@ -37,9 +61,13 @@ export async function eraseUserAccount(
   /** O vínculo que saiu (SEC-2, achado 5: a trilha dele também é purgada); `null` se já não havia. */
   accountLinkId: string | null;
   externalId: string | null;
+  /** Troca de texto que ficou para o segundo plano: iniciar DEPOIS do commit. */
+  textoJobId: string | null;
 }> {
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
+  // A trilha do próprio cadastro também nasce sem o conteúdo (0184): o valor anterior é o dado.
+  await mascararTrilha(trx, true, { tipo: "titular", id: userId });
 
   // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id de um
   // usuário removido como gestor manteria um nome anonimizado no topo da equipe.
@@ -49,6 +77,14 @@ export async function eraseUserAccount(
     .where("manager_user_id", "=", userId)
     .execute();
 
+  // O vínculo é lido ANTES de sair: a purga da trilha precisa do `account_link_id` e do `external_id`.
+  const vinculo = await trx
+    .selectFrom("iam_account_link")
+    .select(["account_link_id", "external_id"])
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .executeTakeFirst();
+
   // AUD12, item 1: identificadores do titular lidos ANTES de saírem da linha; o texto livre da
   // organização que os cita é varrido na mesma transação (só os dele; ver `erasure-text-scrub.ts`).
   const titular = await trx
@@ -56,12 +92,36 @@ export async function eraseUserAccount(
     .select(["name", "email", "phone"])
     .where("id", "=", userId)
     .executeTakeFirst();
+  let textoJobId: string | null = null;
   if (titular) {
-    await scrubSubjectFreeText(trx, organizationId, {
+    // Mesma trava de pessoa e lead: com homônimo, o nome não decide quem é; só e-mail e telefone saem.
+    const homonimos = await contarHomonimosDoUsuario(trx, organizationId, userId);
+    const contatos = await separarContatos(trx, organizationId, {
+      id: userId,
+      nome: titular.name,
       emails: [titular.email],
-      phones: [titular.phone],
-      names: [titular.name],
+      telefones: titular.phone ? [titular.phone] : [],
     });
+    ({ textoJobId } = await limparTextos(trx, organizationId, {
+      kind: "usuario",
+      subjectId: userId,
+      actorUserId: input.actorUserId,
+      ids: {
+        emails: contatos.emails,
+        phones: contatos.telefones,
+        doubtEmails: contatos.emailsEmDuvida,
+        doubtPhones: contatos.telefonesEmDuvida,
+        names: homonimos > 0 ? [] : [titular.name],
+        doubtNames: homonimos > 0 ? [titular.name] : [],
+      },
+      naHora: input.textosNaHora,
+      purga: {
+        entityIds: vinculo?.account_link_id ? [userId, vinculo.account_link_id] : [userId],
+        localUserIds: [userId],
+        ...(vinculo?.external_id ? { externalIds: [vinculo.external_id] } : {}),
+        ...(input.manterNaTrilha ? { keepActions: input.manterNaTrilha } : {}),
+      },
+    }));
   }
 
   const row = await trx
@@ -103,14 +163,6 @@ export async function eraseUserAccount(
     .where("user_id", "=", userId)
     .execute();
 
-  // O vínculo é lido ANTES de sair: a purga da trilha precisa do `account_link_id` e do `external_id`.
-  const vinculo = await trx
-    .selectFrom("iam_account_link")
-    .select(["account_link_id", "external_id"])
-    .where("organization_id", "=", organizationId)
-    .where("local_user_id", "=", userId)
-    .executeTakeFirst();
-
   // `iam_*` da conta (R19): vínculo e verificador. Sem eles a conta não entra por caminho nenhum.
   await trx
     .deleteFrom("iam_account_link")
@@ -125,11 +177,14 @@ export async function eraseUserAccount(
   await invalidarAcessoDeContingencia(trx, organizationId, userId, { apagarLiberacoes: true });
   // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
   await clearLocalDeactivation(trx, organizationId, userId);
+  // O que o chamador gravar depois (a auditoria da operação) volta a ter conteúdo.
+  await mascararTrilha(trx, false);
 
   return {
     ...row,
     accountLinkId: vinculo?.account_link_id ?? null,
     externalId: vinculo?.external_id ?? null,
+    textoJobId,
   };
 }
 

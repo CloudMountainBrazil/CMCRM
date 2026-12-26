@@ -14,7 +14,14 @@ import {
   PERFIS_COMERCIAIS_QUE_ATRIBUEM,
 } from "../opportunities/perfis-que-atribuem.js";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  avisoDeDemandas,
+  contarDemandasQueCitam,
+  separarContatos,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import { hasCapability } from "../permissions/capability.js";
@@ -23,7 +30,13 @@ import { PasswordPolicyService } from "../password-policy/password-policy.servic
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
-import { clearLocalDeactivation, enqueueProductEvent, eraseUserAccount } from "./erase-user.js";
+import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
+import {
+  clearLocalDeactivation,
+  contarHomonimosDoUsuario,
+  enqueueProductEvent,
+  eraseUserAccount,
+} from "./erase-user.js";
 import { USER_AUDIT_PURGER, type UserAuditPurger } from "./user-audit-purger.js";
 import {
   countTeamMembers,
@@ -923,7 +936,7 @@ export class UsersTeamsService {
   private async purgeTrail(
     organizationId: string,
     userId: string,
-    scope?: { accountLinkId: string | null; externalId: string | null },
+    scope?: { accountLinkId?: string | null; externalId?: string | null; adiada?: boolean },
   ) {
     try {
       return await this.auditPurger.purge(organizationId, userId, scope);
@@ -935,14 +948,58 @@ export class UsersTeamsService {
   }
 
   /** Repetir a eliminação é seguro (R19: `unchanged`): refaz só a trilha, único passo fora da transação. */
-  private async erasureUnchanged(target: { id: string; organization_id: string }) {
-    const trail = await this.purgeTrail(target.organization_id, target.id);
+  private async erasureUnchanged(target: { id: string; organization_id: string }, adiada = false) {
+    const trail = await this.purgeTrail(
+      target.organization_id,
+      target.id,
+      adiada ? { adiada } : undefined,
+    );
     return {
       id: target.id,
       status: "removido" as const,
       unchanged: true as const,
       auditEntriesDeleted: trail.auditEntriesDeleted,
     };
+  }
+
+  /** O que a remoção não vai alcançar, dito antes de confirmar. Só leitura. */
+  async previaDaRemocao(tenantContext: TenantContext, userId: string) {
+    const target = await this.loadTargetUser(tenantContext, userId);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const homonimos = await contarHomonimosDoUsuario(trx, target.organization_id, userId);
+      const titular = await trx
+        .selectFrom("users")
+        .select(["name", "email", "phone"])
+        .where("id", "=", userId)
+        .executeTakeFirstOrThrow();
+      const contatos = await separarContatos(trx, target.organization_id, {
+        id: userId,
+        nome: titular.name,
+        emails: [titular.email],
+        telefones: titular.phone ? [titular.phone] : [],
+      });
+      const compartilhado = contatos.emailsEmDuvida.length + contatos.telefonesEmDuvida.length > 0;
+      const demandas = await contarDemandasQueCitam(trx, target.organization_id, {
+        emails: contatos.emails,
+        phones: contatos.telefones,
+        names: homonimos > 0 ? [] : [titular.name],
+      });
+      return {
+        podeFicar: [
+          ...(homonimos > 0
+            ? [
+                "O nome não será trocado nos textos: há outro cadastro com o mesmo nome. Só e-mail e telefone saem; revise à mão.",
+              ]
+            : []),
+          ...(compartilhado
+            ? [
+                "O e-mail ou telefone que outro cadastro ativo também tem não será trocado nos textos; revise à mão.",
+              ]
+            : []),
+          ...(demandas > 0 ? [avisoDeDemandas(demandas)] : []),
+        ],
+      };
+    });
   }
 
   /**
@@ -963,7 +1020,24 @@ export class UsersTeamsService {
     viewerEmail?: string,
   ) {
     const target = await this.loadTargetUser(tenantContext, userId);
-    if (target.status === "removido") return this.erasureUnchanged(target);
+    if (target.status === "removido") {
+      // Repetir o pedido não pode dizer "feito" com a troca do nome ainda aberta.
+      const aberta = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("erasure_text_jobs")
+          .select("id")
+          .where("subject_kind", "=", "usuario")
+          .where("subject_id", "=", userId)
+          .where("status", "<>", "concluido")
+          .executeTakeFirst(),
+      );
+      if (aberta) await iniciarLimpezaDeTexto(target.organization_id, aberta.id);
+      // Com a troca aberta, a ocultação é do worker: repetir responde logo e não abre outro trabalho.
+      return {
+        ...(await this.erasureUnchanged(target, Boolean(aberta))),
+        textoJobId: aberta?.id ?? null,
+      };
+    }
     await this.assertNotSelf(tenantContext, target, "remover");
     if (target.is_master_email) throw masterEmailProtected();
     if (dto.reassignToUserId) {
@@ -1015,15 +1089,18 @@ export class UsersTeamsService {
     // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
     // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
     // SEC-2, achado 5: eliminação completa — o vínculo que saiu entra na purga da trilha.
-    const { accountLinkId, externalId, ...row } = outcome.row;
+    const { accountLinkId, externalId, textoJobId, ...row } = outcome.row;
+    if (textoJobId) await iniciarLimpezaDeTexto(target.organization_id, textoJobId);
     const trail = await this.purgeTrail(target.organization_id, userId, {
       accountLinkId,
       externalId,
+      ...(textoJobId ? { adiada: true } : {}),
     });
 
     return {
       ...row,
       credencialApagada: true,
+      textoJobId,
       reassigned: outcome.reassigned,
       auditEntriesDeleted: trail.auditEntriesDeleted,
     };

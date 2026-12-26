@@ -5,12 +5,15 @@ import { ApiError } from "../../api/client.js";
 import {
   deactivateUser,
   redefinirSenha,
+  previaDaRemocao,
   removeUser,
   setUserRole,
   type UserDto,
 } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { Grupo } from "./PreviasSemVolta.js";
 
 const NO_REASSIGNMENT = "__manter__";
 
@@ -404,6 +407,10 @@ export function RemoveUserDialog({
   const [result, setResult] = useState<string | null>(null);
 
   const canConfirm = confirmation.trim().toUpperCase() === "REMOVER";
+  const previa = useAsyncData(
+    async () => (open ? previaDaRemocao(user.id) : { podeFicar: [] }),
+    [open, user.id],
+  );
 
   async function handleConfirm() {
     setSubmitting(true);
@@ -412,7 +419,13 @@ export function RemoveUserDialog({
       const response = await removeUser(user.id, {
         ...(reassignTo !== NO_REASSIGNMENT ? { reassignToUserId: reassignTo } : {}),
       });
-      setResult(summarizeReassignment(response.reassigned));
+      const carteira = summarizeReassignment(response.reassigned);
+      // Com volume, a troca do nome continua no servidor: não dizer "removido" antes do fim.
+      setResult(
+        response.textoJobId
+          ? `A conta já não entra, mas a remoção não acabou: o nome ainda está sendo trocado nos textos. Acompanhe em Dados e retenção até aparecer como concluído. ${carteira}`
+          : `Usuário removido. ${carteira}`,
+      );
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível remover o usuário.");
@@ -453,13 +466,22 @@ export function RemoveUserDialog({
       >
         {result ? (
           <div className="flex flex-col gap-3">
-            <p className="type-body text-text">Usuário removido. {result}</p>
+            <p className="type-body text-text">{result}</p>
             <Button type="button" onClick={() => setOpen(false)}>
               Fechar
             </Button>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
+            {previa.error ? (
+              <InlineError message="Não foi possível conferir se há outro cadastro com o mesmo nome." />
+            ) : null}
+            {previa.data?.podeFicar.length ? (
+              <Grupo
+                titulo="Pode continuar aparecendo"
+                itens={previa.data.podeFicar.map((item) => ({ item, quantidade: null }))}
+              />
+            ) : null}
             <Field label="Transferir a carteira para" htmlFor="remove-reassign">
               <Select
                 id="remove-reassign"

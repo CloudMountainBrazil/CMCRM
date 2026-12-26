@@ -200,6 +200,46 @@ export class PrivacyController {
     return this.temporal.runRetentionSweep(tenantContext.organizationId, tenantContext.actorUserId);
   }
 
+  @Get("erasure-jobs")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Andamento e resultado da troca de texto em segundo plano." })
+  andamentoDaTroca(@TenantCtx() tenantContext: TenantContext) {
+    return this.privacy.listarTrocas(tenantContext);
+  }
+
+  @Post("erasure-jobs/:id/resume")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Continua uma troca de texto que parou. Não abre outra." })
+  async continuarTroca(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    await this.registrar(tenantContext, "privacy.erasure_resumed", "erasure_text_jobs", id);
+    return this.privacy.continuarTroca(tenantContext, id);
+  }
+
+  @Get("erasure-demands")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Demandas não entregues que ainda guardam o nome de pessoa eliminada." })
+  demandasRetidas(@TenantCtx() tenantContext: TenantContext) {
+    return this.privacy.listarDemandasRetidas(tenantContext);
+  }
+
+  @Post("erasure-demands/:id/discard")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Descarta demanda que falhou e aplica a cópia sem o nome. Sem volta." })
+  async descartarDemanda(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    await this.registrar(tenantContext, "privacy.erasure_demand_discarded", "presales_demands", id);
+    return this.privacy.descartarDemanda(tenantContext, id);
+  }
+
   @Get("data-subject-requests")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()

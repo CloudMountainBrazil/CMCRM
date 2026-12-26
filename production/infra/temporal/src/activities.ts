@@ -41,6 +41,7 @@ import { coletarSystemInfo } from "./platform/system-info.js";
 import { coletarStatusDosServicos, type ServicoReportado } from "./platform/services-check.js";
 import { checarCanalInterno } from "./ai/autonomy-api-client.js";
 import { logger } from "./observability/logger.js";
+import { avisarTrocaParada, rodarLimpezaDeTexto } from "./privacy/erasure-text-run.js";
 import {
   confirmarJanelaDeLogs,
   invalidarCacheDoScan,
@@ -642,6 +643,35 @@ export async function purgeSubjectAuditActivity(
     ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
   return { auditEntriesDeleted: result.auditEntriesDeleted, valueTrailScrubbed };
+}
+
+/** Esquecimento com volume: troca o nome nos textos em segundo plano (só ids atravessam). */
+export async function limparTextoDoEsquecimentoActivity(input: {
+  organizationId: string;
+  jobId: string;
+}) {
+  const avisar = () =>
+    avisarTrocaParada(getDb(), input, (trx) =>
+      notifyOrgAdmins(trx, input.organizationId, {
+        kind: "privacidade",
+        title: "A troca de texto de um esquecimento não terminou",
+        body: "Abra Dados e retenção e use Continuar a troca.",
+        route: "/app/admin/data-retention",
+        sourceTable: "erasure_text_jobs",
+        sourceId: input.jobId,
+      }),
+    );
+  try {
+    const r = await rodarLimpezaDeTexto(getDb(), getRetentionDb, input, () =>
+      activityContext.current().heartbeat(),
+    );
+    if (r.status === "incompleto") await avisar();
+    return r;
+  } catch (erro) {
+    // Falha passageira se resolve na repetição; a partir da 5ª alguém precisa saber.
+    if (activityContext.current().info.attempt >= 5) await avisar();
+    throw erro;
+  }
 }
 
 export interface RecordErasureInput {

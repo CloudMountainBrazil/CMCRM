@@ -132,3 +132,14 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 ## 9. Pendências técnicas no código
 
 **10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.
+
+## Esquecimento: segundo plano, trilha e aviso de parada (26/12/2026)
+
+- `passaDoLimite` conta os registros lidos que citam o titular, inclusive os que ficam em dúvida por homônimo: acima de `ERASURE_INLINE_LIMIT` (1.000) a requisição só enfileira.
+- `anonymizePerson`, `anonymizeLead`, `eraseUserAccount` e a gravação do pedido ligam `cmcrm.erasure_scrub`: as linhas novas da trilha nascem com o ato e sem o conteúdo.
+- Trabalho sem andar há 10 minutos (worker fora do ar, início que falhou): `avisarTrocasParadas` roda na leitura do sino (`GET /notifications`) e avisa os `org_admin`. `repetirTrabalhoDeTexto` rearma o aviso. Se ninguém da organização abrir o produto, o aviso não é gerado.
+- Limite conhecido: a marca `cmcrm.erasure_scrub` é uma variável de sessão que o papel da aplicação pode ligar.
+- A linha ocultada leva `changes.ocultado` = `{type: "esquecimento", kind, ref}`: `kind` é `pedido`, `titular` (remoção de usuário), `trabalho` ou `entrega`. Linha com `ref` que não corresponde a pedido, titular ou trabalho é uso indevido da marca. Linha antiga não muda.
+- Contato compartilhado: `separarContatos` procura cada e-mail e telefone em outra pessoa, usuário, lead de outro nome, dado enriquecido e campo personalizado. Se outro cadastro tem, o texto não é trocado, só contado e avisado, e a conversa sem vínculo com o titular não é apagada por esse contato.
+- Aviso de troca parada: `HealthReadinessService` (processo da API) procura a cada 60 s, sem depender do worker nem de alguém abrir o sino. Enumera `organizations.id` com `withScheduler` (registrado em `with-scheduler-allowlist.spec.ts`). Com a API fora do ar não há aviso.
+- CPF, CNPJ, RG e outros documentos em texto livre não são procurados; a tela do pedido diz isso.

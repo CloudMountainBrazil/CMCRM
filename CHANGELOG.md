@@ -16,6 +16,26 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Ficha e painel do negócio.** O campo Encerramento mostra a data de fechamento, junto com o motivo quando houver.
 - **Menu do alto.** O clique logo depois de o menu abrir com o ponteiro não o fecha mais.
 
+## Não publicado — esquecimento de pessoa (26/12/2026)
+
+- E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
+- O aviso de troca de texto parada nasce sozinho, pela API, com o worker fora do ar.
+- A linha ocultada na trilha diz que foi ocultada e por qual pedido.
+- A tela do pedido diz que CPF e outros documentos em texto livre não são procurados.
+- Dados e retenção: andamento e resultado da troca de nome do esquecimento, com botão para continuar quando ela para. Rotas `GET /privacy/erasure-jobs` e `POST /privacy/erasure-jobs/:id/resume`.
+- **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
+- **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
+- **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido.
+- **Resposta imediata.** Com muitos registros, o pedido responde assim que entra na fila; a contagem, os avisos e a ocultação da trilha ficam com o processamento em segundo plano.
+- **Trilha sem o nome.** As linhas que a própria troca grava registram o ato sem o conteúdo.
+- **Aviso de parada.** Se a troca não terminar, os administradores recebem uma notificação, de novo a cada retomada que parar. Se o processamento em segundo plano estiver fora do ar, o aviso aparece depois de 10 minutos sem andamento, quando alguém da organização abre as notificações.
+- **Nome repetido e cadastro apagado.** Com outra pessoa de mesmo nome, o pedido também vai para o segundo plano quando há muitos registros. A anonimização do próprio cadastro grava a trilha já sem o conteúdo.
+- **O volume agora roda de verdade.** O worker ganhou o trabalho em segundo plano (`erasureTextWorkflow`): sem ele, acima de 1.000 registros nenhum texto era trocado. Publique o worker junto com a API.
+- **Remover usuário não diz "removido" antes do fim.** Com muitos registros, a janela avisa que a troca do nome continua; o CMIaM recebe "indisponível, tente de novo" até ela terminar.
+- **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.
+- **Demandas não entregues.** O aviso conta só as que citam a pessoa, aparece também ao remover usuário, e a que falhou pode ser descartada.
+- **Desfazer ação da IA** (cargo ou telefone) não devolve dado a pessoa anonimizada nem apaga o que foi acrescentado depois.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
@@ -37,6 +57,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora.
 - A mesma regra vale para Tarefas, Meu Dia, relatórios, saúde da conta e agente de IA.
+
+## Não publicado — eliminação de dados a pedido do titular (25/12/2026)
+
+- **O esquecimento alcança o resto do texto:** textos da IA, transcrição e resumo de reunião, copiloto, demanda guardada do CMPCP, título de tarefa e outros campos. A prévia e o resultado dizem onde houve troca, quantas vezes e onde o nome ainda pode ter ficado. A trilha de auditoria não é alterada.
+- **Homônimos:** quando há outra pessoa com o mesmo nome, só e-mail e telefone são trocados nos textos, e a tela avisa antes de confirmar.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

@@ -812,6 +812,8 @@ export class AiActionExecutorService {
       : {
           personId: applied.person.id,
           field: contactUpdate.field,
+          // O que a IA gravou: sem isto o desfazer não distingue o dela do que veio depois.
+          appliedValue: contactUpdate.value,
           ...(contactUpdate.field === "phone"
             ? { previousPhones: applied.previousPhones }
             : { previousTitle: applied.previousTitle }),
@@ -835,6 +837,7 @@ export class AiActionExecutorService {
       revert: async () => {
         await this.people.restoreContactField(ctx.tenantContext, applied.person.id, {
           field,
+          appliedValue: contactUpdate.value as string,
           previousPhones: applied.previousPhones,
           previousTitle: applied.previousTitle,
         });

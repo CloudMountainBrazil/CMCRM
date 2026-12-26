@@ -18,6 +18,8 @@ const politicas = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("../../api/privacy.js", () => ({
   ...api,
   listRetentionPolicies: politicas,
+  listarTrocasDeTexto: vi.fn().mockResolvedValue([]),
+  listarDemandasRetidas: vi.fn().mockResolvedValue([]),
   listDataSubjectRequests: lista.mockResolvedValue([
     {
       id: "p1",
