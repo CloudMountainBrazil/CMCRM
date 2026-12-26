@@ -97,10 +97,9 @@ Consequência: um titular eliminado continua legível em backup por até 14 dias
 ### Troca de texto no esquecimento (26/12/2026)
 
 - **Regra do nome** (`packages/db/src/erasure-text-match.ts`, a mesma na prévia, na troca e na conferência): e-mail e telefone saem sempre; o nome só sai inteiro. Não sai se outro cadastro tem o mesmo nome ou um nome que o contém, ou se a palavra ao lado parece sobrenome ou prenome.
-- **Volume:** até `ERASURE_INLINE_LIMIT` registros (padrão 1.000) a troca roda na requisição. Acima disso a requisição conta só até passar o limite, anonimiza o cadastro, cria o trabalho em `erasure_text_jobs` (migração 0184) e responde. O workflow `erasureTextWorkflow` faz, nesta ordem: contagem de registros e avisos, troca em lotes de 500 com cursor, conferência em até três voltas e, só então, ocultação da trilha do titular. O pedido do titular fica `pendente` até a conferência passar. Até a troca concluir a trilha ainda guarda o texto anterior; com o worker parado, assim fica até ele voltar.
-- **Trilha durante a troca:** as linhas que a troca grava nascem inteiras, com o valor anterior. Quem as oculta é `audit_log_subject_mask`, depois do commit (na requisição) ou no fim da troca conferida (no worker). Não há gatilho que oculte na inserção.
-- **Parada:** trabalho `incompleto`, ou `falhou` a partir da 5ª tentativa, gera uma notificação por trabalho aos administradores. A repetição do R19 retoma o trabalho `incompleto`.
-- **Identificadores:** ficam em `erasure_text_jobs.spec` só até concluir. A tabela não tem gatilho de auditoria.
+- **Volume:** a troca roda sempre na requisição, numa transação. Acima de `ERASURE_MAX_CITATIONS` (5.000 registros) é recusada antes de começar.
+- **Trilha:** as linhas que a troca grava nascem inteiras; a requisição as oculta depois do commit (`audit_log_subject_mask`, só `cmcrm_retention`). Não há ocultação pelo worker nem gatilho na inserção. Se a ocultação falhar, o cadastro já está anonimizado, a trilha ainda guarda o nome, o pedido fica pendente, a tela avisa (409) e a repetição conclui.
+- **Medida (26/12, banco em memória, pedido inteiro):** 1.000 citações em 6,9 s; 10.000 em 66,5 s. O teto de 5.000 não foi medido em disco.
 - **Demanda não entregue ao CMPCP:** a versão sem o nome fica em `erasure_demand_envelopes` e o gatilho `presales_demands_erasure_envelope` a aplica quando `delivery_status` vira `entregue`.
 - **Limite:** o que for salvo depois da conferência não é procurado.
 

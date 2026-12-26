@@ -133,14 +133,12 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 
 **10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.
 
-## Esquecimento: segundo plano, trilha e aviso de parada (26/12/2026)
+## Esquecimento: troca no pedido, teto e trilha (26/12/2026)
 
-- `passaDoLimite` conta os registros lidos que citam o titular, inclusive os que ficam em dúvida por homônimo: acima de `ERASURE_INLINE_LIMIT` (1.000) a requisição só enfileira.
-- Não há máscara na inserção da trilha: a conta do programa não tem como ocultar o que grava. A linha da troca nasce inteira e é ocultada DEPOIS do commit por `audit_log_subject_mask` (0165), que só `cmcrm_retention` executa. Na requisição, a purga roda logo depois; no segundo plano, no fim da troca conferida (os identificadores saem das linhas do titular, então ela roda uma vez).
-- Trabalho sem andar há 10 minutos (worker fora do ar, início que falhou): `avisarTrocasParadas` roda na leitura do sino (`GET /notifications`) e avisa os `org_admin`. `repetirTrabalhoDeTexto` rearma o aviso. Se ninguém da organização abrir o produto, o aviso não é gerado.
-- `state.purga` é gravável pela conta do programa: o worker só aceita dele o que `alvoDaPurga` confere (cadastro do trabalho já eliminado, conversas e vínculo com a linha de apagamento na trilha, identificador externo desse vínculo).
-- Limite conhecido: enquanto a troca em segundo plano não conclui (andando, `falhou` ou `incompleto`), a trilha do titular guarda o texto anterior e o pedido segue `pendente`. A purga reconhece o nome escrito como no cadastro: com dois espaços ou quebra de linha no meio, o valor antigo fica na linha.
+- A troca de texto roda sempre na requisição, numa transação. `recusaPorVolume` (`erasure-texto.ts`) conta antes: acima de `ERASURE_MAX_CITATIONS` (5.000) recusa com 400 e a transação volta inteira. O proxy corta a requisição em 120 s.
+- A trilha é ocultada pela requisição, depois do commit (`purgeSubjectAudit`, papel `cmcrm_retention`), como antes. Se ela falhar, o pedido fica `pendente` com a marca de fase e a repetição retoma a ocultação.
+- O worker não executa troca nem ocultação: `limparTextoDoEsquecimentoActivity` devolve sem tocar no banco. A tabela `erasure_text_jobs` (0184) e as rotas de trabalhos ficam sem uso.
+- A reaplicação pós-restore (linha de comando) não tem teto.
 - O envelope limpo de demanda ainda não entregue é aplicado por gatilho na entrega. A trilha de `presales_demands` não guarda `envelope`, `sheet` nem `objective` (0154).
 - Contato compartilhado: `separarContatos` procura cada e-mail e telefone em outra pessoa, usuário, lead de outro nome, dado enriquecido e campo personalizado. Se outro cadastro tem, o texto não é trocado, só contado e avisado, e a conversa sem vínculo com o titular não é apagada por esse contato.
-- Aviso de troca parada: `HealthReadinessService` (processo da API) procura a cada 60 s, sem depender do worker nem de alguém abrir o sino. Enumera `organizations.id` com `withScheduler` (registrado em `with-scheduler-allowlist.spec.ts`). Com a API fora do ar não há aviso.
 - CPF, CNPJ, RG e outros documentos em texto livre não são procurados; a tela do pedido diz isso.

@@ -1,20 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  contarDemandasQueCitam,
-  createDb,
-  createPool,
-  type Database,
-  marcarAvisoDeParada,
-  repetirTrabalhoDeTexto,
-  rodarTrabalhoDeTexto,
-  withTenant,
-} from "db";
-import { HealthReadinessService } from "../../src/modules/health/health-readiness.service.js";
-import { NotificationsService } from "../../src/modules/notifications/notifications.service.js";
+import { contarDemandasQueCitam, createDb, createPool, type Database, withTenant } from "db";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
-import { PrivacyController } from "../../src/modules/privacy/privacy.controller.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
 import {
@@ -29,13 +17,11 @@ import {
   type SyntheticOrg,
 } from "../helpers/test-db.js";
 import { purgeSubjectAuditTrail } from "../../../../infra/temporal/src/privacy/retention-sweep.js";
-import { rodarLimpezaDeTexto } from "../../../../infra/temporal/src/privacy/erasure-text-run.js";
 
 /** Os quatro defeitos do esquecimento (comparacoes/cmcrm-f65ca895.md, 2 a 5). */
 const NOME = "Maria Silva";
 const migrator = getMigratorDb();
 const orgs: string[] = [];
-const VOLUME = Number(process.env.ESQUECIMENTO_VOLUME ?? 10_000);
 
 afterAll(async () => {
   for (const id of orgs) await deleteSyntheticOrg(id);
@@ -69,8 +55,6 @@ const retentionDb = () =>
   (retencao ??= createDb(createPool(process.env.RETENTION_DATABASE_URL!, 2)));
 const purgar = (organizationId: string, entityIds: string[], extra: object = {}) =>
   purgeSubjectAuditTrail({ retentionDb: retentionDb(), organizationId, entityIds, ...extra });
-const rodarNoWorker = (organizationId: string, jobId: string) =>
-  rodarLimpezaDeTexto(getAppDb(), retentionDb, { organizationId, jobId }, () => {});
 
 describe("1. nome parcial e homônimo", () => {
   it("não corta um nome maior escrito no texto, e conta a dúvida", async () => {
@@ -133,146 +117,6 @@ describe("2. demanda ainda não entregue ao CMPCP", () => {
     );
     expect(await ler()).toEqual({ sent_by: { name: "[removido]" }, resto: "fica" });
   });
-});
-
-describe("3 e 4. volume em segundo plano", () => {
-  const preparar = async (n: number) => {
-    const o = await novaOrg();
-    const id = await createSyntheticPerson(o, NOME, []);
-    await tarefas(o.id, "Ligar para Maria Silva.", n);
-    return { o, id };
-  };
-
-  it("texto salvo durante a troca não fica com o nome", async () => {
-    const { o, id } = await preparar(1500);
-    const r = (await esquecer(o, id)) as { textoJobId?: string; trocas: unknown[] };
-    expect(r.textoJobId).toBeTruthy();
-    expect(r.trocas).toEqual([]);
-    let gravou: Promise<unknown> | undefined;
-    const job = await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!, {
-      lote: 200,
-      // Outra pessoa salva no meio: uma linha já trocada volta a citar e outra nasce citando.
-      aCadaLote: () => {
-        gravou ??= Promise.all([
-          sql`update tasks set title = 'Retornar, Maria Silva.' where id =
-            (select id from tasks where organization_id = ${o.id} order by id limit 1)`.execute(
-            migrator,
-          ),
-          tarefas(o.id, "Cobrar Maria Silva."),
-        ]);
-      },
-    });
-    await gravou;
-    expect(job?.status).toBe("concluido");
-    expect(await contar(o.id, NOME)).toBe(0);
-  }, 120_000);
-
-  it(`${VOLUME} registros: a requisição volta logo, retoma após falha e não duplica`, async () => {
-    const { o, id } = await preparar(VOLUME);
-    let t = Date.now();
-    const r = (await esquecer(o, id)) as { textoJobId?: string };
-    const requisicao = Date.now() - t;
-    console.log(`volume ${VOLUME}: requisição ${requisicao} ms`);
-    expect(requisicao).toBeLessThan(30_000);
-    expect(r.textoJobId).toBeTruthy();
-
-    let lotes = 0;
-    await expect(
-      rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!, {
-        aCadaLote: () => {
-          if (++lotes === 25) throw new Error("queda simulada");
-        },
-      }),
-    ).rejects.toThrow("queda simulada");
-    const parado = await sql<{ status: string; finished_at: Date | null }>`
-      select status, finished_at from erasure_text_jobs where id = ${r.textoJobId!}`.execute(
-      migrator,
-    );
-    expect(parado.rows[0]).toEqual({ status: "falhou", finished_at: null });
-
-    t = Date.now();
-    const job = await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!);
-    console.log(`volume ${VOLUME}: requisição ${requisicao} ms, fundo ${Date.now() - t} ms`);
-    expect(job?.status).toBe("concluido");
-    expect(job?.restam).toEqual([]);
-    expect(job?.trocas).toContainEqual({ lugar: "Tarefas", vezes: VOLUME });
-    expect(await contar(o.id, "[removido]")).toBe(VOLUME);
-    const de_novo = await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!);
-    expect(de_novo?.trocas).toEqual(job?.trocas);
-  }, 1_500_000);
-});
-
-describe("5. o que a tela lê pelas rotas", () => {
-  const temporal = {
-    purgeSubjectAudit: async () => ({ auditEntriesDeleted: 0 }),
-    recordErasure: async () => undefined,
-  };
-  const svc = () => new PrivacyService(getAppDb(), temporal as never);
-  const pedir = async (n: number) => {
-    const o = await novaOrg();
-    const pessoa = await createSyntheticPerson(o, NOME, []);
-    await tarefas(o.id, "Ligar para Maria Silva.", n);
-    await tarefas(o.id, "Ana Maria Silva pediu retorno");
-    const ctx = tenantOf(o);
-    const pedido = await svc().createDataSubjectRequest(ctx, {
-      kind: "esquecimento",
-      subjectType: "pessoa",
-      subjectId: pessoa,
-    });
-    await svc().executeForgetRequest(ctx, pedido.id);
-    return { o, ctx, pedido };
-  };
-
-  it("em andamento, parado e concluído; repetir não abre outro", async () => {
-    const { o, ctx, pedido } = await pedir(1500);
-    const [antes] = await svc().listarTrocas(ctx);
-    expect(antes).toMatchObject({
-      status: "pendente",
-      parado: false,
-      feitos: 0,
-      pedidoId: pedido.id,
-    });
-    // Quem conta é o worker: a requisição só enfileira.
-    expect(antes!.registros).toBe(0);
-
-    await svc().executeForgetRequest(ctx, pedido.id);
-    expect(await svc().listarTrocas(ctx)).toHaveLength(1);
-
-    let lotes = 0;
-    await expect(
-      rodarTrabalhoDeTexto(getAppDb(), o.id, antes!.id, {
-        lote: 200,
-        aCadaLote: () => {
-          if (++lotes === 25) throw new Error("queda simulada");
-        },
-      }),
-    ).rejects.toThrow("queda simulada");
-    const [caiu] = await svc().listarTrocas(ctx);
-    expect(caiu).toMatchObject({ status: "falhou", parado: true });
-    expect(caiu!.registros).toBeGreaterThanOrEqual(1500);
-
-    await rodarTrabalhoDeTexto(getAppDb(), o.id, antes!.id);
-    const [fim] = await svc().listarTrocas(ctx);
-    expect(fim).toMatchObject({ status: "concluido", parado: false, feitos: 1500 });
-    expect(fim!.duvidas).toContainEqual({ lugar: "Tarefas", vezes: 1 });
-    await expect(svc().continuarTroca(ctx, antes!.id)).rejects.toThrow("Não há troca pendente");
-  }, 120_000);
-
-  it("só o administrador da organização lê e continua", () => {
-    for (const nome of ["andamentoDaTroca", "continuarTroca", "executeRequest"] as const) {
-      const guards = Reflect.getMetadata("__guards__", PrivacyController.prototype[nome]) as Array<{
-        name: string;
-      }>;
-      expect(guards.map((g) => g.name)).toEqual(["JwtAuthGuard", "OrgAdminGuard"]);
-    }
-  });
-
-  it("outra organização não vê o trabalho", async () => {
-    const { ctx } = await pedir(1100);
-    const outra = await novaOrg();
-    expect(await svc().listarTrocas(tenantOf(outra))).toEqual([]);
-    expect(await svc().listarTrocas(ctx)).toHaveLength(1);
-  }, 60_000);
 });
 
 describe("o nome não fica no resultado nem na trilha do pedido", () => {
@@ -379,7 +223,7 @@ const agora = async () =>
 describe("6. a trilha que a troca grava fica sem o nome depois da purga", () => {
   it.each([
     { caminho: "na requisição", n: 3 },
-    { caminho: "em segundo plano", n: 1001 },
+    { caminho: "com volume", n: 1001 },
   ])(
     "$caminho",
     async ({ n }) => {
@@ -388,11 +232,7 @@ describe("6. a trilha que a troca grava fica sem o nome depois da purga", () => 
       await tarefas(o.id, "Ligar para Maria Silva.", n);
       const desde = await agora();
       await esquecer(o, id);
-      const job = await sql<{ id: string }>`
-        select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
-      expect(job.rows).toHaveLength(n > 1000 ? 1 : 0);
-      for (const j of job.rows) await rodarNoWorker(o.id, j.id);
-      if (job.rows.length === 0) await purgar(o.id, [id]);
+      await purgar(o.id, [id]);
       expect(await contar(o.id, NOME)).toBe(0);
       const trilha = await nomeNaTrilhaNova(o.id, desde);
       // O ato fica (uma linha por registro trocado); a identificação não.
@@ -414,19 +254,6 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     recordErasure: async () => undefined,
   };
   const svc = () => new PrivacyService(getAppDb(), temporal as never);
-
-  it("homônimo com 40 mil citações sem e-mail nem telefone: a requisição só enfileira", async () => {
-    const o = await novaOrg();
-    const id = await createSyntheticPerson(o, NOME, []);
-    await createSyntheticPerson(o, NOME, []);
-    await tarefas(o.id, "Ligar para Maria Silva.", 40_000);
-    const t = Date.now();
-    const r = (await esquecer(o, id)) as { textoJobId?: string; trocas: unknown[] };
-    console.log(`homônimo 40000: requisição ${Date.now() - t} ms`);
-    expect(r.textoJobId).toBeTruthy();
-    expect(r.trocas).toEqual([]);
-    expect(await contar(o.id, NOME)).toBe(40_000);
-  }, 900_000);
 
   const EMAIL = "maria.laudo@exemplo.invalid";
   const FONE = "11987654321";
@@ -452,7 +279,6 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
       const o = await novaOrg();
       const pessoa = await createSyntheticPerson(o, NOME, [EMAIL]);
       await sql`update people set phones = array[${FONE}] where id = ${pessoa}`.execute(migrator);
-      // Volume acima do limite: o trabalho fica para o worker, que aqui não roda.
       await tarefas(o.id, "Ligar para Maria Silva.", 1100);
       const ctx = tenantOf(o);
       const pedido =
@@ -466,9 +292,6 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
       const antes = await idsDaTrilha(o.id);
       if (pedido) await svc().executeForgetRequest(ctx, pedido.id);
       else await svc().anonymizeContact(ctx, "pessoa", pessoa);
-      const job = await sql<{ id: string }>`
-        select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
-      for (const j of job.rows) await rodarNoWorker(o.id, j.id);
       expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL, FONE)).toEqual([]);
     },
     120_000,
@@ -500,59 +323,6 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     await purgar(o.id, [u.id], { localUserIds: [u.id] });
     expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
   });
-
-  const enfileirar = async () => {
-    const o = await novaOrg();
-    const pessoa = await createSyntheticPerson(o, NOME, []);
-    await tarefas(o.id, "Ligar para Maria Silva.", 1100);
-    const r = (await esquecer(o, pessoa)) as { textoJobId?: string };
-    return { o, jobId: r.textoJobId! };
-  };
-
-  it("a segunda falha do mesmo trabalho avisa de novo", async () => {
-    const { o, jobId } = await enfileirar();
-    const falhar = () =>
-      sql`update erasure_text_jobs set status = 'falhou' where id = ${jobId}`.execute(migrator);
-    const marcar = () =>
-      withTenant(getAppDb(), tenantOf(o), (trx) => marcarAvisoDeParada(trx, jobId));
-    await falhar();
-    expect(await marcar()).toBe(true);
-    expect(await marcar()).toBe(false);
-    await withTenant(getAppDb(), tenantOf(o), (trx) => repetirTrabalhoDeTexto(trx, jobId));
-    await falhar();
-    expect(await marcar()).toBe(true);
-  }, 60_000);
-
-  it("parado sem worker: quem lê o sino avisa o administrador, uma vez", async () => {
-    const { o, jobId } = await enfileirar();
-    const email = `adm-${randomUUID()}@exemplo.invalid`;
-    const u = await createSyntheticUser(o, email);
-    await sql`update users set role = 'org_admin' where id = ${u.id}`.execute(migrator);
-    const sino = async () => (
-      await new NotificationsService(getAppDb()).list(tenantOf(o), email),
-      avisos()
-    );
-    const avisos = async () =>
-      Number(
-        (
-          await sql<{ n: string }>`select count(*)::text n from notifications
-            where user_id = ${u.id} and source_id = ${jobId}`.execute(migrator)
-        ).rows[0]!.n,
-      );
-    const envelhecer = () =>
-      sql`update erasure_text_jobs set updated_at = now() - interval '11 minutes'
-        where id = ${jobId}`.execute(migrator);
-    expect(await sino()).toBe(0);
-    await envelhecer();
-    expect(await sino()).toBe(1);
-    expect(await sino()).toBe(1);
-    // Retomado e parado de novo (worker ainda fora): o relógio conta da retomada.
-    await withTenant(getAppDb(), tenantOf(o), (trx) => repetirTrabalhoDeTexto(trx, jobId));
-    expect(await sino()).toBe(1);
-    await sql`update erasure_text_jobs set state = jsonb_set(state, '{retomadoEm}',
-      to_jsonb(now() - interval '11 minutes')) where id = ${jobId}`.execute(migrator);
-    expect(await sino()).toBe(2);
-  }, 60_000);
 });
 
 describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na trilha", () => {
@@ -596,39 +366,6 @@ describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na tri
     }>`select phones from people where id = ${id}`.execute(migrator);
     expect(dele.rows[0]!.phones).toEqual([]);
   });
-
-  it.each([1_001, 10_000, 40_000])(
-    "telefone compartilhado em %i registros: a requisição só enfileira e o texto fica",
-    async (n) => {
-      const { o, id } = await duas();
-      await tarefas(o.id, `Retornar no ${GERAL}`, n);
-      const inicio = performance.now();
-      const r = (await esquecer(o, id)) as { textoJobId?: string };
-      const ms = Math.round(performance.now() - inicio);
-      console.log(`compartilhado ${n}: requisicao ${ms} ms`);
-      expect(r.textoJobId).toBeTruthy();
-      await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!);
-      expect(await contar(o.id, GERAL)).toBe(n);
-    },
-    600_000,
-  );
-
-  it("a rotina de saúde da API avisa o trabalho parado sem ninguém abrir o sino", async () => {
-    const o = await novaOrg();
-    const id = await createSyntheticPerson(o, NOME, []);
-    await tarefas(o.id, "Ligar para Maria Silva.", 1001);
-    const u = await createSyntheticUser(o, `adm-${randomUUID()}@exemplo.invalid`);
-    await sql`update users set role = 'org_admin' where id = ${u.id}`.execute(migrator);
-    const r = (await esquecer(o, id)) as { textoJobId?: string };
-    await sql`update erasure_text_jobs set updated_at = now() - interval '11 minutes'
-      where id = ${r.textoJobId!}`.execute(migrator);
-    const vigia = new HealthReadinessService(getAppDb(), {} as never);
-    await vigia.vigiarTrocasParadas();
-    await vigia.vigiarTrocasParadas();
-    const avisos = await sql<{ n: number }>`select count(*)::int n from notifications
-      where user_id = ${u.id} and source_id = ${r.textoJobId!}`.execute(migrator);
-    expect(avisos.rows[0]!.n).toBe(1);
-  }, 60_000);
 
   it("a linha da troca nasce inteira e a cadeia da trilha confere depois do esquecimento", async () => {
     const o = await novaOrg();

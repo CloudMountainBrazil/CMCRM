@@ -1,108 +1,59 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { Worker } from "@temporalio/worker";
 import { criarTrabalhoDeTexto, withTenant } from "db";
 import { config } from "dotenv";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   closeTestDbConnections,
-  createSyntheticCompany,
-  createSyntheticOpportunity,
-  createSyntheticPerson,
   createSyntheticOrg,
-  createSyntheticPipelineStage,
+  createSyntheticPerson,
   deleteSyntheticOrg,
   getAppDb,
   getMigratorDb,
   tenantOf,
-  type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
 import { limparTextoDoEsquecimentoActivity } from "../src/activities.js";
-import { avisarTrocaParada } from "../src/privacy/erasure-text-run.js";
 
-/** O workflow e a atividade que a API inicia existem no worker e concluem o trabalho. */
+/** A linha do trabalho é gravável pela conta do programa: o worker não executa nenhuma. */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
-const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
+const migrator = getMigratorDb();
+const orgs: string[] = [];
+afterAll(async () => {
+  for (const id of orgs) await deleteSyntheticOrg(id);
+  await closeTestDbConnections();
+}, 60_000);
 
-/** Trabalho como o do esquecimento: enfileira e anonimiza. */
-async function novoTrabalho(org: Awaited<ReturnType<typeof createSyntheticOrg>>): Promise<string> {
-  const pessoa = await createSyntheticPerson(org, "Maria Silva", []);
-  return withTenant(getAppDb(), tenantOf(org), async (trx) => {
-    const jobId = await criarTrabalhoDeTexto(trx, org.id, {
-      kind: "pessoa",
-      subjectId: pessoa,
-      actorUserId: null,
-      ids: { names: ["Maria Silva"] },
-    });
-    await sql`update people set anonymized_at = now(), name = 'anonimizado'
-      where id = ${pessoa}`.execute(trx);
-    return jobId;
-  });
-}
-
-describe("erasureTextWorkflow", () => {
-  let env: TestWorkflowEnvironment;
-  let org: SyntheticOrg;
-  beforeAll(async () => {
-    env = await TestWorkflowEnvironment.createTimeSkipping();
-    org = await createSyntheticOrg("esqwf");
-  }, 300_000);
-  afterAll(async () => {
-    await deleteSyntheticOrg(org.id);
-    await env?.teardown();
-    await closeTestDbConnections();
-  });
-
-  it("troca tarefas e a nota do histórico de valor, e conclui", async () => {
-    const migrator = getMigratorDb();
-    const empresa = await createSyntheticCompany(org, "Empresa sintética");
-    const etapa = await createSyntheticPipelineStage(org);
-    const negocio = await createSyntheticOpportunity(org, empresa, etapa, "Negócio sintético");
-    await sql`insert into tasks (organization_id, title)
-      values (${org.id}, 'Ligar para Maria Silva.')`.execute(migrator);
-    await sql`insert into opportunity_value_trail (organization_id, opportunity_id, new_value,
-        source, note)
-      values (${org.id}, ${negocio}, 1, 'vendedor', 'Falar com Maria Silva.')`.execute(migrator);
-    const jobId = await novoTrabalho(org);
-    const worker = await Worker.create({
-      connection: env.nativeConnection,
-      taskQueue: "test-erasure-text",
-      workflowsPath,
-      activities: { limparTextoDoEsquecimentoActivity },
-    });
-    const r = await worker.runUntil(
-      env.client.workflow.execute("erasureTextWorkflow", {
-        workflowId: `erasure-text-${jobId}`,
-        taskQueue: "test-erasure-text",
-        args: [{ organizationId: org.id, jobId }],
-      }),
-    );
-    expect(r).toEqual({ status: "concluido" });
-    const restam = await sql<{ n: string }>`
-      select ((select count(*) from tasks
-          where organization_id = ${org.id} and title like '%Maria Silva%')
-        + (select count(*) from opportunity_value_trail
-          where organization_id = ${org.id} and note like '%Maria Silva%'))::text n`.execute(
-      migrator,
-    );
-    expect(restam.rows[0]!.n).toBe("0");
-  }, 120_000);
-
-  it("trabalho parado avisa os administradores uma vez só", async () => {
-    const migrator = getMigratorDb();
-    const jobId = await novoTrabalho(org);
-    await sql`update erasure_text_jobs set status = 'incompleto' where id = ${jobId}`.execute(
-      migrator,
-    );
-    let avisos = 0;
-    for (let i = 0; i < 3; i++) {
-      await avisarTrocaParada(getAppDb(), { organizationId: org.id, jobId }, async () => {
-        avisos++;
+describe("trabalho forjado", () => {
+  it("não reescreve texto nem trilha", async () => {
+    const o = await createSyntheticOrg("forjado");
+    orgs.push(o.id);
+    const eliminado = await createSyntheticPerson(o, "Descartavel Ficticia", []);
+    const alheia = (
+      await sql<{ id: string }>`insert into tasks (organization_id, title)
+        values (${o.id}, 'Ligar para Beltrana Ficticia.') returning id`.execute(migrator)
+    ).rows[0]!.id;
+    const jobId = await withTenant(getAppDb(), tenantOf(o), async (trx) => {
+      await sql`update people set anonymized_at = now() where id = ${eliminado}`.execute(trx);
+      return criarTrabalhoDeTexto(trx, o.id, {
+        kind: "pessoa",
+        subjectId: eliminado,
+        actorUserId: null,
+        ids: { names: ["Beltrana Ficticia"] },
+        purga: { entityIds: [eliminado, alheia] },
       });
-    }
-    expect(avisos).toBe(1);
-  });
+    });
+    const retrato = async () =>
+      (
+        await sql<{ v: string }>`select
+          (select title from tasks where id = ${alheia}) ||
+          (select string_agg(a::text, '' order by id) from audit_log a
+            where organization_id = ${o.id}) v`.execute(migrator)
+      ).rows[0]!.v;
+    const antes = await retrato();
+    const r = await limparTextoDoEsquecimentoActivity({ organizationId: o.id, jobId });
+    expect(r.status).toBeNull();
+    expect(await retrato()).toBe(antes);
+  }, 60_000);
 });

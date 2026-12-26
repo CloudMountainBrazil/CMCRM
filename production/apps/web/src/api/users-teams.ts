@@ -138,7 +138,9 @@ export function reactivateUser(userId: string): Promise<{ id: string; status: st
   return apiPost(`/users/${userId}/reactivate`, {});
 }
 
-export function previaDaRemocao(userId: string): Promise<{ podeFicar: string[] }> {
+export function previaDaRemocao(
+  userId: string,
+): Promise<{ podeFicar: string[]; recusa?: string | null }> {
   return apiGet(`/users/${userId}/remove-preview`);
 }
 

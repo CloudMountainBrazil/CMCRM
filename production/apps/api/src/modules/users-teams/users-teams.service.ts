@@ -30,6 +30,7 @@ import { PasswordPolicyService } from "../password-policy/password-policy.servic
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
+import { recusaPorVolume } from "../privacy/erasure-texto.js";
 import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
 import {
   clearLocalDeactivation,
@@ -984,7 +985,16 @@ export class UsersTeamsService {
         phones: contatos.telefones,
         names: homonimos > 0 ? [] : [titular.name],
       });
+      const recusa = await recusaPorVolume(trx, target.organization_id, {
+        emails: contatos.emails,
+        phones: contatos.telefones,
+        doubtEmails: contatos.emailsEmDuvida,
+        doubtPhones: contatos.telefonesEmDuvida,
+        names: homonimos > 0 ? [] : [titular.name],
+        doubtNames: homonimos > 0 ? [titular.name] : [],
+      });
       return {
+        recusa,
         podeFicar: [
           ...(homonimos > 0
             ? [
