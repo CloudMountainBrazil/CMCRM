@@ -187,6 +187,8 @@ export const protocoloDoPedido = (id: string) => id.replace(/-/g, "").slice(0, 8
 interface Resultado {
   entrega?: { forma?: FormaDeEntrega; resposta?: string };
   communicationsDeleted?: number;
+  trocas?: { lugar: string; vezes: number }[];
+  podeFicar?: string[];
 }
 
 const resultadoDe = (pedido: DataSubjectRequestDto): Resultado =>
@@ -220,7 +222,12 @@ export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto })
   if (pedido.kind === "esquecimento") {
     const conversas = r.communicationsDeleted;
     const quantas = typeof conversas === "number" ? ` e ${conversas} conversa(s)` : "";
-    texto = `Saiu: nome, contatos e dados pessoais do cadastro${quantas}. Ficou por obrigação de guarda: trilha de auditoria (sem o dado), negócios e atividades sem o nome, e este pedido.`;
+    texto = `Saiu: nome, contatos e dados pessoais do cadastro${quantas}. Ficou por obrigação de guarda: trilha de auditoria, negócios, atividades e este pedido.`;
+    if (r.trocas?.length) {
+      const lugares = r.trocas.map((t) => `${t.lugar} (${t.vezes})`).join("; ");
+      texto += ` Trocado em: ${lugares}.`;
+    }
+    if (r.podeFicar?.length) texto += ` Pode ter ficado: ${r.podeFicar.join(" ")}`;
   } else if (r.entrega) {
     const resposta = r.entrega.resposta ? `. ${r.entrega.resposta}` : "";
     texto = `Entregue: ${FORMAS[r.entrega.forma ?? "outro"]}${resposta}`;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SetRoleButton } from "./UserLifecycleDialogs.js";
+import { RemoveUserDialog, SetRoleButton } from "./UserLifecycleDialogs.js";
 import type { UserDto } from "../../api/users-teams.js";
 
 /**
@@ -10,10 +10,17 @@ import type { UserDto } from "../../api/users-teams.js";
  * confirmação citando o nome do usuário antes de chamar a API, mesmo padrão de
  * `ResetPasswordButton` (Dialog com Cancelar/confirmar).
  */
-const { setUserRoleMock } = vi.hoisted(() => ({ setUserRoleMock: vi.fn() }));
+const { setUserRoleMock, previaMock } = vi.hoisted(() => ({
+  setUserRoleMock: vi.fn(),
+  previaMock: vi.fn(),
+}));
 
 vi.mock("../../api/users-teams.js", () => ({
   setUserRole: setUserRoleMock,
+  previaDaRemocao: previaMock,
+}));
+vi.mock("../../shell/useSession.js", () => ({
+  useShellData: () => ({ user: { role: "org_admin" } }),
 }));
 
 function buildUser(overrides: Partial<UserDto> = {}): UserDto {
@@ -74,5 +81,15 @@ describe("SetRoleButton — confirmação antes de promover/rebaixar (CMCRM-F4-0
 
     await user.click(screen.getByRole("button", { name: "Rebaixar a membro" }));
     expect(screen.getByText("Rebaixar a membro Carlos Membro?")).toBeInTheDocument();
+  });
+});
+
+describe("RemoveUserDialog — aviso de homônimo antes de confirmar", () => {
+  it("mostra onde o nome pode continuar aparecendo", async () => {
+    previaMock.mockReset().mockResolvedValue({ podeFicar: ["há outro cadastro com o mesmo nome"] });
+    render(<RemoveUserDialog user={buildUser()} users={[]} onDone={vi.fn()} open />);
+
+    expect(await screen.findByText("há outro cadastro com o mesmo nome")).toBeInTheDocument();
+    expect(previaMock).toHaveBeenCalledWith("user-1");
   });
 });

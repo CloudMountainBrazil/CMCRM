@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import { sql, type Kysely, type Transaction } from "kysely";
 import { RETENTION_DATA_TYPES, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { alcanceNoTexto, type AlcanceNoTexto } from "./erasure-avisos.js";
 
 export interface ItemDaPrevia {
   item: string;
@@ -16,6 +17,8 @@ export interface PreviaDoEsquecimento {
   elimina: ItemDaPrevia[];
   anonimiza: ItemDaPrevia[];
   guarda: ItemDaPrevia[];
+  /** Onde o nome ou o contato pode continuar aparecendo depois. */
+  podeFicar: string[];
 }
 
 export interface PreviaDoExpurgo {
@@ -86,8 +89,8 @@ export class PreviaService {
         throw new BadRequestException("este pedido não tem esquecimento a executar");
       }
       return pedido.subject_type === "pessoa"
-        ? this.pessoa(trx, pedido.subject_id)
-        : this.lead(trx, pedido.subject_id);
+        ? this.pessoa(trx, tenantContext.organizationId, pedido.subject_id)
+        : this.lead(trx, tenantContext.organizationId, pedido.subject_id);
     });
   }
 
@@ -118,13 +121,19 @@ export class PreviaService {
     return linhas.length;
   }
 
+  private citacoes({ trocas }: AlcanceNoTexto): ItemDaPrevia[] {
+    if (trocas.length === 0)
+      return [{ item: "Citações do nome, e-mail ou telefone em textos", quantidade: 0 }];
+    return trocas.map((t) => ({ item: `Citações em ${t.lugar}`, quantidade: t.vezes }));
+  }
+
   private guardaComum(): ItemDaPrevia[] {
     return [
       {
         item: "Trilha de auditoria",
         quantidade: null,
         motivo:
-          "Não se apaga. O dado pessoal fica oculto; continuam quem fez, quando e em qual registro.",
+          "Não se apaga. O cadastro do titular fica oculto nela; o texto citado em outros registros pode ficar até o prazo de retenção.",
       },
       {
         item: "Este pedido, sem o nome da pessoa",
@@ -139,7 +148,11 @@ export class PreviaService {
     ];
   }
 
-  private async pessoa(trx: Transaction<Database>, id: string): Promise<PreviaDoEsquecimento> {
+  private async pessoa(
+    trx: Transaction<Database>,
+    organizationId: string,
+    id: string,
+  ): Promise<PreviaDoEsquecimento> {
     const p = await trx
       .selectFrom("people")
       .select(["name", "emails", "phones", "anonymized_at"])
@@ -158,7 +171,15 @@ export class PreviaService {
         return eb.or(ou);
       })
       .execute();
+    const alcance = await alcanceNoTexto(trx, organizationId, {
+      id,
+      nome: p.name,
+      emails,
+      telefones,
+      conversas: conversas.map((c) => c.id),
+    });
     return {
+      podeFicar: alcance.podeFicar,
       titular: p.name,
       contato: [...emails, ...telefones].join(" · "),
       elimina: [{ item: "Conversas e mensagens com a pessoa", quantidade: conversas.length }],
@@ -178,7 +199,7 @@ export class PreviaService {
           item: "Campos personalizados de texto",
           quantidade: await this.camposDeTexto(trx, "person", id),
         },
-        { item: "Citações do nome, e-mail ou telefone em anotações", quantidade: null },
+        ...this.citacoes(alcance),
       ],
       guarda: [
         {
@@ -197,7 +218,11 @@ export class PreviaService {
     };
   }
 
-  private async lead(trx: Transaction<Database>, id: string): Promise<PreviaDoEsquecimento> {
+  private async lead(
+    trx: Transaction<Database>,
+    organizationId: string,
+    id: string,
+  ): Promise<PreviaDoEsquecimento> {
     const l = await trx
       .selectFrom("leads")
       .select(["contact_name", "channel_handle"])
@@ -214,7 +239,16 @@ export class PreviaService {
         ]),
       )
       .execute();
+    const email = l.channel_handle.includes("@");
+    const alcance = await alcanceNoTexto(trx, organizationId, {
+      id,
+      nome: l.contact_name,
+      emails: email ? [l.channel_handle] : [],
+      telefones: email ? [] : [l.channel_handle],
+      conversas: conversas.map((c) => c.id),
+    });
     return {
+      podeFicar: alcance.podeFicar,
       titular: l.contact_name ?? l.channel_handle,
       contato: l.channel_handle,
       elimina: [{ item: "Conversas e mensagens com o contato", quantidade: conversas.length }],
@@ -225,7 +259,7 @@ export class PreviaService {
           item: "Campos personalizados de texto",
           quantidade: await this.camposDeTexto(trx, "lead", id),
         },
-        { item: "Citações do nome, e-mail ou telefone em anotações", quantidade: null },
+        ...this.citacoes(alcance),
       ],
       guarda: [
         {
