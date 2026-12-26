@@ -4,11 +4,13 @@ import { withTenant } from "./tenant-context.js";
 import {
   buildMatcher,
   checkStep,
+  mascararTrilha,
   scrubBatch,
   SCRUB_STEPS,
   type Mention,
   type SubjectIdentifiers,
 } from "./erasure-text-scrub.js";
+import { alcancePorNomes } from "./erasure-alcance.js";
 
 /**
  * Troca de texto do esquecimento em segundo plano (volume grande). Cada lote é uma transação que
@@ -51,6 +53,19 @@ interface Estado {
   demandas?: string[];
   feitos?: number;
   registros?: number;
+  /** Falta o worker contar o alcance (registros e o que pode ficar), antes do primeiro lote. */
+  contar?: boolean;
+  avisos?: string[];
+  /** Ocultação da trilha que a requisição deixou para o worker. Só ids. */
+  purga?: PurgaPendente;
+  avisado?: boolean;
+}
+
+export interface PurgaPendente {
+  entityIds: string[];
+  localUserIds?: string[];
+  externalIds?: string[];
+  keepActions?: string[];
 }
 
 const TOTAL = SCRUB_STEPS.length * 2;
@@ -67,20 +82,21 @@ export async function criarTrabalhoDeTexto(
     subjectId: string;
     actorUserId: string | null;
     ids: SubjectIdentifiers;
-    registros?: number;
+    purga?: PurgaPendente;
   },
 ): Promise<string> {
   const r = await sql<{ id: string }>`
     insert into erasure_text_jobs
       (organization_id, subject_kind, subject_id, actor_user_id, spec, state)
     values (${organizationId}, ${input.kind}, ${input.subjectId}, ${input.actorUserId},
-      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify({ ...zerado(), registros: input.registros ?? 0 })}::jsonb)
+      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify({ ...zerado(), contar: true, purga: input.purga })}::jsonb)
     returning id`.execute(trx);
   return r.rows[0]!.id;
 }
 
 interface Linha {
   id: string;
+  subject_id: string;
   subject_kind: TrabalhoDeTexto["subjectKind"];
   status: TrabalhoDeTexto["status"];
   step: number;
@@ -163,6 +179,31 @@ export async function listarTrabalhosDeTexto(
   return trabalhos;
 }
 
+export async function lerPurgaPendente(
+  trx: Transaction<Database>,
+  jobId: string,
+): Promise<PurgaPendente | null> {
+  const r = await sql<{ purga: PurgaPendente | null }>`
+    select state->'purga' as purga from erasure_text_jobs where id = ${jobId}`.execute(trx);
+  return r.rows[0]?.purga ?? null;
+}
+
+export async function concluirPurga(trx: Transaction<Database>, jobId: string): Promise<void> {
+  await sql`update erasure_text_jobs set state = state - 'purga', updated_at = now()
+    where id = ${jobId}`.execute(trx);
+}
+
+/** `true` uma única vez por trabalho parado: quem recebe `true` avisa os administradores. */
+export async function marcarAvisoDeParada(
+  trx: Transaction<Database>,
+  jobId: string,
+): Promise<boolean> {
+  const r = await sql`update erasure_text_jobs set state = state || '{"avisado":true}'::jsonb
+    where id = ${jobId} and status in ('incompleto', 'falhou') and not (state ? 'avisado')
+    returning id`.execute(trx);
+  return r.rows.length > 0;
+}
+
 /** `incompleto` recomeça a conferência; `falhou` e `pendente` retomam do ponto. */
 export async function repetirTrabalhoDeTexto(
   trx: Transaction<Database>,
@@ -185,8 +226,30 @@ async function avancar(
     select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
   const job = r.rows[0];
   if (!job || job.status === "concluido" || job.status === "incompleto" || !job.spec) return false;
+  // O que esta transação gravar na trilha (textos e o próprio pedido) nasce sem conteúdo.
+  await mascararTrilha(trx, true);
   const matcher = buildMatcher(job.spec);
   const estado = job.state;
+  if (estado.contar) {
+    const nomes = (job.spec.names ?? []).map((n) => n ?? null);
+    const nomesEmDuvida = (job.spec.doubtNames ?? []).map((n) => n ?? null);
+    const alcance = await alcancePorNomes(trx, organizationId, {
+      id: job.subject_id,
+      nome: nomes[0] ?? nomesEmDuvida[0] ?? null,
+      emails: (job.spec.emails ?? []).filter((e): e is string => Boolean(e)),
+      telefones: (job.spec.phones ?? []).filter((e): e is string => Boolean(e)),
+      nomes,
+      nomesEmDuvida,
+    });
+    delete estado.contar;
+    estado.registros = alcance.registros;
+    estado.avisos = alcance.podeFicar;
+    await sql`update erasure_text_jobs set status = 'andando',
+      state = ${JSON.stringify(estado)}::jsonb, updated_at = now() where id = ${jobId}`.execute(
+      trx,
+    );
+    return true;
+  }
   let passo = job.step;
   let depois = job.after_id;
   const soma = (m: Record<string, number>, lugar: string, n: number) => {
@@ -237,6 +300,7 @@ async function avancar(
         executed_by_user_id = ${job.actor_user_id},
         result = (result - 'fase') || jsonb_build_object(
           'trocas', ${JSON.stringify(lista(estado.trocas))}::jsonb,
+          'podeFicar', ${JSON.stringify(estado.avisos ?? [])}::jsonb,
           'conferidoEm', to_jsonb(now()))
       where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
   }
@@ -247,10 +311,16 @@ export async function rodarTrabalhoDeTexto(
   db: Kysely<Database>,
   organizationId: string,
   jobId: string,
-  opts: { lote?: number; aCadaLote?: () => void | Promise<void> } = {},
+  opts: {
+    lote?: number;
+    aCadaLote?: () => void | Promise<void>;
+    /** Roda antes da troca; se falhar, o trabalho fica `falhou` como numa falha de lote. */
+    antes?: () => Promise<void>;
+  } = {},
 ): Promise<TrabalhoDeTexto | null> {
   const ctx = { organizationId };
   try {
+    await opts.antes?.();
     while (
       await withTenant(db, ctx, (trx) => avancar(trx, organizationId, jobId, opts.lote ?? 500))
     ) {

@@ -1,11 +1,15 @@
-import type { Kysely } from "kysely";
 import {
   applyValueTrailScrub,
+  concluirPurga,
+  lerPurgaPendente,
+  marcarAvisoDeParada,
   rodarTrabalhoDeTexto,
   withTenant,
   type Database,
   type TrabalhoDeTexto,
 } from "db";
+import type { Kysely, Transaction } from "kysely";
+import { purgeSubjectAuditTrail } from "./retention-sweep.js";
 
 /**
  * Troca de texto do esquecimento, no worker. Retomável: o cursor está no banco, então rodar de novo
@@ -25,13 +29,37 @@ export async function rodarLimpezaDeTexto(
     withTenant(retentionDb(), { organizationId }, (trx) =>
       applyValueTrailScrub(trx, organizationId),
     );
-  const job = await rodarTrabalhoDeTexto(db, organizationId, jobId, {
-    ...(lote ? { lote } : {}),
-    aCadaLote: async () => {
-      sinalDeVida();
-      await aplicarNotas();
-    },
+  const ctx = { organizationId };
+  // A ocultação e a contagem passam de um minuto com volume: o sinal de vida não espera o lote.
+  const pulso = setInterval(sinalDeVida, 10_000);
+  try {
+    const job = await rodarTrabalhoDeTexto(db, organizationId, jobId, {
+      ...(lote ? { lote } : {}),
+      antes: async () => {
+        const purga = await withTenant(db, ctx, (trx) => lerPurgaPendente(trx, jobId));
+        if (!purga) return;
+        await purgeSubjectAuditTrail({ retentionDb: retentionDb(), organizationId, ...purga });
+        await withTenant(db, ctx, (trx) => concluirPurga(trx, jobId));
+      },
+      aCadaLote: async () => {
+        sinalDeVida();
+        await aplicarNotas();
+      },
+    });
+    await aplicarNotas();
+    return { status: job?.status ?? null };
+  } finally {
+    clearInterval(pulso);
+  }
+}
+
+/** Aviso do sino para o trabalho que parou, uma vez só. Sem nome: só onde continuar. */
+export async function avisarTrocaParada(
+  db: Kysely<Database>,
+  input: { organizationId: string; jobId: string },
+  notificar: (trx: Transaction<Database>) => Promise<void>,
+): Promise<void> {
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    if (await marcarAvisoDeParada(trx, input.jobId)) await notificar(trx);
   });
-  await aplicarNotas();
-  return { status: job?.status ?? null };
 }

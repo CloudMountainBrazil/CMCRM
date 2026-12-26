@@ -23,6 +23,7 @@ import {
  * Fora da suíte: precisa de um servidor Temporal. PROVA_TEMPORAL=1 TEMPORAL_ADDRESS=host:porta.
  */
 const NOME = "Maria Silva";
+const PADRAO = `%${NOME}%`;
 const migrator = getMigratorDb();
 const orgs: string[] = [];
 const workers: ChildProcess[] = [];
@@ -104,12 +105,22 @@ describe.skipIf(!process.env.PROVA_TEMPORAL)("troca em segundo plano com Tempora
         subjectType: "pessoa",
         subjectId: pessoa,
       });
+      // Worker de pé antes de cronometrar, como na instalação (a partida dele não é da requisição).
+      await temporal.readErasureLedger(new Date());
+      const desde = (await um(sql<{ t: Date }>`select clock_timestamp() t`.execute(migrator))).t;
       let t = Date.now();
       const resposta = await svc.executeForgetRequest(ctx, pedido.id);
       const requisicao = Date.now() - t;
       expect(resposta.status).toBe("pendente");
 
       t = Date.now();
+      if (!queda) {
+        // Pedido repetido com a troca andando: responde e não abre outro trabalho.
+        const r0 = Date.now();
+        await svc.executeForgetRequest(ctx, pedido.id);
+        console.log(`PROVA ${n}: repetição ${Date.now() - r0} ms`);
+        expect((await trabalho(o.id)).n).toBe(1);
+      }
       if (queda) {
         await ate(async () => (await trabalho(o.id)).feitos > 0);
         derrubar(worker);
@@ -136,6 +147,13 @@ describe.skipIf(!process.env.PROVA_TEMPORAL)("troca em segundo plano com Tempora
       expect(troca!.trocas).toContainEqual({ lugar: "Tarefas", vezes: n });
       expect(troca!.feitos).toBe(n);
       expect((await trabalho(o.id)).n).toBe(1);
+      const nova = await um(
+        sql<{ n: number }>`select count(*)::int n from audit_log
+          where organization_id = ${o.id} and created_at >= ${desde}
+            and changes::text ilike ${PADRAO}`.execute(migrator),
+      );
+      console.log(`PROVA ${n}: nome na trilha nova ${nova.n}`);
+      expect(nova.n).toBe(0);
       const st = await um(
         sql<{ status: string }>`
           select status from data_subject_requests where id = ${pedido.id}`.execute(migrator),

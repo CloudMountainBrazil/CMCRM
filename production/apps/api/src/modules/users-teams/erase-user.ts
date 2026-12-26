@@ -45,6 +45,8 @@ export interface EraseUserInput {
   replacementManagerId: string | null;
   /** Reaplicação pós-restore: troca os textos na transação, sem segundo plano. */
   textosNaHora?: boolean;
+  /** Ações que a ocultação da trilha deixa intactas (a auditoria do R19). */
+  manterNaTrilha?: string[];
 }
 
 export async function eraseUserAccount(
@@ -73,6 +75,14 @@ export async function eraseUserAccount(
     .where("manager_user_id", "=", userId)
     .execute();
 
+  // O vínculo é lido ANTES de sair: a purga da trilha precisa do `account_link_id` e do `external_id`.
+  const vinculo = await trx
+    .selectFrom("iam_account_link")
+    .select(["account_link_id", "external_id"])
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .executeTakeFirst();
+
   // AUD12, item 1: identificadores do titular lidos ANTES de saírem da linha; o texto livre da
   // organização que os cita é varrido na mesma transação (só os dele; ver `erasure-text-scrub.ts`).
   const titular = await trx
@@ -95,6 +105,12 @@ export async function eraseUserAccount(
         doubtNames: homonimos > 0 ? [titular.name] : [],
       },
       naHora: input.textosNaHora,
+      purga: {
+        entityIds: vinculo?.account_link_id ? [userId, vinculo.account_link_id] : [userId],
+        localUserIds: [userId],
+        ...(vinculo?.external_id ? { externalIds: [vinculo.external_id] } : {}),
+        ...(input.manterNaTrilha ? { keepActions: input.manterNaTrilha } : {}),
+      },
     }));
   }
 
@@ -136,14 +152,6 @@ export async function eraseUserAccount(
     .set({ ip: null, user_agent: null })
     .where("user_id", "=", userId)
     .execute();
-
-  // O vínculo é lido ANTES de sair: a purga da trilha precisa do `account_link_id` e do `external_id`.
-  const vinculo = await trx
-    .selectFrom("iam_account_link")
-    .select(["account_link_id", "external_id"])
-    .where("organization_id", "=", organizationId)
-    .where("local_user_id", "=", userId)
-    .executeTakeFirst();
 
   // `iam_*` da conta (R19): vínculo e verificador. Sem eles a conta não entra por caminho nenhum.
   await trx

@@ -209,7 +209,8 @@ describe("5. o que a tela lê pelas rotas", () => {
       feitos: 0,
       pedidoId: pedido.id,
     });
-    expect(antes!.registros).toBeGreaterThanOrEqual(1500);
+    // Quem conta é o worker: a requisição só enfileira.
+    expect(antes!.registros).toBe(0);
 
     await svc().executeForgetRequest(ctx, pedido.id);
     expect(await svc().listarTrocas(ctx)).toHaveLength(1);
@@ -225,6 +226,7 @@ describe("5. o que a tela lê pelas rotas", () => {
     ).rejects.toThrow("queda simulada");
     const [caiu] = await svc().listarTrocas(ctx);
     expect(caiu).toMatchObject({ status: "falhou", parado: true });
+    expect(caiu!.registros).toBeGreaterThanOrEqual(1500);
 
     await rodarTrabalhoDeTexto(getAppDb(), o.id, antes!.id);
     const [fim] = await svc().listarTrocas(ctx);
@@ -338,4 +340,46 @@ describe("sobras", () => {
     expect(await contar(o.id, "ana maria silva")).toBe(1);
     expect(await contar(o.id, "com [removido] amanhã")).toBe(1);
   });
+});
+
+/** Linhas da trilha nascidas depois da marca que ainda citam o nome. */
+const nomeNaTrilhaNova = async (org: string, desde: Date) =>
+  (
+    await sql<{ n: number; atos: number }>`
+      select count(*) filter (where changes::text ilike ${`%${NOME}%`})::int n,
+        count(*) filter (where entity_table = 'tasks' and action = 'update')::int atos
+      from audit_log where organization_id = ${org} and created_at >= ${desde}`.execute(migrator)
+  ).rows[0]!;
+const agora = async () =>
+  (await sql<{ t: Date }>`select clock_timestamp() t`.execute(migrator)).rows[0]!.t;
+
+describe("6. a trilha que a troca grava nasce sem o nome", () => {
+  it.each([
+    { caminho: "na requisição", n: 3 },
+    { caminho: "em segundo plano", n: 1001 },
+  ])(
+    "$caminho",
+    async ({ n }) => {
+      const o = await novaOrg();
+      const id = await createSyntheticPerson(o, NOME, []);
+      await tarefas(o.id, "Ligar para Maria Silva.", n);
+      const desde = await agora();
+      await esquecer(o, id);
+      const job = await sql<{ id: string }>`
+        select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
+      expect(job.rows).toHaveLength(n > 1000 ? 1 : 0);
+      for (const j of job.rows) await rodarTrabalhoDeTexto(getAppDb(), o.id, j.id);
+      expect(await contar(o.id, NOME)).toBe(0);
+      const trilha = await nomeNaTrilhaNova(o.id, desde);
+      // O ato fica (uma linha por registro trocado); a identificação não.
+      expect(trilha.atos).toBeGreaterThanOrEqual(n);
+      // A própria pessoa é anonimizada fora da troca: a ocultação da requisição cobre essa linha.
+      const restantes = await sql<{ entity_table: string }>`
+        select distinct entity_table from audit_log where organization_id = ${o.id}
+          and created_at >= ${desde} and changes::text ilike ${`%${NOME}%`}
+          and entity_table <> 'people'`.execute(migrator);
+      expect(restantes.rows).toEqual([]);
+    },
+    300_000,
+  );
 });

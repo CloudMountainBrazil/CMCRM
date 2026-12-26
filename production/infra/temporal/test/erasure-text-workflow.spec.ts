@@ -19,6 +19,7 @@ import {
   type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
 import { limparTextoDoEsquecimentoActivity } from "../src/activities.js";
+import { avisarTrocaParada } from "../src/privacy/erasure-text-run.js";
 
 /** O workflow e a atividade que a API inicia existem no worker e concluem o trabalho. */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -79,4 +80,26 @@ describe("erasureTextWorkflow", () => {
     );
     expect(restam.rows[0]!.n).toBe("0");
   }, 120_000);
+
+  it("trabalho parado avisa os administradores uma vez só", async () => {
+    const migrator = getMigratorDb();
+    const jobId = await withTenant(getAppDb(), tenantOf(org), (trx) =>
+      criarTrabalhoDeTexto(trx, org.id, {
+        kind: "pessoa",
+        subjectId: org.id,
+        actorUserId: null,
+        ids: { names: ["Maria Silva"] },
+      }),
+    );
+    await sql`update erasure_text_jobs set status = 'incompleto' where id = ${jobId}`.execute(
+      migrator,
+    );
+    let avisos = 0;
+    for (let i = 0; i < 3; i++) {
+      await avisarTrocaParada(getAppDb(), { organizationId: org.id, jobId }, async () => {
+        avisos++;
+      });
+    }
+    expect(avisos).toBe(1);
+  });
 });

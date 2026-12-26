@@ -139,6 +139,12 @@ function Resultado({ troca }: { troca: TrocaDeTextoDto }) {
   );
 }
 
+/** Antes de o worker contar não há total: não se mostra "0 de 0". */
+function andamentoDosRegistros(feitos: number, de: number) {
+  if (de === 0) return "Os registros ainda estão sendo contados.";
+  return `${numero(feitos)} de ${numero(de)} registros trocados.`;
+}
+
 function Troca({
   troca,
   continuando,
@@ -200,11 +206,7 @@ function Troca({
         ))}
       </ul>
 
-      {!concluida ? (
-        <p>
-          {numero(troca.feitos)} de {numero(de)} registros trocados.
-        </p>
-      ) : null}
+      {!concluida ? <p>{andamentoDosRegistros(troca.feitos, de)}</p> : null}
       {!concluida && !falhou ? (
         <p>Você pode sair desta tela e voltar depois: a troca continua no servidor.</p>
       ) : null}

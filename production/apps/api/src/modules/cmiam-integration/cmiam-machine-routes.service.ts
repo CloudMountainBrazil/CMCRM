@@ -24,7 +24,7 @@ import {
   OFFBOARD_PREPARING_FEATURE,
   IDENTITY_FEATURE,
 } from "@cmiam/product-sdk";
-import { withTenant, type Database } from "db";
+import { repetirTrabalhoDeTexto, withTenant, type Database } from "db";
 import { lockEmail } from "./email-lock.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -3103,6 +3103,7 @@ export class CmiamMachineRoutesService {
             userId: user.id,
             actorUserId: adminUserId,
             replacementManagerId: null,
+            manterNaTrilha: [R19_ACTION],
           }));
           const result = {
             external_id: externalId,
@@ -3136,6 +3137,10 @@ export class CmiamMachineRoutesService {
           .execute(),
       );
       for (const { id } of textoJobId ? [{ id: textoJobId }] : pendentes) {
+        // Trabalho `incompleto` volta para a fila; sem isto a repetição do CMIaM nunca avançaria.
+        await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
+          repetirTrabalhoDeTexto(trx, id),
+        );
         await iniciarLimpezaDeTexto(organizationId, id);
       }
       // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
@@ -3144,6 +3149,7 @@ export class CmiamMachineRoutesService {
         accountLinkId: done.accountLinkId,
         externalId,
         keepActions: [R19_ACTION],
+        ...(textoJobId ? { adiada: true } : {}),
       });
       if (pendentes.length > 0) {
         throw new MachineRequestError("DEPENDENCY_UNAVAILABLE", {}, false);

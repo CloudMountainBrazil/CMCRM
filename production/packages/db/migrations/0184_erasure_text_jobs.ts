@@ -54,7 +54,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     declare limpo jsonb;
     begin
       delete from erasure_demand_envelopes where demand_id = new.id returning envelope into limpo;
-      if limpo is not null then new.envelope := limpo; end if;
+      if limpo is not null then
+        new.envelope := limpo;
+        perform set_config('cmcrm.erasure_scrub', 'on', true);
+      end if;
       return new;
     end $$`.execute(db);
   await sql`
@@ -62,9 +65,38 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       before update of delivery_status on presales_demands
       for each row when (new.delivery_status = 'entregue')
       execute function erasure_apply_demand_envelope()`.execute(db);
+  // Os gatilhos AFTER disparam em ordem de nome: este desliga a marca depois do de auditoria.
+  await sql`
+    create function erasure_scrub_off() returns trigger language plpgsql as $$
+    begin
+      perform set_config('cmcrm.erasure_scrub', 'off', true);
+      return null;
+    end $$`.execute(db);
+  await sql`
+    create trigger zzz_erasure_scrub_off after update of delivery_status on presales_demands
+      for each row execute function erasure_scrub_off()`.execute(db);
+  // Trilha: enquanto a troca do esquecimento escreve, a linha nasce com o ato (tabela, id, ação,
+  // autor) e sem o conteúdo, que ainda cita o titular. Antes do gatilho do encadeamento, para o
+  // hash valer sobre o que fica. Nenhuma linha antiga é tocada.
+  await sql`
+    create function audit_log_erasure_mask() returns trigger language plpgsql
+    set search_path = pg_catalog, public as $$
+    begin
+      if coalesce(current_setting('cmcrm.erasure_scrub', true), 'off') = 'on' then
+        new.changes := audit_mask_owned(new.changes, null);
+      end if;
+      return new;
+    end $$`.execute(db);
+  await sql`
+    create trigger audit_log_a0_erasure_mask before insert on audit_log
+      for each row execute function audit_log_erasure_mask()`.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
+  await sql`drop trigger if exists audit_log_a0_erasure_mask on audit_log`.execute(db);
+  await sql`drop function if exists audit_log_erasure_mask()`.execute(db);
+  await sql`drop trigger if exists zzz_erasure_scrub_off on presales_demands`.execute(db);
+  await sql`drop function if exists erasure_scrub_off()`.execute(db);
   await sql`drop trigger if exists presales_demands_erasure_envelope on presales_demands`.execute(
     db,
   );

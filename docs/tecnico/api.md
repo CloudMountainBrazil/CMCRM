@@ -223,6 +223,8 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 - `GET /privacy/erasure-demands`: demandas não entregues que ainda guardam o nome (`demandRef`, `status`, `opportunityId`, `podeDescartar`).
 - `POST /privacy/erasure-demands/:id/discard`: só para demanda que `falhou`; aplica a cópia sem o nome, marca `discarded_at` (0184) e bloqueia o reenvio (409). Vai à trilha (`privacy.erasure_demand_discarded`).
 
+**Resposta com volume.** O pedido volta `pendente` com `result.textoJobId`; `auditEntriesDeleted` vem 0 e `registros` fica 0 até o worker contar.
+
 **Worker.** Acima de `ERASURE_INLINE_LIMIT` (1.000 registros) a API inicia `erasureTextWorkflow` (`erasure-text-<id do trabalho>`); a atividade `limparTextoDoEsquecimentoActivity` troca em lotes, retoma do cursor depois de queda (sinal de vida de 1 min) e aplica a fila de `opportunity_value_trail.note` com o papel de retenção. API e worker precisam ser publicados juntos.
 
 **R19 (CMIaM).** Enquanto a troca não termina, responde `DEPENDENCY_UNAVAILABLE` sem gravar a chave; a repetição confere de novo. Não exercitado contra o CMIaM real.

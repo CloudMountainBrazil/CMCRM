@@ -152,6 +152,8 @@ Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria
 
 ### Acompanhar o esquecimento
 
+Se a troca parar sem terminar, os administradores recebem um aviso no sino.
+
 Quando há muitos registros, a troca do nome continua no servidor e aparece no topo de **Dados e retenção**, com a etapa e quantos registros já foram trocados. Você pode sair e voltar. Se ela parar, a tela diz o que falta e oferece **Continuar a troca**. No fim, a tela lista o que foi trocado, o que não foi e por quê. Ela indica o tipo de registro, não o registro exato.
 
 Ao remover um usuário com muitos registros, a janela avisa que a remoção ainda não acabou. Acompanhe aqui até aparecer como concluído.

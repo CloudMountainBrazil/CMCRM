@@ -19,6 +19,8 @@ export interface UserAuditPurgeScope {
   accountLinkId?: string | null;
   externalId?: string | null;
   keepActions?: string[];
+  /** A ocultação ficou no trabalho em segundo plano: aqui só entra a linha do livro. */
+  adiada?: boolean;
 }
 
 export interface UserAuditPurger {
@@ -43,6 +45,7 @@ export class TemporalUserAuditPurger implements UserAuditPurger {
     // AUD12, item 2: toda eliminação de conta (tela e R19) passa por aqui; o livro fora do banco
     // recebe só ids e é idempotente (a repetição da eliminação não duplica a linha).
     await this.temporal.recordErasure({ organizationId, kind: "usuario", subjectId: localUserId });
+    if (scope.adiada) return { auditEntriesDeleted: 0 };
     return this.temporal.purgeSubjectAudit(
       organizationId,
       scope.accountLinkId ? [localUserId, scope.accountLinkId] : [localUserId],

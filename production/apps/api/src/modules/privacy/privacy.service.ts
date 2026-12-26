@@ -5,6 +5,7 @@ import {
   RETENTION_DATA_TYPES,
   lerTrabalhoDeTexto,
   listarTrabalhosDeTexto,
+  nomesDoTitular,
   descartarDemandaRetida,
   listarDemandasRetidas,
   repetirTrabalhoDeTexto,
@@ -13,7 +14,7 @@ import {
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { alcanceNoTexto, type AlcanceNoTexto } from "./erasure-avisos.js";
+import { alcanceNoTexto } from "./erasure-avisos.js";
 import { limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
 import { iniciarLimpezaDeTexto } from "./erasure-texto-temporal.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
@@ -31,12 +32,12 @@ export interface OpcoesDaAnonimizacao {
 }
 
 /** O que a troca de texto disse, no formato do resultado do pedido: só o conferido. */
-function relato(alcance: AlcanceNoTexto, limpeza: LimpezaDeTexto) {
+function relato(limpeza: LimpezaDeTexto) {
   return {
     freeTextScrubbed: limpeza.report,
     trocas: limpeza.trocas,
     podeFicar: [
-      ...alcance.podeFicar,
+      ...(limpeza.alcance?.podeFicar ?? []),
       ...limpeza.restam.map(
         (m) => `${m.lugar}: ${m.vezes} registro(s) ainda citam depois da troca.`,
       ),
@@ -338,10 +339,13 @@ export class PrivacyService {
       // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
       // como concluído sem que a remoção tivesse acontecido — achado ALTO da revisão de
       // segurança desta fase.
-      const trail = await this.temporal.purgeSubjectAudit(
-        tenantContext.organizationId,
-        result.auditEntityIds ?? [],
-      );
+      // Com volume, a trilha é ocultada pelo worker, antes da troca: a requisição só enfileira.
+      const trail = (result as { textoJobId?: string }).textoJobId
+        ? { auditEntriesDeleted: 0 }
+        : await this.temporal.purgeSubjectAudit(
+            tenantContext.organizationId,
+            result.auditEntityIds ?? [],
+          );
       // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
@@ -526,10 +530,12 @@ export class PrivacyService {
 
       return { subjectLabel, requestId: inserido.id, result };
     }).then(async ({ subjectLabel, requestId, result }) => {
-      const trail = await this.temporal.purgeSubjectAudit(
-        tenantContext.organizationId,
-        (result.auditEntityIds as string[] | undefined) ?? [],
-      );
+      const trail = (result as { textoJobId?: string }).textoJobId
+        ? { auditEntriesDeleted: 0 }
+        : await this.temporal.purgeSubjectAudit(
+            tenantContext.organizationId,
+            (result.auditEntityIds as string[] | undefined) ?? [],
+          );
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
         kind: subjectType,
@@ -656,18 +662,15 @@ export class PrivacyService {
       })
       .execute();
 
-    const alcance = await alcanceNoTexto(trx, person.organization_id, {
-      id: personId,
-      nome: person.name,
-      emails,
-      telefones: phones,
-    });
+    const titular = { id: personId, nome: person.name, emails, telefones: phones };
+    const nomes = await nomesDoTitular(trx, person.organization_id, titular);
     const limpeza = await limparTextos(trx, person.organization_id, {
       kind: "pessoa",
       subjectId: personId,
       actorUserId: null,
-      ids: { emails, phones, names: alcance.nomes, doubtNames: alcance.nomesEmDuvida },
-      registros: alcance.registros,
+      ids: { emails, phones, names: nomes.nomes, doubtNames: nomes.nomesEmDuvida },
+      alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
+      purga: { entityIds: [personId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,
     });
 
@@ -707,7 +710,7 @@ export class PrivacyService {
       anonymized: "pessoa",
       communicationsDeleted: communications.length,
       matchedByContact: emails.length + phones.length > 0,
-      ...relato(alcance, limpeza),
+      ...relato(limpeza),
       // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
       auditEntityIds: [personId, ...communications.map((c) => c.id)],
@@ -754,12 +757,13 @@ export class PrivacyService {
       .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
       .execute();
 
-    const alcance = await alcanceNoTexto(trx, lead.organization_id, {
+    const titular = {
       id: leadId,
       nome: lead.contact_name,
       emails: handle.includes("@") ? [handle] : [],
       telefones: handle.includes("@") ? [] : [handle],
-    });
+    };
+    const nomes = await nomesDoTitular(trx, lead.organization_id, titular);
     // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
     const limpeza = await limparTextos(trx, lead.organization_id, {
       kind: "lead",
@@ -768,10 +772,11 @@ export class PrivacyService {
       ids: {
         emails: [handle],
         phones: [handle],
-        names: alcance.nomes,
-        doubtNames: alcance.nomesEmDuvida,
+        names: nomes.nomes,
+        doubtNames: nomes.nomesEmDuvida,
       },
-      registros: alcance.registros,
+      alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
+      purga: { entityIds: [leadId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,
     });
 
@@ -799,7 +804,7 @@ export class PrivacyService {
     return {
       anonymized: "lead",
       communicationsDeleted: communications.length,
-      ...relato(alcance, limpeza),
+      ...relato(limpeza),
       auditEntityIds: [leadId, ...communications.map((c) => c.id)],
     };
   }

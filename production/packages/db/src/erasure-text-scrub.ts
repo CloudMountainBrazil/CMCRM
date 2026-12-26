@@ -429,6 +429,47 @@ export async function scrubBatch(
   return { next, rows: changed.length, hits, retidas };
 }
 
+/**
+ * Liga a máscara da trilha (0184) na transação da troca: o que os gatilhos gravarem até desligar
+ * fica sem conteúdo, porque o valor anterior cita o titular.
+ */
+export async function mascararTrilha(trx: Db, ligar: boolean): Promise<void> {
+  await sql`select set_config('cmcrm.erasure_scrub', ${ligar ? "on" : "off"}, true)`.execute(trx);
+}
+
+/**
+ * Há mais que `limite` registros a trocar? Para assim que passa: é a única leitura que a requisição
+ * faz para decidir o segundo plano. Só lê.
+ */
+export async function passaDoLimite(
+  trx: Db,
+  organizationId: string,
+  ids: SubjectIdentifiers,
+  limite: number,
+): Promise<boolean> {
+  const matcher = buildMatcher(ids);
+  if (matcher.sqlPatterns.length === 0) return false;
+  let n = 0;
+  for (const step of SCRUB_STEPS) {
+    let after: string | null = null;
+    do {
+      const rows: Row[] = await selectBatch(
+        trx,
+        organizationId,
+        matcher.sqlPatterns,
+        step,
+        after,
+        limite + 1,
+        false,
+      );
+      n += rows.filter((r) => matcher.apply(r.v).hits > 0).length;
+      if (n > limite) return true;
+      after = rows.length <= limite ? null : rows[rows.length - 1]!.id;
+    } while (after !== null);
+  }
+  return false;
+}
+
 /** Demandas ainda não entregues cuja cópia CITA o titular (seria trocada). Só lê. */
 export async function contarDemandasQueCitam(
   trx: Db,
@@ -512,6 +553,7 @@ export async function scrubAndCheck(
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
   if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
+  await mascararTrilha(trx, true);
   // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
   for (let volta = 1; volta <= 3; volta++) {
     for (const step of SCRUB_STEPS) {
@@ -533,6 +575,7 @@ export async function scrubAndCheck(
     }
     if (restam.size === 0) break;
   }
+  await mascararTrilha(trx, false);
   return { report, trocas: toList(trocas), restam: toList(restam) };
 }
 

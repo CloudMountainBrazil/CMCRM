@@ -104,7 +104,13 @@ export {
   PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
   type DemandaRetida,
 } from "./erasure-demands.js";
-export { contarDemandasQueCitam } from "./erasure-text-scrub.js";
+export { contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export {
+  alcanceNoTexto,
+  alcancePorNomes,
+  nomesDoTitular,
+  type AlcanceNoTexto,
+} from "./erasure-alcance.js";
 export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
@@ -132,7 +138,8 @@ export {
   listarTrabalhosDeTexto,
   repetirTrabalhoDeTexto,
 } from "./erasure-text-job.js";
-export type { TrabalhoDeTexto } from "./erasure-text-job.js";
+export type { PurgaPendente, TrabalhoDeTexto } from "./erasure-text-job.js";
+export { concluirPurga, lerPurgaPendente, marcarAvisoDeParada } from "./erasure-text-job.js";
 export {
   appendErasure,
   readErasuresSince,

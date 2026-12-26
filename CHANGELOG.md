@@ -8,6 +8,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
 - **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
 - **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido.
+- **Resposta imediata.** Com muitos registros, o pedido responde assim que entra na fila; a contagem, os avisos e a ocultação da trilha ficam com o processamento em segundo plano.
+- **Trilha sem o nome.** As linhas que a própria troca grava registram o ato sem o conteúdo.
+- **Aviso de parada.** Se a troca não terminar, os administradores recebem uma notificação.
 - **O volume agora roda de verdade.** O worker ganhou o trabalho em segundo plano (`erasureTextWorkflow`): sem ele, acima de 1.000 registros nenhum texto era trocado. Publique o worker junto com a API.
 - **Remover usuário não diz "removido" antes do fim.** Com muitos registros, a janela avisa que a troca do nome continua; o CMIaM recebe "indisponível, tente de novo" até ela terminar.
 - **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.
