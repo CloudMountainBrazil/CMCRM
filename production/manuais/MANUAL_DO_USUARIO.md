@@ -317,8 +317,9 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 6. Leia **O que viaja, e o que não viaja**: vão a empresa, os dados do negócio, a ficha, os documentos marcados com o texto deles e o seu nome. **Nenhum contato pessoal vai**: nem pessoas da empresa, nem e-mail, nem telefone.
 7. Clique em **Enviar para o CMPCP**.
 
-<!-- IMAGEM: **[PRINT: p2c-02-ficha.png | Ficha de envio preenchida]** · tela: janela Enviar para o CMPCP; pessoa: Bruno; estado: todos os campos do caso, documento marcado, botão marcado -->
-<!-- IMAGEM: **[PRINT: p2c-03-demanda.png | Demanda 1 entregue e na fila]** · tela: negócio, aba CMPCP; pessoa: Bruno; estado: cartão "Demanda #1", selos Entregue e Na fila, sem responsável -->
+**[PRINT: p2c-02-ficha.png | Ficha de envio preenchida]**
+
+**[PRINT: p2c-03-demanda.png | Demanda 1 entregue e na fila]**
 
 **O que o sistema faz:**
 
