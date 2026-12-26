@@ -137,8 +137,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`create trigger erasure_irreversivel before update of status on users
     for each row when (old.status = 'removido' and new.status <> 'removido')
     execute function erasure_irreversivel()`.execute(db);
-  // Trabalho de troca e envelope limpo só nascem dentro de um esquecimento aberto: forjados, um
-  // abriria a máscara mais tarde e o outro daria a ela um pedido falso.
+  // Trabalho de troca só nasce dentro de um esquecimento aberto (forjado, abriria a máscara mais
+  // tarde), e o envelope limpo só leva referência quando nasce dentro de um.
   await sql`
     create function erasure_job_guard() returns trigger
     language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -160,11 +160,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     create function erasure_envelope_guard() returns trigger
     language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
     begin
-      select ref into new.ref from erasure_mask_grants
-        where txid = txid_current() and kind <> 'entrega' limit 1;
-      if not found then
-        raise exception 'envelope recusado: fora de um esquecimento' using errcode = '42501';
-      end if;
+      -- A referência é sempre a do esquecimento aberto nesta transação, nunca a de quem grava.
+      -- Fora de um esquecimento fica nula, e envelope sem referência não abre máscara na entrega.
+      new.ref := (select ref from erasure_mask_grants
+                  where txid = txid_current() and kind <> 'entrega' limit 1);
       return new;
     end $$`.execute(db);
   await sql`create trigger erasure_envelope_guard before insert or update on erasure_demand_envelopes
@@ -179,9 +178,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         returning envelope, ref into limpo, por;
       if limpo is not null then
         new.envelope := limpo;
+      end if;
+      if por is not null then
         -- Vale só para a linha da trilha desta demanda.
         insert into erasure_mask_grants (txid, subject_id, kind, ref)
-        values (txid_current(), new.id, 'entrega', coalesce(por, new.id))
+        values (txid_current(), new.id, 'entrega', por)
         on conflict (txid, subject_id) do nothing;
       end if;
       return new;

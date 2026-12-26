@@ -28,7 +28,7 @@ config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true
 const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
 
 /** O trabalho só nasce dentro de um esquecimento de verdade (0184): abre, anonimiza e enfileira. */
-async function novoTrabalho(): Promise<string> {
+async function novoTrabalho(org: Awaited<ReturnType<typeof createSyntheticOrg>>): Promise<string> {
   const pessoa = await createSyntheticPerson(org, "Maria Silva", []);
   return withTenant(getAppDb(), tenantOf(org), async (trx) => {
     await mascararTrilha(trx, true, { tipo: "titular", id: pessoa, titular: pessoa });
@@ -67,7 +67,7 @@ describe("erasureTextWorkflow", () => {
     await sql`insert into opportunity_value_trail (organization_id, opportunity_id, new_value,
         source, note)
       values (${org.id}, ${negocio}, 1, 'vendedor', 'Falar com Maria Silva.')`.execute(migrator);
-    const jobId = await novoTrabalho();
+    const jobId = await novoTrabalho(org);
     const worker = await Worker.create({
       connection: env.nativeConnection,
       taskQueue: "test-erasure-text",
@@ -94,7 +94,7 @@ describe("erasureTextWorkflow", () => {
 
   it("trabalho parado avisa os administradores uma vez só", async () => {
     const migrator = getMigratorDb();
-    const jobId = await novoTrabalho();
+    const jobId = await novoTrabalho(org);
     await sql`update erasure_text_jobs set status = 'incompleto' where id = ${jobId}`.execute(
       migrator,
     );

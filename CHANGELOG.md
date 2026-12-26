@@ -18,6 +18,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — esquecimento de pessoa (26/12/2026)
 
+- A conta do programa não consegue mais ocultar o conteúdo de uma mudança na trilha ligando uma marca: a ocultação só nasce de um esquecimento que o banco confere, e anonimização ou remoção não se desfazem.
+- Cadastro com contato compartilhado: o esquecimento não apaga conversas gravadas com contato em branco.
+- O pedido de titular encontra a pessoa arquivada, marcada como "(arquivada)".
 - E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
 - O aviso de troca de texto parada nasce sozinho, pela API, com o worker fora do ar.
 - A linha ocultada na trilha diz que foi ocultada e por qual pedido.

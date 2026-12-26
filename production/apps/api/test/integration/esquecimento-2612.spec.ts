@@ -615,7 +615,7 @@ describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na tri
     const id = await createSyntheticPerson(o, NOME, []);
     await tarefas(o.id, "Ligar para Maria Silva.", 3);
     const pedidoId = (
-      await svc().createDataSubjectRequest(tenantOf(o), {
+      await service().createDataSubjectRequest(tenantOf(o), {
         kind: "esquecimento",
         subjectType: "pessoa",
         subjectId: id,
