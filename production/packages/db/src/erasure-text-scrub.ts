@@ -420,33 +420,13 @@ export async function scrubBatch(
         await sql`
           insert into erasure_demand_envelopes (demand_id, organization_id, envelope)
           values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb)
-          on conflict (demand_id) do update set envelope = excluded.envelope, ref = excluded.ref`.execute(
-          trx,
-        );
+          on conflict (demand_id) do update set envelope = excluded.envelope`.execute(trx);
       }
     }
   }
   const retidas =
     step.write === "envelope" ? changed.filter((c) => !c.entregue).map((c) => c.id) : [];
   return { next, rows: changed.length, hits, retidas };
-}
-
-/**
- * Máscara da trilha (0184) na transação do esquecimento: o que os gatilhos gravarem até desligar
- * fica sem conteúdo, porque o valor anterior cita o titular. Abrir exige dizer de quem e por qual
- * pedido ou trabalho, e o banco confere no commit. Sem `por`, só liga de novo o que esta mesma
- * transação já abriu.
- */
-export async function mascararTrilha(
-  trx: Db,
-  ligar: boolean,
-  por?: { tipo: "pedido" | "trabalho" | "titular"; id: string; titular: string },
-): Promise<void> {
-  if (por) {
-    await sql`select erasure_mask_open(${por.tipo}, ${por.id}, ${por.titular})`.execute(trx);
-    if (ligar) return;
-  }
-  await sql`select erasure_mask_set(${ligar})`.execute(trx);
 }
 
 /**
@@ -566,7 +546,6 @@ export async function scrubAndCheck(
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
   if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
-  // A máscara da trilha é de quem chama (a anonimização do cadastro já a abriu).
   // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
   for (let volta = 1; volta <= 3; volta++) {
     for (const step of SCRUB_STEPS) {

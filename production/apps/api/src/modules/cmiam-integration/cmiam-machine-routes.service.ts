@@ -3149,7 +3149,8 @@ export class CmiamMachineRoutesService {
         accountLinkId: done.accountLinkId,
         externalId,
         keepActions: [R19_ACTION],
-        ...(textoJobId ? { adiada: true } : {}),
+        // Troca ainda aberta: ocultar agora apagaria os identificadores que o worker usa no fim.
+        ...(textoJobId || pendentes.length > 0 ? { adiada: true } : {}),
       });
       if (pendentes.length > 0) {
         throw new MachineRequestError("DEPENDENCY_UNAVAILABLE", {}, false);

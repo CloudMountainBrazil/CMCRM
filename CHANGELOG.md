@@ -18,21 +18,20 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — esquecimento de pessoa (26/12/2026)
 
-- A conta do programa não consegue mais ocultar o conteúdo de uma mudança na trilha ligando uma marca: a ocultação só nasce de um esquecimento que o banco confere, e anonimização ou remoção não se desfazem.
+- A conta do programa não oculta nada na trilha: a ocultação do esquecimento é feita depois, só pelo papel de retenção.
 - Cadastro com contato compartilhado: o esquecimento não apaga conversas gravadas com contato em branco.
 - O pedido de titular encontra a pessoa arquivada, marcada como "(arquivada)".
 - E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
 - O aviso de troca de texto parada nasce sozinho, pela API, com o worker fora do ar.
-- A linha ocultada na trilha diz que foi ocultada e por qual pedido.
 - A tela do pedido diz que CPF e outros documentos em texto livre não são procurados.
 - Dados e retenção: andamento e resultado da troca de nome do esquecimento, com botão para continuar quando ela para. Rotas `GET /privacy/erasure-jobs` e `POST /privacy/erasure-jobs/:id/resume`.
 - **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
 - **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
 - **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido.
 - **Resposta imediata.** Com muitos registros, o pedido responde assim que entra na fila; a contagem, os avisos e a ocultação da trilha ficam com o processamento em segundo plano.
-- **Trilha sem o nome.** As linhas que a própria troca grava registram o ato sem o conteúdo.
+- **Trilha sem o nome.** Terminada a troca, o nome é ocultado também nas linhas que a própria troca gravou. Até lá o pedido fica pendente.
 - **Aviso de parada.** Se a troca não terminar, os administradores recebem uma notificação, de novo a cada retomada que parar. Se o processamento em segundo plano estiver fora do ar, o aviso aparece depois de 10 minutos sem andamento, quando alguém da organização abre as notificações.
-- **Nome repetido e cadastro apagado.** Com outra pessoa de mesmo nome, o pedido também vai para o segundo plano quando há muitos registros. A anonimização do próprio cadastro grava a trilha já sem o conteúdo.
+- **Nome repetido e cadastro apagado.** Com outra pessoa de mesmo nome, o pedido também vai para o segundo plano quando há muitos registros.
 - **O volume agora roda de verdade.** O worker ganhou o trabalho em segundo plano (`erasureTextWorkflow`): sem ele, acima de 1.000 registros nenhum texto era trocado. Publique o worker junto com a API.
 - **Remover usuário não diz "removido" antes do fim.** Com muitos registros, a janela avisa que a troca do nome continua; o CMIaM recebe "indisponível, tente de novo" até ela terminar.
 - **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.

@@ -1,7 +1,6 @@
 import {
+  alvoDaPurga,
   applyValueTrailScrub,
-  concluirPurga,
-  lerPurgaPendente,
   marcarAvisoDeParada,
   rodarTrabalhoDeTexto,
   withTenant,
@@ -35,11 +34,10 @@ export async function rodarLimpezaDeTexto(
   try {
     const job = await rodarTrabalhoDeTexto(db, organizationId, jobId, {
       ...(lote ? { lote } : {}),
-      antes: async () => {
-        const purga = await withTenant(db, ctx, (trx) => lerPurgaPendente(trx, jobId));
+      purgar: async () => {
+        const purga = await withTenant(db, ctx, (trx) => alvoDaPurga(trx, jobId));
         if (!purga) return;
         await purgeSubjectAuditTrail({ retentionDb: retentionDb(), organizationId, ...purga });
-        await withTenant(db, ctx, (trx) => concluirPurga(trx, jobId));
       },
       aCadaLote: async () => {
         sinalDeVida();

@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   contarDemandasQueCitam,
+  createDb,
+  createPool,
+  type Database,
   marcarAvisoDeParada,
   repetirTrabalhoDeTexto,
   rodarTrabalhoDeTexto,
@@ -25,6 +28,8 @@ import {
   tenantOf,
   type SyntheticOrg,
 } from "../helpers/test-db.js";
+import { purgeSubjectAuditTrail } from "../../../../infra/temporal/src/privacy/retention-sweep.js";
+import { rodarLimpezaDeTexto } from "../../../../infra/temporal/src/privacy/erasure-text-run.js";
 
 /** Os quatro defeitos do esquecimento (comparacoes/cmcrm-f65ca895.md, 2 a 5). */
 const NOME = "Maria Silva";
@@ -34,6 +39,7 @@ const VOLUME = Number(process.env.ESQUECIMENTO_VOLUME ?? 10_000);
 
 afterAll(async () => {
   for (const id of orgs) await deleteSyntheticOrg(id);
+  await retencao?.destroy();
   await closeTestDbConnections();
 }, 300_000);
 
@@ -56,6 +62,15 @@ const contar = async (org: string, trecho: string) =>
 const service = () => new PrivacyService(getAppDb(), {} as never);
 const esquecer = (o: SyntheticOrg, id: string) =>
   withTenant(getAppDb(), tenantOf(o), (trx) => service().anonymizePerson(trx, id));
+
+/** A purga e o trabalho do worker de verdade, com o papel de retenção. */
+let retencao: Kysely<Database> | undefined;
+const retentionDb = () =>
+  (retencao ??= createDb(createPool(process.env.RETENTION_DATABASE_URL!, 2)));
+const purgar = (organizationId: string, entityIds: string[], extra: object = {}) =>
+  purgeSubjectAuditTrail({ retentionDb: retentionDb(), organizationId, entityIds, ...extra });
+const rodarNoWorker = (organizationId: string, jobId: string) =>
+  rodarLimpezaDeTexto(getAppDb(), retentionDb, { organizationId, jobId }, () => {});
 
 describe("1. nome parcial e homônimo", () => {
   it("não corta um nome maior escrito no texto, e conta a dúvida", async () => {
@@ -361,7 +376,7 @@ const nomeNaTrilhaNova = async (org: string, desde: Date) =>
 const agora = async () =>
   (await sql<{ t: Date }>`select clock_timestamp() t`.execute(migrator)).rows[0]!.t;
 
-describe("6. a trilha que a troca grava nasce sem o nome", () => {
+describe("6. a trilha que a troca grava fica sem o nome depois da purga", () => {
   it.each([
     { caminho: "na requisição", n: 3 },
     { caminho: "em segundo plano", n: 1001 },
@@ -376,7 +391,8 @@ describe("6. a trilha que a troca grava nasce sem o nome", () => {
       const job = await sql<{ id: string }>`
         select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
       expect(job.rows).toHaveLength(n > 1000 ? 1 : 0);
-      for (const j of job.rows) await rodarTrabalhoDeTexto(getAppDb(), o.id, j.id);
+      for (const j of job.rows) await rodarNoWorker(o.id, j.id);
+      if (job.rows.length === 0) await purgar(o.id, [id]);
       expect(await contar(o.id, NOME)).toBe(0);
       const trilha = await nomeNaTrilhaNova(o.id, desde);
       // O ato fica (uma linha por registro trocado); a identificação não.
@@ -394,7 +410,7 @@ describe("6. a trilha que a troca grava nasce sem o nome", () => {
 
 describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho parado", () => {
   const temporal = {
-    purgeSubjectAudit: async () => ({ auditEntriesDeleted: 0 }),
+    purgeSubjectAudit: async (org: string, ids: string[]) => purgar(org, ids),
     recordErasure: async () => undefined,
   };
   const svc = () => new PrivacyService(getAppDb(), temporal as never);
@@ -431,7 +447,7 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
   };
 
   it.each(["pedido", "direta"])(
-    "anonimização (%s): a linha nova da trilha nasce sem nome, e-mail e telefone",
+    "anonimização (%s): a linha nova da trilha fica sem nome, e-mail e telefone",
     async (modo) => {
       const o = await novaOrg();
       const pessoa = await createSyntheticPerson(o, NOME, [EMAIL]);
@@ -450,12 +466,15 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
       const antes = await idsDaTrilha(o.id);
       if (pedido) await svc().executeForgetRequest(ctx, pedido.id);
       else await svc().anonymizeContact(ctx, "pessoa", pessoa);
+      const job = await sql<{ id: string }>`
+        select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
+      for (const j of job.rows) await rodarNoWorker(o.id, j.id);
       expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL, FONE)).toEqual([]);
     },
     120_000,
   );
 
-  it("anonimização de lead: a linha nova da trilha nasce sem nome e e-mail", async () => {
+  it("anonimização de lead: a linha nova da trilha fica sem nome e e-mail", async () => {
     const o = await novaOrg();
     const id = randomUUID();
     await sql`insert into leads (id, organization_id, channel_handle, contact_name)
@@ -465,7 +484,7 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
   });
 
-  it("remoção de usuário: a linha nova da trilha nasce sem o dado dele", async () => {
+  it("remoção de usuário: a linha nova da trilha fica sem o dado dele", async () => {
     const o = await novaOrg();
     const u = await createSyntheticUser(o, EMAIL);
     await sql`update users set name = ${NOME} where id = ${u.id}`.execute(migrator);
@@ -478,6 +497,7 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
         replacementManagerId: null,
       }),
     );
+    await purgar(o.id, [u.id], { localUserIds: [u.id] });
     expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
   });
 
@@ -610,28 +630,17 @@ describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na tri
     expect(avisos.rows[0]!.n).toBe(1);
   }, 60_000);
 
-  it("a linha oculta diz o pedido, e a cadeia da trilha confere depois do esquecimento", async () => {
+  it("a linha da troca nasce inteira e a cadeia da trilha confere depois do esquecimento", async () => {
     const o = await novaOrg();
     const id = await createSyntheticPerson(o, NOME, []);
     await tarefas(o.id, "Ligar para Maria Silva.", 3);
-    const pedidoId = (
-      await service().createDataSubjectRequest(tenantOf(o), {
-        kind: "esquecimento",
-        subjectType: "pessoa",
-        subjectId: id,
-      })
-    ).id;
     const desde = await agora();
-    await withTenant(getAppDb(), tenantOf(o), (trx) =>
-      service().anonymizePerson(trx, id, { pedidoId }),
-    );
-    const marcas = await sql<{ marca: unknown }>`select changes->'ocultado' as marca from audit_log
-      where organization_id = ${o.id} and created_at >= ${desde} and entity_table = 'tasks'`.execute(
-      migrator,
-    );
-    expect(marcas.rows.map((m) => m.marca)).toEqual(
-      Array(3).fill({ type: "esquecimento", kind: "pedido", ref: pedidoId }),
-    );
+    await esquecer(o, id);
+    // Sem máscara na inserção: a linha nasce inteira e quem oculta é a retenção, depois.
+    const marcas = await sql<{ n: string }>`select count(*)::text n from audit_log
+      where organization_id = ${o.id} and created_at >= ${desde} and entity_table = 'tasks'
+        and changes ? 'ocultado'`.execute(migrator);
+    expect(marcas.rows[0]!.n).toBe("0");
     const cadeia = await withTenant(getAppDb(), tenantOf(o), (trx) =>
       sql<{ ok: boolean; checked: string; reason: string | null }>`
         select ok, checked, reason from audit_chain_verify()`.execute(trx),

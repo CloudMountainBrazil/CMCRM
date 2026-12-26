@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { criarTrabalhoDeTexto, mascararTrilha, withTenant } from "db";
+import { criarTrabalhoDeTexto, withTenant } from "db";
 import { config } from "dotenv";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -27,11 +27,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
 const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
 
-/** O trabalho só nasce dentro de um esquecimento de verdade (0184): abre, anonimiza e enfileira. */
+/** Trabalho como o do esquecimento: enfileira e anonimiza. */
 async function novoTrabalho(org: Awaited<ReturnType<typeof createSyntheticOrg>>): Promise<string> {
   const pessoa = await createSyntheticPerson(org, "Maria Silva", []);
   return withTenant(getAppDb(), tenantOf(org), async (trx) => {
-    await mascararTrilha(trx, true, { tipo: "titular", id: pessoa, titular: pessoa });
     const jobId = await criarTrabalhoDeTexto(trx, org.id, {
       kind: "pessoa",
       subjectId: pessoa,

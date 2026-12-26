@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { mascararTrilha, countNamesakes, separarContatos, type Database } from "db";
+import { countNamesakes, separarContatos, type Database } from "db";
 import { limparTextos } from "../privacy/erasure-texto.js";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
@@ -66,8 +66,6 @@ export async function eraseUserAccount(
 }> {
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
-  // A trilha do próprio cadastro também nasce sem o conteúdo (0184): o valor anterior é o dado.
-  await mascararTrilha(trx, true, { tipo: "titular", id: userId, titular: userId });
 
   // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id de um
   // usuário removido como gestor manteria um nome anonimizado no topo da equipe.
@@ -177,8 +175,6 @@ export async function eraseUserAccount(
   await invalidarAcessoDeContingencia(trx, organizationId, userId, { apagarLiberacoes: true });
   // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
   await clearLocalDeactivation(trx, organizationId, userId);
-  // O que o chamador gravar depois (a auditoria da operação) volta a ter conteúdo.
-  await mascararTrilha(trx, false);
 
   return {
     ...row,

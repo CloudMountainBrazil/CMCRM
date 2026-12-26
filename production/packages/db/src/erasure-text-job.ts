@@ -4,7 +4,6 @@ import { withTenant } from "./tenant-context.js";
 import {
   buildMatcher,
   checkStep,
-  mascararTrilha,
   scrubBatch,
   SCRUB_STEPS,
   type Mention,
@@ -179,13 +178,58 @@ export async function listarTrabalhosDeTexto(
   return trabalhos;
 }
 
-export async function lerPurgaPendente(
+/**
+ * O alvo da ocultação em segundo plano, conferido no banco. `state.purga` é gravável pela conta do
+ * programa, então dele só se aceita o que o cadastro JÁ ELIMINADO deste trabalho sustenta: ele
+ * mesmo, as conversas e o vínculo apagados (há a linha do apagamento na trilha) e o identificador
+ * externo desse vínculo. Cadastro não eliminado: nada é ocultado. `keepActions` só reduz.
+ */
+export async function alvoDaPurga(
   trx: Transaction<Database>,
   jobId: string,
 ): Promise<PurgaPendente | null> {
-  const r = await sql<{ purga: PurgaPendente | null }>`
-    select state->'purga' as purga from erasure_text_jobs where id = ${jobId}`.execute(trx);
-  return r.rows[0]?.purga ?? null;
+  const r = await sql<{
+    subject_id: string;
+    subject_kind: TrabalhoDeTexto["subjectKind"];
+    purga: PurgaPendente | null;
+    eliminado: boolean;
+  }>`
+    select j.subject_id, j.subject_kind, j.state->'purga' as purga,
+      case j.subject_kind
+        when 'pessoa' then exists (select 1 from people p where p.id = j.subject_id
+          and p.organization_id = j.organization_id and p.anonymized_at is not null)
+        when 'lead' then exists (select 1 from leads l where l.id = j.subject_id
+          and l.organization_id = j.organization_id and l.anonymized_at is not null)
+        else exists (select 1 from users u where u.id = j.subject_id
+          and u.organization_id = j.organization_id and u.status = 'removido')
+      end as eliminado
+    from erasure_text_jobs j where j.id = ${jobId}`.execute(trx);
+  const job = r.rows[0];
+  if (!job?.purga || !job.eliminado) return null;
+  const pedidos = job.purga.entityIds.filter((id) => id !== job.subject_id);
+  const apagados =
+    pedidos.length === 0
+      ? []
+      : (
+          await sql<{ id: string; externo: string | null }>`
+            select case entity_table when 'communications' then entity_id::text
+                     else changes->'old'->>'account_link_id' end as id,
+                   changes->'old'->>'external_id' as externo
+            from audit_log
+            where action = 'delete'
+              and ((entity_table = 'communications' and entity_id::text in (${sql.join(pedidos)}))
+                or (entity_table = 'iam_account_link'
+                  and changes->'old'->>'account_link_id' in (${sql.join(pedidos)})
+                  and changes->'old'->>'local_user_id' = ${job.subject_id}))`.execute(trx)
+        ).rows;
+  const externos = new Set(apagados.map((a) => a.externo));
+  const externalIds = (job.purga.externalIds ?? []).filter((x) => externos.has(x));
+  return {
+    entityIds: [job.subject_id, ...new Set(apagados.map((a) => a.id))],
+    ...(job.subject_kind === "usuario" ? { localUserIds: [job.subject_id] } : {}),
+    ...(externalIds.length ? { externalIds } : {}),
+    ...(job.purga.keepActions ? { keepActions: job.purga.keepActions } : {}),
+  };
 }
 
 export async function concluirPurga(trx: Transaction<Database>, jobId: string): Promise<void> {
@@ -261,19 +305,11 @@ async function avancar(
   organizationId: string,
   jobId: string,
   lote: number,
-): Promise<boolean> {
+): Promise<boolean | "purgar"> {
   const r = await sql<Linha>`
     select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
   const job = r.rows[0];
   if (!job || job.status === "concluido" || job.status === "incompleto" || !job.spec) return false;
-  // O que esta transação gravar na trilha (textos e o próprio pedido) nasce sem conteúdo.
-  const pedido = await pedidoDo(trx, jobId);
-  await mascararTrilha(trx, true, {
-    ...(pedido
-      ? { tipo: "pedido" as const, id: pedido.id }
-      : { tipo: "trabalho" as const, id: jobId }),
-    titular: job.subject_id,
-  });
   const matcher = buildMatcher(job.spec);
   const estado = job.state;
   if (estado.contar) {
@@ -335,6 +371,10 @@ async function avancar(
       status = sobrou ? "incompleto" : "concluido";
     }
   }
+  // A trilha é ocultada DEPOIS da troca (alcança o que a troca gravou) e ANTES de concluir: a
+  // ocultação lê os identificadores das linhas do titular, então roda uma vez só, no fim.
+  const purgar = status === "concluido" && Boolean(estado.purga);
+  if (purgar) status = "andando";
   await sql`
     update erasure_text_jobs set status = ${status}, step = ${passo}, after_id = ${depois},
       state = ${JSON.stringify(estado)}::jsonb, updated_at = now(),
@@ -352,7 +392,7 @@ async function avancar(
           'conferidoEm', to_jsonb(now()))
       where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
   }
-  return status === "andando";
+  return purgar ? "purgar" : status === "andando";
 }
 
 export async function rodarTrabalhoDeTexto(
@@ -362,16 +402,21 @@ export async function rodarTrabalhoDeTexto(
   opts: {
     lote?: number;
     aCadaLote?: () => void | Promise<void>;
-    /** Roda antes da troca; se falhar, o trabalho fica `falhou` como numa falha de lote. */
-    antes?: () => Promise<void>;
+    /** Oculta a trilha, depois da troca; se falhar, o trabalho fica `falhou` e não conclui. */
+    purgar?: () => Promise<void>;
   } = {},
 ): Promise<TrabalhoDeTexto | null> {
   const ctx = { organizationId };
   try {
-    await opts.antes?.();
-    while (
-      await withTenant(db, ctx, (trx) => avancar(trx, organizationId, jobId, opts.lote ?? 500))
-    ) {
+    for (;;) {
+      const r = await withTenant(db, ctx, (trx) =>
+        avancar(trx, organizationId, jobId, opts.lote ?? 500),
+      );
+      if (!r) break;
+      if (r === "purgar") {
+        await opts.purgar?.();
+        await withTenant(db, ctx, (trx) => concluirPurga(trx, jobId));
+      }
       await opts.aCadaLote?.();
     }
   } catch (erro) {

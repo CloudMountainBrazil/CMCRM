@@ -1083,7 +1083,18 @@ export class UsersTeamsService {
       });
       return { already: false as const, row, reassigned };
     });
-    if (outcome.already) return this.erasureUnchanged(target);
+    if (outcome.already) {
+      // Perdeu a corrida: com a troca aberta, a ocultação é do worker, no fim dela.
+      const aberta = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("erasure_text_jobs")
+          .select("id")
+          .where("subject_id", "=", userId)
+          .where("status", "<>", "concluido")
+          .executeTakeFirst(),
+      );
+      return this.erasureUnchanged(target, Boolean(aberta));
+    }
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
     // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
