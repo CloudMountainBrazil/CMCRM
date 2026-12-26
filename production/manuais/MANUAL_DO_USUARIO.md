@@ -1881,6 +1881,8 @@ Meta oficial:
 
 **Depois:** a tabela mostra meta, realizado e quanto foi atingido.
 
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+
 **O que pode dar errado:**
 
 - *A meta superior é recusada.* Ela precisa usar a mesma métrica.
