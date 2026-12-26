@@ -139,6 +139,15 @@ describe("corte de mês, trimestre e ano no fuso da organização", () => {
     ]);
   });
 
+  it("horário de verão: cada dia é cortado com o deslocamento dele", () => {
+    // Nova York: UTC-5 até 08/03/2026, UTC-4 até 01/11/2026, depois UTC-5.
+    const fuso = "America/New_York";
+    expect(inicioDoPeriodo("2026-03-01", fuso).toISOString()).toBe("2026-03-01T05:00:00.000Z");
+    expect(fimDoPeriodo("2026-03-31", fuso).toISOString()).toBe("2026-04-01T03:59:59.999Z");
+    expect(inicioDoPeriodo("2026-11-01", fuso).toISOString()).toBe("2026-11-01T04:00:00.000Z");
+    expect(fimDoPeriodo("2026-11-30", fuso).toISOString()).toBe("2026-12-01T04:59:59.999Z");
+  });
+
   it("o fuso é o da organização", () => {
     expect(inicioDoPeriodo("2026-01-01", "America/Manaus").toISOString()).toBe(
       "2026-01-01T04:00:00.000Z",

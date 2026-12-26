@@ -215,4 +215,4 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 
 ## Corte de mês, trimestre e ano
 
-Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória, sugestões de análise e as ferramentas de IA cortam o período no fuso da organização (`organizations.timezone`, padrão `America/Sao_Paulo`). A função é única: `production/packages/db/src/periodo.ts`. Cota e orçamento de IA e cota de enriquecimento seguem em UTC.
+Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória, sugestões de análise e as ferramentas de IA cortam o período no fuso da organização (`organizations.timezone`, padrão `America/Sao_Paulo`). A função é única: `production/packages/db/src/periodo.ts`. A tela de Relatórios abre a atividade por vendedor no mês desse fuso, e o Meu Dia escolhe e ordena as metas pelo dia nele. Cota e orçamento de IA e cota de enriquecimento seguem em UTC.

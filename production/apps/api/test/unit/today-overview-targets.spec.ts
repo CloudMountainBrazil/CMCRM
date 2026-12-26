@@ -13,6 +13,8 @@ import {
  * ainda nem começou.
  */
 
+const SP = "America/Sao_Paulo";
+
 function orgTarget(
   overrides: Partial<ForecastTargetLike> & { id: string },
 ): ForecastTargetLike & { id: string } {
@@ -38,7 +40,7 @@ describe("pickCurrentOrgTarget", () => {
       }),
     ];
 
-    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"));
+    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"), SP);
 
     expect(escolhida?.id).toBe("mes-out");
   });
@@ -48,7 +50,7 @@ describe("pickCurrentOrgTarget", () => {
       orgTarget({ id: "futura", periodStart: "2027-01-01", periodEnd: "2027-03-31" }),
     ];
 
-    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"))).toBeNull();
+    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"), SP)).toBeNull();
   });
 
   it("só meta passada: null", () => {
@@ -56,7 +58,7 @@ describe("pickCurrentOrgTarget", () => {
       orgTarget({ id: "passada", periodStart: "2026-01-01", periodEnd: "2026-03-31" }),
     ];
 
-    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"))).toBeNull();
+    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"), SP)).toBeNull();
   });
 
   it("limite inicial do período (00:00 em São Paulo) conta como vigente", () => {
@@ -64,7 +66,7 @@ describe("pickCurrentOrgTarget", () => {
       orgTarget({ id: "mes-out", periodStart: "2026-10-01", periodEnd: "2026-10-31" }),
     ];
     // 2026-10-01T00:00:00 em América/São Paulo (UTC-3) = 2026-10-01T03:00:00Z.
-    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-10-01T03:00:00.000Z"));
+    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-10-01T03:00:00.000Z"), SP);
     expect(escolhida?.id).toBe("mes-out");
   });
 
@@ -73,17 +75,17 @@ describe("pickCurrentOrgTarget", () => {
       orgTarget({ id: "mes-out", periodStart: "2026-10-01", periodEnd: "2026-10-31" }),
     ];
     // 2026-10-31T23:59:00 em América/São Paulo (UTC-3) = 2026-11-01T02:59:00Z.
-    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-11-01T02:59:00.000Z"));
+    const escolhida = pickCurrentOrgTarget(forecast, new Date("2026-11-01T02:59:00.000Z"), SP);
     expect(escolhida?.id).toBe("mes-out");
   });
 
   it("sem meta de organização nenhuma: null", () => {
-    expect(pickCurrentOrgTarget([], new Date("2026-10-13T15:00:00.000Z"))).toBeNull();
+    expect(pickCurrentOrgTarget([], new Date("2026-10-13T15:00:00.000Z"), SP)).toBeNull();
   });
 
   it("ignora meta pessoal mesmo com targetType organizacao e período vigente", () => {
     const forecast = [orgTarget({ id: "pessoal-vigente", source: "pessoal" })];
-    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"))).toBeNull();
+    expect(pickCurrentOrgTarget(forecast, new Date("2026-10-13T15:00:00.000Z"), SP)).toBeNull();
   });
 });
 
@@ -103,7 +105,7 @@ describe("sortPersonalTargets", () => {
       orgTarget({ id: "futura-proxima", periodStart: "2026-11-01", periodEnd: "2026-11-30" }),
     ];
 
-    const ordenada = sortPersonalTargets(targets, now).map((t) => t.id);
+    const ordenada = sortPersonalTargets(targets, now, SP).map((t) => t.id);
 
     expect(ordenada).toEqual([
       "vigente-mes",
@@ -127,5 +129,22 @@ describe("sortCalendarEventsForAgenda", () => {
     const ordenados = sortCalendarEventsForAgenda(events).map((e) => e.id);
 
     expect(ordenados).toEqual(["dia-inteiro", "com-hora-2", "com-hora-1"]);
+  });
+});
+
+describe("meta vigente no fuso da organização", () => {
+  // 31/12 às 23h30 em Manaus já é 00h30 de 01/01 em São Paulo.
+  const agora = new Date("2027-01-01T03:30:00.000Z");
+  const metas = [
+    orgTarget({ id: "janeiro", periodStart: "2027-01-01", periodEnd: "2027-01-31" }),
+    orgTarget({ id: "dezembro", periodStart: "2026-12-01", periodEnd: "2026-12-31" }),
+  ];
+
+  it("Meta vigente segue em dezembro em Manaus", () => {
+    expect(pickCurrentOrgTarget(metas, agora, "America/Manaus")?.id).toBe("dezembro");
+  });
+
+  it("Minhas metas põe a de dezembro primeiro em Manaus", () => {
+    expect(sortPersonalTargets(metas, agora, "America/Manaus")[0]?.id).toBe("dezembro");
   });
 });

@@ -1,3 +1,4 @@
+import { diaNoFuso } from "db";
 import { toDateOnly } from "../../common/date-only.js";
 
 const DAY_MS = 86_400_000;
@@ -12,17 +13,6 @@ export interface ForecastTargetLike {
   targetType: string;
   periodStart: Date | string;
   periodEnd: Date | string;
-}
-
-/**
- * "Hoje" no fuso do NEGÓCIO, não o do processo Node — `periodStart`/`periodEnd` são colunas
- * `date` (sem hora), e perto da meia-noite em UTC o dia calculado em UTC já é outro dia em
- * América/São Paulo (UTC-3). Mesma técnica de `shared/datetime.ts` no web, do lado do
- * servidor: `toLocaleDateString("en-CA", ...)` devolve direto `YYYY-MM-DD`, comparável com
- * `toDateOnly()`.
- */
-function todayKeyInSaoPaulo(now: Date): string {
-  return now.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
 
 /** Duração do período em dias — só para decidir "o menor" entre vigentes, não para exibir. */
@@ -55,7 +45,7 @@ function isVigente(target: ForecastTargetLike, todayKey: string): boolean {
  * podia mostrar "0% de R$ 1,98M" de uma meta de 2027 enquanto a meta do mês corrente, com dado
  * real, ficava invisível.
  *
- * Critério: o período precisa CONTER hoje (limites incluídos), comparado no fuso do negócio.
+ * Critério: o período precisa CONTER hoje (limites incluídos), comparado no fuso da organização.
  * Havendo mais de uma vigente — o caso normal, porque mês/trimestre/ano sempre coexistem —,
  * vence a de MENOR período (mês antes de trimestre antes de ano). Sem nenhuma vigente, `null`
  * — a tela já trata a ausência.
@@ -63,8 +53,9 @@ function isVigente(target: ForecastTargetLike, todayKey: string): boolean {
 export function pickCurrentOrgTarget<T extends ForecastTargetLike>(
   forecast: readonly T[],
   now: Date,
+  fuso: string,
 ): T | null {
-  const todayKey = todayKeyInSaoPaulo(now);
+  const todayKey = diaNoFuso(now, fuso);
   const vigentes = forecast.filter(
     (target) =>
       target.source !== "pessoal" &&
@@ -87,8 +78,9 @@ export function pickCurrentOrgTarget<T extends ForecastTargetLike>(
 export function sortPersonalTargets<T extends ForecastTargetLike>(
   targets: readonly T[],
   now: Date,
+  fuso: string,
 ): T[] {
-  const todayKey = todayKeyInSaoPaulo(now);
+  const todayKey = diaNoFuso(now, fuso);
   const groupOf = (target: T): 0 | 1 | 2 => {
     if (isVigente(target, todayKey)) return 0;
     return toDateOnly(target.periodStart) > todayKey ? 1 : 2;

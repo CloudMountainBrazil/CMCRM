@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import {
   closingDates,
+  fusoDaOrganizacao,
   withTenant,
   type AccountHealthMetrics,
   type Database,
@@ -674,9 +675,14 @@ export class TodayOverviewService {
       [],
     );
 
+    const fuso = await withTenant(this.db, tenantContext, (trx) =>
+      fusoDaOrganizacao(trx, tenantContext.organizationId),
+    );
+
     const personalTargets = sortPersonalTargets(
       forecast.filter((target) => target.source === "pessoal"),
       now,
+      fuso,
     ).map((target) => ({
       id: target.id,
       label: target.label ?? target.metricLabel,
@@ -708,7 +714,7 @@ export class TodayOverviewService {
 
     // Meta de organização VIGENTE, não a primeira do array — ver `today-overview-targets.ts`
     // (achado medido: mês/trimestre/ano/trimestres passados convivem no mesmo forecast).
-    const orgTarget = pickCurrentOrgTarget(forecast, now);
+    const orgTarget = pickCurrentOrgTarget(forecast, now, fuso);
 
     const team =
       isManager && canSeeTeamData
