@@ -69,7 +69,9 @@ async function semear(org: string, table: string, column: string, texto: string)
     else if (c.n === "id" && c.t === "uuid") row[c.n] = randomUUID();
     else if (c.obrig && pai && pai !== table) row[c.n] = await semear(org, pai, "", "");
     else if (c.obrig) {
-      const permitido = /'([^']*)'::/.exec(c.checks ?? "")?.[1];
+      // A lista de valores aceitos vale mais que um literal de outra regra (ex.: `<> 'chegar_data'`).
+      const permitido = (/ARRAY\['([^']*)'::/.exec(c.checks ?? "") ??
+        /'([^']*)'::/.exec(c.checks ?? ""))?.[1];
       row[c.n] =
         permitido ??
         (c.t === "uuid"
