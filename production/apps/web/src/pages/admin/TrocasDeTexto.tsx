@@ -40,7 +40,9 @@ const numero = (n: number) => formatDecimalBR(n, 0);
 
 /** Avisos que a troca conferida já mostra linha a linha. */
 const repetido = (aviso: string) =>
-  /pode ser de outra pessoa|Nessas dúvidas|não entregues ao CMPCP/.test(aviso);
+  /pode ser de outra pessoa|outro cadastro também tem \(não|Nessas dúvidas|não entregues ao CMPCP/.test(
+    aviso,
+  );
 
 function etapasFeitas(t: TrocaDeTextoDto): number {
   if (t.status === "concluido") return ETAPAS.length;
@@ -75,7 +77,7 @@ function NaoTrocado({ troca }: { troca: TrocaDeTextoDto }) {
           <Lugar
             key={d.lugar}
             lugar={d.lugar}
-            texto={`${numero(d.vezes)} vez(es) com nome parecido ou de homônimo, que pode ser de outra pessoa. Confira e edite o que for do titular.`}
+            texto={`${numero(d.vezes)} vez(es) em que pode ser de outra pessoa (nome parecido, homônimo, ou e-mail ou telefone que outro cadastro também tem). Confira e edite o que for do titular.`}
           />
         ))}
         {demandas ? (

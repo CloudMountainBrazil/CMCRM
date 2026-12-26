@@ -109,6 +109,7 @@ export {
   alcanceNoTexto,
   alcancePorNomes,
   nomesDoTitular,
+  separarContatos,
   type AlcanceNoTexto,
 } from "./erasure-alcance.js";
 export {

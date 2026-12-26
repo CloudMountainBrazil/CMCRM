@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
@@ -28,6 +29,8 @@ export const ERASED_SUBJECT_LABEL = "[removido]";
 const ANONYMIZED_LABEL = "Titular anonimizado (LGPD)";
 
 export interface OpcoesDaAnonimizacao {
+  /** Pedido que a linha ocultada da trilha aponta. */
+  pedidoId?: string;
   /** Reaplicação pós-restore: troca tudo na transação, sem segundo plano. */
   textosNaHora?: boolean;
 }
@@ -88,6 +91,21 @@ function lerFaseAnonimizado(valor: unknown):
   delete resto.fase;
   return resto as Record<string, unknown> & { auditEntityIds?: string[]; textoJobId?: string };
 }
+
+const porQuem = (subjectId: string, opts: { pedidoId?: string }) =>
+  opts.pedidoId
+    ? ({ tipo: "pedido", id: opts.pedidoId } as const)
+    : ({ tipo: "titular", id: subjectId } as const);
+
+/** O que a troca procura: o que é só do titular sai; o compartilhado só é contado. */
+const idsDaTroca = (t: Awaited<ReturnType<typeof nomesDoTitular>>) => ({
+  emails: t.emails,
+  phones: t.telefones,
+  names: t.nomes,
+  doubtNames: t.nomesEmDuvida,
+  doubtEmails: t.emailsEmDuvida,
+  doubtPhones: t.telefonesEmDuvida,
+});
 
 @Injectable()
 export class PrivacyService {
@@ -314,8 +332,8 @@ export class PrivacyService {
       const result =
         retomada ??
         (request.subject_type === "pessoa"
-          ? await this.anonymizePerson(trx, request.subject_id)
-          : await this.anonymizeLead(trx, request.subject_id));
+          ? await this.anonymizePerson(trx, request.subject_id, { pedidoId: requestId })
+          : await this.anonymizeLead(trx, request.subject_id, { pedidoId: requestId }));
       if (!retomada) {
         await trx
           .updateTable("data_subject_requests")
@@ -501,10 +519,11 @@ export class PrivacyService {
         };
       }
       const subjectLabel = await this.resolveSubjectLabel(trx, subjectType, subjectId);
+      const pedidoId = randomUUID();
       const result =
         subjectType === "pessoa"
-          ? await this.anonymizePerson(trx, subjectId)
-          : await this.anonymizeLead(trx, subjectId);
+          ? await this.anonymizePerson(trx, subjectId, { pedidoId })
+          : await this.anonymizeLead(trx, subjectId, { pedidoId });
 
       await mascararTrilha(trx, true);
       // AUD14: pedidos anteriores do mesmo titular (ainda pendentes) também perdem o nome.
@@ -518,6 +537,7 @@ export class PrivacyService {
       const inserido = await trx
         .insertInto("data_subject_requests")
         .values({
+          id: pedidoId,
           organization_id: tenantContext.organizationId,
           kind: "esquecimento",
           subject_type: subjectType,
@@ -638,12 +658,15 @@ export class PrivacyService {
     const emails = person.emails ?? [];
     const phones = person.phones ?? [];
     // A trilha nasce sem o conteúdo (0184): o valor anterior de cada linha é o dado do titular.
-    await mascararTrilha(trx, true);
+    await mascararTrilha(trx, true, porQuem(personId, opts));
 
     // AUD12, item 1: o texto livre da organização que cita o titular (e-mail, telefone, nome
     // completo) é varrido AQUI, enquanto os identificadores ainda estão na linha.
     // As conversas do titular saem ANTES da contagem e da troca: o que some não conta como trocado.
 
+    const titular = { id: personId, nome: person.name, emails, telefones: phones };
+    const nomes = await nomesDoTitular(trx, person.organization_id, titular);
+    // Contato que outro cadastro também tem não leva conversa junto: pode ser a da outra pessoa.
     // Apagar só por `person_id` não basta: `communications` guarda `contact_email`/
     // `contact_phone` próprios e uma thread pode ter chegado sem nunca ter sido vinculada ao
     // cadastro (e-mail de remetente desconhecido, WhatsApp de número novo). Deixar essas
@@ -654,8 +677,12 @@ export class PrivacyService {
       .select("id")
       .where((eb) => {
         const conditions = [eb("person_id", "=", personId)];
-        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
-        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
+        if (nomes.emails.length > 0) {
+          conditions.push(eb("contact_email", "in", nomes.emails));
+        }
+        if (nomes.telefones.length > 0) {
+          conditions.push(eb("contact_phone", "in", nomes.telefones));
+        }
         return eb.or(conditions);
       })
       .execute();
@@ -664,19 +691,21 @@ export class PrivacyService {
       .deleteFrom("communications")
       .where((eb) => {
         const conditions = [eb("person_id", "=", personId)];
-        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
-        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
+        if (nomes.emails.length > 0) {
+          conditions.push(eb("contact_email", "in", nomes.emails));
+        }
+        if (nomes.telefones.length > 0) {
+          conditions.push(eb("contact_phone", "in", nomes.telefones));
+        }
         return eb.or(conditions);
       })
       .execute();
 
-    const titular = { id: personId, nome: person.name, emails, telefones: phones };
-    const nomes = await nomesDoTitular(trx, person.organization_id, titular);
     const limpeza = await limparTextos(trx, person.organization_id, {
       kind: "pessoa",
       subjectId: personId,
       actorUserId: null,
-      ids: { emails, phones, names: nomes.nomes, doubtNames: nomes.nomesEmDuvida },
+      ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
       purga: { entityIds: [personId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,
@@ -747,7 +776,7 @@ export class PrivacyService {
       .executeTakeFirst();
     if (!lead) throw new NotFoundException("lead não encontrado");
     if (lead.anonymized_at) throw new BadRequestException("lead já foi anonimizado");
-    await mascararTrilha(trx, true);
+    await mascararTrilha(trx, true, porQuem(leadId, opts));
 
     // Achado da revisão de segurança desta fase: o esquecimento de LEAD deixava as conversas
     // do titular intactas. O lead é justamente quem chegou por WhatsApp/e-mail, e a thread
@@ -756,17 +785,6 @@ export class PrivacyService {
     // última mensagem e todas as mensagens acessíveis em Comunicações.
     const handle = lead.channel_handle;
     // AUD12, item 1: o handle é e-mail ou telefone; o nome do contato só vale se for completo.
-    const communications = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
-      .execute();
-
-    await trx
-      .deleteFrom("communications")
-      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
-      .execute();
-
     const titular = {
       id: leadId,
       nome: lead.contact_name,
@@ -775,16 +793,28 @@ export class PrivacyService {
     };
     const nomes = await nomesDoTitular(trx, lead.organization_id, titular);
     // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
+    // Compartilhado com outro cadastro: a conversa pode ser da outra pessoa, não se apaga.
+    const exclusivo = nomes.emails[0] ?? nomes.telefones[0] ?? "";
+    const communications = await trx
+      .selectFrom("communications")
+      .select("id")
+      .where((eb) =>
+        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
+      )
+      .execute();
+
+    await trx
+      .deleteFrom("communications")
+      .where((eb) =>
+        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
+      )
+      .execute();
+
     const limpeza = await limparTextos(trx, lead.organization_id, {
       kind: "lead",
       subjectId: leadId,
       actorUserId: null,
-      ids: {
-        emails: [handle],
-        phones: [handle],
-        names: nomes.nomes,
-        doubtNames: nomes.nomesEmDuvida,
-      },
+      ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
       purga: { entityIds: [leadId, ...communications.map((c) => c.id)] },
       naHora: opts.textosNaHora,

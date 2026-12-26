@@ -8,6 +8,7 @@ import {
   rodarTrabalhoDeTexto,
   withTenant,
 } from "db";
+import { HealthReadinessService } from "../../src/modules/health/health-readiness.service.js";
 import { NotificationsService } from "../../src/modules/notifications/notifications.service.js";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import { PrivacyController } from "../../src/modules/privacy/privacy.controller.js";
@@ -531,5 +532,106 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     await sql`update erasure_text_jobs set state = jsonb_set(state, '{retomadoEm}',
       to_jsonb(now() - interval '11 minutes')) where id = ${jobId}`.execute(migrator);
     expect(await sino()).toBe(2);
+  }, 60_000);
+});
+
+describe("laudo 2674a17b: contato compartilhado, vigia sem o sino e marca na trilha", () => {
+  const GERAL = "(11) 3333-4444";
+  const duas = async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, []);
+    const outra = await createSyntheticPerson(o, "Joana Prado", []);
+    const meu = `meu-${randomUUID()}@exemplo.invalid`;
+    await sql`update people set phones = ${[GERAL]}::text[], emails = ${[meu]}::text[]
+      where id = ${id}`.execute(migrator);
+    await sql`update people set phones = ${["11 3333 4444"]}::text[] where id = ${outra}`.execute(
+      migrator,
+    );
+    return { o, id, outra, meu };
+  };
+
+  it("telefone que outra pessoa também tem fica; o que é só do titular sai", async () => {
+    const { o, id, outra, meu } = await duas();
+    const recado = `Recado no ${GERAL}`;
+    await sql`update people set notes = ${recado} where id = ${outra}`.execute(migrator);
+    await tarefas(o.id, `Retornar no ${GERAL}`);
+    await tarefas(o.id, `Escrever para ${meu}`);
+    const pedido = await new PrivacyService(getAppDb(), {} as never).createDataSubjectRequest(
+      tenantOf(o),
+      { kind: "esquecimento", subjectType: "pessoa", subjectId: id },
+    );
+    const previa = await new PreviaService(getAppDb()).esquecimento(tenantOf(o), pedido.id);
+    expect(previa.podeFicar.join(" ")).toContain("outro cadastro também tem");
+    expect(previa.podeFicar.join(" ")).toContain("CPF");
+    const r = await esquecer(o, id);
+    expect(await contar(o.id, GERAL)).toBe(1);
+    expect(await contar(o.id, meu)).toBe(0);
+    const n = await sql<{ notes: string }>`select notes from people where id = ${outra}`.execute(
+      migrator,
+    );
+    expect(n.rows[0]!.notes).toBe(recado);
+    expect(r.podeFicar.join(" ")).toContain("outro cadastro também tem");
+    const dele = await sql<{
+      phones: string[];
+    }>`select phones from people where id = ${id}`.execute(migrator);
+    expect(dele.rows[0]!.phones).toEqual([]);
+  });
+
+  it.each([1_001, 10_000, 40_000])(
+    "telefone compartilhado em %i registros: a requisição só enfileira e o texto fica",
+    async (n) => {
+      const { o, id } = await duas();
+      await tarefas(o.id, `Retornar no ${GERAL}`, n);
+      const inicio = performance.now();
+      const r = (await esquecer(o, id)) as { textoJobId?: string };
+      const ms = Math.round(performance.now() - inicio);
+      console.log(`compartilhado ${n}: requisicao ${ms} ms`);
+      expect(r.textoJobId).toBeTruthy();
+      await rodarTrabalhoDeTexto(getAppDb(), o.id, r.textoJobId!);
+      expect(await contar(o.id, GERAL)).toBe(n);
+    },
+    600_000,
+  );
+
+  it("a rotina de saúde da API avisa o trabalho parado sem ninguém abrir o sino", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Maria Silva.", 1001);
+    const u = await createSyntheticUser(o, `adm-${randomUUID()}@exemplo.invalid`);
+    await sql`update users set role = 'org_admin' where id = ${u.id}`.execute(migrator);
+    const r = (await esquecer(o, id)) as { textoJobId?: string };
+    await sql`update erasure_text_jobs set updated_at = now() - interval '11 minutes'
+      where id = ${r.textoJobId!}`.execute(migrator);
+    const vigia = new HealthReadinessService(getAppDb(), {} as never);
+    await vigia.vigiarTrocasParadas();
+    await vigia.vigiarTrocasParadas();
+    const avisos = await sql<{ n: number }>`select count(*)::int n from notifications
+      where user_id = ${u.id} and source_id = ${r.textoJobId!}`.execute(migrator);
+    expect(avisos.rows[0]!.n).toBe(1);
+  }, 60_000);
+
+  it("a linha oculta diz o pedido, e a cadeia da trilha confere depois do esquecimento", async () => {
+    const o = await novaOrg();
+    const id = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Maria Silva.", 3);
+    const pedidoId = randomUUID();
+    const desde = await agora();
+    await withTenant(getAppDb(), tenantOf(o), (trx) =>
+      service().anonymizePerson(trx, id, { pedidoId }),
+    );
+    const marcas = await sql<{ marca: unknown }>`select changes->'ocultado' as marca from audit_log
+      where organization_id = ${o.id} and created_at >= ${desde} and entity_table = 'tasks'`.execute(
+      migrator,
+    );
+    expect(marcas.rows.map((m) => m.marca)).toEqual(
+      Array(3).fill({ type: "esquecimento", kind: "pedido", ref: pedidoId }),
+    );
+    const cadeia = await withTenant(getAppDb(), tenantOf(o), (trx) =>
+      sql<{ ok: boolean; checked: string; reason: string | null }>`
+        select ok, checked, reason from audit_chain_verify()`.execute(trx),
+    );
+    console.log(`cadeia: ${JSON.stringify(cadeia.rows[0])}`);
+    expect(cadeia.rows[0]!.ok).toBe(true);
+    expect(Number(cadeia.rows[0]!.checked)).toBeGreaterThan(3);
   }, 60_000);
 });

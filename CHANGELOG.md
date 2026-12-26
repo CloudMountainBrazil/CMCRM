@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — esquecimento de pessoa (26/12/2026)
 
+- E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
+- O aviso de troca de texto parada nasce sozinho, pela API, com o worker fora do ar.
+- A linha ocultada na trilha diz que foi ocultada e por qual pedido.
+- A tela do pedido diz que CPF e outros documentos em texto livre não são procurados.
 - Dados e retenção: andamento e resultado da troca de nome do esquecimento, com botão para continuar quando ela para. Rotas `GET /privacy/erasure-jobs` e `POST /privacy/erasure-jobs/:id/resume`.
 - **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
 - **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.

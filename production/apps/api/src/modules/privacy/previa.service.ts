@@ -1,6 +1,12 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { RETENTION_DATA_TYPES, withTenant, type Database, type TenantContext } from "db";
+import {
+  RETENTION_DATA_TYPES,
+  separarContatos,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { alcanceNoTexto, type AlcanceNoTexto } from "./erasure-avisos.js";
 
@@ -167,13 +173,20 @@ export class PreviaService {
     if (!p) throw new NotFoundException("pessoa não encontrada");
     const emails = p.emails ?? [];
     const telefones = p.phones ?? [];
+    // A mesma regra da execução: contato compartilhado não leva conversa junto.
+    const so = await separarContatos(trx, organizationId, {
+      id,
+      nome: p.name,
+      emails,
+      telefones,
+    });
     const conversas = await trx
       .selectFrom("communications")
       .select("id")
       .where((eb) => {
         const ou = [eb("person_id", "=", id)];
-        if (emails.length > 0) ou.push(eb("contact_email", "in", emails));
-        if (telefones.length > 0) ou.push(eb("contact_phone", "in", telefones));
+        if (so.emails.length > 0) ou.push(eb("contact_email", "in", so.emails));
+        if (so.telefones.length > 0) ou.push(eb("contact_phone", "in", so.telefones));
         return eb.or(ou);
       })
       .execute();
@@ -235,14 +248,18 @@ export class PreviaService {
       .where("id", "=", id)
       .executeTakeFirst();
     if (!l) throw new NotFoundException("lead não encontrado");
+    const so = await separarContatos(trx, organizationId, {
+      id,
+      nome: l.contact_name,
+      emails: l.channel_handle.includes("@") ? [l.channel_handle] : [],
+      telefones: l.channel_handle.includes("@") ? [] : [l.channel_handle],
+    });
+    const exclusivo = so.emails[0] ?? so.telefones[0] ?? "";
     const conversas = await trx
       .selectFrom("communications")
       .select("id")
       .where((eb) =>
-        eb.or([
-          eb("contact_email", "=", l.channel_handle),
-          eb("contact_phone", "=", l.channel_handle),
-        ]),
+        eb.or([eb("contact_email", "=", exclusivo), eb("contact_phone", "=", exclusivo)]),
       )
       .execute();
     const email = l.channel_handle.includes("@");

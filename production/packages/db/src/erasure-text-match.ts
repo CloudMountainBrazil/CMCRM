@@ -13,6 +13,9 @@ export interface SubjectIdentifiers {
   names?: readonly (string | null | undefined)[];
   /** Nomes que NÃO se trocam (há outro cadastro igual ou maior): cada citação é só contada. */
   doubtNames?: readonly (string | null | undefined)[];
+  /** E-mails e telefones que outro cadastro ativo também tem: não se trocam, só se contam. */
+  doubtEmails?: readonly (string | null | undefined)[];
+  doubtPhones?: readonly (string | null | undefined)[];
 }
 
 /** Escapa tudo que não é letra/dígito: em ARE, `\` + caractere não alfanumérico é literal. */
@@ -138,6 +141,8 @@ export interface Applied {
   value: unknown;
   hits: number;
   doubts: number;
+  /** Quantas das dúvidas são e-mail ou telefone compartilhado. */
+  shared: number;
   formas: string[];
 }
 
@@ -153,6 +158,12 @@ export function buildMatcher(ids: SubjectIdentifiers): Matcher {
     (list ?? []).map(nameWords).filter((w) => w !== null);
   const names = pick(ids.names);
   const doubtNames = pick(ids.doubtNames);
+  const sharedPatterns = contactPatterns({ emails: ids.doubtEmails, phones: ids.doubtPhones });
+  // Um só RegExp: os padrões do mesmo telefone se sobrepõem e a ocorrência conta uma vez.
+  const shared =
+    sharedPatterns.length > 0
+      ? new RegExp(sharedPatterns.map((p) => toJs(p).source).join("|"), "giu")
+      : null;
   const nameRe = (words: string[]) =>
     new RegExp(`(?<![\\p{L}\\p{N}])${words.map(escJs).join("\\s+")}(?![\\p{L}\\p{N}])`, "giu");
   const res = [
@@ -161,15 +172,23 @@ export function buildMatcher(ids: SubjectIdentifiers): Matcher {
   ];
   return {
     sqlPatterns: [
-      ...new Set([...contactPatterns(ids), ...[...names, ...doubtNames].map(namePattern)]),
+      ...new Set([
+        ...contactPatterns(ids),
+        ...sharedPatterns,
+        ...[...names, ...doubtNames].map(namePattern),
+      ]),
     ],
     apply(value) {
       let hits = 0;
       let doubts = 0;
+      let compartilhados = 0;
       const formas: string[] = [];
       const text = (v: string): string => {
         let out = v;
         for (const re of contacts) out = out.replace(re, () => (hits++, REMOVED_MARK));
+        const n = shared ? (out.match(shared)?.length ?? 0) : 0;
+        compartilhados += n;
+        doubts += n;
         for (const { re, sempreDuvida } of res) {
           out = out.replace(re, (match: string, ...args: unknown[]) => {
             const { duvida, forma } = ocorrenciaDuvidosa(
@@ -195,7 +214,8 @@ export function buildMatcher(ids: SubjectIdentifiers): Matcher {
           return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
         return v;
       };
-      return { value: walk(value), hits, doubts, formas };
+      const trocado = walk(value);
+      return { value: trocado, hits, doubts, shared: compartilhados, formas };
     },
   };
 }

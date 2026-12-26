@@ -143,6 +143,12 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // aqui e não por reescrita: o arquivo só existe para esta leitura de uma coluna; apontá-lo ao
   // sweep criaria dependência circular de módulo sem reduzir a superfície.
   "infra/temporal/src/automations/discard-backlog.ts",
+  // Esquecimento com volume (26/12/2026): o aviso de troca de texto parada precisa nascer sem o
+  // worker e sem ninguém abrir o sino, então a API enumera as organizações. O único
+  // `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`, policy
+  // `organizations_select_scheduler`, da migration 0005): nenhuma policy nova. O trabalho parado é
+  // lido e o aviso é gravado dentro de `withTenant()`, por organização.
+  "apps/api/src/modules/health/health-readiness.service.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

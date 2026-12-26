@@ -32,7 +32,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     create table erasure_demand_envelopes (
       demand_id uuid primary key references presales_demands(id) on delete cascade,
       organization_id uuid not null references organizations(id) on delete cascade,
-      envelope jsonb not null
+      envelope jsonb not null,
+      ref uuid
     )`.execute(db);
   for (const [t, politica] of [
     ["erasure_text_jobs", "erasure_text_jobs_app"],
@@ -51,12 +52,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   );
   await sql`
     create function erasure_apply_demand_envelope() returns trigger language plpgsql as $$
-    declare limpo jsonb;
+    declare limpo jsonb; por uuid;
     begin
-      delete from erasure_demand_envelopes where demand_id = new.id returning envelope into limpo;
+      delete from erasure_demand_envelopes where demand_id = new.id
+        returning envelope, ref into limpo, por;
       if limpo is not null then
         new.envelope := limpo;
-        perform set_config('cmcrm.erasure_scrub', 'on', true);
+        perform set_config('cmcrm.erasure_scrub', 'on', true),
+          set_config('cmcrm.erasure_ref_kind', 'entrega', true),
+          set_config('cmcrm.erasure_ref', coalesce(por::text, ''), true);
       end if;
       return new;
     end $$`.execute(db);
@@ -83,7 +87,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     set search_path = pg_catalog, public as $$
     begin
       if coalesce(current_setting('cmcrm.erasure_scrub', true), 'off') = 'on' then
-        new.changes := audit_mask_owned(new.changes, null);
+        -- A linha diz que foi ocultada e por qual pedido. 'type', 'kind' e uuid sobrevivem a
+        -- uma nova passada de audit_mask_owned.
+        new.changes := coalesce(audit_mask_owned(new.changes, null), '{}'::jsonb)
+          || jsonb_build_object('ocultado', jsonb_build_object(
+            'type', 'esquecimento',
+            'kind', nullif(current_setting('cmcrm.erasure_ref_kind', true), ''),
+            'ref', nullif(current_setting('cmcrm.erasure_ref', true), '')));
       end if;
       return new;
     end $$`.execute(db);

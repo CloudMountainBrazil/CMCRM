@@ -267,7 +267,12 @@ async function avancar(
   const job = r.rows[0];
   if (!job || job.status === "concluido" || job.status === "incompleto" || !job.spec) return false;
   // O que esta transação gravar na trilha (textos e o próprio pedido) nasce sem conteúdo.
-  await mascararTrilha(trx, true);
+  const pedido = await pedidoDo(trx, jobId);
+  await mascararTrilha(
+    trx,
+    true,
+    pedido ? { tipo: "pedido", id: pedido.id } : { tipo: "trabalho", id: jobId },
+  );
   const matcher = buildMatcher(job.spec);
   const estado = job.state;
   if (estado.contar) {
@@ -280,6 +285,8 @@ async function avancar(
       telefones: (job.spec.phones ?? []).filter((e): e is string => Boolean(e)),
       nomes,
       nomesEmDuvida,
+      emailsEmDuvida: (job.spec.doubtEmails ?? []).filter((e): e is string => Boolean(e)),
+      telefonesEmDuvida: (job.spec.doubtPhones ?? []).filter((e): e is string => Boolean(e)),
     });
     delete estado.contar;
     estado.registros = alcance.registros;

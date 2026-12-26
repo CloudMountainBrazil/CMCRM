@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import { mascararTrilha, countNamesakes, type Database } from "db";
+import { mascararTrilha, countNamesakes, separarContatos, type Database } from "db";
 import { limparTextos } from "../privacy/erasure-texto.js";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
@@ -67,7 +67,7 @@ export async function eraseUserAccount(
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
   // A trilha do próprio cadastro também nasce sem o conteúdo (0184): o valor anterior é o dado.
-  await mascararTrilha(trx, true);
+  await mascararTrilha(trx, true, { tipo: "titular", id: userId });
 
   // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id de um
   // usuário removido como gestor manteria um nome anonimizado no topo da equipe.
@@ -96,13 +96,21 @@ export async function eraseUserAccount(
   if (titular) {
     // Mesma trava de pessoa e lead: com homônimo, o nome não decide quem é; só e-mail e telefone saem.
     const homonimos = await contarHomonimosDoUsuario(trx, organizationId, userId);
+    const contatos = await separarContatos(trx, organizationId, {
+      id: userId,
+      nome: titular.name,
+      emails: [titular.email],
+      telefones: titular.phone ? [titular.phone] : [],
+    });
     ({ textoJobId } = await limparTextos(trx, organizationId, {
       kind: "usuario",
       subjectId: userId,
       actorUserId: input.actorUserId,
       ids: {
-        emails: [titular.email],
-        phones: [titular.phone],
+        emails: contatos.emails,
+        phones: contatos.telefones,
+        doubtEmails: contatos.emailsEmDuvida,
+        doubtPhones: contatos.telefonesEmDuvida,
         names: homonimos > 0 ? [] : [titular.name],
         doubtNames: homonimos > 0 ? [titular.name] : [],
       },

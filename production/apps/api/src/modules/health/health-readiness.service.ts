@@ -1,12 +1,20 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Connection } from "@temporalio/client";
 import { sql, type Kysely } from "kysely";
-import type { Database } from "db";
+import { avisarTrocasParadas, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 /** Timeout curto pra sonda não travar esperando handshake que nunca chega. */
 const PROBE_TIMEOUT_MS = 2_000;
+/** De quanto em quanto tempo a API procura troca de texto de esquecimento parada. */
+const VIGIA_INTERVALO_MS = 60_000;
 
 export interface DependencyStatus {
   ok: boolean;
@@ -46,13 +54,50 @@ export interface ReadinessResult {
  * com o servidor de pé.
  */
 @Injectable()
-export class HealthReadinessService {
+export class HealthReadinessService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(HealthReadinessService.name);
+  private vigia: NodeJS.Timeout | undefined;
+  private vigiando = false;
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
+
+  /**
+   * A troca de texto do esquecimento roda no worker; quem avisa que ela parou é a API, para o
+   * aviso nascer com o worker fora do ar e sem ninguém abrir o sino.
+   */
+  onApplicationBootstrap(): void {
+    this.vigia = setInterval(() => void this.vigiarTrocasParadas(), VIGIA_INTERVALO_MS);
+    this.vigia.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.vigia) clearInterval(this.vigia);
+  }
+
+  async vigiarTrocasParadas(): Promise<void> {
+    if (this.vigiando) return;
+    this.vigiando = true;
+    try {
+      // Entre organizações só se lê `organizations.id`; o resto é dentro de `withTenant()`.
+      const orgs = await withScheduler(this.db, (trx) =>
+        trx.selectFrom("organizations").select("id").execute(),
+      );
+      for (const { id } of orgs) {
+        try {
+          await withTenant(this.db, { organizationId: id }, (trx) => avisarTrocasParadas(trx, id));
+        } catch (error) {
+          this.logger.error(`vigia de trocas paradas: ${this.summarizeError(error)}`);
+        }
+      }
+    } catch (error) {
+      this.logger.error(`vigia de trocas paradas: ${this.summarizeError(error)}`);
+    } finally {
+      this.vigiando = false;
+    }
+  }
 
   async check(): Promise<ReadinessResult> {
     const [postgres, temporal] = await Promise.all([this.checkPostgres(), this.checkTemporal()]);

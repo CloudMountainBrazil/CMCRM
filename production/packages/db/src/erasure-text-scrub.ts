@@ -418,9 +418,12 @@ export async function scrubBatch(
         await sql`delete from erasure_demand_envelopes where demand_id = ${c.id}`.execute(trx);
       } else {
         await sql`
-          insert into erasure_demand_envelopes (demand_id, organization_id, envelope)
-          values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb)
-          on conflict (demand_id) do update set envelope = excluded.envelope`.execute(trx);
+          insert into erasure_demand_envelopes (demand_id, organization_id, envelope, ref)
+          values (${c.id}, ${organizationId}, ${JSON.stringify(c.novo)}::jsonb,
+            nullif(current_setting('cmcrm.erasure_ref', true), '')::uuid)
+          on conflict (demand_id) do update set envelope = excluded.envelope, ref = excluded.ref`.execute(
+          trx,
+        );
       }
     }
   }
@@ -439,8 +442,17 @@ async function trilhaMascarada(trx: Db): Promise<boolean> {
  * Liga a máscara da trilha (0184) na transação da troca: o que os gatilhos gravarem até desligar
  * fica sem conteúdo, porque o valor anterior cita o titular.
  */
-export async function mascararTrilha(trx: Db, ligar: boolean): Promise<void> {
+export async function mascararTrilha(
+  trx: Db,
+  ligar: boolean,
+  por?: { tipo: "pedido" | "trabalho" | "titular"; id: string },
+): Promise<void> {
   await sql`select set_config('cmcrm.erasure_scrub', ${ligar ? "on" : "off"}, true)`.execute(trx);
+  // Vai na própria linha ocultada (0184): sem isso não se acha quem usou a marca fora de um pedido.
+  if (por) {
+    await sql`select set_config('cmcrm.erasure_ref_kind', ${por.tipo}, true),
+      set_config('cmcrm.erasure_ref', ${por.id}, true)`.execute(trx);
+  }
 }
 
 /**
@@ -610,6 +622,8 @@ export interface SubjectMentions {
   primeiroNome: Mention[];
   /** O nome inteiro aparece, mas pode ser de outra pessoa: não se troca (ocorrências). */
   duvidas: Mention[];
+  /** E-mail ou telefone compartilhado com outro cadastro: não se troca (ocorrências). */
+  contatos: Mention[];
   /** Como o nome apareceu nessas dúvidas (no máximo 10). */
   formas: string[];
   /** Quantos registros seriam percorridos pela troca: decide se ela roda em segundo plano. */
@@ -670,6 +684,7 @@ export async function findSubjectMentions(
     soAviso: new Map<string, number>(),
     primeiroNome: new Map<string, number>(),
     duvidas: new Map<string, number>(),
+    contatos: new Map<string, number>(),
   };
   const formas = new Set<string>();
   let registros = 0;
@@ -698,11 +713,15 @@ export async function findSubjectMentions(
         if (aviso) add(sums.soAviso, place.lugar, r.hits + r.doubts);
         else {
           add(sums.trocas, place.lugar, r.hits);
-          add(sums.duvidas, place.lugar, r.doubts);
+          add(sums.duvidas, place.lugar, r.doubts - r.shared);
+          add(sums.contatos, place.lugar, r.shared);
           for (const f of r.formas) if (formas.size < 10) formas.add(f);
           if (r.hits > 0) registros++;
           // Nome de outro cadastro não é "citação pelo primeiro nome".
-          if (r.doubts === 0 && firstRe?.test(JSON.stringify(r.value).replace(/\\[nrt]/g, " ")))
+          if (
+            r.doubts - r.shared === 0 &&
+            firstRe?.test(JSON.stringify(r.value).replace(/\\[nrt]/g, " "))
+          )
             add(sums.primeiroNome, place.lugar, 1);
         }
       }
@@ -714,6 +733,7 @@ export async function findSubjectMentions(
     soAviso: toList(sums.soAviso),
     primeiroNome: toList(sums.primeiroNome),
     duvidas: toList(sums.duvidas),
+    contatos: toList(sums.contatos),
     formas: [...formas],
     registros,
   };
