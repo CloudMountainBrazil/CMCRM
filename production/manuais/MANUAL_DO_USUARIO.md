@@ -36,9 +36,9 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 - **Cliente:** Petrobras, que quer câmeras e controle de acesso nos dois prédios antes do fim do trimestre. O nome é usado como exemplo: o contato, o e-mail e os valores são inventados.
 - **Contato no cliente:** Renata Siqueira, diretora administrativa.
-- **Vendedor:** Bruno Andrade (Executivo Comercial).
-- **Gestora de Bruno:** Mariana Costa (Gestor Comercial).
-- **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 93.208,00 (proposta aceita).
+- **Vendedor:** nos processos 1 e 4, Bruno Andrade; nos processos 2, 3 e 5, Diego Matos Pereira. São duas instalações de exemplo.
+- **Gestor:** Marcelo Antunes Faria (Gestor Comercial), nos processos 2, 3 e 5.
+- **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 44.224,00 (proposta aceita).
 
 **Antes de começar:**
 
@@ -252,18 +252,22 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
 **Quando acontece:** você já sabe o que o cliente precisa e vai dar o preço.
 
-**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Mariana).
+**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Marcelo).
 
 **Precisa estar pronto:** negócio aberto, produtos no catálogo e, para o desconto, um gestor definido na equipe do vendedor.
 
 **Resultado:** proposta com situação **Enviada**.
+
+**Como chegar:** no menu, no grupo **Vendas**, clique em **Oportunidades**, clique no cartão do negócio e depois em **Abrir 360**. Neste manual, negócio e oportunidade são a mesma coisa. **Alçada** é até que desconto cada pessoa pode aprovar.
+
+Nas imagens, o navegador escreve a data com o mês primeiro: 01/29/2027 é 29/01/2027. No texto, o dia vem primeiro.
 
 **O caminho:**
 
 1. O vendedor monta a proposta e clica em **Marcar como enviada**.
 2. Desconto de até 15% em todos os itens: a proposta já fica **Enviada**.
 3. Desconto maior: fica **Aguardando aprovação** e o gestor é avisado.
-4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto baixa para 15%).
+4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto do item baixa para 15%; se todos os itens do pedido forem rejeitados, a proposta volta a Rascunho).
 
 **Limites de fábrica.** Vale o desconto de **cada item**, não a média. O administrador muda as faixas em Regras comerciais.
 
@@ -272,30 +276,29 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 | até 15% | ninguém, sai direto | não há |
 | acima de 15% até 30% | gestor direto do vendedor | 24 horas |
 | acima de 30% até 50% | gestor direto, se o perfil dele tiver a alçada de exceção; o Administrador sempre pode | 48 horas |
-| acima de 50% | ninguém | a proposta é recusada |
+| acima de 50% | ninguém | o envio é recusado; a proposta continua em Rascunho |
 
 ### Passo 1: montar a proposta {#p2-montar}
 
 1. No negócio, abra a aba **Propostas** e clique em **+ Proposta**.
 2. Para cada linha, escolha o **Produto**, a quantidade e o desconto. Use **+ Item** para a próxima.
 
-   **[PRINT: p3-proposta-preenchida.png | Proposta com cinco itens e 18% de desconto nas câmeras]**
+   **[PRINT: p3-proposta-preenchida.png | Proposta com dois itens e 18% de desconto nas câmeras]**
 
 | Produto | Qtd. | Desc. % | Por quê |
 | --- | --- | --- | --- |
-| Câmera IP 4 MP (CFTV-CAM-IP4) | 24 | 18 | a direção pediu preço melhor nas câmeras |
-| Gravador 64 canais (CFTV-NVR64) | 1 | 0 | um só para os dois prédios |
-| Controladora de 4 portas (ACE-CTRL-4P) | 1 | 0 | três portarias |
-| Leitor facial (ACE-LEITOR-FAC) | 3 | 0 | um por portaria |
-| Instalação, hora técnica (SRV-INSTALA-H) | 40 | 0 | estimativa da visita |
+| Câmera IP (CAM-IP) | 24 | 18 | a direção pediu preço melhor nas câmeras |
+| Hora técnica (HORA-TEC) | 40 | 0 | estimativa da visita |
+
+O catálogo desta instalação tem só esses dois produtos; na sua, escolha os que o negócio leva.
 
 Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até 45 dias após o aceite."), **Válida até** (29/01/2027) e **Responsável** (Diego). Clique em **Criar proposta**.
 
-3. A proposta nasce como **Rascunho**, com R$ 93.208,00. Nada foi enviado.
+3. A proposta nasce como **Rascunho**, com R$ 44.224,00. Nada foi enviado.
 
    **[PRINT: p3-proposta-rascunho.png | Proposta v1 em rascunho]**
 
-**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.850,00 × 0,82 = 36.408,00. Somando os outros itens, 93.208,00.
+**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.800,00 × 0,82 = 35.424,00. A hora técnica: 40 × 220,00 = 8.800,00. Soma: 44.224,00.
 
 ### Passo 2: pedir a aprovação {#p2-pedir}
 
@@ -307,11 +310,11 @@ Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até
 
 ### Passo 3: o gestor decide {#p2-decidir}
 
-1. Mariana recebe o aviso no sino.
+1. Marcelo recebe o aviso no sino ("Aprovação pendente: Desconto acima do limite — Proposta v1"). O aviso não diz o cliente; o pedido, em Aprovações, diz.
 
-   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino da gestora]**
+   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino do gestor]**
 
-2. Em **Aprovações**, ela lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**.
+2. No menu, no grupo **Trabalho**, ele clica em **Aprovações**, lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**. O pedido da Petrobras aparece primeiro; os de outros clientes ficam abaixo, na mesma tela.
 
    **[PRINT: p3-gestora-decide.png | Justificativa preenchida e botão Aprovar]**
 
@@ -335,7 +338,7 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 
 - **O gestor rejeita:** o desconto daquele item baixa para 15%. Se todos os itens do pedido forem rejeitados, a proposta volta a **Rascunho** (veja o [processo 3](#p3-contraproposta)).
 - **Pedido com vários itens:** cada um é decidido à parte. Com parte aprovada e parte rejeitada, a proposta segue com os aprovados e com os rejeitados em 15%.
-- **O prazo venceu:** o pedido aparece como atrasado e os administradores recebem um aviso, uma vez. A decisão não passa sozinha para outra pessoa.
+- **O prazo venceu:** os administradores recebem um aviso no sino, uma vez. O pedido continua pendente, e a decisão não passa sozinha para outra pessoa.
 - **"a proposta tem 1 item(ns) com desconto acima da última alçada configurada":** há desconto acima de 50%. Reduza.
 - **"quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização":** outra pessoa precisa decidir.
 - **"só o gestor direto do vendedor que criou a proposta pode decidir este item":** ser Diretor não basta; precisa ser o gestor da equipe do vendedor, ou Administrador.
@@ -560,6 +563,8 @@ A situação mostrada acompanha o CMPCP:
 
 **Resultado:** negócio **Ganha** ou **Perdida**.
 
+Nas imagens, o navegador escreve a data com o mês primeiro: 01/15/2027 é 15/01/2027. No texto, o dia vem primeiro.
+
 **O caminho:**
 
 1. Avançar para **Negociação**, com próxima ação e data prevista.
@@ -587,19 +592,19 @@ No caso: "Reunião com a direção para fechar o desconto", 15/01/2027.
 
 A direção pede 22% nas câmeras. Não se edita a proposta enviada: cria-se outra versão.
 
-1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão. No caso, um item só: **Câmera IP 4 MP**, quantidade 24, desconto 22. Clique em **Criar proposta**.
+1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão. No caso, um item só: **Câmera IP (CAM-IP)**, quantidade 24, desconto 22. Clique em **Criar proposta**.
 
    **[PRINT: p4-contraproposta.png | Segunda versão com 22% nas câmeras]**
 
-2. Clique em **Marcar como enviada**. O pedido vai a Mariana, que escreve o motivo e clica em **Rejeitar**.
+2. Clique em **Marcar como enviada**. O pedido vai a Marcelo, que preenche **Justificativa da decisão** e clica em **Rejeitar**.
 
    **[PRINT: p4-gestora-recusa.png | Recusa com justificativa]**
 
-3. A versão 2 volta a **Rascunho**, agora com 15% (R$ 37.740,00). A versão 1 continua **Enviada** e valendo.
+3. A versão 2 volta a **Rascunho**, agora com 15% (R$ 36.720,00). A versão 1 continua **Enviada** e valendo.
 
    **[PRINT: p4-v2-volta-rascunho.png | Versão 2 em rascunho e versão 1 enviada]**
 
-A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
+A versão 2 do caso tem só as câmeras, para mostrar a recusa (22% está na faixa que o gestor pode aprovar; no caso ele rejeita). Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
 
 ### Passo 3: o cliente aceita {#p3-ganhar}
 
@@ -611,7 +616,7 @@ A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contrapropo
 
    **[PRINT: p4-proposta-aceita.png | Proposta aceita]**
 
-3. Corrija o valor do negócio: **Editar**, **Valor** 93.208,00, **Salvar**. Sem isso os relatórios contam a estimativa antiga.
+3. Corrija o valor do negócio: **Editar**, **Valor** 44.224,00, **Salvar**. Sem isso os relatórios contam a estimativa antiga.
 
    **[PRINT: p4-valor-final.png | Valor final preenchido]**
 
@@ -619,9 +624,9 @@ A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contrapropo
 
    **[PRINT: p4-ganhar.png | Confirmação de ganho com a data]**
 
-5. O negócio fica **Ganha**.
+5. O negócio fica **Ganha**. O quadro **Situação atual** ainda pode mostrar "Proposta v2 • Rascunho", como na imagem: é a versão mais nova, que o gestor recusou e que não foi usada. A proposta que vale é a versão 1, **Aceita**, na aba **Propostas**.
 
-   **[PRINT: p4-ganha.png | Negócio ganho por R$ 93,2 mil]**
+   **[PRINT: p4-ganha.png | Negócio ganho por R$ 44,2 mil]**
 
 6. A aba **Histórico** conta a venda inteira: quem fez o quê e quando.
 
@@ -643,7 +648,7 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
 - O motivo é obrigatório. Se o administrador cadastrou uma lista, escolha um item dela; o motivo **Outro**, quando existe, pede a explicação. Sem lista, escreva o motivo, com pelo menos 3 letras.
 - O negócio vai para **Perdida** e o motivo aparece no cartão do funil.
-- A imagem mostra a janela preenchida. No caso o colégio aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
+- A imagem mostra a janela preenchida. No caso o cliente aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
 
 **Voltou atrás?** Um negócio ganho ou perdido pode ser [reaberto](#reabrir). O sistema guarda o resultado e o motivo anteriores.
 
@@ -771,7 +776,7 @@ De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 **Quando acontece:** toda semana, e sempre que chega um pedido de aprovação.
 
-**Quem participa:** a gestora (Mariana), a diretora (Helena) e o vendedor (Diego).
+**Quem participa:** o gestor (Marcelo), a diretora (Helena) e o vendedor (Diego).
 
 **Precisa estar pronto:** as equipes montadas, com o gestor de cada uma.
 
@@ -788,11 +793,9 @@ De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 ### Passo 1: o que espera por você {#p5-meu-dia}
 
-Para quem lidera, o **Meu Dia** diz **visão de gestor** e soma o que é da equipe. Clique em **Aprovações** e decida como no [processo 2](#p2-decidir).
+Para quem lidera, o **Meu Dia** diz **visão de gestor**. **Tarefas vencidas** e **Pipeline sob sua responsabilidade** contam só o que é seu (no caso, R$ 0,00: o gestor não é dono de negócio). Clique em **Aprovações** e decida como no [processo 2](#p2-decidir).
 
-No quadro de metas, cada meta mostra o dono e o período.
-
-**[PRINT: p6-meu-dia.png | Meu Dia da gestora com o quadro Aprovações marcado]**
+**[PRINT: p6-meu-dia.png | Meu Dia do gestor com o quadro Aprovações marcado]**
 
 ### Passo 2: ler o funil {#p5-pipeline}
 
@@ -813,7 +816,7 @@ O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra sufi
 1. No menu, no grupo **Inteligência**, clique em **Relatórios** e abra a aba **Pipeline em risco**.
 2. Leia a coluna **Fatores**: ela diz por que o negócio está ali.
 
-**[PRINT: p6-risco.png | Pipeline em risco com o primeiro negócio marcado]**
+**[PRINT: p6-risco.png | Pipeline em risco com o negócio do caso marcado]**
 
 **Como o risco é calculado.** Cada fator soma pontos:
 
@@ -830,7 +833,7 @@ O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra sufi
 De 2 a 3 pontos é **Médio**; de 4 a 6, **Alto**; 7 ou mais, **Crítico**. Com menos de 2 o negócio não aparece.
 
 3. Clique em **Criar ação ao vendedor**.
-4. Preencha **O que o vendedor vai receber** ("Ligar para o cliente até segunda e registrar o próximo passo e a data prevista.") e o **Prazo** (04/01/2027).
+4. A janela já traz o **Título** ("Tarefa — " e o nome do negócio). Preencha **O que o vendedor vai receber** ("Ligar para o cliente até segunda e registrar o próximo passo e a data prevista.") e o **Prazo** (4 de janeiro de 2027). Na imagem ele aparece como 01/04/2027, porque o navegador escreve o mês primeiro.
 5. Clique em **Criar ação**.
 
 **[PRINT: p6-acao.png | Janela Nova ação para o vendedor preenchida]**
@@ -841,7 +844,7 @@ Vira uma tarefa para o responsável pelo negócio. A linha passa a mostrar **Tar
 
 ### Passo 4: passar uma conta para outra pessoa {#p5-trocar}
 
-No caso, o Hospital Santa Clara passa para Diego.
+No caso, o Hospital Santa Clara, que estava com Marcelo, passa para Diego.
 
 1. Clique em **Empresas**.
 2. Marque a caixa da empresa (1).
@@ -852,21 +855,20 @@ No caso, o Hospital Santa Clara passa para Diego.
 
 **[PRINT: p6-responsavel-trocado.png | A empresa com o novo responsável]**
 
-Isto troca o responsável da **empresa**. Para trocar o responsável de um negócio, abra a ficha dele e clique em **Trocar responsável**. Quem passa a cuidar e quem deixa de cuidar recebem aviso.
+Isto troca o responsável da **empresa**, sem aviso no sino: avise a pessoa. Para trocar o responsável de um negócio, abra a ficha dele e clique em **Trocar responsável**; nesse caso, quem passa a cuidar e quem deixa de cuidar recebem aviso.
 
 ### Passo 5: lançar a meta {#p5-meta}
 
-Meta oficial é do Diretor e do Administrador. No caso, Helena lança a de janeiro para Diego.
+Meta oficial para outra pessoa, para a equipe ou para a empresa é do Diretor e do Administrador. O Executivo Comercial cadastra só a dele. Para o gestor, **+ Meta** cria uma meta pessoal (a janela diz **Nova meta pessoal**). No caso, Helena lança a de janeiro para Diego.
+
+Este passo é feito por quem tem perfil de **Diretor** ou Administrador e não tem imagem.
 
 1. Abra **Relatórios**, aba **Metas e forecast**, e clique em **+ Meta**.
 2. Preencha: **Alvo** Vendedor; **Vendedor** Diego Matos Pereira; **Início do período** 01/01/2027; **Fim do período** 31/01/2027; **Métrica** Receita ganha; **Valor da meta (R$)** 120.000,00.
 3. Clique em **Cadastrar meta**.
 
-**[PRINT: p6-meta.png | Janela Nova meta preenchida para Diego]**
 
-A meta nova (1) aparece ao lado da de dezembro (2), que mostra o atingimento de Diego.
-
-**[PRINT: p6-meta-na-lista.png | Lista de metas com a de janeiro e a de dezembro de Diego]**
+A meta nova entra na lista de metas.
 
 **Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
 
