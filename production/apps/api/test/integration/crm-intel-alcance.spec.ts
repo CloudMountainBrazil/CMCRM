@@ -172,6 +172,26 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
         })
         .execute();
     }
+    for (const [dono, name] of [
+      [vendedor, "Pessoa Propria"],
+      [outro, "Pessoa de Outro"],
+    ] as const) {
+      const person = await getMigratorDb()
+        .insertInto("people")
+        .values({
+          organization_id: org.id,
+          name,
+          owner_user_id: dono.id,
+          stance: "opositor",
+          decision_role: "decisor",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await getMigratorDb()
+        .insertInto("company_people")
+        .values({ organization_id: org.id, company_id: mista, person_id: person.id })
+        .execute();
+    }
     for (const user of [vendedor, preVendas, gestor, admin]) {
       await getMigratorDb()
         .insertInto("account_visits")
@@ -274,6 +294,24 @@ describe("Inteligência da conta respeita o alcance de oportunidades e tarefas",
       if (row) expect(row.sowPercent).toBeNull();
       const filtered = await list.list(tenant, undefined, { sowMin: 1 }, user.email);
       expect(filtered.map((r) => r.id)).not.toContain(mista);
+    });
+  }
+
+  for (const [papel, quem, veAlheia] of [
+    ["vendedor", () => vendedor, false],
+    ["pré-vendas", () => preVendas, true],
+    ["gestor", () => gestor, true],
+    ["administradora", () => admin, true],
+  ] as const) {
+    it(`${papel}: nome de contato nas novidades e nos riscos segue o módulo Pessoas`, async () => {
+      const { digest, risks } = (await painel(quem(), mista)).facts;
+      for (const texto of [
+        JSON.stringify(digest.entries.filter((e) => e.kind === "contato_novo")),
+        JSON.stringify(risks.filter((r) => r.entity === "person")),
+      ]) {
+        expect(texto).toContain("Pessoa Propria");
+        expect(texto.includes("Pessoa de Outro")).toBe(veAlheia);
+      }
     });
   }
 

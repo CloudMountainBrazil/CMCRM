@@ -5,6 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
+- **Nomes de contatos.** Nas novidades e nos riscos da conta, o nome de um contato só aparece para quem vê a pessoa no módulo Pessoas.
 - **Comparação com contas similares.** Para quem tem recorte, a mediana considera só as contas que você lê e cujas oportunidades vê por inteiro; com menos de três, a tela informa que a amostra é insuficiente. A contagem "outra(s) conta(s)" dos produtos segue o mesmo conjunto.
 - **Ações da IA recentes.** A lista e o botão "Desfazer" mostram só ações sobre registros que você pode ver.
 - **Análises de IA, grupos econômicos e reuniões do Read.ai.** Quem trabalha com a própria carteira deixa de ver o que é de outras pessoas. Agendar uma análise passa a pedir a mesma permissão de pedi-la na hora.

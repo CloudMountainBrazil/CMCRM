@@ -21,6 +21,7 @@ import { resolveTaskRowCondition } from "../permissions/task-scope.js";
 import { resolveCommunicationRowCondition } from "../communications/communication-scope.js";
 import { resolveMeetingRowCondition } from "../meetings/meeting-scope.js";
 import { resolveDocumentRowCondition } from "../documents/document-scope.js";
+import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
 
 /**
  * Mesmo algoritmo (limiares e abreviação) de `formatCurrencyBRL` em
@@ -68,6 +69,7 @@ interface FactsScope {
   documents: RawBuilder<boolean> | null;
   /** Contas que entram em comparações: as que a pessoa lê E cujos negócios vê todos. */
   peerAccounts: RawBuilder<boolean> | null;
+  people: RawBuilder<boolean> | null;
 }
 
 const NO_SCOPE: FactsScope = {
@@ -77,6 +79,7 @@ const NO_SCOPE: FactsScope = {
   meetings: null,
   documents: null,
   peerAccounts: null,
+  people: null,
 };
 
 const SILENT_DAYS = 14;
@@ -217,6 +220,7 @@ export class AccountFactsService {
       meetings: await resolveMeetingRowCondition(trx, viewer),
       documents: await resolveDocumentRowCondition(trx, viewer),
       peerAccounts: await this.resolvePeerAccounts(trx, viewerEmail),
+      people: await resolveOwnerRowCondition(trx, viewerEmail, "people"),
     };
   }
 
@@ -477,6 +481,7 @@ export class AccountFactsService {
         .where("people.decision_role", "is not", null)
         .where("people.archived_at", "is", null)
         .where("people.anonymized_at", "is", null)
+        .$if(scope.people !== null, (qb) => qb.where(scope.people!))
         .execute();
       for (const person of hostile) {
         risks.push({
@@ -655,6 +660,7 @@ export class AccountFactsService {
           .where("company_people.created_at", ">", since)
           .where("people.archived_at", "is", null)
           .where("people.anonymized_at", "is", null)
+          .$if(scope.people !== null, (qb) => qb.where(scope.people!))
           .orderBy("company_people.created_at", "desc")
           .limit(10)
           .execute(),

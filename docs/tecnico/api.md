@@ -181,6 +181,7 @@ No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.
 - O recorte de tarefas está em `modules/permissions/task-scope.ts`, cópia do de `TasksService`, com teste de paridade.
 - `facts.benchmark` e `adoptedByAccounts`: para quem tem recorte, as contas comparadas são as que a pessoa lê (`resolveCompanyReadCondition`) e cujas oportunidades vê por inteiro (`resolveWholeAccountCondition`); o mesmo conjunto no numerador e no divisor. Menos de 3: `metrics: []`. `purchased`/`offered` da conta aberta continuam limitados às oportunidades visíveis.
 - `facts.digest` e `meetings90d`: conversas, reuniões e documentos usam a regra de linhas do módulo dono (`communication-scope.ts`, `meeting-scope.ts`, `document-scope.ts`), a mesma das listas de cada módulo.
+- Nome de pessoa nas novidades e no risco `decisor_hostil_sem_plano` segue `resolveOwnerRowCondition(..., "people")`, como em `GET /people`; as contagens de contatos não são recortadas.
 
 ## Saída (`POST /api/auth/logout`)
 
