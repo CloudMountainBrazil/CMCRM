@@ -456,6 +456,7 @@ describe("AiApprovalDecisionListener", () => {
           undoPayload: {
             personId: "person-1",
             field: "phone",
+            appliedValue: expect.any(String),
             previousPhones: ["+55 11 90000-0000"],
           },
         }),

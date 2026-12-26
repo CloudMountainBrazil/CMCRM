@@ -1178,15 +1178,14 @@ export class PeopleService {
 
   /**
    * Fase 1 do doc 20, entregável 3(a) — a volta atrás de `applyApprovedContactField` sobre um
-   * contato que JÁ existia. Restaura exatamente o estado capturado antes da escrita: o array de
-   * telefones inteiro (merge não é substituição) ou o cargo anterior, que pode ser `null` —
-   * limpar o cargo é o estado correto quando o contato não tinha nenhum, e não um caso a
-   * recusar.
+   * contato que JÁ existia. Desfaz SÓ o que a ação fez:
+   * - pessoa anonimizada: recusa; o valor anterior é dado eliminado e não volta;
+   * - telefone: tira o número que a ação somou e mantém os que vieram depois;
+   * - cargo: volta ao anterior (`null` é limpeza legítima) só se ainda for o que a ação gravou;
+   * - entrada antiga, sem o valor gravado: só desfaz se o contato não mudou depois dela.
    *
    * Usada pelo desfazer (`AiActionsService`) e pela reversão de emergência do contrato de ação
-   * automática. Não faz a checagem de "ninguém mexeu depois": o `undo_payload` guarda o estado
-   * anterior, não o que a IA gravou, então não há como distinguir com honestidade — a mesma
-   * limitação já declarada para `update_lead_field`, e declarada aqui pelo mesmo motivo.
+   * automática.
    */
   async restoreContactField(
     tenantContext: TenantContext,
@@ -1195,24 +1194,42 @@ export class PeopleService {
       field: "phone" | "title";
       previousPhones?: string[] | null;
       previousTitle?: string | null;
+      appliedValue?: string | null;
+      /** Quando a ação foi registrada (entradas sem `appliedValue`). */
+      recordedAt?: Date;
     },
   ): Promise<void> {
     await withTenant(this.db, tenantContext, async (trx) => {
       const row = await trx
         .selectFrom("people")
-        .select(["id"])
+        .select(["phones", "title", "anonymized_at", "updated_at"])
         .where("id", "=", personId)
         .forUpdate()
         .executeTakeFirst();
       if (!row) return;
+      if (row.anonymized_at) {
+        throw new ConflictException("este contato foi anonimizado; não há o que devolver");
+      }
+      const aplicado = previous.appliedValue ?? null;
+      const mudouDepois = () =>
+        new ConflictException(
+          "este contato foi alterado depois da ação da IA; ajuste à mão o que for preciso",
+        );
+      if (
+        aplicado === null &&
+        previous.recordedAt &&
+        row.updated_at.getTime() > previous.recordedAt.getTime()
+      ) {
+        throw mudouDepois();
+      }
       if (previous.field === "phone") {
-        await trx
-          .updateTable("people")
-          .set({ phones: previous.previousPhones ?? [] })
-          .where("id", "=", personId)
-          .execute();
+        const antes = previous.previousPhones ?? [];
+        const phones =
+          aplicado === null ? antes : row.phones.filter((p) => p !== aplicado || antes.includes(p));
+        await trx.updateTable("people").set({ phones }).where("id", "=", personId).execute();
         return;
       }
+      if (aplicado !== null && row.title !== aplicado) throw mudouDepois();
       await trx
         .updateTable("people")
         .set({ title: previous.previousTitle ?? null })
