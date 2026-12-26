@@ -12,6 +12,7 @@ import {
   createSyntheticPerson,
   createSyntheticPipelineStage,
   createSyntheticTask,
+  createSyntheticTeam,
   createSyntheticUser,
   getAppDb,
   getMigratorDb,
@@ -53,7 +54,9 @@ const TYPES = [
 ] as const;
 type Type = (typeof TYPES)[number];
 
-describe("AiActionsService — recorte por carteira", () => {
+const PROFILES = ["executivo-comercial", "pre-vendas", "gestor-comercial"];
+
+describe.each(PROFILES)("AiActionsService — recorte por carteira (%s)", (profile) => {
   let org: Org;
   let admin: User;
   let seller: User;
@@ -133,18 +136,26 @@ describe("AiActionsService — recorte por carteira", () => {
   }
 
   beforeAll(async () => {
-    org = await createSyntheticOrg("acoes-recorte");
-    admin = await createSyntheticUser(org, "admin@acoes-recorte.test", "org_admin");
-    seller = await createSyntheticUser(org, "vendedor@acoes-recorte.test", "member");
-    const colleague = await createSyntheticUser(org, "colega@acoes-recorte.test", "member");
-    await assignProfileBySlug(org, seller.id, "executivo-comercial");
+    org = await createSyntheticOrg(`acoes-${profile}`);
+    admin = await createSyntheticUser(org, `admin@${profile}.acoes.test`, "org_admin");
+    seller = await createSyntheticUser(org, `vendedor@${profile}.acoes.test`, "member");
+    const colleague = await createSyntheticUser(org, `colega@${profile}.acoes.test`, "member");
+    await assignProfileBySlug(org, seller.id, profile);
+    if (profile === "gestor-comercial") {
+      const teamId = await createSyntheticTeam(org, "Equipe", seller.id);
+      await getMigratorDb()
+        .updateTable("users")
+        .set({ team_id: teamId })
+        .where("id", "=", seller.id)
+        .execute();
+    }
     await seed(seller, own, "do vendedor");
     await seed(colleague, other, "do colega");
   });
 
   afterAll(async () => {
     await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
-    await closeTestDbConnections();
+    if (profile === PROFILES.at(-1)) await closeTestDbConnections();
   });
 
   it.each(TYPES)("%s: lista do vendedor x da administradora", async (type) => {
