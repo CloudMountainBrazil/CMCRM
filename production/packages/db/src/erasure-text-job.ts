@@ -204,11 +204,51 @@ export async function marcarAvisoDeParada(
   return r.rows.length > 0;
 }
 
+const MINUTOS_SEM_ANDAR = 10;
+
+/**
+ * Trabalho sem andar (worker fora do ar, início que falhou) não tem atividade que avise: quem lê o
+ * sino da organização avisa os administradores, uma vez por trabalho e por retomada. `skip locked`:
+ * trabalho com lote em curso não segura a leitura.
+ */
+export async function avisarTrocasParadas(
+  trx: Transaction<Database>,
+  organizationId: string,
+): Promise<void> {
+  const parados = await sql<{ id: string }>`
+    update erasure_text_jobs set state = state || '{"avisado":true}'::jsonb
+    where id in (
+      select id from erasure_text_jobs
+      where organization_id = ${organizationId} and status <> 'concluido'
+        and not (state ? 'avisado')
+        and greatest(updated_at, (state->>'retomadoEm')::timestamptz)
+          < now() - make_interval(mins => ${MINUTOS_SEM_ANDAR})
+      for update skip locked)
+    returning id`.execute(trx);
+  for (const { id } of parados.rows) {
+    await sql`
+      insert into notifications
+        (organization_id, user_id, kind, title, body, route, source_table, source_id)
+      select ${organizationId}, u.id, 'privacidade',
+        'A troca de texto de um esquecimento não terminou',
+        'Abra Dados e retenção e use Continuar a troca.',
+        '/app/admin/data-retention', 'erasure_text_jobs', ${id}
+      from users u where u.organization_id = ${organizationId} and u.role = 'org_admin'`.execute(
+      trx,
+    );
+  }
+}
+
 /** `incompleto` recomeça a conferência; `falhou` e `pendente` retomam do ponto. */
 export async function repetirTrabalhoDeTexto(
   trx: Transaction<Database>,
   jobId: string,
 ): Promise<void> {
+  // Retomada de trabalho já avisado: se parar de novo, avisa de novo.
+  await sql`
+    update erasure_text_jobs
+    set state = (state - 'avisado') || jsonb_build_object('retomadoEm', now())
+    where id = ${jobId} and status <> 'concluido' and state ? 'avisado'`.execute(trx);
   await sql`
     update erasure_text_jobs set status = 'pendente', step = 0, after_id = null,
       state = state || '{"restam":{},"duvidas":{},"volta":1}'::jsonb, updated_at = now()

@@ -132,3 +132,10 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 ## 9. Pendências técnicas no código
 
 **10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.
+
+## Esquecimento: segundo plano, trilha e aviso de parada (26/12/2026)
+
+- `passaDoLimite` conta os registros lidos que citam o titular, inclusive os que ficam em dúvida por homônimo: acima de `ERASURE_INLINE_LIMIT` (1.000) a requisição só enfileira.
+- `anonymizePerson`, `anonymizeLead`, `eraseUserAccount` e a gravação do pedido ligam `cmcrm.erasure_scrub`: as linhas novas da trilha nascem com o ato e sem o conteúdo.
+- Trabalho sem andar há 10 minutos (worker fora do ar, início que falhou): `avisarTrocasParadas` roda na leitura do sino (`GET /notifications`) e avisa os `org_admin`. `repetirTrabalhoDeTexto` rearma o aviso. Se ninguém da organização abrir o produto, o aviso não é gerado.
+- Limite conhecido: a marca `cmcrm.erasure_scrub` é uma variável de sessão que o papel da aplicação pode ligar.

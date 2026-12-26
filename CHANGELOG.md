@@ -10,7 +10,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Muitos registros.** Acima de 1.000 registros a troca dos textos continua em segundo plano, e o pedido só aparece como concluído depois de conferido.
 - **Resposta imediata.** Com muitos registros, o pedido responde assim que entra na fila; a contagem, os avisos e a ocultação da trilha ficam com o processamento em segundo plano.
 - **Trilha sem o nome.** As linhas que a própria troca grava registram o ato sem o conteúdo.
-- **Aviso de parada.** Se a troca não terminar, os administradores recebem uma notificação.
+- **Aviso de parada.** Se a troca não terminar, os administradores recebem uma notificação, de novo a cada retomada que parar. Se o processamento em segundo plano estiver fora do ar, o aviso aparece depois de 10 minutos sem andamento, quando alguém da organização abre as notificações.
+- **Nome repetido e cadastro apagado.** Com outra pessoa de mesmo nome, o pedido também vai para o segundo plano quando há muitos registros. A anonimização do próprio cadastro grava a trilha já sem o conteúdo.
 - **O volume agora roda de verdade.** O worker ganhou o trabalho em segundo plano (`erasureTextWorkflow`): sem ele, acima de 1.000 registros nenhum texto era trocado. Publique o worker junto com a API.
 - **Remover usuário não diz "removido" antes do fim.** Com muitos registros, a janela avisa que a troca do nome continua; o CMIaM recebe "indisponível, tente de novo" até ela terminar.
 - **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.

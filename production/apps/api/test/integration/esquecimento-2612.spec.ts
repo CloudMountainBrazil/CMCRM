@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import { contarDemandasQueCitam, rodarTrabalhoDeTexto, withTenant } from "db";
+import {
+  contarDemandasQueCitam,
+  marcarAvisoDeParada,
+  repetirTrabalhoDeTexto,
+  rodarTrabalhoDeTexto,
+  withTenant,
+} from "db";
+import { NotificationsService } from "../../src/modules/notifications/notifications.service.js";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import { PrivacyController } from "../../src/modules/privacy/privacy.controller.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
@@ -472,4 +479,57 @@ describe("laudo e7104aef: homônimo com volume, trilha do cadastro e trabalho pa
     );
     expect(citam(await novasDaTrilha(o.id, antes), NOME, EMAIL)).toEqual([]);
   });
+
+  const enfileirar = async () => {
+    const o = await novaOrg();
+    const pessoa = await createSyntheticPerson(o, NOME, []);
+    await tarefas(o.id, "Ligar para Maria Silva.", 1100);
+    const r = (await esquecer(o, pessoa)) as { textoJobId?: string };
+    return { o, jobId: r.textoJobId! };
+  };
+
+  it("a segunda falha do mesmo trabalho avisa de novo", async () => {
+    const { o, jobId } = await enfileirar();
+    const falhar = () =>
+      sql`update erasure_text_jobs set status = 'falhou' where id = ${jobId}`.execute(migrator);
+    const marcar = () =>
+      withTenant(getAppDb(), tenantOf(o), (trx) => marcarAvisoDeParada(trx, jobId));
+    await falhar();
+    expect(await marcar()).toBe(true);
+    expect(await marcar()).toBe(false);
+    await withTenant(getAppDb(), tenantOf(o), (trx) => repetirTrabalhoDeTexto(trx, jobId));
+    await falhar();
+    expect(await marcar()).toBe(true);
+  }, 60_000);
+
+  it("parado sem worker: quem lê o sino avisa o administrador, uma vez", async () => {
+    const { o, jobId } = await enfileirar();
+    const email = `adm-${randomUUID()}@exemplo.invalid`;
+    const u = await createSyntheticUser(o, email);
+    await sql`update users set role = 'org_admin' where id = ${u.id}`.execute(migrator);
+    const sino = async () => (
+      await new NotificationsService(getAppDb()).list(tenantOf(o), email),
+      avisos()
+    );
+    const avisos = async () =>
+      Number(
+        (
+          await sql<{ n: string }>`select count(*)::text n from notifications
+            where user_id = ${u.id} and source_id = ${jobId}`.execute(migrator)
+        ).rows[0]!.n,
+      );
+    const envelhecer = () =>
+      sql`update erasure_text_jobs set updated_at = now() - interval '11 minutes'
+        where id = ${jobId}`.execute(migrator);
+    expect(await sino()).toBe(0);
+    await envelhecer();
+    expect(await sino()).toBe(1);
+    expect(await sino()).toBe(1);
+    // Retomado e parado de novo (worker ainda fora): o relógio conta da retomada.
+    await withTenant(getAppDb(), tenantOf(o), (trx) => repetirTrabalhoDeTexto(trx, jobId));
+    expect(await sino()).toBe(1);
+    await sql`update erasure_text_jobs set state = jsonb_set(state, '{retomadoEm}',
+      to_jsonb(now() - interval '11 minutes')) where id = ${jobId}`.execute(migrator);
+    expect(await sino()).toBe(2);
+  }, 60_000);
 });
