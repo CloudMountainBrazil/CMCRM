@@ -653,31 +653,52 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
 **Quem participa:** o vendedor (no caso, Bruno).
 
-**Precisa estar pronto:** sua conta no CMCRM.
+**Precisa estar pronto:** sua conta no CMCRM, já com a entrada feita (veja [Como faço para entrar?](#entrar)), e o [processo 1](#p-interessado) feito: este usa a Petrobras, a Renata Siqueira, o negócio e a visita criados lá.
 
-**Resultado:** nada vencido esquecido, compromissos no calendário e você sabendo qual negócio atacar.
+**Resultado:** a cobrança vencida resolvida, compromissos no calendário e você sabendo qual negócio atacar.
 
 **O caminho:**
 
-1. Abrir o **Meu Dia** e ler a **Central de pendências**.
-2. Resolver o que venceu.
-3. Marcar os compromissos.
-4. Olhar o **Foco do dia**.
+1. Criar a tarefa vencida do exercício.
+2. Abrir o **Meu Dia** e ler a **Central de pendências**.
+3. Resolver o que venceu.
+4. Marcar o compromisso.
+5. Olhar o **Foco do dia**.
 
-### Passo 1: ler as pendências {#p4-pendencias}
+### Passo 1: criar a tarefa do exercício {#p4-preparar}
 
-1. Clique em **Meu Dia**.
+No trabalho de verdade, você cria a tarefa de retorno no dia em que combina o retorno. Aqui ela nasce já vencida, para o exercício ter o que resolver.
+
+1. No menu, no grupo **Trabalho**, clique em **Tarefas**.
+2. Clique em **+ Tarefa**, preencha como abaixo e clique em **Criar tarefa**.
+
+**[PRINT: p5-tarefa-retorno.png | Janela Nova tarefa com a cobrança de retorno preenchida]**
+
+| Campo | No caso |
+| --- | --- |
+| Título | Cobrar retorno de Renata sobre os pontos de câmera |
+| Responsável | Bruno Andrade |
+| Descrição | em branco |
+| Prioridade | Média (já vem escolhida) |
+| Prazo | o dia de ontem (no caso, 25/12/2026) |
+| Empresa | Petrobras |
+| Oportunidade | Câmeras e controle de acesso nos dois prédios |
+| Pessoa | Renata Siqueira |
+
+### Passo 2: ler as pendências {#p4-pendencias}
+
+1. No menu do alto, clique em **Meu Dia**.
 2. Na **Central de pendências**, cada quadro conta um tipo de coisa esperando. Quadro zerado fica apagado.
 
-No caso, Bruno tem duas tarefas vencidas, ambas de 25/12. A foto foi tirada em 26/12/2026.
+No caso, o quadro **Tarefas vencidas** mostra 2: a cobrança que você acabou de criar e outra, **Ligar para Helena e marcar a visita técnica**, que já estava na conta de Bruno e não faz parte deste exercício. Se você só fez o processo 1, o seu quadro mostra 1. Os outros quadros não entram aqui. As fotos são de 26/12/2026.
 
-**[PRINT: p5-meu-dia.png | Meu Dia de Bruno com o quadro Tarefas vencidas marcado]**
+**[PRINT: p5-meu-dia.png | Central de pendências do Meu Dia, com o quadro Tarefas vencidas marcado]**
 
 3. Clique em **Tarefas vencidas**. A lista abre logo abaixo, com a data em que venceu.
 
-**[PRINT: p5-vencidas.png | Lista de tarefas vencidas aberta no Meu Dia]**
+**[PRINT: p5-vencidas.png | Lista de tarefas vencidas, com a cobrança de Renata marcada]**
 
-### Passo 2: concluir o que venceu {#p4-concluir}
+### Passo 3: concluir o que venceu {#p4-concluir}
 
 Faça o combinado e só então dê a tarefa por concluída.
 
@@ -686,15 +707,17 @@ Faça o combinado e só então dê a tarefa por concluída.
 
 **[PRINT: p5-concluir.png | Lista de tarefas com o botão Concluir marcado na tarefa vencida]**
 
-A tarefa é concluída no mesmo clique, sem janela de confirmação. Aparece o aviso **Tarefa concluída.** e os quadros do alto mudam na hora: **Atrasadas** cai de 2 para 1 e **Concluídas** sobe para 1.
+A tarefa é concluída no mesmo clique, sem janela de confirmação. Aparece o aviso **Tarefa concluída.** e os quadros do alto mudam na hora: **Atrasadas** (o mesmo que **Tarefas vencidas** no Meu Dia) perde 1 e **Concluídas** ganha 1. Na foto, **Atrasadas** vai de 2 para 1 porque a tarefa da Helena continua vencida.
+
+Na sua rotina, decida cada vencida: **Concluir**, **Editar** (para dar novo **Prazo**) ou **Arquivar**.
 
 **[PRINT: p5-concluida.png | A mesma tarefa já concluída e o aviso Tarefa concluída]**
 
-### Passo 3: marcar o compromisso {#p4-agenda}
+### Passo 4: marcar o compromisso {#p4-agenda}
 
 A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a hora.
 
-1. Clique em **Calendário** e em **Novo evento**.
+1. No menu do alto, clique em **Calendário** e depois em **Novo evento**.
 2. Preencha:
 
 | Campo | Valor do caso | Por quê |
@@ -703,25 +726,27 @@ A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a ho
 | **Início** | 08/01/2027 09:00 | o mesmo dia do prazo da tarefa |
 | **Fim** | 08/01/2027 11:00 | duas horas para os dois prédios |
 | **Descrição** | Levantar pontos de câmera e as 3 portarias com Renata Siqueira. | o que levar pronto |
+| **Categoria** e **Cor** | Reunião e Azul (já vêm escolhidas) | não precisa mudar |
+| **Tags** | nenhuma | são opcionais |
 
-3. Se outra pessoa da empresa vai junto, clique no nome dela em **Participantes**.
+3. Em **Participantes**, cada colega aparece como um botão com o nome. Clique no nome de quem vai junto: o botão fica preenchido de cor. Clique de novo para desmarcar. No caso, Bruno vai sozinho: não marque ninguém.
 4. Clique em **Criar**.
 
-Na foto, a lista de participantes está coberta.
+Na foto, os nomes dos participantes estão cobertos.
 
 **[PRINT: p5-evento.png | Janela Criar evento preenchida com a visita técnica]**
 
-Em **Lista**, o evento aparece na data.
+5. Clique em **Lista**, no alto à direita do calendário. O evento aparece na data.
 
-**[PRINT: p5-evento-na-lista.png | Calendário em lista com os compromissos]**
+**[PRINT: p5-evento-na-lista.png | Calendário em lista, com a visita técnica marcada]**
 
-### Passo 4: escolher o negócio do dia {#p4-foco}
+### Passo 5: escolher o negócio do dia {#p4-foco}
 
-**Foco do dia** mostra três negócios seus que merecem atenção, com o valor.
+**Foco do dia** mostra até três negócios seus que merecem atenção, com o valor.
 
-1. No **Meu Dia**, clique em **Definir ação** no primeiro negócio. Quando o negócio já tem próxima ação, o botão se chama **Ver ação**.
+1. No **Meu Dia**, procure em **Foco do dia** o negócio **Câmeras e controle de acesso nos dois prédios** e clique em **Definir ação** nessa linha. A posição dele na lista pode mudar: vá pelo nome. Quando o negócio já tem próxima ação, o botão se chama **Ver ação**.
 
-**[PRINT: p5-foco.png | Foco do dia com o botão Definir ação marcado]**
+**[PRINT: p5-foco.png | Linha do negócio da Petrobras no Foco do dia, com o botão Definir ação marcado]**
 
 2. A ficha do negócio abre. Com **Definir ação**, a janela **Próxima ação** já vem aberta: preencha **O que fazer** com "Visitar os dois prédios e fechar a lista de pontos de câmera", **Quando** com 08/01/2027 e clique em **Salvar**. Com **Ver ação**, o quadro **Próxima ação** mostra o passo combinado.
 
@@ -729,15 +754,18 @@ Em **Lista**, o evento aparece na data.
 
 **[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação preenchido]**
 
+O quadro **Próxima ação** mostra o que fazer e o responsável. A data que você preencheu em **Quando** não aparece nele.
+
 De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 ### Decisões neste processo {#p4-decisoes}
 
 - **A tela mostrou um erro ao carregar?** Clique em **Tentar de novo**.
 - **A tela diz "Nenhuma oportunidade sua" ou "Nenhuma empresa sua"?** O Executivo Comercial e o Visualizador veem só o que é deles. Se faltou um registro, peça ao gestor para conferir o responsável.
+- **Errou o evento?** Clique nele. Quem o criou pode corrigir e clicar em **Salvar**, ou clicar em **Remover**.
 - **A tarefa não faz mais sentido?** Clique em **Arquivar** na linha. Ela sai da lista e não conta como concluída.
 - **O prazo mudou?** Clique em **Editar** e troque o **Prazo**.
-- **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Sete dias sem contato geram alerta; aos quatorze, o padrão da empresa passa o negócio ao gestor.
+- **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14.
 
 ## Processo 5: o gestor acompanha, distribui e cobra {#p-gestor}
 
@@ -1382,13 +1410,12 @@ Pelo teclado, no Kanban: chegue ao cartão com a tecla **Tab** e use as setas pa
 
 **Quem pode:** quem altera dados.
 
-1. Abra **Oportunidades** e clique em **Kanban**.
-2. Ache o cartão na coluna de ganho ou de perda.
-3. Arraste para uma etapa aberta.
+1. Abra a ficha do negócio fechado e clique em **Reabrir**.
+2. Preencha os campos pedidos, se houver, e clique em **Confirmar**. O negócio vai para a última etapa aberta do funil.
+
+Para escolher outra etapa, use o Kanban: em **Oportunidades**, clique em **Kanban**, ache o cartão na coluna de ganho ou de perda e arraste para a etapa aberta.
 
 **Depois:** o negócio volta ao pipeline. O **Histórico** guarda como estava.
-
-> **Atenção:** a ficha de um negócio fechado não tem botão para reabrir. A reabertura é pelo Kanban.
 
 ## Como faço para corrigir ou excluir um negócio? {#editar-opp}
 

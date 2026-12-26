@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — manual do usuário: interessado, dia do vendedor e reabertura (26/12/2026)
+
+- **Manual do usuário.** Os processos "do interessado à oportunidade" e "o dia do vendedor" foram corrigidos conforme a tela, com o passo que faltava (criar a tarefa de retorno) e fotos refeitas ou remarcadas. A seção de reabrir negócio passa a citar o botão **Reabrir** da ficha.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
