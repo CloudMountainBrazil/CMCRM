@@ -1804,6 +1804,9 @@ export class PresalesService {
           // analisar meio edital sem saber que era meio.
           texto = `${texto.slice(0, TETO_DE_TEXTO_POR_DOCUMENTO)}\n\n[texto truncado pelo CRM em ${TETO_DE_TEXTO_POR_DOCUMENTO} caracteres — o arquivo completo está anexado a esta demanda]`;
         }
+        if (texto && linha.errorMessage?.includes("baixa confiança")) {
+          texto = `[leitura com baixa confiança: confira no arquivo original]\n\n${texto}`;
+        }
         if (texto) textos.push({ documentId: linha.id, fileName: linha.fileName, texto });
 
         let motivo: string | null = null;
@@ -1812,7 +1815,7 @@ export class PresalesService {
           motivo = "reprovado no antivírus";
         else if (linha.status === "falha") motivo = motivoDaFalha(linha.errorMessage);
         else if (linha.status !== "processado" || linha.scanVerdict !== "clean")
-          motivo = "aguardando a verificação do antivírus";
+          motivo = "a verificação de segurança ainda não aprovou";
         documentos.push({
           id: linha.id,
           fileName: linha.fileName,

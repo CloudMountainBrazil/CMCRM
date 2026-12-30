@@ -1,10 +1,17 @@
+import { DraftSummary, OpportunityFromFile } from "./OpportunityFromFile.js";
+import {
+  saveDraftReview,
+  confirmDraft,
+  type OpportunityDraft,
+} from "../../api/opportunity-drafts.js";
+import { FileUp } from "lucide-react";
 import type { ComponentProps } from "react";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useWatch, useForm, type UseFormRegister } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "../../api/client.js";
 import {
@@ -23,6 +30,7 @@ import {
 import { Acoes, Campo, FormDialog, Input, InputDeReais, Secao } from "../../shared/Formulario.js";
 import {
   AvisoSemVertical,
+  escolhaPeloNome,
   catalogoVazio,
   SEM_ESCOLHA,
   useVerticals,
@@ -38,7 +46,12 @@ import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { lerNumero } from "../../shared/numero.js";
 
 const createOpportunitySchema = z.object({
-  name: z.string().min(1, "Informe o nome."),
+  name: z.string().trim().min(1, "Informe o nome.").max(500),
+  description: z.string().optional(),
+  deadline: z.string().optional(),
+  expectedCloseDate: z.string().optional(),
+  procurementModality: z.string().optional(),
+  procurementSubtype: z.string().optional(),
   value: z.string().optional(),
   ownerUserId: z.string().optional(),
   origin: z.string().optional(),
@@ -47,6 +60,85 @@ const createOpportunitySchema = z.object({
 });
 
 type CreateOpportunityFormValues = z.infer<typeof createOpportunitySchema>;
+function pipelineHelp(pipelines: PipelineDto[], type: DealType) {
+  const routed = pipelines.find((p) => p.dealType === type);
+  if (routed) return `Vai para o pipeline "${routed.name}".`;
+  const fallback = pipelines.find((p) => p.isDefault);
+  if (!fallback) return "Nenhum pipeline configurado nesta organização.";
+  return `Nenhum pipeline atende ${DEAL_TYPE_LABEL[type]}. O negócio vai para "${fallback.name}" (padrão). Um administrador pode atribuir o tipo a um pipeline em Administração.`;
+}
+function companyHint(name: string | null, id: string | null, error: string | null) {
+  if (name) return `Empresa selecionada · ${name}`;
+  if (!id && error) return "Selecione uma empresa.";
+  return undefined;
+}
+function DraftFields({
+  draft,
+  register,
+}: {
+  draft: OpportunityDraft | null;
+  register: UseFormRegister<CreateOpportunityFormValues>;
+}) {
+  if (!draft) return null;
+  return (
+    <Secao titulo="Dados do documento">
+      <Campo label="Prazo para proposta" htmlFor="draft-deadline" largura="metade">
+        <Input id="draft-deadline" type="date" {...register("deadline")} />
+      </Campo>
+      <Campo
+        label="Previsão de fechamento"
+        htmlFor="draft-close"
+        largura="metade"
+        help={
+          draft.fields?.auctionDate
+            ? "Sugerida pela data do pregão. Ajuste se necessário."
+            : undefined
+        }
+      >
+        <Input id="draft-close" type="date" {...register("expectedCloseDate")} />
+      </Campo>
+      <Campo label="Modalidade de compra" htmlFor="draft-mode" largura="metade">
+        <Input id="draft-mode" maxLength={160} {...register("procurementModality")} />
+      </Campo>
+      <Campo label="Critério de julgamento" htmlFor="draft-rule" largura="metade">
+        <Input id="draft-rule" maxLength={160} {...register("procurementSubtype")} />
+      </Campo>
+      <Campo label="Objeto e escopo" htmlFor="draft-description">
+        <textarea
+          id="draft-description"
+          className="w-full rounded-lg border border-border bg-surface p-2 text-sm"
+          maxLength={6000}
+          rows={4}
+          {...register("description")}
+        />
+      </Campo>
+    </Secao>
+  );
+}
+function SourceSelector({
+  draft,
+  onChoose,
+}: {
+  draft: OpportunityDraft | null;
+  onChoose: () => void;
+}) {
+  if (draft) return <DraftSummary draft={draft} />;
+  return (
+    <button
+      type="button"
+      className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-mist px-3 py-2 text-left text-accent hover:border-accent"
+      onClick={onChoose}
+    >
+      <FileUp size={19} aria-hidden />
+      <span className="flex flex-col">
+        <strong className="text-sm">Preencher com arquivo</strong>
+        <span className="type-aux text-text-muted">
+          Enviar um edital ou pedido de cotação e retomar análises da IA
+        </span>
+      </span>
+    </button>
+  );
+}
 
 export interface CreateOpportunityDialogProps extends AberturaControlada {
   /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
@@ -82,6 +174,8 @@ function CreateOpportunityDialogInterno({
   const podeEscrever = temCapacidade(user, "business.write");
   const escrita = useEscritaBloqueada();
   const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
+  const [chooseFile, setChooseFile] = useState(false);
+  const [draft, setDraft] = useState<OpportunityDraft | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [companyId, setCompanyId] = useState<string | null>(null);
@@ -100,12 +194,16 @@ function CreateOpportunityDialogInterno({
     handleSubmit,
     reset,
     setValue,
-    watch,
+    getValues,
+    control,
     formState: { errors },
   } = useForm<CreateOpportunityFormValues>({
     resolver: zodResolver(createOpportunitySchema),
     defaultValues: { name: "", value: "", ownerUserId: "", origin: "", dealType: "nova_venda" },
   });
+  const currentDealType = useWatch({ control, name: "dealType" });
+  const currentValue = useWatch({ control, name: "value" });
+  const currentOwnerUserId = useWatch({ control, name: "ownerUserId" });
 
   useEffect(() => {
     if (!open) return;
@@ -118,24 +216,74 @@ function CreateOpportunityDialogInterno({
    * para o tipo escolhido, a oportunidade cai no padrão — e o usuário precisa saber disso ANTES
    * de salvar, não descobrir depois procurando o negócio no funil errado.
    */
-  const selectedDealType = watch("dealType");
-  const routedPipeline = pipelines.find((pipeline) => pipeline.dealType === selectedDealType);
-  const fallbackPipeline = pipelines.find((pipeline) => pipeline.isDefault);
-  const dealTypeHelp = routedPipeline
-    ? `Vai para o pipeline "${routedPipeline.name}".`
-    : fallbackPipeline
-      ? `Nenhum pipeline atende ${DEAL_TYPE_LABEL[selectedDealType]} — vai para "${fallbackPipeline.name}" (padrão). Um administrador pode atribuir o tipo a um pipeline em Administração.`
-      : "Nenhum pipeline configurado nesta organização.";
+  const selectedDealType = currentDealType;
+  const dealTypeHelp = pipelineHelp(pipelines, selectedDealType);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
+      setDraft(null);
+      setChooseFile(false);
       reset();
       setError(null);
       setCompanyId(null);
       setCompanyName(null);
       setCustomFieldValues({});
       setVertical(SEM_ESCOLHA);
+    }
+  }
+
+  function applyDraft(row: OpportunityDraft) {
+    setError(null);
+    setDraft(row);
+    setChooseFile(false);
+    const f = row.fields ?? {};
+    const existing = getValues();
+    reset(
+      {
+        ...existing,
+        name: existing.name || f.name || "",
+        value: existing.value || (f.value === undefined ? "" : String(f.value)),
+        origin: existing.origin || "importacao",
+        description: f.description ?? "",
+        deadline: f.deadline ?? "",
+        procurementModality: f.procurementModality ?? "",
+        procurementSubtype: f.procurementSubtype ?? "",
+        expectedCloseDate: f.auctionDate ?? "",
+        ...row.review?.edits,
+      },
+      { keepDefaultValues: true },
+    );
+    setCompanyId(row.matchedCompany?.id ?? null);
+    setCompanyName(row.matchedCompany?.name ?? null);
+    if (!vertical.verticalId) setVertical(escolhaPeloNome(verticals ?? [], f));
+  }
+
+  async function saveReview() {
+    if (!draft || submitting) return;
+    const v = getValues();
+    const edits = {
+      name: v.name ?? "",
+      description: v.description ?? "",
+      value: v.value ?? "",
+      deadline: v.deadline ?? "",
+      expectedCloseDate: v.expectedCloseDate ?? "",
+      procurementModality: v.procurementModality ?? "",
+      procurementSubtype: v.procurementSubtype ?? "",
+    };
+    setSubmitting(true);
+    setError(null);
+    try {
+      const saved = await saveDraftReview(draft, edits);
+      setDraft((current) =>
+        current?.id === draft.id
+          ? { ...current, review: { version: saved.version, edits } }
+          : current,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao salvar revisão.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -152,7 +300,7 @@ function CreateOpportunityDialogInterno({
     setError(null);
     try {
       const parsedValue = values.value?.trim() ? lerNumero(values.value) : undefined;
-      const opportunity = await createOpportunity({
+      const payload = {
         name: values.name,
         companyId,
         dealType: values.dealType,
@@ -162,7 +310,17 @@ function CreateOpportunityDialogInterno({
         origin: values.origin || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
-      });
+      };
+      const opportunity = draft
+        ? await confirmDraft(draft, {
+            ...payload,
+            description: values.description?.trim() || undefined,
+            deadline: values.deadline || undefined,
+            expectedCloseDate: values.expectedCloseDate || undefined,
+            procurementModality: values.procurementModality?.trim() || undefined,
+            procurementSubtype: values.procurementSubtype?.trim() || undefined,
+          })
+        : await createOpportunity(payload);
       onCreated(opportunity);
       handleOpenChange(false);
     } catch (err) {
@@ -193,121 +351,150 @@ function CreateOpportunityDialogInterno({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Secao titulo="Negócio">
-          <Campo
-            label="Nome"
-            htmlFor="opportunity-name"
-            largura="metade"
-            error={Boolean(errors.name)}
-            help={errors.name?.message}
-          >
-            <Input id="opportunity-name" error={Boolean(errors.name)} {...register("name")} />
-          </Campo>
-          <Campo
-            label="Empresa"
-            htmlFor="opportunity-company"
-            largura="metade"
-            error={!companyId && Boolean(error)}
-            help={
-              companyName
-                ? `Selecionada: ${companyName}`
-                : !companyId && error
-                  ? "Selecione uma empresa."
-                  : undefined
-            }
-          >
-            <CompanySearchField
-              id="opportunity-company"
-              onSelect={(company) => {
-                setCompanyId(company.id);
-                setCompanyName(company.name);
-              }}
+      {chooseFile ? (
+        <OpportunityFromFile onReview={applyDraft} onBack={() => setChooseFile(false)} />
+      ) : (
+        <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+          <SourceSelector draft={draft} onChoose={() => setChooseFile(true)} />
+          <Secao titulo="Negócio">
+            <Campo
+              label="Nome"
+              htmlFor="opportunity-name"
+              largura="metade"
+              error={Boolean(errors.name)}
+              help={errors.name?.message}
+            >
+              <Input id="opportunity-name" error={Boolean(errors.name)} {...register("name")} />
+            </Campo>
+            <Campo
+              label="Empresa"
+              htmlFor="opportunity-company"
+              largura="metade"
+              error={!companyId && Boolean(error)}
+              help={companyHint(companyName, companyId, error)}
+            >
+              <CompanySearchField
+                key={draft?.id ?? "manual"}
+                initialName={draft?.matchedCompany?.name}
+                onDigitar={() => {
+                  setCompanyId(null);
+                  setCompanyName(null);
+                }}
+                id="opportunity-company"
+                onSelect={(company) => {
+                  setCompanyId(company.id);
+                  setCompanyName(company.name);
+                }}
+              />
+            </Campo>
+            <VerticalFields
+              idPrefix="opportunity"
+              verticals={verticals}
+              falhou={verticaisFalharam}
+              value={vertical}
+              onChange={setVertical}
+              opcional
             />
-          </Campo>
-          <VerticalFields
-            idPrefix="opportunity"
-            verticals={verticals}
-            falhou={verticaisFalharam}
-            value={vertical}
-            onChange={setVertical}
-            opcional
-          />
-          <Campo label="Valor (opcional)" htmlFor="opportunity-value" largura="curto">
-            <InputDeReais
-              id="opportunity-value"
-              placeholder="0,00"
-              name="value"
-              value={watch("value") ?? ""}
-              onChange={(event) => setValue("value", event.target.value)}
-            />
-          </Campo>
-          <Campo
-            label="Tipo de negócio"
-            htmlFor="opportunity-deal-type"
-            largura="curto"
-            help={dealTypeHelp}
-          >
-            <select
-              id="opportunity-deal-type"
-              value={watch("dealType")}
-              onChange={(event) =>
-                setValue("dealType", event.target.value as CreateOpportunityFormValues["dealType"])
+            <Campo label="Valor (opcional)" htmlFor="opportunity-value" largura="curto">
+              <InputDeReais
+                id="opportunity-value"
+                placeholder="0,00"
+                name="value"
+                value={currentValue ?? ""}
+                onChange={(event) => setValue("value", event.target.value)}
+              />
+            </Campo>
+            <Campo
+              label="Tipo de negócio"
+              htmlFor="opportunity-deal-type"
+              largura="curto"
+              help={dealTypeHelp}
+            >
+              <select
+                id="opportunity-deal-type"
+                value={currentDealType}
+                onChange={(event) =>
+                  setValue(
+                    "dealType",
+                    event.target.value as CreateOpportunityFormValues["dealType"],
+                  )
+                }
+                className="border-border-strong bg-surface text-text"
+              >
+                {(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => (
+                  <option key={key} value={key}>
+                    {DEAL_TYPE_LABEL[key]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <CustomFieldsCreateFields
+              entityType="opportunity"
+              values={customFieldValues}
+              onChange={(definitionId, value) =>
+                setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
               }
-              className="border-border-strong bg-surface text-text"
-            >
-              {(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => (
-                <option key={key} value={key}>
-                  {DEAL_TYPE_LABEL[key]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <CustomFieldsCreateFields
-            entityType="opportunity"
-            values={customFieldValues}
-            onChange={(definitionId, value) =>
-              setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
-            }
-          />
-        </Secao>
-        {catalogoVazio(verticals) ? <AvisoSemVertical /> : null}
-        <Secao titulo="Responsável e origem">
-          <Campo label="Responsável (opcional)" htmlFor="opportunity-owner" largura="curto">
-            <select
-              id="opportunity-owner"
-              value={watch("ownerUserId")}
-              onChange={(event) => setValue("ownerUserId", event.target.value)}
-              className="border-border-strong bg-surface text-text"
-            >
-              <option value="">Sem responsável</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo label="Origem (opcional)" htmlFor="opportunity-origin" largura="curto">
-            {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre,
+            />
+          </Secao>
+          {catalogoVazio(verticals) ? <AvisoSemVertical /> : null}
+          <Secao titulo="Responsável e origem">
+            <Campo label="Responsável (opcional)" htmlFor="opportunity-owner" largura="curto">
+              <select
+                id="opportunity-owner"
+                value={currentOwnerUserId}
+                onChange={(event) => setValue("ownerUserId", event.target.value)}
+                className="border-border-strong bg-surface text-text"
+              >
+                <option value="">Sem responsável</option>
+                {users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.name}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo label="Origem (opcional)" htmlFor="opportunity-origin" largura="curto">
+              {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre,
                 e "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
-            <select
-              id="opportunity-origin"
-              className="border-border-strong bg-surface text-text"
-              {...register("origin")}
-            >
-              <option value="">Não informado</option>
-              {OPPORTUNITY_ORIGINS.map((value) => (
-                <option key={value} value={value}>
-                  {OPPORTUNITY_ORIGIN_LABEL[value]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        </Secao>
-        {error ? <InlineError message={error} /> : null}
-        <Acoes rotulo="Criar oportunidade" rotuloEnviando="Criando…" enviando={submitting} />
-      </form>
+              <select
+                id="opportunity-origin"
+                className="border-border-strong bg-surface text-text"
+                {...register("origin")}
+              >
+                <option value="">Não informado</option>
+                {OPPORTUNITY_ORIGINS.map((value) => (
+                  <option key={value} value={value}>
+                    {OPPORTUNITY_ORIGIN_LABEL[value]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </Secao>
+          <DraftFields draft={draft} register={register} />
+          {draft && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
+                type="button"
+                disabled={submitting}
+                onClick={() => void saveReview()}
+              >
+                Salvar revisão
+              </button>
+              <p role="status" className="text-xs text-text-soft">
+                {draft.review ? "Revisão " + draft.review.version + " gravada. " : ""}Salva nome,
+                valor, descrição, datas e modalidade. Confira os demais campos ao retomar.
+              </p>
+            </div>
+          )}
+          {error ? <InlineError message={error} /> : null}
+          <Acoes
+            rotulo={draft ? "Confirmar e criar oportunidade" : "Criar oportunidade"}
+            rotuloEnviando="Criando…"
+            enviando={submitting}
+          />
+        </form>
+      )}
     </FormDialog>
   );
 }

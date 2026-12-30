@@ -1362,6 +1362,16 @@ Na ficha do lead, **Qualificar** marca que vale seguir (o motivo é opcional) e 
 - *A empresa não aparece.* Cadastre a empresa primeiro.
 - *Não há vertical para escolher.* Só o Administrador cadastra. Peça a ele.
 
+**Começar por um arquivo (edital, pedido ou termo):**
+
+1. Na janela **Nova oportunidade**, clique em **Preencher com arquivo**.
+2. Escolha o arquivo. Ele passa pelo antivírus e pela leitura do texto; enquanto isso aparece **Em análise**.
+3. Clique em **Revisar dados** (a IA sugeriu campos) ou em **Completar cadastro** (você preenche).
+4. Confira cada campo. **Ver trechos usados pela IA** mostra de onde saiu a sugestão, e **Baixar original** abre o arquivo.
+5. Clique em **Confirmar e criar oportunidade**. O arquivo fica anexado ao negócio.
+
+Nada é criado antes da confirmação. **Salvar revisão** guarda nome, valor, descrição, datas e modalidade para depois; os demais campos são conferidos de novo. O rascunho aparece só para quem enviou o arquivo. Se a tela avisar **Leitura com baixa confiança**, confira tudo no arquivo original.
+
 **[PRINT: nova-oportunidade.png | Janela Nova oportunidade]**
 <!-- VIDEO: **[VIDEO: criar-oportunidade.mp4 | Criar uma oportunidade | capa: nova-oportunidade.png | legenda: criar-oportunidade.vtt]** -->
 
@@ -1660,7 +1670,9 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 **Depois:** o documento fica **Processado** e o Copiloto passa a consultá-lo.
 
-**Para abrir de novo:** na mesma aba, clique em **Baixar**.
+**Para abrir de novo:** na mesma aba, clique em **Baixar**. O botão só aparece depois que o antivírus aprova o arquivo.
+
+Se aparecer **Leitura com baixa confiança**, o texto lido pode estar errado: confira no arquivo original antes de usar qualquer informação.
 
 **O que pode dar errado:**
 

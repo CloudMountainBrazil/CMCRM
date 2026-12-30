@@ -24,7 +24,7 @@ const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$
 
 /**
  * A-C-07 (SEGINFO, MEDIUM-HIGH; dono 06/12/2026): "arquivo reprovado no scan nunca pode gerar
- * URL". Bloqueia `infectado` e `falha` de scan; libera `processando` (e `processado`).
+ * URL". Só o veredito `clean` libera: em análise, reprovado ou com erro não se baixa (A08, L7).
  * O veredito do ClamAV é gravado pelo worker; o teste grava o mesmo estado que ele grava.
  */
 describe("documents: download-url respeita o scan (A-C-07)", () => {
@@ -84,9 +84,17 @@ describe("documents: download-url respeita o scan (A-C-07)", () => {
     );
   });
 
-  it("em processamento: a URL é gerada", async () => {
+  it("em análise, antes do veredito: sem URL assinada", async () => {
     const doc = await subir("processando.txt", "conteudo limpo");
     await marcar(doc.id, "processando", null);
+    await expect(service.getDownloadUrl(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it("aprovado pelo antivírus e ilegível para o leitor: a URL é gerada", async () => {
+    const doc = await subir("ilegivel.txt", "conteudo ilegivel");
+    await marcar(doc.id, "falha", "clean");
     const url = await service.getDownloadUrl(tenantOf(org, user), user.email, doc.id);
     expect(url).toBeTruthy();
   });

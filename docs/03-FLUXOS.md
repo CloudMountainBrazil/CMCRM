@@ -157,3 +157,7 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 - `diaDaOrganizacao` e `diasDeAtrasoDoFechamento` (`production/packages/db/src/closing-calendar.ts`) são o corte único do fechamento previsto (`expected_close_date`, um DATE) e da chave do resumo diário (`daily_briefings.briefing_date`, "já enviado hoje"). Fuso ausente ou inválido cai em `America/Sao_Paulo`, como em `situacaoDoPrazo`.
 - A varredura do resumo roda uma vez por dia, em hora UTC fixa; cada organização recebe o próprio dia. O worker consolida o resumo pela execução (`ai_run_id`), não pela data.
 - `tasks.completed_at`: `statement_timestamp()` do banco, preservado ao reconcluir (`/complete`, `PATCH` e lote) e nulo ao reabrir. O lote trava as linhas em ordem de `id`.
+
+## Oportunidade a partir de arquivo (30/12/2026, F07)
+
+Envio com `draft` → antivírus → leitura local → a IA propõe campos com o trecho de origem (`revisao`) ou o rascunho fica para preenchimento (`manual`) → a pessoa revisa → a confirmação cria a oportunidade e prende o arquivo na mesma transação. Rotas em `documents/opportunity-drafts`. Só o autor vê o rascunho não confirmado, inclusive quando outro usuário é administrador da organização.

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, ApiError } from "./client.js";
+import { apiDownload, apiGet, apiPatch, ApiError } from "./client.js";
 import { apiUploadWithProgress } from "./client.js";
 import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
@@ -111,4 +111,18 @@ export function uploadDocumentWithProgress(
   const query = params.toString();
   const suffix = query ? `?${query}` : "";
   return apiUploadWithProgress<DocumentDto>(`/documents${suffix}`, file, onProgress);
+}
+
+/** Baixa o arquivo pela API, que confere acesso, antivírus e conteúdo antes de entregar. */
+export async function downloadDocument(id: string) {
+  const { blob, fileName } = await apiDownload(`/documents/${id}/content`);
+  const href = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = fileName;
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(href), 30_000);
+  }
 }

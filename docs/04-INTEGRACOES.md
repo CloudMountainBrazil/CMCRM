@@ -314,3 +314,7 @@ Um pedido por confirmação e conferência de arquivo, antivírus e chave do par
 ## Leitura local de arquivos (L6, 30/12/2026)
 
 PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/tecnico/operacao.md`). A IA só recebe o texto na indexação e no enriquecimento, como antes; com IA desligada ou sem saldo, o documento fica pronto sem índice. Como mais formatos passam a ter texto, com a IA ligada há mais indexação do que antes.
+
+## Antivírus na saída do arquivo (30/12/2026)
+
+Regra única em `packages/db/src/document-scope.ts`: só sai arquivo com `scan_verdict = clean` e status diferente de `infectado`. Vale para URL de download, envio ao CMPCP e reentrega. A proposta recebida do CMPCP não passa pela fila de documentos: o ClamAV a verifica no download (infectada 403; sem resposta do antivírus 503).

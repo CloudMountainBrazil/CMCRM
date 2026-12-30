@@ -39,6 +39,8 @@ const NOTES: Record<string, string> = {
   partial: "Leitura parcial: confira no original o que ficou de fora.",
   blank: "Há páginas ou imagens sem texto reconhecido.",
   embedded: "Objetos incorporados não foram lidos.",
+  low_confidence:
+    "Leitura com baixa confiança: o texto pode estar errado. Confira no arquivo original antes de usar qualquer informação.",
 };
 
 /** Recusa definitiva: repetir a leitura do mesmo arquivo dá o mesmo resultado. */

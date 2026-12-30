@@ -6,7 +6,7 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { withScheduler, withTenant, type Database } from "db";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   DocumentsTemporalClientService,
@@ -77,7 +77,8 @@ export class DocumentDispatchService implements OnApplicationBootstrap, OnModule
       const rows = await trx
         .selectFrom("documents")
         .select(["id", "storage_key"])
-        .where("dispatch_due_at", "<=", new Date())
+        // Sem data de despacho = gravado por versão anterior: vence dois minutos após o envio.
+        .where(sql<boolean>`coalesce(dispatch_due_at, created_at + interval '2 minutes') <= now()`)
         .where("status", "=", "processando")
         .where("archived_at", "is", null)
         .orderBy("dispatch_due_at")

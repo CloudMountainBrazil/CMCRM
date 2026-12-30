@@ -259,3 +259,9 @@ export {
   decifrarTexto,
   cifrarMensagensAntigas,
 } from "./message-crypto.js";
+export {
+  resolveDocumentRowCondition,
+  arquivoLiberado,
+  type DocumentViewer,
+} from "./document-scope.js";
+export { scanWithClamav, type ScanResult, type ScanVerdict } from "./clamav.js";
