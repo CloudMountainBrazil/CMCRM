@@ -1,0 +1,67 @@
+{
+  "licitacoes": [
+    {
+      "IdLicitacao": "108835",
+      "NomeOrgao": "POLÍCIA MILITAR DO ESTADO DO ESPÍRITO SANTO",
+      "Modalidade": "Pregão eletrônico",
+      "NumeroProcesso": "2026-ZRXMP",
+      "DataCriacao": "26/08/2026 11:32:16",
+      "DataAbertura": "28/12/2026 10:00:00",
+      "Objeto": "AQUISIÇÃO DE TONERS PARA IMPRESSORAS PARA ATENDER AS NECESSIDADES DA PMES.",
+      "Situacao": "Em Andamento"
+    }
+  ],
+  "editais": [
+    {
+      "numero": "020/2026",
+      "codigoLicitacao": "108835",
+      "dataPublicacao": "09/12/2026 15:02:40"
+    }
+  ],
+  "lotes": [
+    {
+      "IdLicitacao": "108835",
+      "Repeticao": "0",
+      "CodigoLote": "LOTEPREGAO-1502568-41",
+      "ValorPrevisto": "426332,690"
+    },
+    {
+      "IdLicitacao": "108835",
+      "Repeticao": "0",
+      "CodigoLote": "LOTEPREGAO-1502568-40",
+      "ValorPrevisto": "106532,820"
+    }
+  ],
+  "itens": [
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-40",
+      "DescricaoItemCompra": "CARTUCHO TONER IMPRESSORA HP - COR: PRETA, MAGENTA, CYAN, AMARELO; REFERÊNCIA CARTUCHO 3: CF258X; TIPO CARTUCHO: ORIGINAL.",
+      "ValorPrevistoTotal": "96415,6800"
+    },
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-41",
+      "DescricaoItemCompra": "CARTUCHO TONER IMPRESSORA HP - COR: PRETA, MAGENTA, CYAN, AMARELO; REFERÊNCIA CARTUCHO 3: CF258X; TIPO CARTUCHO: ORIGINAL.",
+      "ValorPrevistoTotal": "385662,7200"
+    },
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-40",
+      "DescricaoItemCompra": "CARTUCHO TONER IMPRESSORA/COPIADORA KYOCERA - COR: PRETA; REFERÊNCIA CARTUCHO: TK-5232K; TIPO CARTUCHO: ORIGINAL",
+      "ValorPrevistoTotal": "1398,4200"
+    },
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-41",
+      "DescricaoItemCompra": "CARTUCHO TONER IMPRESSORA/COPIADORA KYOCERA - COR: PRETA; REFERÊNCIA CARTUCHO: TK-5232K; TIPO CARTUCHO: ORIGINAL",
+      "ValorPrevistoTotal": "5795,0900"
+    },
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-40",
+      "DescricaoItemCompra": "PEÇA / ACESSÓRIO - IMPRESSORA / COPIADORA - APLICAÇÃO 1: IMPRESSORA SAMSUNG; COR: PRETO",
+      "ValorPrevistoTotal": "8718,7200"
+    },
+    {
+      "CodigoLote": "LOTEPREGAO-1502568-41",
+      "DescricaoItemCompra": "PEÇA / ACESSÓRIO - IMPRESSORA / COPIADORA - APLICAÇÃO 1: IMPRESSORA SAMSUNG; COR: PRETO",
+      "ValorPrevistoTotal": "34874,8800"
+    }
+  ]
+}

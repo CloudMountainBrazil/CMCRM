@@ -1,0 +1,29 @@
+{
+  "contratacoes": [
+    {
+      "numeroProcesso": "25.000.015142.2026",
+      "numeroLicitacao": "009/2026",
+      "cadastroCge": "26-02469-9",
+      "tipoDocumento": "EDITAL",
+      "nomeOrgao": "SECRETARIA DE ESTADO DA SAÚDE",
+      "objeto": "CONTRATAÇÃO DE EMPRESA PARA OBRA E REFORMA",
+      "modalidade": "CONCORRÊNCIA - ELETRÔNICA",
+      "tipoLicitacao": "MENOR PREÇO",
+      "criterioClassificacao": "VALOR GLOBAL",
+      "situacao": "EM ANDAMENTO",
+      "dataCriacao": "2026-05-20",
+      "dataAbertura": "2027-01-18",
+      "dataAdjudicacao": null,
+      "valorEstimado": 441935.54,
+      "valorAdjudicado": 0.0,
+      "numParticipantes": null,
+      "registroPreco": "N",
+      "amparoLegal": "Lei 14.133/2021, Art. 28, II",
+      "urlEdital": "https://appcentral.centraldecompras.pb.gov.br/appls/sgc/sgc_anexo_25.nsf/653858DEE868D4A603258ED2003D2E62/$file/1%20EDITAL.pdf",
+      "urlContratacao": "https://centraldecompras.pb.gov.br/appls/sgc/edital.nsf/Web?OpenAgent&pageClassName=EditalPage&action=abrir&cadastro=25.000.015142.2026",
+      "urlPncp": "https://pncp.gov.br/app/editais/08778268000160/2026/794",
+      "documentos": "[]",
+      "participantes": "[]"
+    }
+  ]
+}
