@@ -1090,7 +1090,7 @@ function CamposComerciais({
       "Riscos",
       comercial.risks.length === 0
         ? "nenhum registrado"
-        : comercial.risks.map(textoDaIA).join("; "),
+        : comercial.risks.map((r) => textoDaIA(r)).join("; "),
     ],
     ["Etapa", comercial.stage ?? semDado],
     ["Origem", comercial.origin ?? semDado],
