@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { redactData, redactText } from "integrations-security";
 import type { Kysely } from "kysely";
 import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
@@ -176,6 +177,21 @@ export async function entregarDemanda(
     };
   }
 
+  // R4-3-008: o envelope leva o texto dos arquivos marcados. Antes de sair, cada um tem de seguir
+  // o mesmo, ligado à mesma oportunidade e sem reprovação no antivírus.
+  const alterados = await arquivosQueMudaram(db, input, demanda.opportunity_id);
+  if (alterados.length > 0) {
+    const detalhe = `Não enviado: ${alterados.join("; ")} mudou, saiu da oportunidade ou foi reprovado depois da conferência. Descarte e envie de novo.`;
+    await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      demandRef: demanda.demand_ref,
+      detalhe,
+    };
+  }
+
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
       .updateTable("presales_demands")
@@ -277,6 +293,37 @@ export async function entregarDemanda(
   // 5xx e qualquer outra coisa: pode passar sozinho. Exceção, para o retry do Temporal cuidar — e
   // a demanda fica em `entregando`, que é o estado verdadeiro enquanto ele tenta.
   throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+}
+
+async function arquivosQueMudaram(
+  db: Kysely<Database>,
+  input: { organizationId: string; demandId: string },
+  opportunityId: string,
+): Promise<string[]> {
+  const linhas = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .selectFrom("presales_demand_documents as d")
+      .leftJoin("documents as doc", "doc.id", "d.document_id")
+      .select([
+        "d.filename",
+        "d.sha256",
+        "doc.checksum_sha256 as atual",
+        "doc.opportunity_id as oportunidade",
+        "doc.status",
+        "doc.scan_verdict as veredito",
+      ])
+      .where("d.demand_id", "=", input.demandId)
+      .execute(),
+  );
+  return linhas
+    .filter(
+      (l) =>
+        l.atual !== l.sha256 ||
+        l.oportunidade !== opportunityId ||
+        l.status === "infectado" ||
+        l.veredito === "infected",
+    )
+    .map((l) => l.filename);
 }
 
 async function marcarFalha(
@@ -447,6 +494,18 @@ export async function subirDocumento(
       .where("id", "=", input.demandDocumentId)
       .execute();
   });
+
+  if (createHash("sha256").update(conteudo).digest("hex") !== linha.sha256) {
+    const detalhe = "O arquivo mudou depois da conferência e não foi enviado.";
+    await marcarUpload(db, input, "falhou", detalhe);
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "falhou",
+      documentRef: linha.document_ref,
+      detalhe,
+    };
+  }
 
   const r = await subirConteudo(pairKey, linha.demand_ref, linha.document_ref, conteudo);
   if (r.status === 201 || r.status === 200) {

@@ -4,6 +4,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
+import { leituraPelaCarteira } from "../permissions/texto-da-carteira.js";
 
 const AGENT_KEY = "analise-ia";
 
@@ -76,7 +77,9 @@ export class AiAnalysisThreadsService {
       ? await this.assertOwnThread(tenantContext, input.threadId, userId)
       : null;
 
-    const history = existingThreadId ? await this.readHistory(tenantContext, existingThreadId) : [];
+    const history = existingThreadId
+      ? await this.readHistory(tenantContext, existingThreadId, viewerEmail)
+      : [];
 
     /**
      * **Achado MÉDIO da revisão (M4)**: a versão anterior criava a thread ANTES de disparar o
@@ -165,19 +168,25 @@ export class AiAnalysisThreadsService {
         .where("thread_id", "=", threadId)
         .orderBy("created_at", "asc")
         .execute();
+      const pode = await leituraPelaCarteira(trx, viewerEmail);
+      const oculto = "[oculto: cita conta que saiu da sua carteira]";
       return {
         id: thread.id,
-        title: thread.title,
+        title: pode(thread.title ?? "", thread.createdAt, false) ? thread.title : oculto,
         createdAt: new Date(thread.createdAt).toISOString(),
         updatedAt: new Date(thread.updatedAt).toISOString(),
-        turns: turns.map((turn) => ({
-          id: turn.id,
-          role: turn.role as "user" | "assistant",
-          content: turn.content,
-          output: turn.output,
-          aiRunId: turn.aiRunId,
-          createdAt: new Date(turn.createdAt).toISOString(),
-        })),
+        turns: turns.map((turn) => {
+          const texto = JSON.stringify([turn.content, turn.output]);
+          const visivel = pode(texto, turn.createdAt, turn.role === "assistant");
+          return {
+            id: turn.id,
+            role: turn.role as "user" | "assistant",
+            content: visivel ? turn.content : oculto,
+            output: visivel ? turn.output : null,
+            aiRunId: visivel ? turn.aiRunId : null,
+            createdAt: new Date(turn.createdAt).toISOString(),
+          };
+        }),
       };
     });
   }
@@ -242,7 +251,13 @@ export class AiAnalysisThreadsService {
         .limit(30);
       // Thread de análise é trabalho pessoal em andamento: só o dono vê a própria.
       if (userId) builder = builder.where("created_by_user_id", "=", userId);
-      return builder.execute();
+      const linhas = await builder.execute();
+      const pode = await leituraPelaCarteira(trx, viewerEmail);
+      return linhas.map((l) =>
+        pode(l.title ?? "", l.createdAt, false)
+          ? l
+          : { ...l, title: "[oculto: cita conta que saiu da sua carteira]" },
+      );
     });
   }
 
@@ -314,16 +329,18 @@ export class AiAnalysisThreadsService {
     await this.writeAssistantTurn(tenantContext, threadId, run);
   }
 
-  private async readHistory(tenantContext: TenantContext, threadId: string) {
-    const turns = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+  private async readHistory(tenantContext: TenantContext, threadId: string, viewerEmail: string) {
+    const turns = await withTenant(this.db, tenantContext, async (trx) => {
+      const linhas = await trx
         .selectFrom("ai_analysis_turns")
-        .select(["role", "content"])
+        .select(["role", "content", "created_at as createdAt"])
         .where("thread_id", "=", threadId)
         .orderBy("created_at", "desc")
         .limit(HISTORY_WINDOW)
-        .execute(),
-    );
+        .execute();
+      const pode = await leituraPelaCarteira(trx, viewerEmail);
+      return linhas.filter((l) => pode(l.content, l.createdAt, l.role === "assistant"));
+    });
     return turns.reverse().map((turn) => ({
       role: turn.role as "user" | "assistant",
       content: turn.content.slice(0, MESSAGE_MAX_CHARS),

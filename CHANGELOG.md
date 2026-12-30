@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — envio ao CMPCP só com o que foi escolhido (30/12/2026)
+
+- **Arquivos.** Nenhum vem marcado. Vão só os marcados, inclusive o texto. Pedido sem a lista é recusado; lista vazia não envia arquivo.
+- **Conferência.** Arquivo trocado, reprovado no antivírus, sem acesso ou fora da oportunidade barra o envio, na tela e de novo antes da entrega.
+- **Dados comerciais.** A janela mostra os sete campos. A margem informada no envio volta nas atualizações daquela demanda.
+- **Textos de IA.** Análises salvas e conversas seguem a carteira atual: o que cita conta transferida fica oculto, e também a resposta anterior à troca que não cita conta sua.
+
 ## Não publicado — conta transferida muda de mãos por inteiro (30/12/2026)
 
 - **Vendedor, visualizador e gestor.** Trocado o responsável pela empresa, oportunidade ou pessoa, quem a perdeu deixa de ver e alterar tarefas, atividades, reuniões, conversas e documentos anteriores à troca; o novo responsável passa a vê-los. Antes, ficavam só com quem os criou.

@@ -220,6 +220,26 @@ describe("envio ao CMPCP que não se perde", () => {
       .executeTakeFirstOrThrow()),
   });
 
+  it("R4-3-008: arquivo trocado depois da conferência não deixa a demanda sair", async () => {
+    const d = await novaDemanda();
+    await getMigratorDb()
+      .updateTable("documents")
+      .set({ checksum_sha256: "0".repeat(64) })
+      .where("organization_id", "=", org.id)
+      .where("checksum_sha256", "=", sha)
+      .execute();
+    await entregar(d);
+    const s = await estado(d);
+    expect(s.delivery_status).toBe("falhou");
+    expect(s.delivery_error).toMatch(/edital\.pdf mudou/);
+    expect(demandas.size).toBe(0);
+    await getMigratorDb()
+      .updateTable("documents")
+      .set({ checksum_sha256: sha })
+      .where("organization_id", "=", org.id)
+      .execute();
+  }, 120_000);
+
   it("A: CMPCP fora do ar até esgotar vira 'falhou' com motivo", async () => {
     const d = await novaDemanda();
     modo = "fora";

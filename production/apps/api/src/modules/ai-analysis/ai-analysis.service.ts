@@ -13,6 +13,7 @@ import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { SaveAiAnalysisDto } from "./dto/save-ai-analysis.dto.js";
+import { leituraPelaCarteira } from "../permissions/texto-da-carteira.js";
 
 const AGENT_KEY = "analise-ia";
 
@@ -121,6 +122,13 @@ export class AiAnalysisService {
     const isOwner = run.createdByUserId !== null && run.createdByUserId === viewer?.id;
     const hasGovernance = viewer?.role === "org_admin" || capabilities.includes("ai.governance");
     if (!isOwner && !hasGovernance) throw new NotFoundException("execução não encontrada");
+    const pode = await withTenant(this.db, tenantContext, (trx) =>
+      leituraPelaCarteira(trx, viewerEmail),
+    );
+    const texto = JSON.stringify([run.inputSnapshot, run.output, run.evidence, run.errorMessage]);
+    if (!pode(texto, run.createdAt, run.output !== null)) {
+      throw new NotFoundException("execução não encontrada");
+    }
     return run;
   }
 
@@ -174,7 +182,8 @@ export class AiAnalysisService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await resolveOrgWideViewer(trx, viewerEmail);
-      return trx
+      const pode = await leituraPelaCarteira(trx, viewerEmail);
+      const linhas = await trx
         .selectFrom("ai_saved_analyses")
         .leftJoin("users as creator", "creator.id", "ai_saved_analyses.created_by_user_id")
         .select(SAVED_COLUMNS)
@@ -183,6 +192,7 @@ export class AiAnalysisService {
           qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
         )
         .execute();
+      return linhas.filter((l) => pode(JSON.stringify(l), l.createdAt, true));
     });
   }
 
@@ -197,7 +207,12 @@ export class AiAnalysisService {
         .$if(viewer.restricted, (qb) =>
           qb.where("ai_saved_analyses.created_by_user_id", "=", viewer.userId),
         )
-        .executeTakeFirst();
+        .executeTakeFirst()
+        .then(async (linha) => {
+          if (!linha) return linha;
+          const pode = await leituraPelaCarteira(trx, viewerEmail);
+          return pode(JSON.stringify(linha), linha.createdAt, true) ? linha : undefined;
+        });
     });
     if (!row) throw new NotFoundException("análise salva não encontrada");
     return row;

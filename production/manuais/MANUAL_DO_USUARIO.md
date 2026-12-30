@@ -312,7 +312,9 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 | **Trecho que sustenta a orientação de marca** | em branco | só quando o cliente escreveu a exigência |
 | **Margem (%)** | em branco | opcional; vai para quem assumir e não é gravada no negócio |
 
-5. Em **Documentos que vão junto**, deixe marcado o pedido do cliente.
+5. Em **Documentos que vão junto**, marque o pedido do cliente. Nenhum arquivo vem marcado, e só os marcados são enviados, inclusive o texto. Se um arquivo mudar depois que a janela abriu, o envio é recusado: feche, abra de novo e confira.
+
+Em **Dados comerciais que vão junto**, confira valor, margem informada, probabilidade, previsão, riscos, etapa e origem. "Não informado" não é zero.
 6. Leia **O que viaja, e o que não viaja**: vão a empresa, os dados do negócio, a ficha, os documentos marcados com o texto deles e o seu nome. **Nenhum contato pessoal vai**: nem pessoas da empresa, nem e-mail, nem telefone.
 7. Clique em **Enviar para o CMPCP**.
 

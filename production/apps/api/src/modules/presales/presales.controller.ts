@@ -58,7 +58,8 @@ export class PresalesController {
     @Param("opportunityId") opportunityId: string,
   ) {
     await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
-    return this.presales.rascunharFicha(tenantContext, opportunityId);
+    const rascunho = await this.presales.rascunharFicha(tenantContext, opportunityId);
+    return this.presales.paraQuemLe(tenantContext, viewerEmail, opportunityId, rascunho);
   }
 
   @Get("opportunities/:opportunityId/demands")
@@ -135,6 +136,7 @@ export class PresalesController {
       sheet: dto.sheet,
       objective: dto.objective,
       documentIds: dto.documentIds,
+      documentHashes: dto.documentHashes,
       marginPercent: dto.marginPercent,
     });
   }

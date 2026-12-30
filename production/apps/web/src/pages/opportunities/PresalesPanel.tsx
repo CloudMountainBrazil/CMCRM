@@ -70,6 +70,7 @@ import {
   type MediasDeRespostaDto,
   type ModoDeOrientacao,
   type PresalesStatusDto,
+  type PreviaComercialDto,
   type ProjectSheetDto,
   type RascunhoDaFichaDto,
 } from "../../api/presales.js";
@@ -931,29 +932,36 @@ function calcularPendencias(ficha: Partial<ProjectSheetDto>, selecionados: strin
 }
 
 /**
- * Parte C: a ficha inicial do formulário. Sem `reeditando`, é o rascunho novo da IA (comportamento
- * de sempre). Com `reeditando` (reabertura por devolução), parte do que foi ENVIADO da vez
- * anterior — os documentos elegíveis desta vez podem ter mudado, então a seleção anterior só é
- * reaproveitada quando pelo menos um deles ainda está elegível; senão cai no padrão de sempre
- * (todos os elegíveis marcados) em vez de deixar o formulário sem nenhum documento marcado.
+ * Parte C: a ficha inicial do formulário. Sem `reeditando`, é o rascunho novo da IA. Com
+ * `reeditando` (reabertura por devolução), parte do que foi ENVIADO da vez anterior.
+ *
+ * R4-3-008: nenhum arquivo entra marcado por omissão. Na reabertura voltam marcados só os que
+ * foram na vez anterior e ainda podem ir.
  */
 function fichaInicial(
   r: RascunhoDaFichaDto,
   reeditando: DemandaDto | null,
 ): { ficha: Partial<ProjectSheetDto>; objetivo: string; selecionados: string[] } {
-  if (!reeditando) {
-    return {
-      ficha: r.sheet,
-      objetivo: "",
-      selecionados: r.documentos.filter((d) => d.enviavel).map((d) => d.id),
-    };
-  }
-  const idsAnteriores = new Set(reeditando.documentos.map((d) => d.documentRef));
-  const elegiveisAnteriores = r.documentos.filter((d) => d.enviavel && idsAnteriores.has(d.id));
-  const selecionados = (
-    elegiveisAnteriores.length > 0 ? elegiveisAnteriores : r.documentos.filter((d) => d.enviavel)
-  ).map((d) => d.id);
+  if (!reeditando) return { ficha: r.sheet, objetivo: "", selecionados: [] };
+  const idsAnteriores = new Set(
+    reeditando.documentos.map((d) => d.documentRef.replace(/^doc-/, "")),
+  );
+  const selecionados = r.documentos
+    .filter((d) => d.enviavel && idsAnteriores.has(d.id))
+    .map((d) => d.id);
   return { ficha: reeditando.sheet, objetivo: reeditando.objective ?? "", selecionados };
+}
+
+/** O sha256 que estava na tela: se o arquivo mudar até o envio, a API recusa. */
+function hashesConferidos(
+  documentos: DocumentoElegivelDto[],
+  marcados: string[],
+): Record<string, string> {
+  return Object.fromEntries(
+    documentos
+      .filter((d) => marcados.includes(d.id) && d.sha256)
+      .map((d) => [d.id, d.sha256 as string]),
+  );
 }
 
 function DocumentosParaEnviar({
@@ -1050,6 +1058,47 @@ function HistoricoDeDevolucao({
           ))}
         </ul>
       ) : null}
+    </SectionCard>
+  );
+}
+
+/** R2-01: os sete campos comerciais, como vão. Ausente não é zero nem lista vazia. */
+function CamposComerciais({
+  comercial,
+  margem,
+}: {
+  comercial: PreviaComercialDto | undefined;
+  margem: string;
+}) {
+  if (!comercial) return null;
+  const semDado = "não informado";
+  const linhas: [string, string][] = [
+    [
+      "Valor",
+      comercial.value === null
+        ? semDado
+        : comercial.value.toLocaleString("pt-BR", {
+            style: "currency",
+            currency: comercial.currency,
+          }),
+    ],
+    ["Margem informada", margem.trim() === "" ? "não informada" : `${margem.trim()}%`],
+    ["Probabilidade", comercial.probability === null ? semDado : `${comercial.probability}%`],
+    ["Previsão", comercial.expectedCloseDate?.split("-").reverse().join("/") ?? semDado],
+    ["Riscos", comercial.risks.length === 0 ? "nenhum registrado" : comercial.risks.join("; ")],
+    ["Etapa", comercial.stage ?? semDado],
+    ["Origem", comercial.origin ?? semDado],
+  ];
+  return (
+    <SectionCard title="Dados comerciais que vão junto" density="compacta">
+      <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        {linhas.map(([rotulo, valor]) => (
+          <div key={rotulo} className="flex flex-wrap gap-x-2 font-sans type-aux">
+            <dt className="text-text-soft">{rotulo}:</dt>
+            <dd className="text-text">{valor}</dd>
+          </div>
+        ))}
+      </dl>
     </SectionCard>
   );
 }
@@ -1169,6 +1218,7 @@ function FormularioDeEnvio({
         sheet: fichaParaEnviar as ProjectSheetDto,
         objective: objetivo || undefined,
         documentIds: selecionados,
+        documentHashes: hashesConferidos(documentos, selecionados),
         marginPercent: margem.trim() === "" ? undefined : lerNumero(margem),
       });
       onEnviado();
@@ -1375,7 +1425,7 @@ function FormularioDeEnvio({
             description={
               documentos.length === 0
                 ? undefined
-                : "Marcados enviam junto; desmarcados ficam de fora."
+                : "Marque o que vai. Só os marcados são enviados, inclusive o texto; nenhum vem marcado."
             }
             density="compacta"
           >
@@ -1385,6 +1435,8 @@ function FormularioDeEnvio({
               onAlternar={alternarDocumento}
             />
           </SectionCard>
+
+          <CamposComerciais comercial={rascunho?.comercial} margem={margem} />
 
           <SectionCard title="O que viaja, e o que não viaja" density="compacta">
             <div className="flex flex-col gap-1.5">

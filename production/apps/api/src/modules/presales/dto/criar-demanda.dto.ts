@@ -110,12 +110,20 @@ export class CriarDemandaDto {
 
   @ApiProperty({
     required: false,
-    description: "Documentos a enviar; omitido = todos os que já têm hash",
+    description: "Documentos a enviar. Obrigatório: lista vazia = nenhum; ausente = recusado",
   })
   @IsOptional()
   @IsArray()
   @IsUUID("4", { each: true })
   documentIds?: string[];
+
+  @ApiProperty({
+    required: false,
+    description: "sha256 conferido na tela, por documento marcado",
+  })
+  @IsOptional()
+  @IsObject()
+  documentHashes?: Record<string, string>;
 
   /**
    * O CRM não tem coluna de margem (medido em 27/08/2026). D33 quer que quem assume veja todos os

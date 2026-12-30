@@ -44,11 +44,14 @@ import { listarVerticais, verticalParaEnvio } from "../verticals/vertical-choice
 import { calcularMediaDaEquipe, type EventoParaMedia } from "./presales-response-times.js";
 import {
   chaveDaAtualizacao,
+  comMargemDoEnvio,
   demandasAtualizaveis,
   novoIdDePedido,
   resolverLiderDireto,
   retratoDaOportunidade,
 } from "./presales-lifecycle.js";
+import { previaComercial } from "./presales-comercial.js";
+import { conferirSelecao, documentosQueQuemLeAlcanca } from "./presales-selecao.js";
 import {
   decidirMovimentoAoDespachar,
   ETAPA_AO_DESPACHAR,
@@ -443,6 +446,24 @@ export class PresalesService {
    * para quem enxerga a oportunidade — fora do recorte do Executivo/Visualizador é 404, como em
    * `GET /opportunities/:id`. O recorte é o MESMO de `OpportunitiesService` (`opportunity-scope.ts`).
    */
+  /** A tela de envio: só os arquivos de quem lê, e os campos comerciais que vão junto. */
+  async paraQuemLe(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+    rascunho: RascunhoDaFicha,
+  ) {
+    const alcance = await withTenant(this.db, tenantContext, (trx) =>
+      documentosQueQuemLeAlcanca(trx, viewerEmail, opportunityId),
+    );
+    const { oportunidade } = await this.carregarContexto(tenantContext, opportunityId);
+    return {
+      ...rascunho,
+      documentos: rascunho.documentos.filter((d) => alcance.has(d.id)),
+      comercial: previaComercial(oportunidade),
+    };
+  }
+
   async assertOportunidadeVisivel(
     tenantContext: TenantContext,
     viewerEmail: string,
@@ -839,6 +860,7 @@ export class PresalesService {
       sheet: ProjectSheet;
       objective?: string;
       documentIds?: string[];
+      documentHashes?: Record<string, string>;
       marginPercent?: number;
     },
   ) {
@@ -903,16 +925,15 @@ export class PresalesService {
       tenantContext,
       opportunityId,
     );
-    const escolhidos = corpo.documentIds?.length
-      ? documentos.filter((d) => corpo.documentIds!.includes(d.id))
-      : documentos.filter((d) => d.enviavel);
-    const recusados = escolhidos.filter((d) => !d.enviavel);
-    if (recusados.length > 0) {
-      const lista = recusados.map((d) => d.fileName + " (" + d.motivo + ")").join("; ");
-      throw new UnprocessableEntityException(
-        `estes documentos ainda não podem ser enviados: ${lista}`,
-      );
-    }
+    const alcance = await withTenant(this.db, tenantContext, (trx) =>
+      documentosQueQuemLeAlcanca(trx, viewerEmail, opportunityId),
+    );
+    const escolhidos = conferirSelecao(
+      documentos,
+      alcance,
+      corpo.documentIds,
+      corpo.documentHashes,
+    );
 
     // Calculado ANTES da transação, pelo mesmo motivo do D09 acima: um endereço de retorno
     // malformado tem que barrar o envio antes de a demanda existir, não depois — do contrário o
@@ -1515,7 +1536,7 @@ export class PresalesService {
           organizationId: tenantContext.organizationId,
           demandId: alvo.id,
           idempotencyKey: chaveDaAtualizacao(alvo.id, agora),
-          corpo,
+          corpo: comMargemDoEnvio(corpo, alvo.margemDoEnvio),
         });
       }
     } catch (err) {
@@ -1590,6 +1611,7 @@ export class PresalesService {
           "size_bytes as sizeBytes",
           "checksum_sha256 as sha256",
           "status",
+          "scan_verdict as scanVerdict",
           "error_message as errorMessage",
         ])
         .where("opportunity_id", "=", opportunityId)
@@ -1615,7 +1637,8 @@ export class PresalesService {
 
         let motivo: string | null = null;
         if (!linha.sha256) motivo = "ainda sem hash — o processamento do documento não terminou";
-        else if (linha.status === "infectado") motivo = "reprovado no antivírus";
+        else if (linha.status === "infectado" || linha.scanVerdict === "infected")
+          motivo = "reprovado no antivírus";
         else if (linha.status === "falha") motivo = motivoDaFalha(linha.errorMessage);
         documentos.push({
           id: linha.id,

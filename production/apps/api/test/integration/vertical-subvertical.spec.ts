@@ -80,6 +80,7 @@ describe("vertical e subvertical da oportunidade", () => {
   const enviar = async (opportunityId: string, extra: Record<string, unknown> = {}) => {
     const r = await envio.criarDemanda(tenant(), admin.email, opportunityId, {
       sheet: ficha(extra) as never,
+      documentIds: [],
     });
     const demanda = await db()
       .selectFrom("presales_demands")

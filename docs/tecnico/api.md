@@ -234,3 +234,12 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 ## Carteira atual (R5-02)
 
 Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria de cada módulo e, por cima dela, `permissions/carteira-atual.ts`: a troca de responsável registrada na trilha (empresa, oportunidade ou pessoa), posterior ao registro, tira-o de quem perdeu o vínculo (salvo quem ainda tem negócio na empresa) e o entrega ao responsável atual. Vale para executivo, visualizador e gestor (pela equipe), em lista, acesso direto, escrita, download, fila do dia e números da conta.
+
+## Envio ao CMPCP e leitura pela carteira (30/12/2026, etapa 2C)
+
+- `POST /presales/opportunities/:id/demands`: `documentIds` é obrigatório (`[]` = nenhum arquivo; ausente = 422). `documentHashes` leva o sha256 visto na tela para cada id marcado; diferente ou ausente = 409. Id fora do alcance de quem envia = 422.
+- `POST /presales/opportunities/:id/sheet-draft`: devolve só os documentos que quem lê alcança e o bloco `comercial`. A ficha proposta pela IA ainda é lida de todos os documentos da oportunidade.
+- Worker: antes de entregar, cada documento declarado é reconferido (mesmo sha256, mesma oportunidade, sem reprovação); o conteúdo é conferido por hash antes do upload.
+- `PATCH` ao CMPCP: repete a `margin_percent` do envelope daquela demanda. Limpeza explícita de campo ainda não existe no contrato vigente, salvo `risks: []`.
+- Análises salvas, execuções, conversas da Análise e do copiloto: filtradas na leitura por `permissions/texto-da-carteira.ts`. É busca por nome no texto: apelido ou abreviação da conta perdida, num texto que também cite conta própria, não é reconhecido.
+- `GET /documents/:id/download-url`: confere a carteira ao emitir. Nenhuma rota resgata a assinatura (`verifySignedUrl` sem chamador).

@@ -78,10 +78,8 @@ export async function resolverLiderDireto(
  * calcula o antes e o depois campo a campo, e um retrato com forma diferente produziria
  * "diferença" em campos que ninguém mexeu.
  *
- * `margin_percent` NÃO viaja aqui, e a ausência é decisão: o CRM não guarda margem (§8 item 6 do
- * plano), ela veio uma vez pelo formulário de envio e vive só no envelope congelado. Reenviá-la
- * seria impossível; inventá-la, pior. Ausência significa "não mudou" (a spec diz isso com todas as
- * letras), que é exatamente a verdade.
+ * `margin_percent` não sai daqui: o CRM não guarda margem na oportunidade. Ela vem do envelope de
+ * cada demanda, por `comMargemDoEnvio`.
  */
 export function retratoDaOportunidade(o: {
   id: string;
@@ -125,11 +123,11 @@ export async function demandasAtualizaveis(
   db: Kysely<Database>,
   tenantContext: TenantContext,
   opportunityId: string,
-): Promise<Array<{ id: string; demandRef: string }>> {
-  return withTenant(db, tenantContext, async (trx) =>
+): Promise<Array<{ id: string; demandRef: string; margemDoEnvio: number | null }>> {
+  const linhas = await withTenant(db, tenantContext, async (trx) =>
     trx
       .selectFrom("presales_demands")
-      .select(["id", "demand_ref as demandRef"])
+      .select(["id", "demand_ref as demandRef", "envelope"])
       .where("opportunity_id", "=", opportunityId)
       .where("delivery_status", "=", "entregue")
       .where((eb) =>
@@ -140,6 +138,30 @@ export async function demandasAtualizaveis(
       )
       .execute(),
   );
+  return linhas.map(({ envelope, ...demanda }) => ({
+    ...demanda,
+    margemDoEnvio: margemDoEnvelope(envelope),
+  }));
+}
+
+function margemDoEnvelope(envelope: unknown): number | null {
+  const corpo = (typeof envelope === "string" ? JSON.parse(envelope) : envelope) as {
+    opportunity?: { margin_percent?: unknown };
+  } | null;
+  const margem = corpo?.opportunity?.margin_percent;
+  return typeof margem === "number" ? margem : null;
+}
+
+/**
+ * R2-03: o CMPCP em uso grava nulo no que não vem no retrato. A margem informada no envio daquela
+ * demanda volta em toda atualização; sem margem informada, segue ausente (nunca zero).
+ */
+export function comMargemDoEnvio<T extends { opportunity: Record<string, unknown> }>(
+  corpo: T,
+  margem: number | null,
+): T {
+  if (margem === null) return corpo;
+  return { ...corpo, opportunity: { ...corpo.opportunity, margin_percent: margem } };
 }
 
 /** Chave de idempotência de uma atualização: estável por (demanda, instante do fato). */

@@ -5,6 +5,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { CreateCopilotConversationDto } from "./dto/create-copilot-conversation.dto.js";
+import { leituraPelaCarteira } from "../permissions/texto-da-carteira.js";
 
 /**
  * Fase 2 (doc 14 §2 item 3) — janela de contexto do copiloto. 20 turnos ≈ 10 idas e voltas,
@@ -93,15 +94,21 @@ export class CopilotService {
 
   async listConversations(tenantContext: TenantContext, viewerEmail: string) {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const linhas = await trx
         .selectFrom("copilot_conversations")
         .select(CONVERSATION_COLUMNS)
         .where("user_id", "=", actor.userId)
         .orderBy("updated_at", "desc")
         .limit(100)
-        .execute(),
-    );
+        .execute();
+      const pode = await leituraPelaCarteira(trx, viewerEmail);
+      return linhas.map((l) =>
+        pode(l.title ?? "", l.createdAt, false)
+          ? l
+          : { ...l, title: "[oculto: cita conta que saiu da sua carteira]" },
+      );
+    });
   }
 
   private async findOwnedConversation(
@@ -132,7 +139,19 @@ export class CopilotService {
         .orderBy("created_at", "asc")
         .execute(),
     );
-    return { ...conversation, messages };
+    const pode = await withTenant(this.db, tenantContext, (trx) =>
+      leituraPelaCarteira(trx, viewerEmail),
+    );
+    const oculto = "[oculto: cita conta que saiu da sua carteira]";
+    const visivel = (m: (typeof messages)[number]) =>
+      pode(JSON.stringify([m.content, m.toolTrace]), m.createdAt, m.role === "assistant");
+    return {
+      ...conversation,
+      title: pode(conversation.title ?? "", conversation.createdAt, false)
+        ? conversation.title
+        : oculto,
+      messages: messages.map((m) => (visivel(m) ? m : { ...m, content: oculto, toolTrace: null })),
+    };
   }
 
   /**
@@ -165,13 +184,19 @@ export class CopilotService {
     const priorMessages = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("copilot_messages")
-        .select(["role", "content"])
+        .select(["role", "content", "created_at as createdAt"])
         .where("conversation_id", "=", id)
         .orderBy("created_at", "desc")
         .limit(COPILOT_HISTORY_WINDOW)
         .execute(),
     );
-    const history = priorMessages.reverse().map((m) => ({
+    const pode = await withTenant(this.db, tenantContext, (trx) =>
+      leituraPelaCarteira(trx, viewerEmail),
+    );
+    const legiveis = priorMessages.filter((m) =>
+      pode(m.content, m.createdAt, m.role === "assistant"),
+    );
+    const history = legiveis.reverse().map((m) => ({
       role: m.role as "user" | "assistant",
       // Uma única mensagem enorme (usuário colando um documento) sozinha estoura a janela;
       // o corte por caractere é grosseiro de propósito — o objetivo é um teto, não uma

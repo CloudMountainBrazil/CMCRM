@@ -89,7 +89,18 @@ export interface DocumentoElegivelDto {
   motivo: string | null;
 }
 
+export interface PreviaComercialDto {
+  value: number | null;
+  currency: string;
+  probability: number | null;
+  expectedCloseDate: string | null;
+  risks: string[];
+  stage: string | null;
+  origin: string | null;
+}
+
 export interface RascunhoDaFichaDto {
+  comercial?: PreviaComercialDto;
   sheet: Partial<ProjectSheetDto>;
   faltando: string[];
   documentos: DocumentoElegivelDto[];
@@ -362,7 +373,8 @@ export function createPresalesDemand(
   body: {
     sheet: ProjectSheetDto;
     objective?: string;
-    documentIds?: string[];
+    documentIds: string[];
+    documentHashes?: Record<string, string>;
     marginPercent?: number;
   },
 ): Promise<{ id: string; demandRef: string; sequence: number; documentos: number }> {
