@@ -58,6 +58,9 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // leitura de linha e toda escrita acontecem depois, dentro de `withTenant()` por organização.
   "apps/api/src/modules/cmpex/cmpex-inbound.service.ts",
   "apps/api/src/modules/cmpex/cmpex-outbox-drainer.service.ts",
+  // L6/F06: a retomada de documentos pendentes lê **uma coluna** (`organizations.id`) pela policy
+  // que já existia (0005); a leitura dos documentos é dentro de `withTenant()` por organização.
+  "apps/api/src/modules/documents/document-dispatch.ts",
   // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
   // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:
   // o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`) pela policy

@@ -32,13 +32,19 @@ export class MeetingsTemporalClientService implements OnModuleDestroy {
     if (!this.clientPromise) {
       this.clientPromise = Connection.connect({
         address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
-      }).then((connection) => {
-        this.connection = connection;
-        return new WorkflowClient({
-          connection,
-          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+      })
+        .then((connection) => {
+          this.connection = connection;
+          return new WorkflowClient({
+            connection,
+            namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+          });
+        })
+        .catch((error: unknown) => {
+          // Temporal fora do ar não pode inutilizar o cliente até o próximo reinício.
+          this.clientPromise = undefined;
+          throw error;
         });
-      });
     }
     return this.clientPromise;
   }
