@@ -123,6 +123,8 @@ export function rotas(
         if (!anos.includes(ano)) return resposta([]);
         return resposta(linhasPorAno?.(ano) ?? d.licitacoes);
       }
+      // Sem remessa do orçamento, a fonte responde lista vazia.
+      if (url.includes("Remessa_")) return resposta([]);
       const id = /ProcessoLicitatorio=(\d+)/.exec(url)![1]!;
       return resposta((d.documentos as Record<string, unknown>)[id] ?? []);
     };

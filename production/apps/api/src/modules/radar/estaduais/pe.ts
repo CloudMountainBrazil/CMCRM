@@ -105,6 +105,41 @@ export class FontePe extends FonteEstadual {
         data: data(texto(d.Data))?.instante ?? aviso.atualizadoEm,
       });
     }
+    aviso.itens = await this.itensDoOrcamento(codigo, aviso.processo, signal);
     return aviso;
+  }
+
+  /**
+   * O orçamento da remessa usa o `CODIGOPL` como `processoContratacaoId`. O cabeçalho confere
+   * que é o mesmo processo antes de qualquer item entrar; sem a prova, fica "não informado".
+   */
+  private async itensDoOrcamento(
+    codigo: string,
+    processo: string | null,
+    signal: AbortSignal,
+  ): Promise<Aviso["itens"]> {
+    try {
+      const filtro = `!json?processoContratacaoId=${codigo}`;
+      const [c] = await this.consultar(`Remessa_ProcessoContratacao${filtro}`, signal);
+      const conferido = `${texto(c?.numeroContratacao)}/${texto(c?.anoContratacao)}`;
+      if (!c || !processo || conferido.replace(/^0+/, "") !== processo.replace(/^0+/, ""))
+        return [];
+      const sigiloso = texto(c.orcamentoSigiloso) === "1";
+      const itens = await this.consultar(`Remessa_ProcessoContratacaoOrcamento${filtro}`, signal);
+      return itens
+        .filter((i) => texto(i.itemDescricao))
+        .slice(0, 500)
+        .map((i, n) => ({
+          numero: n + 1,
+          descricao: texto(i.itemDescricao),
+          orcamento: sigiloso
+            ? { situacao: "sigiloso" as const, valor: null }
+            : orcamento(Number(texto(i.ValorTotal) || "x")),
+        }));
+    } catch (err) {
+      // A remessa de um certame pode não existir; queda da fonte sobe e o motor tenta de novo.
+      if (err instanceof FonteErro && err.codigo === "PE_HTTP_404") return [];
+      throw err;
+    }
   }
 }

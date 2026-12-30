@@ -151,3 +151,37 @@ describe("leitor de CSV e chaves", () => {
     expect(real<Record<string, unknown[]>>("pncp").pe).toHaveLength(2);
   });
 });
+
+describe("PE: itens do orçamento pela remessa", () => {
+  const responder = (cabecalho: object) =>
+    new FontePe({
+      pausaMs: 0,
+      buscar: servir((url) => {
+        const conteudo = url.includes("LicitacoesDocumentos")
+          ? []
+          : url.includes("Orcamento")
+            ? [{ itemDescricao: "Curativo", ValorTotal: "10.50" }]
+            : [cabecalho];
+        return Buffer.from(JSON.stringify({ resposta: { conteudo } }), "latin1");
+      }),
+    });
+  const aviso = { referencia: "pe:123", processo: "5171/2025", arquivos: [], itens: [] };
+  const detalhar = async (cabecalho: object) =>
+    (
+      await (
+        responder(cabecalho) as unknown as {
+          detalhar(a: typeof aviso, s: AbortSignal): Promise<{ itens: unknown[] }>;
+        }
+      ).detalhar(structuredClone(aviso), AbortSignal.timeout(5000))
+    ).itens;
+
+  it("mesmo processo: os itens entram", async () => {
+    expect(await detalhar({ numeroContratacao: "5171", anoContratacao: "2025" })).toEqual([
+      { numero: 1, descricao: "Curativo", orcamento: { situacao: "informado", valor: 10.5 } },
+    ]);
+  });
+
+  it("outro processo sob o mesmo código: nada entra", async () => {
+    expect(await detalhar({ numeroContratacao: "9", anoContratacao: "2025" })).toEqual([]);
+  });
+});
