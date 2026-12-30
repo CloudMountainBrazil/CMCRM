@@ -496,6 +496,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    * pode repetir uma senha antiga uma vez. É um preço pequeno perto de espalhar hash de senha de
    * toda a organização num arquivo que circula.
    */
+  installation_outbound_mail: "indicador da instalação, refeito pelo gatilho ao importar",
+  account_access_links: "cada linha é o hash de um link de acesso — material de credencial",
   password_history: "cada linha é o hash de uma senha que já valeu — material de credencial",
   /**
    * F4 do doc 17 (migration 0084) — as sessões abertas. Tem `organization_id`, e a exclusão é

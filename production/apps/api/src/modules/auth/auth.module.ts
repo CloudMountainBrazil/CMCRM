@@ -3,6 +3,7 @@ import { AuditEventModule } from "../audit/audit-event.module.js";
 import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { PasswordPolicyCoreModule } from "../password-policy/password-policy-core.module.js";
 import { AuthController } from "./auth.controller.js";
+import { RecuperacaoService } from "./recuperacao.service.js";
 import { AuthService } from "./auth.service.js";
 import { LoginRateLimitGuard } from "./login-rate-limit.guard.js";
 import { RateLimitCountersService } from "./rate-limit-counters.service.js";
@@ -40,10 +41,11 @@ import { SessionTokenService } from "./session-token.service.js";
     SessionTokenService,
     SessionRevocationCache,
     RateLimitCountersService,
+    RecuperacaoService,
     SessaoPendenteGuard,
     LoginRateLimitGuard,
     RefreshRateLimitGuard,
   ],
-  exports: [AuthService, SessionTokenService, SessionRevocationCache],
+  exports: [AuthService, SessionTokenService, SessionRevocationCache, RecuperacaoService],
 })
 export class AuthModule {}

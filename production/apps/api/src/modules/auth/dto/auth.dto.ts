@@ -74,3 +74,23 @@ export class ChangePasswordDto {
   @MaxLength(TETO_DE_SENHA)
   senhaNova!: string;
 }
+
+export class RecuperarSenhaDto {
+  @ApiProperty({ example: "alguem@empresa.com.br" })
+  @IsEmail({}, { message: "informe um e-mail válido" })
+  @MaxLength(320)
+  email!: string;
+}
+
+export class RedefinirPorLinkDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(200)
+  token!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1, { message: "informe a senha nova" })
+  @MaxLength(TETO_DE_SENHA)
+  senhaNova!: string;
+}

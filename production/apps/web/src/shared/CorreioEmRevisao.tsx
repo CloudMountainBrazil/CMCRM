@@ -1,4 +1,4 @@
-/** Aviso único das telas de e-mail enquanto a leitura de caixas está desligada (22/12/2026). */
+/** Aviso único das telas de e-mail: o CMCRM não é mais um programa de e-mail (R1-02). */
 export function CorreioEmRevisao() {
   return (
     <p
@@ -6,8 +6,8 @@ export function CorreioEmRevisao() {
       data-testid="correio-em-revisao"
       className="rounded-lg border border-border bg-warning-bg px-3 py-2 font-sans type-aux text-text"
     >
-      A integração de e-mail está em revisão: o CMCRM não lê nem sincroniza caixas. O envio continua
-      funcionando, e as conversas já guardadas seguem como estão.
+      O CMCRM não lê, não escreve e não responde e-mail. As conversas já guardadas ficam para
+      consulta e aceitam nota interna; o contato novo se registra como atividade.
     </p>
   );
 }

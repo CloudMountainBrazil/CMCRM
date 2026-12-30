@@ -5,7 +5,6 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import {
   Button,
   DataPanel,
@@ -21,29 +20,15 @@ import {
   runAiProxyTest,
   type AiGovernanceStatusDto,
 } from "../../api/billing.js";
-import {
-  getMyOrganization,
-  updateEmailSignatureTemplate,
-  type OrganizationDto,
-} from "../../api/organizations.js";
+import { getMyOrganization, type OrganizationDto } from "../../api/organizations.js";
 import {
   getPlatformOperationsStatus,
   type PlatformInstallationStatusDto,
 } from "../../api/platform-operations.js";
-import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
-import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { OrganizationNameCard } from "./OrganizationNameCard.js";
 import { formatUsd } from "../../shared/currency.js";
-
-const SIGNATURE_PLACEHOLDERS = [
-  "{{nome}}",
-  "{{cargo}}",
-  "{{telefone}}",
-  "{{email}}",
-  "{{empresa}}",
-];
 
 /**
  * `/app/admin/organization` — Fase 12 (doc 10 §3, ADR 0011 §6): evolução real de "Dados e
@@ -60,7 +45,7 @@ const SIGNATURE_PLACEHOLDERS = [
 
 export function AdminOrganizationPage() {
   const navigate = useNavigate();
-  const { organization: shellOrganization, user: shellUser } = useShellData();
+  const { user: shellUser } = useShellData();
   const [platform, setPlatform] = useState<PlatformInstallationStatusDto | null | undefined>(
     undefined,
   );
@@ -72,9 +57,6 @@ export function AdminOrganizationPage() {
   const [testError, setTestError] = useState<string | null>(null);
 
   const [organization, setOrganization] = useState<OrganizationDto | null>(null);
-  const [signatureHtml, setSignatureHtml] = useState("");
-  const [signatureSaving, setSignatureSaving] = useState(false);
-  const [signatureFeedback, setSignatureFeedback] = useState<string | null>(null);
   /** Fase 8 do doc 19: ver `shared/mensagens.ts` — a tela parava de carregar sem dizer por quê. */
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
@@ -87,7 +69,6 @@ export function AdminOrganizationPage() {
         setPlatform(platformStatus);
         setGovernance(governanceStatus);
         setOrganization(org);
-        setSignatureHtml(org.emailSignatureTemplate ?? "");
       })
       .catch((erro: unknown) => {
         /*
@@ -106,29 +87,6 @@ export function AdminOrganizationPage() {
       cancelled = true;
     };
   }, [tentativa]);
-
-  async function handleSaveSignature() {
-    setSignatureSaving(true);
-    setSignatureFeedback(null);
-    try {
-      await updateEmailSignatureTemplate({ emailSignatureTemplate: signatureHtml });
-      setSignatureFeedback("Modelo salvo.");
-    } catch (err) {
-      setSignatureFeedback(
-        err instanceof ApiError ? err.message : "Não foi possível salvar o modelo.",
-      );
-    } finally {
-      setSignatureSaving(false);
-    }
-  }
-
-  const signaturePreview = resolveEmailSignatureTemplate(signatureHtml, {
-    nome: shellUser?.name ?? "Seu nome",
-    cargo: shellUser?.jobTitle ?? "(preencha o cargo em Minha conta)",
-    telefone: shellUser?.phone ?? "(preencha o telefone em Minha conta)",
-    email: shellUser?.email ?? "seu@email.com",
-    empresa: organization?.name ?? shellOrganization?.name ?? "",
-  });
 
   async function handleTestAiProxy() {
     setTesting(true);
@@ -183,8 +141,7 @@ export function AdminOrganizationPage() {
         módulos, status da licença, último heartbeat) saíram daqui e foram para
         `/app/admin/subscription`. O motivo não é arrumação de tela: todos esses campos vêm
         ASSINADOS na licença do CMSaaS — são dado da INSTALAÇÃO, não do tenant, e estavam numa
-        tela cujo título promete o contrário. Esta tela fica com o que é do tenant de verdade: a
-        assinatura de e-mail padrão, abaixo.
+        tela cujo título promete o contrário. Esta tela fica com o que é do tenant de verdade.
 
         Este bloco existe para que a migração não vire sumiço: quem procurar plano ou contrato
         onde eles sempre estiveram encontra o endereço novo, em vez de uma tela que emagreceu sem
@@ -290,62 +247,6 @@ export function AdminOrganizationPage() {
           </div>
         </SectionCard>
       ) : null}
-
-      <SectionCard bodyClassName="flex flex-col gap-3">
-        <div>
-          <h4 className="font-sans text-xs font-semibold text-text">Assinatura de e-mail padrão</h4>
-          <p className="mt-1 font-sans type-aux text-text-soft">
-            Aplicada automaticamente a todo e-mail novo, resposta e encaminhamento enviado pelo
-            CMCRM — cada usuário recebe a própria versão, com os dados do próprio cadastro.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {SIGNATURE_PLACEHOLDERS.map((token) => (
-            <span key={token} className="rounded-lg bg-mist px-2 py-0.5 type-badge text-accent">
-              {token}
-            </span>
-          ))}
-        </div>
-
-        <RichTextEditor
-          key={organization?.id ?? "loading"}
-          initialHtml={organization?.emailSignatureTemplate ?? undefined}
-          onChangeHtml={setSignatureHtml}
-          ariaLabel="Modelo de assinatura de e-mail"
-        />
-
-        <div className="rounded-lg border border-dashed border-border bg-neutral-50 p-3">
-          <p className="mb-1.5 type-eyebrow text-text-muted">
-            Pré-visualização — como {shellUser?.name ?? "você"} veria
-          </p>
-          {/* Fase 2 (doc 18 §2 item 7): nivelado ao padrão de `communications-shared.tsx` —
-              todo HTML bruto passa por DOMPurify client-side antes de `dangerouslySetInnerHTML`,
-              mesmo já sanitizado no servidor ao salvar (defesa em profundidade, não redundância). */}
-          <div
-            className="font-sans type-aux text-text-soft [&_a]:text-accent [&_a]:underline"
-            dangerouslySetInnerHTML={{
-              __html: sanitizeHtml(
-                signaturePreview || '<span class="text-text-muted">(modelo vazio)</span>',
-              ),
-            }}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            disabled={signatureSaving}
-            onClick={() => void handleSaveSignature()}
-            data-testid="save-email-signature"
-          >
-            {signatureSaving ? "Salvando…" : "Salvar modelo"}
-          </Button>
-          {signatureFeedback ? (
-            <span className="font-sans type-aux text-text-soft">{signatureFeedback}</span>
-          ) : null}
-        </div>
-      </SectionCard>
     </AdminLayout>
   );
 }

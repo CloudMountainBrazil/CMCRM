@@ -21,15 +21,12 @@ import {
 import {
   connectGoogleIntegration,
   connectMicrosoftIntegration,
-  disconnectCustomEmailOrgConnection,
   disconnectIntegration,
-  getCustomEmailOrgConnection,
   listIntegrations,
-  saveCustomEmailOrgConnection,
   type IntegrationConnectionDto,
   type IntegrationProvider,
 } from "../../api/integrations.js";
-import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
+import { OrganizationSmtpCard } from "../integrations/OrganizationSmtpCard.js";
 import { DecisionMakersCard } from "../integrations/DecisionMakersCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 import { useShellData } from "../../shell/useSession.js";
@@ -371,13 +368,7 @@ export function AdminIntegrationsPage() {
                     </div>
                   );
                 })}
-                <CustomEmailConnectionCard
-                  title="E-mail personalizado (IMAP/SMTP)"
-                  description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365"
-                  getConnection={getCustomEmailOrgConnection}
-                  saveConnection={saveCustomEmailOrgConnection}
-                  disconnectConnection={disconnectCustomEmailOrgConnection}
-                />
+                <OrganizationSmtpCard />
               </div>
             ),
           },

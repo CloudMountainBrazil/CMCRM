@@ -385,6 +385,11 @@ export class AuthService {
     return mestreDesligadoSemJanela(this.db, candidato.organization_id, candidato.id);
   }
 
+  /** Contas com este e-mail, para a recuperação de senha (R1-06). */
+  contasPorEmail(email: string): Promise<UsuarioAutenticavel[]> {
+    return this.candidatosPorEmail(email);
+  }
+
   /**
    * O ÚNICO uso de `withAuth()` no sistema inteiro (ver o comentário da função em
    * `packages/db/src/tenant-context.ts` e o teste de allowlist). Colunas nominais: nada além do

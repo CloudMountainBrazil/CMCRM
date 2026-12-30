@@ -9,29 +9,13 @@ import {
   readCalendarCallbackFlags,
 } from "../../api/calendar-connections.js";
 import { ApiError } from "../../api/client.js";
-import {
-  disconnectCustomEmailPersonalConnection,
-  getCustomEmailPersonalConnection,
-  saveCustomEmailPersonalConnection,
-} from "../../api/integrations.js";
 import { updateMyProfile } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
-import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 
 /**
- * Fase 12 (doc 12): primeira tela pessoal do CMCRM — antes desta fase o menu do usuário só
- * tinha "Ajuda"/"Sair" (achado registrado desde a Fase 0 deste plano), nenhuma superfície de
- * configuração por usuário existia. Escopo desta versão: só a conexão de e-mail pessoal
- * (IMAP/SMTP) — decisão do proprietário do produto ao abrir esta fase (suportar conexão da
- * organização E pessoal, coexistindo). Reaproveita o MESMO card/diálogo de
- * `AdminIntegrationsPage.tsx` (escopo organização) — só troca as 3 funções injetadas para as
- * variantes `/me` do backend (sempre a própria conexão do usuário autenticado, nunca um
- * `userId` escolhido pelo chamador).
- *
- * Fase 11.2 (doc 12): "Google Calendar" standalone pessoal (Fase 11.1) — mesmo padrão dual já
- * usado para e-mail, gap real registrado ao fechar a Fase 11.2 (endpoint existia, nenhuma tela
- * chamava) e fechado nesta mesma sessão.
+ * A tela pessoal do CMCRM: perfil e a agenda própria. A conexão de e-mail pessoal
+ * saiu em 30/12/2026 (R1-02): o CMCRM não lê nem escreve e-mail em nome de ninguém.
  */
 export function MyAccountPage() {
   const { user, loading: sessionLoading } = useShellData();
@@ -96,7 +80,7 @@ export function MyAccountPage() {
       <SectionCard
         title="Perfil"
         headingLevel={2}
-        description="Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração)."
+        description="Seus dados de contato na organização."
         bodyClassName="flex flex-col gap-3"
       >
         <div className="formulario grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -147,13 +131,6 @@ export function MyAccountPage() {
       </SectionCard>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <CustomEmailConnectionCard
-          title="Meu e-mail (IMAP/SMTP)"
-          description="Conexão pessoal — usada para enviar e-mail pela sua própria caixa, independente da conexão da organização"
-          getConnection={getCustomEmailPersonalConnection}
-          saveConnection={saveCustomEmailPersonalConnection}
-          disconnectConnection={disconnectCustomEmailPersonalConnection}
-        />
         <GoogleCalendarConnectionCard
           title="Meu Google Calendar"
           description="Conexão pessoal — para quem não usa a conta Google Workspace da organização"

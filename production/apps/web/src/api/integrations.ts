@@ -39,27 +39,23 @@ export function disconnectIntegration(
   return apiDelete(`/integrations/${provider}`);
 }
 
-/** Fase 12 (doc 12): terceiro provider (IMAP/SMTP manual) — tabela própria, dois escopos (organização/pessoal), nunca devolve a senha de volta. */
+/** O servidor de envio (SMTP) da organização. A senha nunca volta do servidor. */
 export interface CustomEmailConnectionDto {
-  imapHost: string;
-  imapPort: number;
-  imapUseTls: boolean;
   smtpHost: string;
   smtpPort: number;
   smtpUseTls: boolean;
   username: string;
-  password: string;
+  /** Sem ela, a senha guardada é mantida (só com o mesmo servidor e usuário). */
+  password?: string;
 }
 
 export interface CustomEmailConnectionSummaryDto {
   status: "desconectado" | "conectando" | "conectado" | "erro";
   username: string | null;
-  imapHost: string | null;
-  imapPort: number | null;
   smtpHost: string | null;
   smtpPort: number | null;
+  smtpUseTls: boolean | null;
   errorMessage: string | null;
-  lastSyncedAt: string | null;
 }
 
 export function getCustomEmailOrgConnection(): Promise<CustomEmailConnectionSummaryDto> {
@@ -72,22 +68,12 @@ export function saveCustomEmailOrgConnection(
   return apiPatch("/integrations/custom-email/organization", dto);
 }
 
+export function testCustomEmailOrgConnection(): Promise<{ enviadoPara: string }> {
+  return apiPost("/integrations/custom-email/organization/test", {});
+}
+
 export function disconnectCustomEmailOrgConnection(): Promise<CustomEmailConnectionSummaryDto> {
   return apiDelete("/integrations/custom-email/organization");
-}
-
-export function getCustomEmailPersonalConnection(): Promise<CustomEmailConnectionSummaryDto> {
-  return apiGet("/integrations/custom-email/me");
-}
-
-export function saveCustomEmailPersonalConnection(
-  dto: CustomEmailConnectionDto,
-): Promise<CustomEmailConnectionSummaryDto> {
-  return apiPatch("/integrations/custom-email/me", dto);
-}
-
-export function disconnectCustomEmailPersonalConnection(): Promise<CustomEmailConnectionSummaryDto> {
-  return apiDelete("/integrations/custom-email/me");
 }
 
 /**

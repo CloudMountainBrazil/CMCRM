@@ -926,7 +926,7 @@ Se a tela pede e-mail e senha:
 
 - *Errei a senha várias vezes.* Depois de 5 erros, o acesso à conta pausa por até 15 minutos. Espere e tente de novo.
 - *"Não foi possível entrar pelo CMIaM. Tente de novo."* Confira se abriu o endereço certo, o mesmo que a empresa informou. Se continuar, avise o administrador.
-- *Esqueci a senha.* Com CMIaM, a recuperação é feita lá. Sem CMIaM, peça ao administrador uma senha provisória.
+- *Esqueci a senha.* Com CMIaM, a recuperação é feita lá. Sem CMIaM, clique em **Esqueci minha senha** e informe o seu e-mail: o link vale 30 minutos e uma única vez. Se a tela não enviar e-mail, peça ao administrador uma senha provisória.
 - *A senha provisória não funciona.* Ela vale por 24 horas e para uma única entrada. Peça outra.
 - *A tela diz que o CMIaM está fora do ar.* Aguarde ou fale com o administrador.
 
@@ -1581,7 +1581,7 @@ Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 
 **O que pode dar errado:** *"Não foi possível iniciar a conexão com o Google Calendar."* A empresa pode não ter configurado a integração. Fale com o administrador.
 
-**Para desligar:** no mesmo quadro, clique em **Desconectar**. O seu e-mail se desliga do mesmo jeito, em **Meu e-mail (IMAP/SMTP)**.
+**Para desligar:** no mesmo quadro, clique em **Desconectar**.
 
 ## Como faço para registrar uma reunião? {#reunioes}
 
@@ -1603,39 +1603,21 @@ Veja por **Mês**, **Semana**, **Dia** ou **Lista**.
 
 **O que pode dar errado:** *"Não foi possível enviar a gravação."* ou *"Falha no processamento."* Tente de novo. Se continuar, avise o administrador.
 
-## Como faço para enviar um e-mail? {#email}
+## Como faço para anotar um recado em uma conversa? {#email}
 
-**Para que serve:** escrever ao cliente sem sair do CMCRM.
+**Para que serve:** registrar, na conversa guardada, um recado que o cliente não recebe.
 
-**Quem pode:** quem altera dados, com e-mail conectado.
+**Quem pode:** quem altera dados.
 
-1. Clique em **E-mail** e em **+ Novo e-mail**.
-2. Informe o destinatário e o **Assunto**. Para cópias, clique em **Cc/Cco**.
-3. Escreva o texto.
-4. Clique em **Enviar**.
-
-Em uma conversa já existente, use **Assumir** (a conversa passa a ser sua), **Responder**, **Encaminhar** ou **Nota interna** (recado que o cliente não recebe; o botão é **Adicionar nota**).
+1. Clique em **E-mail** e abra a conversa.
+2. Se quiser que ela passe a ser sua, clique em **Assumir**.
+3. Escreva o recado e clique em **Adicionar nota**.
 
 A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
-> **Limitação:** o CMCRM não lê caixas de e-mail. As respostas do cliente **não aparecem** aqui. Acompanhe na sua caixa. As conversas antigas continuam guardadas.
-
-**O que pode dar errado:** *"Não foi possível enviar o e-mail."* Confira a conexão em **Minha conta**.
+> **Limitação:** o CMCRM não lê caixas de e-mail nem escreve ao cliente por aqui. Use o seu programa de e-mail. As conversas antigas continuam guardadas.
 
 <!-- IMAGEM: **[PRINT: email.png | Tela de E-mail]** -->
-
-## Como faço para conectar meu e-mail? {#conectar-email}
-
-1. Abra o **Menu do usuário** (os três pontos ao lado do seu nome) e clique em **Minha conta**.
-2. Em **Meu e-mail (IMAP/SMTP)**, clique em **Conectar**.
-3. Informe os dados do servidor, o usuário e a senha. Peça os dados à sua área de TI.
-4. Clique em **Testar e salvar**.
-
-**Depois:** seus e-mails saem pela sua caixa.
-
-**O que pode dar errado:** se o usuário ou a senha não forem aceitos, nada é gravado. Confira e tente de novo.
-
-**Assinatura:** em **Minha conta**, preencha **Telefone** e **Cargo** e clique em **Salvar**. Eles entram na assinatura, se a empresa tiver um modelo.
 
 <!-- capitulo: Propostas -->
 
@@ -2062,7 +2044,7 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 | Produtos | Vendas | Catálogo usado nas propostas | [Ver](#catalogo) |
 | Relatórios | Inteligência | Painéis, metas e relatórios | [Ver](#relatorios) |
 | Análise de IA | Inteligência | Perguntas em texto | [Ver](#analise-ia) |
-| Minha conta | Menu do usuário | Telefone, cargo, e-mail e agenda | [Ver](#conectar-email) |
+| Minha conta | Menu do usuário | Telefone, cargo e agenda | [Ver](#agenda-google) |
 <!-- modo:com-cmpcp -->
 | Mensagens | menu e aba do negócio | A aba Mensagens do negócio | [Ver](#mensagens) |
 | Propostas | Vendas | Todas as propostas | [Ver](#receber-proposta) |

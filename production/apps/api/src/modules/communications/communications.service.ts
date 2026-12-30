@@ -5,41 +5,21 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import nodemailer from "nodemailer";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { computeContactMap, type ContactMapResult } from "./contact-map.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
-import { CustomEmailIntegrationService } from "../integrations/custom-email/custom-email-integration.service.js";
-import { describeError } from "../integrations/custom-email/custom-email-client.js";
-import { resolvePublicHost, sendMail } from "integrations-security";
 // Reaproveitado do módulo `documents` (Fase 6 do Gate F) — utilitário de storage sem estado,
 // não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
 // tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
-import { RateLimitBucketStore } from "../shared/rate-limit-bucket-store.js";
-import type { CreateCommunicationDto } from "./dto/create-communication.dto.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
-import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
 import { resolveCommunicationRowCondition } from "./communication-scope.js";
-
-/**
- * Ressalva S2 da revisão de segurança (F2, U-CRMA-26): `create` dispara envio SMTP real sem
- * nenhum limite de taxa — mesmo motivo que já valeu para `CopilotRateLimitGuard` (Fase 20),
- * aqui o produto final é e-mail de verdade para o destinatário, não só custo de IA. Mesmo motor
- * (`RateLimitBucketStore`) e mesma janela fixa que os 3 guards já usam — nada de implementação
- * nova. Dois recortes porque o abuso tem duas formas: UM usuário comprometido (por conta) e
- * MUITOS usuários da mesma organização em conluio ou automação (por organização).
- */
-const COMMUNICATIONS_SEND_WINDOW_MS = 60 * 60 * 1000;
-const COMMUNICATIONS_SEND_MAX_PER_USER = 30;
-const COMMUNICATIONS_SEND_MAX_PER_ORG = 200;
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -104,12 +84,7 @@ export class CommunicationsService {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(PeopleService) private readonly people: PeopleService,
-    @Inject(CustomEmailIntegrationService)
-    private readonly customEmail: CustomEmailIntegrationService,
   ) {}
-
-  /** Namespace próprio (`communications:`) — baldes compartilhados por instância, mesmo cuidado documentado em `RateLimitBucketStore`. */
-  private readonly sendRateLimit = new RateLimitBucketStore();
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
@@ -704,141 +679,16 @@ export class CommunicationsService {
   }
 
   /**
-   * U-CRMA-26 (QA F2, 08/11/2026, CMCRM-030): `POST /communications` — o controller só tinha
-   * `PATCH :id`/`PATCH :id/claim`/`POST :id/messages`, todos exigindo uma thread JÁ existente;
-   * não havia como abrir conversa com um contato novo do zero (botão "+ Novo e-mail" ficava
-   * desabilitado no frontend por este motivo exato). Mesma regra de envio real do
-   * `sendMessage` abaixo (conexão PESSOAL via `resolveSendableConnection`, revalidação de host
-   * anti-DNS-rebinding, sanitização de HTML, erro real nunca sucesso fingido) — a diferença é
-   * que aqui não existe `communications` para ler: a linha nasce junto com a primeira
-   * mensagem, na mesma transação da persistência (o envio real via SMTP acontece ANTES,
-   * fora da transação, pelo mesmo motivo do `sendMessage`: nunca persistir uma mensagem que
-   * não saiu de verdade).
-   */
-  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCommunicationDto) {
-    this.sendRateLimit.consume(
-      `communications:user:${viewerEmail}`,
-      COMMUNICATIONS_SEND_WINDOW_MS,
-      COMMUNICATIONS_SEND_MAX_PER_USER,
-      "muitos e-mails enviados por este usuário em pouco tempo",
-    );
-    this.sendRateLimit.consume(
-      `communications:org:${tenantContext.organizationId}`,
-      COMMUNICATIONS_SEND_WINDOW_MS,
-      COMMUNICATIONS_SEND_MAX_PER_ORG,
-      "muitos e-mails enviados por esta organização em pouco tempo",
-    );
-
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
-    if (dto.opportunityId)
-      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
-
-    const connection = await this.customEmail.resolveSendableConnection(tenantContext, viewerEmail);
-    if (!connection) {
-      throw new BadRequestException(
-        "nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).",
-      );
-    }
-
-    let resolvedIp: string;
-    try {
-      resolvedIp = await resolvePublicHost(connection.smtpHost);
-    } catch (err) {
-      throw new BadRequestException(
-        err instanceof Error ? err.message : "host de envio não permitido.",
-      );
-    }
-
-    const sanitizedBodyHtml = dto.bodyHtml ? sanitizeOutboundEmailHtml(dto.bodyHtml) : null;
-    let externalMessageId: string | null = null;
-    try {
-      const transport = nodemailer.createTransport({
-        host: resolvedIp,
-        port: connection.smtpPort,
-        secure: connection.smtpUseTls,
-        tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
-        auth: { user: connection.username, pass: connection.password },
-      });
-      const info = await sendMail(transport, {
-        from: connection.username,
-        to: dto.to,
-        cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,
-        bcc: dto.bcc && dto.bcc.length > 0 ? dto.bcc : undefined,
-        subject: dto.subject,
-        text: dto.body,
-        html: sanitizedBodyHtml ?? undefined,
-      });
-      transport.close();
-      externalMessageId = info.messageId ?? null;
-    } catch (err) {
-      throw new BadRequestException(`Não foi possível enviar o e-mail: ${describeError(err)}`);
-    }
-
-    return withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await this.resolveViewer(trx, viewerEmail);
-      const nowIso = new Date().toISOString();
-      const preview = dto.body.length > 140 ? `${dto.body.slice(0, 140)}…` : dto.body;
-      const communicationId = randomUUID();
-
-      await trx
-        .insertInto("communications")
-        .values({
-          id: communicationId,
-          organization_id: tenantContext.organizationId,
-          channel: "email",
-          contact_email: dto.to[0],
-          contact_name: dto.contactName ?? null,
-          company_id: dto.companyId ?? null,
-          opportunity_id: dto.opportunityId ?? null,
-          assignee_user_id: viewer.userId,
-          created_by_user_id: viewer.userId,
-          status: "em_atendimento",
-          subject: dto.subject,
-          last_message_at: nowIso,
-          last_message_preview: preview,
-        })
-        .execute();
-
-      await trx
-        .insertInto("communication_messages")
-        .values({
-          organization_id: tenantContext.organizationId,
-          communication_id: communicationId,
-          direction: "outbound",
-          kind: "text",
-          body: dto.body,
-          body_html: sanitizedBodyHtml,
-          wa_message_id: null,
-          external_message_id: externalMessageId,
-          delivery_status: "sent",
-          author_user_id: viewer.userId,
-          from_address: connection.username,
-          from_name: null,
-          to_addresses: JSON.stringify(dto.to.map((address) => ({ address, name: null }))),
-          cc_addresses:
-            dto.cc && dto.cc.length > 0
-              ? JSON.stringify(dto.cc.map((address) => ({ address, name: null })))
-              : null,
-          bcc_addresses:
-            dto.bcc && dto.bcc.length > 0
-              ? JSON.stringify(dto.bcc.map((address) => ({ address, name: null })))
-              : null,
-          subject: dto.subject,
-          sent_at: nowIso,
-        })
-        .execute();
-
-      return this.selectDetail(trx, communicationId).executeTakeFirstOrThrow();
-    });
-  }
-
-  /**
    * Envio real (`kind: "text"`) ou nota interna (`kind: "note"`, nunca sai por e-mail).
    * A integração WhatsApp Cloud API foi descontinuada (decisão do dono do produto): uma
    * thread histórica com `channel === "whatsapp"` continua legível (histórico preservado),
    * mas tentar enviar texto por ela devolve 400 com um motivo claro, nunca crasha e nunca
    * finge sucesso. Nenhuma linha é persistida se o envio real falhar — a mensagem nunca saiu
    * do CMCRM, então não existe registro dela ter saído.
+   */
+  /**
+   * R1-02 (30/12/2026): o CMCRM não compõe nem responde e-mail. A conversa guardada fica para
+   * consulta e aceita nota interna; o servidor de envio da organização serve só aos avisos.
    */
   async sendMessage(
     tenantContext: TenantContext,
@@ -847,196 +697,28 @@ export class CommunicationsService {
     dto: SendMessageDto,
   ) {
     const communication = await this.findById(tenantContext, viewerEmail, id);
-
-    // A integração WhatsApp Cloud API foi descontinuada — nenhum caminho real ainda seta este
-    // valor (o ramo `channel === "whatsapp"` abaixo sempre lança antes de chegar aqui), mas a
-    // coluna `wa_message_id` continua existindo para o histórico de mensagens antigas.
-    const waMessageId: string | null = null;
-    let externalMessageId: string | null = null;
-    let deliveryStatus: string | null = null;
-    // Fase 12 ampliada (09/08/2026): calculado uma única vez no ramo de e-mail (se houver
-    // `dto.bodyHtml`) e reaproveitado tanto no envio (SMTP) quanto na persistência —
-    // nunca sanitiza duas vezes o mesmo HTML.
-    let sanitizedBodyHtml: string | null = null;
-    // doc 19 Fase 3 (A05): o envio SEMPRE soube para quem estava mandando — `to`/`cc`/`bcc`
-    // chegam no DTO e vão para o SMTP —, mas nada disso era persistido: reaberta a thread,
-    // uma resposta enviada para três pessoas era indistinguível de uma resposta ao contato.
-    // Ficam `null` fora do ramo de e-mail (WhatsApp e nota interna não têm cabeçalho, e `[]`
-    // ali afirmaria que a mensagem foi para ninguém).
-    let emailFromAddress: string | null = null;
-    let emailToAddresses: Array<{ address: string; name: string | null }> | null = null;
-    let emailCcAddresses: Array<{ address: string; name: string | null }> | null = null;
-    let emailBccAddresses: Array<{ address: string; name: string | null }> | null = null;
-    let emailSubject: string | null = null;
-    /**
-     * O assunto que a PESSOA escreveu, separado do `emailSubject` que de fato viajou no
-     * e-mail. A diferença importa: sem `dto.subject`, o serviço calcula um fallback
-     * (`Re: <assunto da thread>` ou `Re: <nome do contato>`) — e fixar ESSE texto como o
-     * assunto de uma thread que não tem nenhum gravaria para sempre um assunto que ninguém
-     * quis escrever.
-     */
-    let assuntoEscritoPorAlguem: string | null = null;
-    if (dto.kind === "text" && communication.channel === "whatsapp") {
-      // A integração WhatsApp Cloud API foi descontinuada (decisão do dono do produto,
-      // Fase 5/mensageria PreSales): o histórico da thread continua preservado e legível,
-      // mas não existe mais nenhum caminho real de envio por este canal — erro claro e
-      // visível (400), nunca 500 genérico e nunca sucesso fingido.
+    if (dto.kind !== "note") {
       throw new BadRequestException(
-        "canal WhatsApp foi descontinuado — histórico preservado, mas não é mais possível enviar por aqui.",
+        communication.channel === "whatsapp"
+          ? "canal WhatsApp foi descontinuado — histórico preservado, mas não é mais possível enviar por aqui."
+          : "o CMCRM não envia mais e-mail por aqui — responda pelo seu programa de e-mail e registre o contato como atividade ou nota interna.",
       );
-    } else if (dto.kind === "text" && communication.channel === "email") {
-      // Fase 12 (doc 12): envio real via SMTP (IMAP/SMTP genérico) — sem OAuth (Google/
-      // Microsoft), o caminho real hoje é a conexão custom. Prioriza a conexão PESSOAL de
-      // quem está respondendo; sem pessoal, cai para a compartilhada da organização
-      // (`resolveSendableConnection`) — mesma regra "erro real, nunca finge sucesso" do ramo
-      // WhatsApp acima.
-      if (!communication.contactEmail && (!dto.to || dto.to.length === 0)) {
-        throw new BadRequestException(
-          "comunicação sem e-mail de contato — envio via e-mail exige `contact_email` ou `to` explícito.",
-        );
-      }
-      const connection = await this.customEmail.resolveSendableConnection(
-        tenantContext,
-        viewerEmail,
-      );
-      if (!connection) {
-        throw new BadRequestException(
-          "nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).",
-        );
-      }
-      // Achados HIGH/LOW da revisão de segurança da Fase 12: (1) revalida o host a cada envio,
-      // mesmo raciocínio anti-DNS-rebinding do polling (`imap-sync.ts`) — a conexão pode ter
-      // sido salva dias atrás apontando para um host público, e o DNS repontado depois; (2)
-      // erro devolvido ao frontend passa pelo mesmo `describeError()` do teste de conexão, não
-      // o `err.message` cru do nodemailer (que pode incluir banner/resposta bruta do servidor).
-      let resolvedIp: string;
-      try {
-        resolvedIp = await resolvePublicHost(connection.smtpHost);
-      } catch (err) {
-        throw new BadRequestException(
-          err instanceof Error ? err.message : "host de envio não permitido.",
-        );
-      }
-      // Fase 12 ampliada (09/08/2026): assunto real com prefill `Re:` a partir do assunto
-      // persistido da própria thread (`communications.subject`, ver migration 0029) — nunca
-      // mais o hardcoded "Re: <nome do contato>". `dto.subject`, quando enviado pelo cliente
-      // (frontend permite editar o prefill), sempre prevalece.
-      const effectiveSubject =
-        dto.subject ??
-        (communication.subject
-          ? `Re: ${communication.subject}`
-          : `Re: ${communication.contactName ?? communication.contactEmail}`);
-      emailSubject = effectiveSubject;
-      assuntoEscritoPorAlguem = dto.subject?.trim() ? dto.subject.trim() : null;
-      let effectiveTo: string[];
-      if (dto.to && dto.to.length > 0) {
-        effectiveTo = dto.to;
-      } else if (communication.contactEmail) {
-        effectiveTo = [communication.contactEmail];
-      } else {
-        effectiveTo = [];
-      }
-      if (effectiveTo.length === 0) {
-        throw new BadRequestException(
-          "nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.",
-        );
-      }
-      emailFromAddress = connection.username;
-      emailToAddresses = effectiveTo.map((address) => ({ address, name: null }));
-      emailCcAddresses = (dto.cc ?? []).map((address) => ({ address, name: null }));
-      emailBccAddresses = (dto.bcc ?? []).map((address) => ({ address, name: null }));
-      // Sanitizado no servidor mesmo sendo HTML gerado pelo nosso próprio editor (defesa em
-      // profundidade, mesma política de allowlist do caminho inbound) — ver
-      // `outbound-email-sanitize.ts`. Guardado em `sanitizedBodyHtml` (escopo da função) para
-      // ser reaproveitado na persistência abaixo, sem sanitizar duas vezes. Anexo no envio
-      // fica FORA de escopo desta rodada (upload/storage/scan antes de enviar é trabalho
-      // relevante por si só) — gap deliberado, registrado aqui, não implementado pela metade.
-      sanitizedBodyHtml = dto.bodyHtml ? sanitizeOutboundEmailHtml(dto.bodyHtml) : null;
-      try {
-        const transport = nodemailer.createTransport({
-          host: resolvedIp,
-          port: connection.smtpPort,
-          secure: connection.smtpUseTls,
-          tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
-          auth: { user: connection.username, pass: connection.password },
-        });
-        const info = await sendMail(transport, {
-          from: connection.username,
-          to: effectiveTo,
-          cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,
-          bcc: dto.bcc && dto.bcc.length > 0 ? dto.bcc : undefined,
-          subject: effectiveSubject,
-          text: dto.body,
-          html: sanitizedBodyHtml ?? undefined,
-        });
-        transport.close();
-        externalMessageId = info.messageId ?? null;
-        deliveryStatus = "sent";
-      } catch (err) {
-        throw new BadRequestException(`Não foi possível enviar o e-mail: ${describeError(err)}`);
-      }
     }
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      const nowIso = new Date().toISOString();
-      const preview = dto.body.length > 140 ? `${dto.body.slice(0, 140)}…` : dto.body;
-
-      // Fase 12 ampliada: `body_html` outbound agora é persistido (antes só existia para
-      // inbound, migration 0018; `sanitizedBodyHtml` já foi calculado no ramo de envio de
-      // e-mail acima, null para WhatsApp/nota interna/e-mail sem rich text) — sem isto, uma
-      // resposta em rich text enviada por e-mail reaparecia como texto puro ao reabrir a
-      // thread no leitor.
       await trx
         .insertInto("communication_messages")
         .values({
           organization_id: tenantContext.organizationId,
           communication_id: id,
           direction: "outbound",
-          kind: dto.kind,
+          kind: "note",
           body: dto.body,
-          body_html: sanitizedBodyHtml,
-          wa_message_id: waMessageId,
-          external_message_id: externalMessageId,
-          delivery_status: deliveryStatus,
           author_user_id: viewer.userId,
-          from_address: emailFromAddress,
-          // Null de propósito: o envio real (`transport.sendMail`) usa `from:
-          // connection.username` sem nome exibido — gravar um nome aqui afirmaria um
-          // cabeçalho que o destinatário não recebeu. Quem escreveu continua sendo dado do
-          // CRM (`author_user_id`), e é assim que a tela o mostra.
-          from_name: null,
-          to_addresses: emailToAddresses ? JSON.stringify(emailToAddresses) : null,
-          cc_addresses: emailCcAddresses ? JSON.stringify(emailCcAddresses) : null,
-          bcc_addresses: emailBccAddresses ? JSON.stringify(emailBccAddresses) : null,
-          subject: emailSubject,
-          sent_at: nowIso,
+          sent_at: new Date().toISOString(),
         })
         .execute();
-
-      if (dto.kind === "text") {
-        // doc 19 Fase 3, entregável 2: thread de e-mail sem assunto (6 das 12 existentes)
-        // ganha o assunto REAL na primeira resposta que sai daqui — o dado existe, era só
-        // descartado. Só quando está vazio: a regra da Fase 12 ampliada (assunto fixado na
-        // criação da thread, nunca sobrescrito por resposta seguinte) continua valendo, e
-        // esta condição é justamente o caso em que não há nada para preservar.
-        const assuntoQueFaltava =
-          communication.channel === "email" && !communication.subject && assuntoEscritoPorAlguem
-            ? { subject: assuntoEscritoPorAlguem }
-            : {};
-        await trx
-          .updateTable("communications")
-          .set({
-            last_message_at: nowIso,
-            last_message_preview: preview,
-            status: "em_atendimento",
-            assignee_user_id: communication.assigneeUserId ?? viewer.userId,
-            ...assuntoQueFaltava,
-          })
-          .where("id", "=", id)
-          .execute();
-      }
-
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
   }

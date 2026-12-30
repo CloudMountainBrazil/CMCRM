@@ -6,6 +6,7 @@ import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { OrgAdminGuard } from "../../src/modules/permissions/org-admin.guard.js";
 import { PasswordPolicyController } from "../../src/modules/password-policy/password-policy.controller.js";
+import { RecuperacaoService } from "../../src/modules/auth/recuperacao.service.js";
 import { PasswordPolicyService } from "../../src/modules/password-policy/password-policy.service.js";
 import { PermissionProfilesController } from "../../src/modules/permissions/permission-profiles.controller.js";
 import { PermissionProfilesService } from "../../src/modules/permissions/permission-profiles.service.js";
@@ -30,13 +31,14 @@ import {
  * autenticação tem teste próprio); os serviços são substituídos por um stub que responde 200 — então
  * "passou" significa que o pedido chegou ao handler, e "409" que o guard o barrou antes.
  *
- * Doze rotas bloqueadas; cinco liberadas (deactivate, reactivate, remove, master, PATCH /users/me).
+ * Treze rotas bloqueadas; cinco liberadas (deactivate, reactivate, remove, master, PATCH /users/me).
  */
 const BLOQUEADAS: [string, string][] = [
   ["POST", "/users/invite"],
   ["PATCH", "/users/u1/assignment"],
   ["POST", "/users/u1/role"],
   ["POST", "/users/u1/redefinir-senha"],
+  ["POST", "/users/u1/enviar-convite"],
   ["POST", "/teams"],
   ["PATCH", "/teams/t1"],
   ["PATCH", "/teams/t1/active"],
@@ -55,7 +57,7 @@ const LIBERADAS: [string, string][] = [
   ["PATCH", "/users/me"],
 ];
 
-describe("guard de bloqueio em managed: 12 rotas bloqueadas, 5 liberadas", () => {
+describe("guard de bloqueio em managed: 13 rotas bloqueadas, 5 liberadas", () => {
   let app: NestFastifyApplication;
   let org: SyntheticOrg;
 
@@ -93,6 +95,7 @@ describe("guard de bloqueio em managed: 12 rotas bloqueadas, 5 liberadas", () =>
         { provide: UsersTeamsService, useValue: stub },
         { provide: PasswordPolicyService, useValue: stub },
         { provide: PermissionProfilesService, useValue: stub },
+        { provide: RecuperacaoService, useValue: stub },
       ],
     })
       .overrideGuard(JwtAuthGuard)

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { InlineError } from "../../shared/InlineError.js";
 import { ApiError } from "../../api/client.js";
 import {
+  enviarConvite,
   reactivateUser,
   setMasterEmail,
   type PermissionProfileDto,
@@ -44,6 +45,7 @@ interface Contexto {
   abrir: (dialogo: Dialogo) => void;
   definirMestre: () => void;
   reativar: () => void;
+  convidar: () => void;
   executando: boolean;
 }
 
@@ -78,6 +80,14 @@ function itensDeAcesso(c: Contexto): Item[] {
   if (!user.isMasterEmail) {
     const rotulo = user.role === "org_admin" ? "Rebaixar a membro" : "Promover a Administrador";
     itens.push({ rotulo, acao: () => c.abrir("funcao") });
+  }
+  if (user.status === "convite-pendente") {
+    itens.push({
+      rotulo: "Enviar convite por e-mail",
+      acao: c.convidar,
+      ...soAdmin(c.podeAdministrar),
+      ...(c.executando ? { disabled: true } : {}),
+    });
   }
   itens.push({
     rotulo: "Redefinir senha",
@@ -208,6 +218,7 @@ export function AcoesDoUsuario({
   const [erro, setErro] = useState<string | null>(null);
   const [executando, setExecutando] = useState(false);
   const [perguntar, setPerguntar] = useState<"mestre" | "reativar" | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   if (user.status === "removido") {
     return <span className="type-aux text-text-muted">—</span>;
@@ -239,6 +250,13 @@ export function AcoesDoUsuario({
     abrir: setActive,
     definirMestre: () => setPerguntar("mestre"),
     reativar: () => setPerguntar("reativar"),
+    convidar: () => {
+      setAviso(null);
+      void executar(async () => {
+        const { enviadoPara } = await enviarConvite(user.id);
+        setAviso(`Convite enviado para ${enviadoPara}.`);
+      }, "O convite não saiu.");
+    },
   });
 
   return (
@@ -275,6 +293,11 @@ export function AcoesDoUsuario({
         ) : null}
       </div>
       {erro ? <InlineError message={erro} className="type-aux" /> : null}
+      {aviso ? (
+        <p role="status" className="max-w-60 whitespace-normal type-aux text-success">
+          {aviso}
+        </p>
+      ) : null}
       {perguntar === "mestre" ? (
         <ConfirmarDialog
           titulo={`Definir ${user.name} como e-mail mestre`}

@@ -80,13 +80,6 @@ export function updateOrganizationName(payload: {
   return apiPatch("/organizations/me/name", payload);
 }
 
-/** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão — só `org_admin` (`OrgAdminGuard` no backend). */
-export function updateEmailSignatureTemplate(payload: {
-  emailSignatureTemplate: string;
-}): Promise<{ id: string; emailSignatureTemplate: string | null }> {
-  return apiPatch("/organizations/me/email-signature-template", payload);
-}
-
 /**
  * Fase 3 (doc 14 §2, escopo 5) — faixas de alçada de aprovação. Substituem o teto único de
  * desconto: cada faixa diz até quanto vale, quem pode decidir nela (uma capacidade real) e em

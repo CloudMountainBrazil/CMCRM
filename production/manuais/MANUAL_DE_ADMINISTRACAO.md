@@ -17,7 +17,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 ## O primeiro dia {#primeiro-dia}
 
 1. Entre no CMCRM e troque a senha provisória, se a tela pedir.
-2. Confira o nome da empresa e a assinatura de e-mail.
+2. Confira o nome da empresa e configure o servidor de envio de e-mail.
 3. Cadastre um segundo administrador. Sem ele, se você perder o acesso, ninguém consegue resolver pela tela.
 4. Crie as equipes e escolha o gestor de cada uma. O desconto acima do limite é aprovado por esse gestor.
 5. Convide as pessoas.
@@ -388,6 +388,8 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 **O que pode dar errado:** a senha temporária vale 24 horas e uma única entrada.
 
+**Sem senha provisória:** com o e-mail configurado, a própria pessoa usa **Esqueci minha senha** na tela de entrada. Para quem ainda não entrou, clique em **⋯** e em **Enviar convite por e-mail**.
+
 ## Como faço para desligar uma pessoa e passar a carteira dela? {#desativar}
 
 **Para que serve:** bloquear o acesso de quem saiu, sem perder o histórico.
@@ -510,24 +512,18 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 <!-- capitulo: Empresa, funil e cadastros -->
 
-## Como faço para mudar o nome da empresa e a assinatura de e-mail? {#dados-e-branding}
+## Como faço para mudar o nome da empresa? {#dados-e-branding}
 
 **Quem pode:** o Administrador da Organização.
 
 1. Abra **Visão Geral** e a aba **Dados e branding**.
 2. Mude o **Nome da organização** e clique em **Salvar nome**.
-3. Em **Assinatura de e-mail padrão**, escreva o modelo. Os campos entre chaves, como {{nome}} e {{telefone}}, são trocados pelos dados de cada pessoa.
-4. Confira a **Pré-visualização** e clique em **Salvar modelo**.
-
-<!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
-
-**Depois:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
 
 **Testar a IA:** na mesma aba, o quadro **Governança de IA (CMSaaS)** mostra o uso do ciclo. O botão **Testar chamada de IA governada** faz uma chamada de verdade, que conta no consumo.
 
-**Como desfazer:** escreva o texto anterior e salve.
+**Como desfazer:** grave o nome anterior.
 
-**O que pode dar errado:** se o cargo ou o telefone saírem vazios, a pessoa precisa preenchê-los em **Minha conta**. Logo, plano e contrato não se mudam aqui: ficam em **Subscrição**.
+Logo, plano e contrato não se mudam aqui: ficam em **Subscrição**.
 
 ## Como faço para criar e ajustar o funil de vendas? {#funil}
 
@@ -713,27 +709,26 @@ São tarefas do dia a dia. O passo a passo está no manual do usuário:
 
 <!-- capitulo: Integrações -->
 
-## Como faço para conectar o e-mail da empresa? {#email}
+## Como faço para configurar o e-mail da empresa? {#email}
 
-**Para que serve:** o CMCRM enviar e-mails.
+**Para que serve:** o CMCRM enviar avisos, resumo diário, automações, convite e recuperação de senha.
 
 **Quem pode:** o Administrador da Organização.
 
-> **Limitação:** o CMCRM não lê caixas de e-mail. E-mail recebido não aparece. O envio funciona e as conversas antigas continuam.
+> **Limitação:** o CMCRM não lê caixas de e-mail. As conversas antigas continuam guardadas.
 
 1. Abra **Integrações e APIs**, aba **Integrações**, e escolha **E-mail**.
-2. Em **E-mail personalizado (IMAP/SMTP)**, clique em **Conectar**.
-3. Preencha **Host** e **Porta** de entrada (IMAP) e de envio (SMTP), com **Usa TLS/SSL**.
-4. Informe o **Usuário** e a **Senha**.
-5. Clique em **Testar e salvar**.
+2. Em **Servidor de envio de e-mail**, clique em **Configurar**.
+3. Preencha o servidor, a porta, o usuário e a senha.
+4. Salve e clique em **Enviar teste**. A mensagem chega no seu e-mail.
 
-<!-- IMAGEM: admin-email.png | janela de conexão de e-mail, sem senha -->
+<!-- IMAGEM: admin-email.png | janela do servidor de envio, sem senha -->
 
-**Depois:** os envios saem por essa conta. Se o usuário ou a senha forem recusados, nada é gravado.
+**Depois:** os envios do CMCRM saem por esse servidor.
 
-**Como desfazer:** **Desconectar**. Isso interrompe o envio. **Editar** troca os dados.
+**Como desfazer:** **Remover**. Os envios param e a tela de entrada deixa de oferecer a recuperação por e-mail. **Trocar** altera os dados.
 
-**O que pode dar errado:** **Erro** no cartão: confira servidor, porta e senha e clique em **Tentar novamente**. Para Google Workspace ou Microsoft 365, o botão é **Conectar** no cartão do serviço. A instalação precisa estar preparada para isso.
+**O que pode dar errado:** o teste falha: confira servidor, porta, usuário e senha. O servidor precisa ter endereço público.
 
 ## Como faço para ligar a agenda? {#agenda}
 
@@ -1039,7 +1034,7 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 | Grupo e aba | Para que serve | Veja |
 | --- | --- | --- |
 | Visão Geral, Saúde do Sistema | Serviços e uso do servidor | [Saúde](#saude) |
-| Visão Geral, Dados e branding | Nome e assinatura | [Nome e assinatura](#dados-e-branding) |
+| Visão Geral, Dados e branding | Nome da empresa | [Nome da empresa](#dados-e-branding) |
 | Usuários e Acessos | Pessoas, perfis, equipes e senha | [Usuários](#tela-usuarios) |
 | Comercial, Regras comerciais | Limite de desconto | [Desconto](#desconto) |
 | Comercial, Pipelines e etapas | Funil | [Funil](#funil) |

@@ -8,7 +8,14 @@ import { AuthService } from "./auth.service.js";
 import { LoginRateLimitGuard } from "./login-rate-limit.guard.js";
 import { RefreshRateLimitGuard } from "./refresh-rate-limit.guard.js";
 import { SessaoPendenteGuard } from "./sessao-pendente.guard.js";
-import { ChangePasswordDto, LoginDto, RefreshDto } from "./dto/auth.dto.js";
+import {
+  ChangePasswordDto,
+  LoginDto,
+  RecuperarSenhaDto,
+  RedefinirPorLinkDto,
+  RefreshDto,
+} from "./dto/auth.dto.js";
+import { RecuperacaoService } from "./recuperacao.service.js";
 
 /**
  * F4 do doc 17 (01/09/2026) — a porta de entrada do CMCRM, agora dentro do CMCRM.
@@ -29,7 +36,36 @@ export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(PasswordPolicyService) private readonly politicas: PasswordPolicyService,
+    @Inject(RecuperacaoService) private readonly recuperacao: RecuperacaoService,
   ) {}
+
+  @Get("recuperacao")
+  @ApiOperation({ summary: "Diz se esta instalação envia link de recuperação por e-mail" })
+  situacaoDaRecuperacao() {
+    return this.recuperacao.situacao();
+  }
+
+  @Post("recuperar-senha")
+  @HttpCode(202)
+  @ApiOperation({
+    summary: "Pede o link de recuperação. A resposta é a mesma exista ou não a conta.",
+  })
+  async recuperarSenha(
+    @Body() dto: RecuperarSenhaDto,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    await this.recuperacao.solicitar(dto.email, request.ip);
+  }
+
+  @Post("redefinir-senha")
+  @HttpCode(204)
+  @ApiOperation({ summary: "Cria a senha nova com o link de recuperação ou de convite" })
+  async redefinirPorLink(
+    @Body() dto: RedefinirPorLinkDto,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    await this.recuperacao.redefinir(dto.token, dto.senhaNova, request.ip);
+  }
 
   @Post("login")
   @HttpCode(200)

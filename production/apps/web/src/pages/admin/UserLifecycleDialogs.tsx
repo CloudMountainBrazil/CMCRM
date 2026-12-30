@@ -241,12 +241,9 @@ export function SetRoleButton({
 }
 
 /**
- * F4 do doc 17 — "Redefinir senha", a recuperação de senha deste produto.
- *
- * Quem perde a senha fala com quem administra, e sai daqui uma temporária com troca obrigatória.
- * Não é a escolha mais confortável possível: a confortável seria um "esqueci minha senha" por
- * e-mail, e ela não existe porque este produto não tem remetente de sistema — toda saída de
- * e-mail usa a caixa PESSOAL de um usuário. Ver a pendência registrada no doc 22.
+ * F4 do doc 17 — "Redefinir senha", o ato do administrador: sai uma temporária com troca
+ * obrigatória. Vale mesmo sem servidor de envio; o link por e-mail é outro caminho (R1-06), pedido
+ * pela própria pessoa na tela de entrada.
  *
  * ## A senha aparece na tela, e é por isso que a tela avisa
  *
@@ -332,8 +329,8 @@ export function ResetPasswordButton({
             conta são encerradas, e a senha anterior deixa de valer.
           </p>
           <p className="font-sans type-aux text-text-soft">
-            A senha aparece uma única vez, aqui, para você repassar por um canal seguro — não há
-            envio por e-mail e não é possível consultá-la depois.
+            A senha aparece uma única vez, aqui, para você repassar por um canal seguro. Ela não vai
+            por e-mail e não é possível consultá-la depois.
           </p>
           {error ? <InlineError message={error} /> : null}
           <div className="flex justify-end gap-2">

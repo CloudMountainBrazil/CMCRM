@@ -42,10 +42,10 @@ async function main() {
 
   const password = decryptSecret(connection.password_encrypted);
   const client = new ImapFlow({
-    host: connection.imap_host,
-    port: connection.imap_port,
+    host: connection.imap_host!,
+    port: connection.imap_port!,
     secure: connection.imap_use_tls,
-    tls: connection.imap_use_tls ? { servername: connection.imap_host } : undefined,
+    tls: connection.imap_use_tls ? { servername: connection.imap_host! } : undefined,
     auth: { user: connection.username, pass: password },
     logger: false,
   });
