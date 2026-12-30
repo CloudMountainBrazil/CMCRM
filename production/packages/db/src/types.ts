@@ -1622,8 +1622,9 @@ export interface DocumentChunksTable {
   start_offset: number;
   end_offset: number;
   text: string;
-  embedding_model: string;
-  embedding: ColumnType<string, string, string>;
+  /** Nulos até a indexação pela IA (0226): o texto existe sem eles. */
+  embedding_model: ColumnType<string | null, string | null | undefined, string | null>;
+  embedding: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 

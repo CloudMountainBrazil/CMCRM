@@ -62,6 +62,7 @@ const TABLE_ORDER = [
   "communication_messages",
   "communication_message_attachments",
   "documents",
+  "document_chunks",
   "meetings",
   "products",
   "proposals",
@@ -280,6 +281,8 @@ function canonicalize(data: Record<string, Record<string, unknown>[]>): string {
   const ordered: Record<string, unknown[]> = {};
   const antigo = TABLE_ORDER.slice(DESDE_O_CERTAME).every((t) => !Object.hasOwn(data, t));
   for (const table of antigo ? TABLE_ORDER.slice(0, DESDE_O_CERTAME) : TABLE_ORDER) {
+    // Arquivo gerado antes de o texto lido entrar na exportação (L6) não traz esta tabela.
+    if (table === "document_chunks" && !Object.hasOwn(data, table)) continue;
     const rows = data[table] ?? [];
     ordered[table] = rows.map((row) => {
       const sorted: Record<string, unknown> = {};

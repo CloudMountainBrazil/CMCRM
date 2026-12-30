@@ -314,13 +314,20 @@ export async function readErasureLedgerWorkflow(input: {
 
 const {
   scanDocumentActivity,
-  extractAndChunkDocumentActivity,
   embedDocumentChunksActivity,
   persistDocumentResultActivity,
   persistMessageAttachmentScanResultActivity,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: "3 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+// Leitura local (OCR incluso) é lenta. O pulso faz o Temporal notar em um minuto que o worker
+// caiu e repetir a leitura em outro.
+const { extractAndChunkDocumentActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "12 minutes",
+  heartbeatTimeout: "1 minute",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
 });
 
 const {
@@ -361,14 +368,23 @@ export interface DocumentProcessingWorkflowResult {
  * `infectado` e a pipeline para ali, mesma disciplina de segurança de não processar conteúdo
  * malicioso além do necessário para detectá-lo.
  */
+function activityErrorType(err: unknown): string | undefined {
+  const cause = (err as { cause?: { type?: unknown } } | null)?.cause;
+  return typeof cause?.type === "string" ? cause.type : undefined;
+}
+
 export async function documentProcessingWorkflow(
   input: DocumentProcessingWorkflowInput,
 ): Promise<DocumentProcessingWorkflowResult> {
+  // O veredito do antivírus sobrevive a uma leitura que falha: arquivo limpo e ilegível continua
+  // podendo ser baixado, e não é apresentado como reprovado.
+  let scanVerdict: "clean" | "infected" | "error" = "error";
   try {
     const scan = await scanDocumentActivity({
       organizationId: input.organizationId,
       storageKey: input.storageKey,
     });
+    scanVerdict = scan.verdict;
     if (scan.verdict !== "clean") {
       await persistDocumentResultActivity({
         organizationId: input.organizationId,
@@ -390,21 +406,32 @@ export async function documentProcessingWorkflow(
       };
     }
 
-    const { numPages, chunks } = await extractAndChunkDocumentActivity({
+    // O texto vai direto para o banco: nunca passa pelo histórico do Temporal.
+    const read = await extractAndChunkDocumentActivity({
       organizationId: input.organizationId,
       storageKey: input.storageKey,
     });
-    // 23/09 (demo, QUARTA CAMADA): os vetores não voltam mais por aqui — `embedDocumentChunksActivity`
-    // grava `document_chunks` ela mesma (payload de vetores acima do teto gRPC do Temporal, 4 MB,
-    // deixava o workflow pendurado num edital grande). Devolve só contagem/custo.
-    const { embeddedChunks, totalCostUsd } = await embedDocumentChunksActivity({
-      chunks,
-      // Fase 2 (doc 14 §2 item 4) — o custo de embeddings passa a entrar no acumulado mensal
-      // de IA, não só na coluna do próprio documento.
-      organizationId: input.organizationId,
-      documentId: input.documentId,
-      idempotencyKey: uuid4(),
-    });
+    // `chunks` só existe em execução iniciada por uma versão anterior.
+    const numChunks = read.numChunks ?? read.chunks?.length ?? 0;
+    const numPages = read.numPages;
+    let note = read.note ?? undefined;
+    let embeddedChunks = 0;
+    let totalCostUsd = 0;
+    // IA desligada, sem saldo ou fora do ar não invalida um arquivo já lido.
+    try {
+      ({ embeddedChunks, totalCostUsd } = await embedDocumentChunksActivity({
+        chunks: read.chunks,
+        organizationId: input.organizationId,
+        documentId: input.documentId,
+        idempotencyKey: uuid4(),
+      }));
+    } catch (err) {
+      note = [note, "Texto lido; a indexação pela IA não foi feita."].filter(Boolean).join(" ");
+      log.warn("indexação não concluída", {
+        documentId: input.documentId,
+        error: realActivityErrorMessage(err),
+      });
+    }
 
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
@@ -412,9 +439,10 @@ export async function documentProcessingWorkflow(
       status: "processado",
       scanVerdict: scan.verdict,
       numPages,
-      numChunks: chunks.length,
+      numChunks,
       embeddedChunks,
       totalEmbeddingCostUsd: totalCostUsd,
+      errorMessage: note,
     });
 
     // Ordem do dono, 23/09/2026: a análise do edital enriquece a Oportunidade. Melhor esforço,
@@ -443,7 +471,7 @@ export async function documentProcessingWorkflow(
       status: "processado",
       scanVerdict: scan.verdict,
       numPages,
-      numChunks: chunks.length,
+      numChunks,
       embeddedChunks,
       totalEmbeddingCostUsd: totalCostUsd,
     };
@@ -456,8 +484,12 @@ export async function documentProcessingWorkflow(
       organizationId: input.organizationId,
       documentId: input.documentId,
       status: "falha",
-      scanVerdict: "error",
-      errorMessage: realActivityErrorMessage(err),
+      scanVerdict,
+      // Só a recusa do leitor vai para a tela; erro interno fica no registro do worker.
+      errorMessage:
+        activityErrorType(err) === "ArquivoRecusado"
+          ? realActivityErrorMessage(err)
+          : "Não foi possível preparar o arquivo.",
     });
     throw err;
   }

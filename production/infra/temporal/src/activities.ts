@@ -7,7 +7,7 @@ import {
   type TenantExportInput,
 } from "./privacy/tenant-export-run.js";
 import { redactData, redactText } from "integrations-security";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Context as activityContext } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
@@ -167,7 +167,7 @@ import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snap
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
 export type { RetentionSweepResult };
 import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
-import { extractDocumentText } from "./documents/text-extraction.js";
+import { DocumentRefused, extractDocumentText } from "./documents/text-extraction.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
 import {
@@ -1280,18 +1280,103 @@ export async function scanDocumentActivity(input: ScanDocumentInput): Promise<Sc
 
 export interface ExtractAndChunkDocumentResult {
   numPages: number;
-  chunks: ReturnType<typeof chunkDocument>;
+  numChunks: number;
+  note: string | null;
+  /** Só em resultado gravado por uma versão anterior, que devolvia o texto pelo Temporal. */
+  chunks?: ReturnType<typeof chunkDocument>;
 }
 
-/** Extração real (PDF via `pdfjs-dist`, texto puro lido direto -- U-INT-05/INT-012, ver
- * `text-extraction.ts`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
+/** Pulso para o Temporal notar a queda do worker no meio de uma leitura longa. */
+function manterPulso(): () => void {
+  const timer = setInterval(() => {
+    try {
+      activityContext.current().heartbeat();
+    } catch {
+      // chamada fora de uma Activity (teste): não há a quem avisar
+    }
+  }, 10_000);
+  return () => clearInterval(timer);
+}
+
+async function gravarTrechos(
+  trx: Transaction<Database>,
+  organizationId: string,
+  documentId: string,
+  chunks: ReturnType<typeof chunkDocument>,
+): Promise<void> {
+  for (let inicio = 0; inicio < chunks.length; inicio += 500) {
+    await trx
+      .insertInto("document_chunks")
+      .values(
+        chunks.slice(inicio, inicio + 500).map((chunk) => ({
+          organization_id: organizationId,
+          document_id: documentId,
+          chunk_index: chunk.index,
+          page: chunk.page,
+          start_offset: chunk.startOffset,
+          end_offset: chunk.endOffset,
+          text: chunk.text,
+        })),
+      )
+      .onConflict((oc) => oc.columns(["document_id", "chunk_index"]).doNothing())
+      .execute();
+  }
+}
+
+/**
+ * Leitura local (ver `text-extraction.ts`) + chunking. Grava o texto aqui mesmo, numa única
+ * transação: ou o documento inteiro, ou nada. Uma retomada que encontra o texto gravado não lê de
+ * novo nem duplica.
+ */
 export async function extractAndChunkDocumentActivity(
   input: ScanDocumentInput,
 ): Promise<ExtractAndChunkDocumentResult> {
-  const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const extracted = await extractDocumentText(data);
-  const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
-  return { numPages: extracted.numPages, chunks };
+  const db = getDb();
+  const escopo = { organizationId: input.organizationId };
+  const lido = await withTenant(db, escopo, async (trx) => {
+    const doc = await trx
+      .selectFrom("documents")
+      .select(["id", "checksum_sha256", "num_pages", "error_message"])
+      .where("storage_key", "=", input.storageKey)
+      .executeTakeFirstOrThrow();
+    const trechos = await trx
+      .selectFrom("document_chunks")
+      .select((eb) => eb.fn.countAll<string>().as("total"))
+      .where("document_id", "=", doc.id)
+      .executeTakeFirstOrThrow();
+    return { doc, total: Number(trechos.total) };
+  });
+  const { doc } = lido;
+  if (lido.total > 0) {
+    return { numPages: doc.num_pages ?? 0, numChunks: lido.total, note: doc.error_message };
+  }
+
+  const parar = manterPulso();
+  try {
+    const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
+    // Os bytes lidos têm de ser os que foram recebidos.
+    if (doc.checksum_sha256 && createHash("sha256").update(data).digest("hex") !== doc.checksum_sha256) {
+      throw ApplicationFailure.nonRetryable("O arquivo mudou depois do envio.", "ArquivoRecusado");
+    }
+    const extracted = await extractDocumentText(data).catch((err: unknown) => {
+      if (err instanceof DocumentRefused) {
+        throw ApplicationFailure.nonRetryable(err.message, "ArquivoRecusado");
+      }
+      throw err;
+    });
+    const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
+    await withTenant(db, escopo, async (trx) => {
+      await gravarTrechos(trx, input.organizationId, doc.id, chunks);
+      await trx
+        .updateTable("documents")
+        .set({ num_pages: extracted.numPages, num_chunks: chunks.length, error_message: extracted.note })
+        .where("id", "=", doc.id)
+        .execute();
+    });
+    return { numPages: extracted.numPages, numChunks: chunks.length, note: extracted.note };
+  } finally {
+    parar();
+  }
 }
 
 export interface EmbedDocumentChunksResult {
@@ -1310,17 +1395,40 @@ export interface EmbedDocumentChunksResult {
  * `persistDocumentResultActivity` já usava) e devolve só contagem/custo.
  */
 export async function embedDocumentChunksActivity(input: {
-  chunks: ReturnType<typeof chunkDocument>;
+  /** Só em execução iniciada por versão anterior (o texto vinha pelo Temporal). */
+  chunks?: ReturnType<typeof chunkDocument>;
   organizationId: string;
   documentId: string;
   idempotencyKey?: string;
 }): Promise<EmbedDocumentChunksResult> {
-  if (input.chunks.length === 0) return { embeddedChunks: 0, totalCostUsd: 0 };
+  const db = getDb();
+  const escopo = { organizationId: input.organizationId };
+  // Sem `chunks` (o caminho atual), indexa o que está no banco e ainda não tem índice.
+  const gravado = input.chunks
+    ? []
+    : await withTenant(db, escopo, (trx) =>
+        trx
+          .selectFrom("document_chunks")
+          .select([
+            "chunk_index as index",
+            "page",
+            "start_offset as startOffset",
+            "end_offset as endOffset",
+            "text",
+            sql<boolean>`embedding is not null`.as("pronto"),
+          ])
+          .where("document_id", "=", input.documentId)
+          .orderBy("chunk_index", "asc")
+          .execute(),
+      );
+  const pendentes = input.chunks ?? gravado.filter((trecho) => !trecho.pronto);
+  const prontos = gravado.length - gravado.filter((trecho) => !trecho.pronto).length;
+  // Retomada depois de concluída: nada a pagar de novo.
+  if (pendentes.length === 0) return { embeddedChunks: prontos, totalCostUsd: 0 };
 
   // Fase 2 (doc 14 §2 item 4): o custo de embeddings já era calculado e persistido na PRÓPRIA
   // linha do documento (`documents.total_embedding_cost_usd`), mas nunca no acumulado mensal
   // de IA — o painel de orçamento não o enxergava. Passa a registrar como execução de sistema.
-  const db = getDb();
   await assertAiAllowance(db, input.organizationId, "embeddings-documento");
 
   // Fase 4 do doc 14 (D18): esta chamada não tinha caminho pelo proxy até agora — o endpoint é
@@ -1340,11 +1448,12 @@ export async function embedDocumentChunksActivity(input: {
   let custoCobradoUsdTotal = 0;
   const chaveEfetiva = chaveDaTentativa(input.idempotencyKey);
   let limiteDeIa: unknown;
-  for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
-    const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
+  for (let inicio = 0; inicio < pendentes.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
+    const trechos = pendentes.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS);
+    const lote = trechos.map((c) => c.text);
     const resultado = await comConflitoDefinitivo(async () =>
       gerarEmbeddingsViaGateway(
-        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`), input.organizationId),
+        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${trechos[0]!.index}`), input.organizationId),
         { taskType: "sistema:embeddings-documento", texts: lote },
         { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
       ),
@@ -1363,15 +1472,15 @@ export async function embedDocumentChunksActivity(input: {
     custoCobradoUsdTotal += resultado.custoCobradoUsd;
   }
 
-  // Grava aqui, na própria activity que gera o vetor — mesmo destino/formato que
-  // `persistDocumentResultActivity` já usava (`document_chunks.embedding`, cast `::vector`,
-  // pgvector exige o cast explícito para o parâmetro vindo do driver `pg`).
-  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-    for (let i = 0; i < input.chunks.length; i++) {
-      const chunk = input.chunks[i]!;
-      const vector = vectors[i];
-      if (!vector) continue;
-      const vectorLiteral = `[${vector.join(",")}]`;
+  // Grava aqui, na própria activity que gera o vetor (pgvector exige o cast explícito).
+  await withTenant(db, escopo, async (trx) => {
+    for (let i = 0; i < vectors.length; i++) {
+      const chunk = pendentes[i]!;
+      const vectorLiteral = `[${vectors[i]!.join(",")}]`;
+      const indice = {
+        embedding: sql<string>`${vectorLiteral}::vector`,
+        embedding_model: "text-embedding-3-small",
+      };
       await trx
         .insertInto("document_chunks")
         .values({
@@ -1382,9 +1491,9 @@ export async function embedDocumentChunksActivity(input: {
           start_offset: chunk.startOffset,
           end_offset: chunk.endOffset,
           text: chunk.text,
-          embedding_model: "text-embedding-3-small",
-          embedding: sql`${vectorLiteral}::vector`,
+          ...indice,
         })
+        .onConflict((oc) => oc.columns(["document_id", "chunk_index"]).doUpdateSet(indice))
         .execute();
     }
   });
@@ -1404,7 +1513,7 @@ export async function embedDocumentChunksActivity(input: {
   });
   if (limiteDeIa) throw limiteDeIa;
 
-  return { embeddedChunks: vectors.length, totalCostUsd: custoCobradoUsdTotal };
+  return { embeddedChunks: prontos + vectors.length, totalCostUsd: custoCobradoUsdTotal };
 }
 
 /**
@@ -1564,7 +1673,10 @@ export async function persistDocumentResultActivity(
         // ficava permanentemente `enviavel: false` sem erro visível. Só grava a coluna quando
         // o valor realmente veio nesta chamada.
         ...(input.checksumSha256 !== undefined ? { checksum_sha256: input.checksumSha256 } : {}),
-        detected_mime_type: input.detectedMimeType ?? null,
+        // Sem valor nesta chamada, o tipo detectado no envio permanece.
+        ...(input.detectedMimeType !== undefined ? { detected_mime_type: input.detectedMimeType } : {}),
+        // Estado final: o agendador não precisa mais retomar este documento.
+        dispatch_due_at: null,
         num_pages: input.numPages ?? null,
         num_chunks: input.numChunks ?? 0,
         embedded_chunks: input.embeddedChunks ?? 0,
