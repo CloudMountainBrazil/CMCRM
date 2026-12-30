@@ -559,8 +559,6 @@ export function CartaoDaDemanda({
         </div>
       }
     >
-      <PresalesFunilStepper demanda={demanda} />
-
       <ConfirmacaoDoReenvio
         aberto={confirmandoReenvio}
         demanda={demanda}
@@ -571,6 +569,8 @@ export function CartaoDaDemanda({
           void agir(() => retryPresalesDemand(demanda.id));
         }}
       />
+
+      <PresalesFunilStepper demanda={demanda} />
 
       {erro ? <InlineError message={erro} variant="text" /> : null}
       {demanda.deliveryError ? (
