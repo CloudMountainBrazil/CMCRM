@@ -11,6 +11,9 @@ export interface FonteDaLicitacao {
   fonte: string;
   referencia: string;
   dadosDe: string;
+  /** O que os termos da fonte pedem para citar; nulo no que foi digitado. */
+  atribuicao?: string | null;
+  licenca?: string | null;
 }
 export interface LicitacaoResumo {
   id: string;

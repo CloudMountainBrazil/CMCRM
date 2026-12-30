@@ -302,7 +302,10 @@ export class RadarService {
 
     // A entrada única do certame (L1): serializa por organização e ano até o fim da transação.
     // A trava vem antes da procura, para duas fontes ao mesmo tempo verem uma a outra.
-    await sql`select bid_lock(${org}, ${n.ano})`.execute(trx);
+    // O ano vizinho também: a mesma compra sai como 2026 num sistema e 2027 noutro. Em ordem, para
+    // duas transações não se travarem uma à outra.
+    for (const ano of [n.ano - 1, n.ano, n.ano + 1])
+      await sql`select bid_lock(${org}, ${ano})`.execute(trx);
     const vistos = await this.emOutraFonte(trx, source, n);
     const certame = await registrarCertame(trx, org, {
       // Só a chave exata com resultado único une sozinha.
@@ -457,7 +460,7 @@ export class RadarService {
   }
 
   /**
-   * Publicações de outro sistema, no mesmo estado e ano, que parecem a mesma compra mesmo com
+   * Publicações de outro sistema, no mesmo estado e em ano vizinho, que parecem a mesma compra mesmo com
    * outro número de processo (`pareceRepetida`). O SQL só reduz os candidatos.
    */
   private async pelaSemelhanca(trx: Tx, source: FonteId, n: Aviso) {
@@ -470,7 +473,7 @@ export class RadarService {
       );
     const r = await sql<{ bid_id: string; notice: Aviso }>`select e.bid_id, e.notice
         from radar_entries e join bids b on b.id = e.bid_id and b.merged_into is null
-       where e.control <> ${n.referencia} and b.year = ${n.ano} and e.notice->>'uf' = ${n.uf}
+       where e.control <> ${n.referencia} and b.year between ${n.ano - 1} and ${n.ano + 1} and e.notice->>'uf' = ${n.uf}
          and (coalesce(e.notice->>'fonte', 'pncp') <> ${source}
               or (${source} = 'pncp' and e.notice->>'sistema' <> ${n.sistema ?? null}))
          and (abs((e.notice->'orcamento'->>'valor')::numeric - ${n.orcamento.valor}::numeric) <= 1

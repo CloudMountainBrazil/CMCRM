@@ -114,6 +114,13 @@ function Resumo({ l }: { l: Licitacao }) {
           <dd>
             <Fontes fontes={l.fontes} />
           </dd>
+          {l.fontes.map((f) =>
+            f.atribuicao ? (
+              <dd key={`${f.fonte}:${f.referencia}`} className="text-text-muted">
+                {f.atribuicao}
+              </dd>
+            ) : null,
+          )}
           <dd>
             <a href={l.link} target="_blank" rel="noreferrer" className="text-accent underline">
               Ver na fonte

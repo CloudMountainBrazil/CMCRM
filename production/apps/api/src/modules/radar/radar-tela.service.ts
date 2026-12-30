@@ -12,7 +12,8 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { vincularLeadAoCertame, type LicitacaoInformada } from "../leads/bid-link.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
-import type { Aviso } from "./fonte.js";
+import { NOMES } from "./estaduais/catalogo.js";
+import type { Aviso, FonteId } from "./fonte.js";
 import {
   DATAS_DO_EDITAL,
   mudancasDoEdital,
@@ -132,7 +133,10 @@ function resumo(l: Linha) {
     responsavel: l.responsavel,
     temDuvida: l.duvida,
     mudou: Boolean(l.leadId) && l.sequence > l.ciencia,
-    fontes: l.fontes ?? [],
+    fontes: (l.fontes ?? []).map((f) => {
+      const c = NOMES[f.fonte as FonteId];
+      return { ...f, atribuicao: c?.atribuicao ?? null, licenca: c?.licenca ?? null };
+    }),
     conferidoEm: l.checkedAt,
   };
 }

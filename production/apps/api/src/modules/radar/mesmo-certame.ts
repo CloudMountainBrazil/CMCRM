@@ -139,6 +139,8 @@ export function pareceRepetida(a: Aviso, b: Aviso): boolean {
   const [va, vb] = [a.orcamento.valor, b.orcamento.valor];
   const valorIgual = !!va && !!vb && Math.abs(va - vb) <= 1;
   const datas = datasProximas(a, b);
+  // Anos diferentes sem data em comum é a recompra de todo ano.
+  if (a.ano !== b.ano && !datas) return false;
   // Outro sistema corta ou emenda o processo e resume o objeto ("Aquisição de bens comuns").
   if (valorIgual && datas && (processoContido(a, b) || mesmoNumero(a, b))) return true;
   const objeto = emComum(palavras(a.objeto), palavras(b.objeto));

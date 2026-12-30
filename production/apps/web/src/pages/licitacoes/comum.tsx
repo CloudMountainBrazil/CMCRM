@@ -31,6 +31,11 @@ export function Fontes({ fontes }: { fontes: FonteDaLicitacao[] }) {
         <span key={`${f.fonte}:${f.referencia}`}>
           {nomeDaFonte(f.fonte)}
           <span className="text-text-muted"> · dado de {formatEventDate(f.dadosDe)}</span>
+          {f.licenca ? (
+            <span className="block text-text-muted" title={f.atribuicao ?? undefined}>
+              Licença: {f.licenca}
+            </span>
+          ) : null}
         </span>
       ))}
     </span>

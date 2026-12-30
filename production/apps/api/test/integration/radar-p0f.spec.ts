@@ -160,6 +160,19 @@ describe("o segundo sistema nunca cria o segundo lead", () => {
     expect((await t.entrar("pncp", outra()))?.lead).toBe("ja-existia");
   });
 
+  it("um sistema diz 2026 e o outro 2027: ainda um lead, e a pessoa consegue juntar", async () => {
+    const t = await cenario();
+    await t.entrar("pncp", pub({ ano: 2026 }));
+    expect((await t.entrar("pncp", outra()))?.lead).toBe("retido-por-duvida");
+    const { pares: abertos } = await pares.list(t.ctx);
+    await pares.decide(t.ctx, abertos[0]!.id, true);
+    expect(await t.contar("leads")).toBe(1);
+    // A recompra do ano seguinte, sem data em comum, não é retida.
+    expect(
+      pareceRepetida(pub({ ano: 2026 }), outra({ encerramento: "2031-01-19T12:00:00.000Z" })),
+    ).toBe(false);
+  });
+
   it("as duas publicações ao mesmo tempo: um lead", async () => {
     const t = await cenario();
     await Promise.all([t.entrar("pncp", pub()), t.entrar("pncp", outra())]);
