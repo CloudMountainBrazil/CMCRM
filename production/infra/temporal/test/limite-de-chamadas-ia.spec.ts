@@ -172,11 +172,11 @@ describe("limite de 10 chamadas de IA por execução", () => {
       .insertInto("documents")
       .values({
         organization_id: org,
-        filename: "grande.pdf",
-        mime_type: "application/pdf",
+        file_name: "grande.pdf",
+        declared_mime_type: "application/pdf",
         size_bytes: 1,
         storage_key: `teste/${randomUUID()}`,
-      } as never)
+      })
       .returning(["id"])
       .executeTakeFirstOrThrow();
     const vetor = Array.from({ length: 1536 }, () => 0);

@@ -28,6 +28,7 @@ describe("data de fechamento de negócio reaberto", () => {
   let pipelineId: string;
   let aberta: string;
   let ganha: string;
+  let contrato: string;
   let perdida: string;
   let service: OpportunitiesService;
   let app: NestFastifyApplication;
@@ -44,15 +45,15 @@ describe("data de fechamento de negócio reaberto", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
-    const mk = async (order: number, type: "aberta" | "ganha" | "perdida") =>
+    const mk = async (order: number, type: "aberta" | "ganha" | "perdida", key: string = type) =>
       (
         await db
           .insertInto("stages")
           .values({
             organization_id: org.id,
             pipeline_id: pipelineId,
-            key: type,
-            name: type,
+            key,
+            name: key,
             stage_order: order,
             type,
           })
@@ -62,6 +63,7 @@ describe("data de fechamento de negócio reaberto", () => {
     aberta = await mk(1, "aberta");
     ganha = await mk(2, "ganha");
     perdida = await mk(3, "perdida");
+    contrato = await mk(4, "ganha", "contrato");
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -163,11 +165,30 @@ describe("data de fechamento de negócio reaberto", () => {
     expect(r).toMatchObject({ nov: 0, dez: 0, closedAt: "2025-12-10" });
   });
 
-  it("ganho, reaberto e ganho de novo: sem regra escrita, segue o primeiro ganho", async () => {
+  it("ganho, reaberto e ganho de novo: conta no novo ganho (dono, 26/12)", async () => {
     const r = await receita([
       [ganha, "2025-10-10"],
       [aberta, null],
       [ganha, "2025-12-10"],
+    ]);
+    expect(r).toMatchObject({ out: 0, dez: 100000, closedAt: "2025-12-10" });
+  });
+
+  it("ganho três vezes: vale o último", async () => {
+    const r = await receita([
+      [ganha, "2025-10-10"],
+      [aberta, null],
+      [ganha, "2025-11-10"],
+      [aberta, null],
+      [ganha, "2025-12-10"],
+    ]);
+    expect(r).toMatchObject({ out: 0, nov: 0, dez: 100000, closedAt: "2025-12-10" });
+  });
+
+  it("de uma etapa ganha para outra, sem reabrir: a data não muda", async () => {
+    const r = await receita([
+      [ganha, "2025-10-10"],
+      [contrato, "2025-12-10"],
     ]);
     expect(r).toMatchObject({ out: 100000, dez: 0, closedAt: "2025-10-10" });
   });

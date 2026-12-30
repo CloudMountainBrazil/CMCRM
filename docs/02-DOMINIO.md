@@ -211,7 +211,7 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 
 ## Data de fechamento para metas e relatórios (26/12/2026)
 
-`closingDates()` (`production/packages/db/src/closing-date.ts`) é a regra única, usada por todas as contas de ganho e perda por período (metas, relatórios, sugestões de análise, ranking do Meu Dia, inteligência e saúde da conta, série de taxa de vitória e ranking de contas da IA). `updated_at` nunca serve de data de fechamento. Ela conta a primeira entrada em etapa do tipo do desfecho atual, pelo dia do registro. Perdido, reaberto e ganho conta no ganho. Ganho, reaberto e ganho de novo não tem regra escrita e segue no primeiro ganho.
+`closingDates()` (`production/packages/db/src/closing-date.ts`) é a regra única, usada por todas as contas de ganho e perda por período (metas, relatórios, sugestões de análise, ranking do Meu Dia, inteligência e saúde da conta, série de taxa de vitória e ranking de contas da IA). `updated_at` nunca serve de data de fechamento. Ganho conta no último ganho: a entrada mais recente em etapa ganha vinda de fora dela (passar de uma etapa ganha para outra não muda a data). Perda conta na primeira entrada em etapa perdida. Vale o dia do registro. Perdido, reaberto e ganho conta no ganho; ganho, reaberto e ganho de novo conta no novo ganho (decisão do dono, 26/12/2026).
 
 ## Corte de mês, trimestre e ano
 
