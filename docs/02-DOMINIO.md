@@ -219,7 +219,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 
 ## Reserva de saldo de IA (migração 0193)
 
-`ai_budget_reservations`: uma linha por chamada tarifada (`operation_key`), com o ciclo de origem, o valor reservado, o cobrado e o estado (`aberta`, `incerta`, `liquidada`, `cancelada`). Só valores e identidade, sem conteúdo. Com RLS e trilha; fora da exportação da organização.
+`ai_budget_reservations`: uma linha por chamada tarifada (`operation_key`), com o ciclo de origem, o valor reservado, o cobrado e o estado (`aberta`, `incerta`, `liquidada`, `cancelada`). Só valores e identidade, sem conteúdo. Com RLS e trilha; fora da exportação da organização. A 0215 acrescenta o teto usado (`quote_id`), o reenvio autorizado (`resend`), a cobrança sem resposta (`lost`) e o limite opcional em reais (`organizations.ai_monthly_budget_brl`).
 
 ## Anexo que nasce no lead (migração 0195)
 

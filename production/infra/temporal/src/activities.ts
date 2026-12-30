@@ -68,6 +68,7 @@ import {
   diasDeAtrasoDoFechamento,
   fechamentoEmPortugues,
   fusoDaOrganizacao,
+  conciliarReservasDeIa,
 } from "db";
 import {
   aplicarChaveCmpexDaLicenca,
@@ -112,6 +113,7 @@ import {
   transcreverViaGateway,
   gerarEmbeddingsViaGateway,
   chaveDoPasso,
+  consultarDesfecho,
   GatewayConflitoDeIdempotenciaError,
   LimiteDeChamadasDeIaError,
   RecusaDeSaldoError,
@@ -4823,4 +4825,29 @@ function raizDoArmazenamento(): string {
   const raiz = process.env.FILESYSTEM_STORAGE_ROOT;
   if (!raiz) throw new Error("FILESYSTEM_STORAGE_ROOT ausente");
   return raiz;
+}
+
+/**
+ * Resposta perdida: consulta pela chave o que ficou sem desfecho e libera, liquida ou espera,
+ * para nada ficar preso no ciclo. Não chama fornecedor e não gasta IA.
+ */
+export async function conciliarReservasDeIaActivity(): Promise<{
+  liquidadas: number;
+  liberadas: number;
+}> {
+  const total = { liquidadas: 0, liberadas: 0 };
+  const { apiKey } = await resolveCmsaasApiKey(getDb());
+  if (!apiKey) return total;
+  const plataforma = { baseUrl: process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01", apiKey };
+  const orgs = await withScheduler(getDb(), (trx) =>
+    trx.selectFrom("organizations").select("id").execute(),
+  );
+  for (const org of orgs) {
+    const r = await conciliarReservasDeIa(getDb(), org.id, (chave) =>
+      consultarDesfecho(plataforma, chave),
+    );
+    total.liquidadas += r.liquidadas;
+    total.liberadas += r.liberadas;
+  }
+  return total;
 }

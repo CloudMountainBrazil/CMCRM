@@ -1,4 +1,5 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { getAiRun, runAgent, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
@@ -31,6 +32,7 @@ export function AdminAiAgentCommunicationTestPage() {
   const [targetType, setTargetType] = useState<AgentTargetType>("lead");
   const [targetId, setTargetId] = useState("");
   const [triggering, setTriggering] = useState(false);
+  const custo = useCustoDeIa("agente:comunicacao");
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<AiRunDto | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -102,11 +104,12 @@ export function AdminAiAgentCommunicationTestPage() {
           id="comm-test-trigger"
           variant="primary"
           className="self-start"
-          disabled={triggering}
+          disabled={triggering || custo.bloqueado}
           onClick={() => void handleTrigger()}
         >
           {triggering ? "Testando…" : "Testar agente"}
         </Button>
+        <AvisoDeCustoDeIa custo={custo} />
         {error ? <InlineError message={error} /> : null}
       </SectionCard>
 

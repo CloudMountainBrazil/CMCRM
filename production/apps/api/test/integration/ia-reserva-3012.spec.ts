@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { comTeto } from "../../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { ConfigService } from "@nestjs/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolveCmsaasApiKey } from "db";
@@ -40,7 +41,7 @@ function cmsaas(custo = 0.01, resposta?: () => Promise<Response>) {
       { status: 200 },
     );
   });
-  vi.stubGlobal("fetch", chamadas);
+  vi.stubGlobal("fetch", comTeto(chamadas));
   return chamadas;
 }
 

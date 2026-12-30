@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -140,7 +141,7 @@ describe("runAiAgentActivity — modo teste_real (CMCRM-051)", () => {
     const orgId = await seedOrg();
     const runId = await seedRun(orgId);
     const fetchMock = vi.fn(async () => proxyProposeResponse());
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     const result = await runAiAgentActivity(baseInput(orgId, runId));
 

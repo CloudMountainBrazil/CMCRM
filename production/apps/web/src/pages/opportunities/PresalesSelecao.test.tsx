@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { PresalesPanel } from "./PresalesPanel.js";
 import * as presales from "../../api/presales.js";
 
+// O custo máximo é pedido ao montar o botão; aqui o CMSaaS o informa.
+vi.mock("../../api/ai.js", () => ({
+  getCustoDeIa: vi.fn(async () => ({ disponivel: true, mensagem: "Pode custar até US$ 0,01." })),
+}));
 vi.mock("../../shell/useSession.js", async (original) => ({
   ...(await original<object>()),
   useShellData: () => ({ user: { role: "org_admin", capabilities: [] } }),

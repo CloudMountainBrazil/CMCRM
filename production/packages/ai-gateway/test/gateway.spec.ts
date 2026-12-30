@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { comTeto } from "./cmsaas-substituto.js";
 import {
   chatViaGateway,
   gerarTextoViaGateway,
@@ -55,8 +56,10 @@ describe("D16 — comportamento em falha, híbrido por natureza da chamada", () 
   it("síncrono: o CMSaaS recusa (401) e o gateway devolve {ok:false}, NUNCA lança", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        respostaErro(401, { code: "provider_error", message: "credencial inválida" }),
+      comTeto(
+        vi.fn(async () =>
+          respostaErro(401, { code: "provider_error", message: "credencial inválida" }),
+        ),
       ),
     );
 
@@ -77,8 +80,10 @@ describe("D16 — comportamento em falha, híbrido por natureza da chamada", () 
   it("assíncrono: a MESMA recusa (401) LANÇA GatewayIndisponivelError, com a causa preservada", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        respostaErro(401, { code: "provider_error", message: "credencial inválida" }),
+      comTeto(
+        vi.fn(async () =>
+          respostaErro(401, { code: "provider_error", message: "credencial inválida" }),
+        ),
       ),
     );
 
@@ -95,9 +100,11 @@ describe("D16 — comportamento em falha, híbrido por natureza da chamada", () 
   it("síncrono: falha de REDE (CMSaaS fora do ar) também devolve {ok:false}, não deixa a exceção crua vazar", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        throw new TypeError("fetch failed");
-      }),
+      comTeto(
+        vi.fn(async () => {
+          throw new TypeError("fetch failed");
+        }),
+      ),
     );
 
     const resultado = await gerarTextoViaGateway(baseSincrono, {
@@ -117,9 +124,11 @@ describe("D16 — comportamento em falha, híbrido por natureza da chamada", () 
   it("assíncrono: a mesma falha de rede LANÇA, para o retry do Temporal cuidar", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        throw new TypeError("fetch failed");
-      }),
+      comTeto(
+        vi.fn(async () => {
+          throw new TypeError("fetch failed");
+        }),
+      ),
     );
 
     await expect(
@@ -148,18 +157,20 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
   it("gerarTextoViaGateway lê text/input_tokens/output_tokens", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              success: true,
-              text: "olá",
-              input_tokens: 10,
-              output_tokens: 5,
-              billed_cost_usd: 0.001,
-            }),
-            { status: 200 },
-          ),
+      comTeto(
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                success: true,
+                text: "olá",
+                input_tokens: 10,
+                output_tokens: 5,
+                billed_cost_usd: 0.001,
+              }),
+              { status: 200 },
+            ),
+        ),
       ),
     );
     const r = await gerarTextoViaGateway(baseAssincrono, {
@@ -179,17 +190,19 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
   it("transcreverViaGateway lê text/audio_seconds", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              success: true,
-              text: "transcrição",
-              audio_seconds: 42,
-              billed_cost_usd: 0.01,
-            }),
-            { status: 200 },
-          ),
+      comTeto(
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                success: true,
+                text: "transcrição",
+                audio_seconds: 42,
+                billed_cost_usd: 0.01,
+              }),
+              { status: 200 },
+            ),
+        ),
       ),
     );
     const r = await transcreverViaGateway(baseAssincrono, {
@@ -222,7 +235,7 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
           { status: 200 },
         ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     const vazio = await gerarEmbeddingsViaGateway(baseAssincrono, {
       taskType: "sistema:embeddings-documento",
@@ -262,7 +275,7 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
           { status: 200 },
         ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     await gerarTextoViaGateway(
       baseAssincrono,
@@ -300,7 +313,7 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
           { status: 200 },
         ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     await gerarTextoViaGateway(baseAssincrono, {
       taskType: "sistema:ocr-cnpj",
@@ -364,7 +377,7 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
         respostaErro(409, { code: "idempotency_conflict", message: "chave já vista" }),
       )
       .mockResolvedValue(respostaErro(500, { code: "nao_deveria_chamar" }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     // A chave é gerada UMA vez, antes da Activity, e vai no input — igual em toda tentativa.
     const opts: GatewayOptions = {
@@ -391,7 +404,7 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
   it("o 409 é GatewayIndisponivelError com nonRetryable e código próprio", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => respostaErro(409, { code: "x", message: "y" })),
+      comTeto(vi.fn(async () => respostaErro(409, { code: "x", message: "y" }))),
     );
     const erro = await gerarTextoViaGateway(baseAssincrono, { taskType: "t", prompt: "oi" }).catch(
       (e) => e,
@@ -405,7 +418,7 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
   it("síncrono: 409 devolve {ok:false} legível, sem lançar", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => respostaErro(409, { code: "x", message: "y" })),
+      comTeto(vi.fn(async () => respostaErro(409, { code: "x", message: "y" }))),
     );
     const r = await gerarTextoViaGateway(baseSincrono, { taskType: "t", prompt: "oi" });
     expect(r.ok).toBe(false);
@@ -416,7 +429,7 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
       respostaErro(500, { code: "x" }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
     await gerarTextoViaGateway(baseSincrono, { taskType: "t", prompt: "a" });
     await gerarTextoViaGateway(baseSincrono, { taskType: "t", prompt: "b" });
     const [a, b] = fetchMock.mock.calls.map(
@@ -430,7 +443,7 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
       respostaErro(500, { code: "x" }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
     await gerarTextoViaGateway(
       { ...baseSincrono, idempotencyKey: "k-1" },
       { taskType: "t", prompt: "segredo da pergunta" },
@@ -481,7 +494,7 @@ describe("N013 desligado — nada sai para destino direto", () => {
 
   it.each(cenarios)("%s: falha, uma única tentativa, só o ai-proxy", async (_nome, responder) => {
     const fetchFalso = vi.fn((..._a: unknown[]) => responder());
-    vi.stubGlobal("fetch", fetchFalso);
+    vi.stubGlobal("fetch", comTeto(fetchFalso));
     const r = await gerarTextoViaGateway({ ...baseSincrono, idempotencyKey: chave }, pedido);
     expect(r.ok).toBe(false);
     expect(fetchFalso).toHaveBeenCalledTimes(1);
@@ -493,7 +506,7 @@ describe("N013 desligado — nada sai para destino direto", () => {
   it("queda diz na tela que nada foi a outro destino e que o CRM segue", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Promise.reject(new TypeError("fetch failed"))),
+      comTeto(vi.fn(async () => Promise.reject(new TypeError("fetch failed")))),
     );
     const r = await gerarTextoViaGateway(baseSincrono, pedido);
     expect(!r.ok && r.motivo).toMatch(/Nada foi enviado a outro destino.*CRM segue funcionando/);
@@ -507,10 +520,12 @@ describe("N013 desligado — nada sai para destino direto", () => {
     ];
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string, init: RequestInit) => {
-        vistas.push([url, (init.headers as Record<string, string>)["Idempotency-Key"]!]);
-        return respostas[vistas.length - 1]!();
-      }),
+      comTeto(
+        vi.fn((url: string, init: RequestInit) => {
+          vistas.push([url, (init.headers as Record<string, string>)["Idempotency-Key"]!]);
+          return respostas[vistas.length - 1]!();
+        }),
+      ),
     );
     const opts = { ...baseAssincrono, idempotencyKey: chave };
     await expect(gerarTextoViaGateway(opts, pedido)).rejects.toThrow(GatewayIndisponivelError);

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Bot, ListChecks, User, Zap } from "lucide-react";
@@ -410,6 +411,7 @@ export function AdminAiUsagePage() {
           ) : undefined
         }
       >
+        <CustoDaAnaliseAutomatica />
         {ajustes.data ? (
           <p className="type-aux text-text" data-testid="limite-analise-automatica">
             {ajustes.data.autoAnalysisPerUserDaily === 0
@@ -473,6 +475,13 @@ export function AdminAiUsagePage() {
   );
 }
 
+function CustoDaAnaliseAutomatica() {
+  const custo = useCustoDeIa("agente:inteligencia-conta");
+  return (
+    <AvisoDeCustoDeIa custo={custo}>Cada análise automática é uma ação de IA.</AvisoDeCustoDeIa>
+  );
+}
+
 /**
  * O orçamento continua editável — é a única escrita que sobra nesta tela, e ela não tem nada a
  * ver com credencial: é o teto que a organização define para o próprio gasto. Fica num diálogo
@@ -491,9 +500,13 @@ function DialogDeOrcamento({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
+  const [reais, setReais] = useState<string | null>(null);
+
   const settings = useAsyncData(() => getOrgAiSettings(), [open]);
   const valorAtual =
     valor ?? (settings.data ? escreverNumero(Number(settings.data.monthlyBudgetUsd)) : "");
+  const limiteEmReais = settings.data?.monthlyBudgetBrl ?? null;
+  const reaisAtual = reais ?? (limiteEmReais === null ? "" : escreverNumero(limiteEmReais));
 
   async function salvar() {
     const parsed = lerNumero(valorAtual);
@@ -501,11 +514,20 @@ function DialogDeOrcamento({
       setErro("Informe um valor em dólares maior ou igual a zero.");
       return;
     }
+    const emReais = reaisAtual.trim() ? lerNumero(reaisAtual) : null;
+    if (emReais !== null && (!Number.isFinite(emReais) || emReais < 0)) {
+      setErro("Informe o limite em reais maior ou igual a zero, ou deixe em branco.");
+      return;
+    }
     setSalvando(true);
     setErro(null);
     try {
-      await updateOrgAiSettings({ monthlyBudgetUsd: parsed });
+      await updateOrgAiSettings({
+        monthlyBudgetUsd: parsed,
+        ...(reais === null ? {} : { monthlyBudgetBrl: emReais }),
+      });
       setValor(null);
+      setReais(null);
       onSalvo();
     } catch (err) {
       setErro(mensagemDeAcao(err, "salvar o orçamento mensal"));
@@ -532,6 +554,17 @@ function DialogDeOrcamento({
 
             value={valorAtual}
             onChange={(event) => setValor(event.target.value)}
+          />
+        </Field>
+        <Field
+          label="Limite em reais (opcional)"
+          htmlFor="limite-mensal-ia-reais"
+          help="Vale junto com o de dólares. Como o câmbio do fechamento só sai depois, a conta usa a última cotação com 10% de margem. Em branco, não há limite em reais."
+        >
+          <InputNumero
+            id="limite-mensal-ia-reais"
+            value={reaisAtual}
+            onChange={(event) => setReais(event.target.value)}
           />
         </Field>
         {settings.error ? (

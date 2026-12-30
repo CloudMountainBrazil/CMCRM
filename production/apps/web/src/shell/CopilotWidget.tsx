@@ -1,4 +1,4 @@
-import { AvisoDeCustoDeIa } from "../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA } from "../shared/textoDaIA.js";
 import { InlineError } from "../shared/InlineError.js";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -228,6 +228,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const custo = useCustoDeIa(open ? "agente:copiloto" : null);
   const [pollingRunId, setPollingRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -338,6 +339,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
   }, [messages, pollingRunId]);
 
   async function handleSend() {
+    if (custo.bloqueado) return;
     const content = draft.trim();
     if (!content || sending || pollingRunId || !user) return;
 
@@ -495,7 +497,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
           ) : null}
 
           <div className="flex-shrink-0 border-t border-border/50 px-3 pt-2">
-            <AvisoDeCustoDeIa>Cada mensagem usa IA e gera custo.</AvisoDeCustoDeIa>
+            <AvisoDeCustoDeIa custo={custo}>Cada mensagem é uma ação de IA.</AvisoDeCustoDeIa>
           </div>
 
           <div className="flex flex-shrink-0 items-end gap-2 p-3">
@@ -511,7 +513,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
             <Button
               variant="primary"
               aria-label="Enviar mensagem"
-              disabled={!draft.trim() || waitingForReply || !user}
+              disabled={!draft.trim() || waitingForReply || !user || custo.bloqueado}
               onClick={() => void handleSend()}
             >
               <SendIcon style={{ stroke: "var(--accent-contrast)" }} />

@@ -1,4 +1,4 @@
-import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { OperacaoCard } from "./OperacaoCard.js";
 import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -53,6 +53,7 @@ export function AdminOrganizationPage() {
   const [loading, setLoading] = useState(true);
   const [testPrompt, setTestPrompt] = useState("Resuma em uma frase o que é o CMCRM.");
   const [testing, setTesting] = useState(false);
+  const custoDoTeste = useCustoDeIa("teste-ia");
   const [testResult, setTestResult] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
 
@@ -232,12 +233,12 @@ export function AdminOrganizationPage() {
             <Button
               variant="secondary"
               className="self-start"
-              disabled={testing}
+              disabled={testing || custoDoTeste.bloqueado}
               onClick={() => void handleTestAiProxy()}
             >
               {testing ? "Chamando…" : "Testar a IA"}
             </Button>
-            <AvisoDeCustoDeIa />
+            <AvisoDeCustoDeIa custo={custoDoTeste} />
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans type-aux text-text">

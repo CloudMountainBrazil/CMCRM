@@ -8,6 +8,7 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { AiGovernanceGuard } from "../permissions/ai-governance.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AiAgentsService } from "./ai-agents.service.js";
+import { AiCostNoticeService } from "./ai-cost-notice.service.js";
 import { RunAgentDto } from "./dto/run-agent.dto.js";
 import { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
 import { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
@@ -16,7 +17,20 @@ import { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 @ApiTags("ai-agents")
 @Controller("ai")
 export class AiAgentsController {
-  constructor(@Inject(AiAgentsService) private readonly aiAgents: AiAgentsService) {}
+  constructor(
+    @Inject(AiAgentsService) private readonly aiAgents: AiAgentsService,
+    @Inject(AiCostNoticeService) private readonly costNotice: AiCostNoticeService,
+  ) {}
+
+  @Get("cost-notice/:acao")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Custo máximo de uma ação de IA, para o aviso antes do clique (não gasta IA)",
+  })
+  getCostNotice(@TenantCtx() tenantContext: TenantContext, @Param("acao") acao: string) {
+    return this.costNotice.aviso(tenantContext, acao);
+  }
 
   @Get("org-settings")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)

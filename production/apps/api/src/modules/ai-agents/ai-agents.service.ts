@@ -91,6 +91,7 @@ export class AiAgentsService {
         .select([
           "ai_enabled as aiEnabled",
           "ai_monthly_budget_usd as monthlyBudgetUsd",
+          "ai_monthly_budget_brl as monthlyBudgetBrl",
           "ai_auto_analysis_per_user_daily as autoAnalysisPerUserDaily",
         ])
         .where("id", "=", tenantContext.organizationId)
@@ -102,6 +103,7 @@ export class AiAgentsService {
       return {
         aiEnabled: org.aiEnabled,
         monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
+        monthlyBudgetBrl: org.monthlyBudgetBrl === null ? null : Number(org.monthlyBudgetBrl),
         /** CRM-Q3 (b): teto de análises automáticas por usuário em 24h, e o padrão que a tela mostra. */
         autoAnalysisPerUserDaily: org.autoAnalysisPerUserDaily,
         autoAnalysisPerUserDailyDefault: AUTO_ANALYSIS_PER_USER_DAILY_DEFAULT,
@@ -124,6 +126,7 @@ export class AiAgentsService {
       const patch: Record<string, unknown> = {};
       if (dto.aiEnabled !== undefined) patch.ai_enabled = dto.aiEnabled;
       if (dto.monthlyBudgetUsd !== undefined) patch.ai_monthly_budget_usd = dto.monthlyBudgetUsd;
+      if (dto.monthlyBudgetBrl !== undefined) patch.ai_monthly_budget_brl = dto.monthlyBudgetBrl;
       if (dto.autoAnalysisPerUserDaily !== undefined)
         patch.ai_auto_analysis_per_user_daily = dto.autoAnalysisPerUserDaily;
       if (Object.keys(patch).length > 0) {

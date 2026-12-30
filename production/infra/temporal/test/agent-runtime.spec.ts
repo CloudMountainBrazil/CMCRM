@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import type { GatewayOptions } from "ai-gateway";
 import { runAgentToolLoop, USER_LANGUAGE_INSTRUCTION, type AgentLoopOptions } from "../src/ai/agent-runtime.js";
 import { bancoVazio } from "./helpers/banco-vazio.js";
@@ -31,9 +32,7 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
 
   it("agente 'comunicacao' (sem canSubmitAnalysis) chamando submit_account_analysis: conteudo forjado nunca chega ao output final", async () => {
     let callCount = 0;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
+    const paga = vi.fn(async (_url: string) => {
         callCount += 1;
         if (callCount === 1) {
           return new Response(
@@ -69,8 +68,8 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
-      }),
-    );
+      });
+    vi.stubGlobal("fetch", comTeto(paga));
 
     const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 
@@ -101,7 +100,7 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
 
     // ETAPA 3C: a chamada vai ao ai-proxy do CMSaaS pela rota agnóstica, não mais `/chat` — é a
     // própria prova de D11 (Fase 4) continuando válida com o novo transporte.
-    const chamadaReal = (fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string;
+    const chamadaReal = paga.mock.calls[0]![0];
     expect(chamadaReal).toBe("https://saasmanager-01/api/ai-proxy/generate-text");
   });
 });
@@ -128,7 +127,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
 
   it("mesmo com override gravado na organização: provider/model NÃO viajam no corpo", async () => {
     const fetchMock = stubRespostaUnica();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 
@@ -158,7 +157,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
 
   it("sem override: nenhum provider/model viaja no corpo (CMSaaS continua decidindo por task_type)", async () => {
     const fetchMock = stubRespostaUnica();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 

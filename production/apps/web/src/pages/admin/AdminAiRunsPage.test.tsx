@@ -10,6 +10,7 @@ vi.mock("../../api/ai.js", () => ({
   listAgents,
   getAiRun: vi.fn(),
   runAgent: vi.fn(),
+  getCustoDeIa: vi.fn(async () => ({ disponivel: true, mensagem: "Pode custar até US$ 0,01." })),
 }));
 vi.mock("../../api/search.js", () => ({ searchGlobal: vi.fn() }));
 vi.mock("./AdminLayout.js", () => ({

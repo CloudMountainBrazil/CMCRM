@@ -882,6 +882,16 @@ export async function iacacheUsageBatchWorkflow(): Promise<activities.IacacheUsa
   return runIacacheUsageBatch();
 }
 
+// Reservas de IA sem desfecho (resposta perdida): alvo de Schedule (`ensure-ai-reconcile-schedule.ts`).
+const { conciliarReservasDeIaActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function conciliarReservasDeIaWorkflow(): Promise<{ liquidadas: number; liberadas: number }> {
+  return conciliarReservasDeIaActivity();
+}
+
 // =============================================================================================
 // F11 (01/09/2026) - amostragem e rollup do historico de hardware/servicos. Mesmo desenho de
 // `cmsaasHeartbeatWorkflow` acima: alvo de Schedule, nao loop com `sleep()`.

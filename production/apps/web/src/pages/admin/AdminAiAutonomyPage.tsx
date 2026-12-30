@@ -1,4 +1,5 @@
 import { useConfirmacao } from "../../shared/useConfirmacao.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError, recarregar } from "../../shared/InlineError.js";
 import { useState } from "react";
@@ -34,6 +35,12 @@ const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
  * (baseline do doc 01 §11.2, editável — "restrições corporativas prevalecem sobre
  * preferências pessoais", doc 01 §11.3). Só o Administrador da Organização edita.
  */
+/** R2-09: o que roda sozinho avisa o custo máximo onde é ligado. */
+function CustoDoAgente({ chave }: { chave: string }) {
+  const custo = useCustoDeIa(`agente:${chave}`);
+  return <AvisoDeCustoDeIa custo={custo}>Cada execução é uma ação de IA.</AvisoDeCustoDeIa>;
+}
+
 export function AdminAiAutonomyPage() {
   const { pedir, dialogo } = useConfirmacao();
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -185,6 +192,7 @@ export function AdminAiAutonomyPage() {
               <div>
                 <div className="type-card-title text-text">{agent.name}</div>
                 <p className="type-aux text-text-muted">{agent.baselineActionLabel}</p>
+                <CustoDoAgente chave={agent.key} />
               </div>
               <Badge variant={agent.enabled ? "success" : "inactive"}>
                 {agent.enabled ? "Habilitado" : "Desabilitado"}

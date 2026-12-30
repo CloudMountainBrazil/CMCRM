@@ -46,6 +46,8 @@ export interface AgentDto {
 export interface OrgAiSettingsDto {
   aiEnabled: boolean;
   monthlyBudgetUsd: number;
+  /** Limite opcional em reais; `null` = sem limite em reais. */
+  monthlyBudgetBrl?: number | null;
   /** CRM-Q3 (b): análises automáticas de IA por usuário em 24h (0 = automático desligado). */
   autoAnalysisPerUserDaily: number;
   /** O padrão de fábrica, mostrado na tela para o Administrador saber a que voltar. */
@@ -133,6 +135,7 @@ export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
 export function updateOrgAiSettings(patch: {
   aiEnabled?: boolean;
   monthlyBudgetUsd?: number;
+  monthlyBudgetBrl?: number | null;
   autoAnalysisPerUserDaily?: number;
 }): Promise<OrgAiSettingsDto> {
   return apiPatch("/ai/org-settings", patch);
@@ -218,4 +221,16 @@ export function createMemoryEntry(input: {
   source: string;
 }): Promise<unknown> {
   return apiPost("/ai-memory", input);
+}
+
+export interface AvisoDeCustoDto {
+  disponivel: boolean;
+  mensagem: string;
+  maximoUsd: number | null;
+  maximoBrl: number | null;
+}
+
+/** Custo máximo de uma ação de IA, pedido ao montar o botão. Não gasta IA. */
+export function getCustoDeIa(acao: string): Promise<AvisoDeCustoDto> {
+  return apiGet(`/ai/cost-notice/${encodeURIComponent(acao)}`);
 }

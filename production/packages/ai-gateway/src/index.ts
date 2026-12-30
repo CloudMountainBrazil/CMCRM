@@ -16,6 +16,8 @@ export type {
   GatewayOptions,
   SaldoReservado,
   SaldoRecusado,
+  PedidoDeReserva,
+  Reservador,
   Atribuicao,
   ResultadoDoGateway,
   ChatResultado,
@@ -27,3 +29,25 @@ export type {
   TranscricaoResultado,
   EmbeddingResultado,
 } from "./gateway.js";
+export {
+  pedirTeto,
+  passosDaAcao,
+  pedidoMaximo,
+  AGENTES_COM_IA,
+  consultarDesfecho,
+  medirPedido,
+  perfilDaTarefa,
+  PERFIS,
+  PERFIL_PADRAO,
+  MOTIVO_CMSAAS_SEM_TETO,
+} from "./teto.js";
+export type {
+  Desfecho,
+  OperacaoDeIa,
+  PassoDaAcao,
+  PedidoDeTeto,
+  PerfilDeIa,
+  Plataforma,
+  RespostaDoTeto,
+  Teto,
+} from "./teto.js";

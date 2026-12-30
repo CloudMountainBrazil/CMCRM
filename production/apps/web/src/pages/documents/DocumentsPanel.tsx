@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useState } from "react";
 import { useShellData } from "../../shell/useSession.js";
@@ -110,6 +111,7 @@ export function DocumentsPanel({
   const isOrgAdmin = user?.role === "org_admin";
   // CRM-AUD2: enviar e arquivar documento exige `business.write` (BusinessWriteGuard).
   const podeEscrever = usePodeEscrever();
+  const custo = useCustoDeIa(podeEscrever ? "documento" : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,12 +164,19 @@ export function DocumentsPanel({
         aqui ela evita gastar rede com um arquivo que seria recusado, lá ela é a barreira de verdade.
       */}
       {podeEscrever ? (
+        <AvisoDeCustoDeIa custo={custo}>
+          {custo.bloqueado
+            ? "O arquivo é guardado sem leitura por IA."
+            : "Com a IA ligada, o texto do arquivo é indexado e lido."}
+        </AvisoDeCustoDeIa>
+      ) : null}
+      {podeEscrever ? (
         <FileDropzone
           data-testid="documents-dropzone"
           accept={DOCUMENT_EXTENSIONS}
           maxBytes={uploadMaxBytes}
           label="Arraste documentos aqui ou clique para escolher"
-          hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível; com a IA ligada, a indexação do texto gera custo. Limite de 300 páginas por documento."
+          hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
           upload={(file, onProgress) =>
             uploadDocumentWithProgress(file, { companyId, opportunityId, leadId }, onProgress)
           }

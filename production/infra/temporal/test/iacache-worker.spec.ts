@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -107,7 +108,7 @@ describe("runIacacheUsageBatch", () => {
     await admin.insertInto("platform_installation_status").values({ id: "singleton", installation_id: INST, last_heartbeat_ok: false } as never).execute();
     await semear(1);
     const f = vi.fn();
-    vi.stubGlobal("fetch", f);
+    vi.stubGlobal("fetch", comTeto(f));
     expect(await runIacacheUsageBatch()).toMatchObject({ parou: "sem_heartbeat_ok" });
     expect(f).not.toHaveBeenCalled();
   });
@@ -119,7 +120,7 @@ describe("runIacacheUsageBatch", () => {
       const corpo = JSON.parse(init.body as string);
       return new Response(JSON.stringify({ success: true, batch_id: corpo.batch_id, duplicate: false, accepted: 1, duplicates: 0, rejected: [{ item_id: corpo.items[1].item_id, reason: "unpriceable" }], billed_cost_usd: 0.1 }), { status: 200 });
     });
-    vi.stubGlobal("fetch", f);
+    vi.stubGlobal("fetch", comTeto(f));
     const r = await runIacacheUsageBatch();
     expect(r).toMatchObject({ enviados: 2, apagados: 1, mortos: 1 });
     const [url, init] = f.mock.calls[0]! as unknown as [string, RequestInit];
@@ -137,7 +138,7 @@ describe("runIacacheUsageBatch", () => {
     await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
     await semear(1);
     const corpos: Array<{ batch_id: string }> = [];
-    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(init.body as string)); return new Response("{}", { status: 503 }); }));
+    vi.stubGlobal("fetch", comTeto(vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(init.body as string)); return new Response("{}", { status: 503 }); })));
     expect(await runIacacheUsageBatch()).toMatchObject({ parou: "falha_de_envio", enviados: 0 });
     expect(await runIacacheUsageBatch()).toMatchObject({ parou: "falha_de_envio" });
     expect(corpos[1]!.batch_id).toBe(corpos[0]!.batch_id);

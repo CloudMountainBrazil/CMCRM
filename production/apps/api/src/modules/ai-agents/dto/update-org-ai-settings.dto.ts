@@ -20,6 +20,12 @@ export class UpdateOrgAiSettingsDto {
   @IsOptional()
   monthlyBudgetUsd?: number;
 
+  /** Limite opcional em reais; `null` retira. Conferido com a última PTAX e 10% de margem. */
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  monthlyBudgetBrl?: number | null;
+
   /**
    * CRM-Q3 (b): análises automáticas de IA (ao criar empresa ou torná-la estratégica) que cada
    * usuário pode disparar em 24 horas. 0 desliga o gatilho automático.

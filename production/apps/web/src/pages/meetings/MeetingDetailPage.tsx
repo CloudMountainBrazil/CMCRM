@@ -1,4 +1,5 @@
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useRef, useState } from "react";
@@ -35,6 +36,7 @@ export function MeetingDetailPage() {
   const [uploading, setUploading] = useState(false);
   // CRM-AUD2: enviar gravação (inicia o processamento) exige `business.write`.
   const podeEscrever = usePodeEscrever();
+  const custo = useCustoDeIa(podeEscrever ? "gravacao" : null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [comparison, setComparison] = useState<MeetingReadaiComparisonDto | null>(null);
@@ -140,16 +142,16 @@ export function MeetingDetailPage() {
 
       {podeEscrever && !meeting.recordingStorageKey ? (
         <SectionCard title="Gravação">
-          <p className="font-sans type-aux text-text-soft">
-            Envie a gravação da reunião para gerar a transcrição e o resumo. Usa IA e gera custo.
-          </p>
+          <AvisoDeCustoDeIa custo={custo}>
+            Envie a gravação da reunião para gerar a transcrição e o resumo.
+          </AvisoDeCustoDeIa>
           <BotaoArquivo
             inputRef={inputRef}
 
             /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
             aria-label="Arquivo de gravação da reunião"
             accept="audio/*"
-            disabled={uploading}
+            disabled={uploading || custo.bloqueado}
             onChange={() => void handleFileChange()}
           />
           {uploading ? (

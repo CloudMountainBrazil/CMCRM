@@ -1,4 +1,4 @@
-import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -177,6 +177,7 @@ export function AiAnalysisPage() {
   const [thread, setThread] = useState<AnalysisThreadDto | null>(null);
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
+  const custo = useCustoDeIa(podeEscrever ? "agente:analise-ia" : null);
   const [conversaParaExcluir, setConversaParaExcluir] = useState<string | null>(null);
   const [openedSaved, setOpenedSaved] = useState<SavedAiAnalysisDto | null>(null);
   const [saveName, setSaveName] = useState("");
@@ -236,6 +237,11 @@ export function AiAnalysisPage() {
   }
 
   async function submit(text: string, options: { threadId?: string; title?: string } = {}) {
+    // Atalhos da galeria também passam por aqui: sem custo máximo, nada é pedido.
+    if (custo.bloqueado) {
+      setError(custo.aviso?.mensagem ?? null);
+      return;
+    }
     if (text.trim().length < 3) {
       setError("Descreva o que você quer analisar.");
       return;
@@ -433,12 +439,12 @@ export function AiAnalysisPage() {
                   <Button
                     variant="secondary"
                     onClick={handleSchedule}
-                    disabled={scheduleName.trim().length < 3}
+                    disabled={scheduleName.trim().length < 3 || custo.bloqueado}
                   >
                     Agendar
                   </Button>
                 </div>
-                <AvisoDeCustoDeIa>Cada execução agendada usa IA e gera custo.</AvisoDeCustoDeIa>
+                <AvisoDeCustoDeIa custo={custo}>Vale para cada execução agendada.</AvisoDeCustoDeIa>
               </div>
             ) : null}
           </div>
@@ -467,9 +473,12 @@ export function AiAnalysisPage() {
                   }
                 />
               </Field>
-              <AvisoDeCustoDeIa />
+              <AvisoDeCustoDeIa custo={custo} />
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
+                <Button
+                  onClick={() => submit(prompt, { threadId: thread?.id })}
+                  disabled={running || custo.bloqueado}
+                >
                   {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
                 </Button>
                 {thread ? (
