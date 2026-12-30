@@ -40,6 +40,8 @@ export interface TaskDto {
   origin: TaskOrigin;
   createdByUserId: string | null;
   completedAt: string | null;
+  /** Primeira resposta ao cliente, confirmada pelo BDM. */
+  firstResponseAt?: string | null;
   createdAt: string;
   updatedAt: string;
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
@@ -125,4 +127,51 @@ export function completeTask(id: string): Promise<TaskDto> {
  */
 export function bulkUpdateTasks(payload: BulkTaskActionPayload): Promise<BulkTaskActionResult> {
   return apiPatch("/tasks/bulk", payload);
+}
+
+export interface ResumoDeDesempenho {
+  atraso: {
+    base: number;
+    noPrazo: number;
+    comAtraso: number;
+    emAtraso: number;
+    percentual: number | null;
+  };
+  resposta: { respondidas: number; pendentes: number; medianaMinutosUteis: number | null };
+}
+
+export interface LinhaDeDesempenhoDto {
+  id: string;
+  titulo: string;
+  responsavelId: string | null;
+  responsavel: string | null;
+  cliente: string | null;
+  prazo: string | null;
+  vencimento: "no-prazo" | "com-atraso" | "em-atraso" | null;
+  resposta: { minutosUteis: number | null } | null;
+}
+
+export interface DesempenhoDto extends ResumoDeDesempenho {
+  periodo: { from: string; to: string };
+  porResponsavel: Array<
+    ResumoDeDesempenho & { responsavelId: string | null; responsavel: string | null }
+  >;
+  detalhes: LinhaDeDesempenhoDto[];
+  detalhesOmitidos: number;
+}
+
+export function getTaskPerformance(params: {
+  from?: string;
+  assigneeUserId?: string;
+}): Promise<DesempenhoDto> {
+  const query = new URLSearchParams();
+  if (params.from) query.set("from", params.from);
+  if (params.assigneeUserId) query.set("assigneeUserId", params.assigneeUserId);
+  const texto = query.toString();
+  const sufixo = texto ? "?" + texto : "";
+  return apiGet(`/tasks/metrics/performance${sufixo}`);
+}
+
+export function confirmClientResponse(id: string, respondedAt?: string): Promise<TaskDto> {
+  return apiPost(`/tasks/${id}/client-response`, respondedAt ? { respondedAt } : {});
 }

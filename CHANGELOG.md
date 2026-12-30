@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — desempenho de tarefas (30/12/2026)
+
+- **Resposta ao cliente.** Em uma tarefa ligada a cliente, **Respondi ao cliente** registra quando ele recebeu a primeira resposta. Mudar status ou concluir a tarefa não conta.
+- **Desempenho.** Em Tarefas, mostra o atraso histórico, o que segue em atraso e a mediana da primeira resposta em horas úteis (expediente e feriados da empresa), por responsável e por tarefa. Respeita a carteira de quem olha. Sem base, mostra **Sem base**, não zero.
+- **Limites.** Conta para o responsável atual, e trocar o responsável reinicia a contagem. A confirmação não se desfaz pela tela. Tarefa atribuída antes desta versão fica fora do tempo de resposta.
+
 ## Não publicado — envio ao CMPCP sem repetição (30/12/2026)
 
 - **Um pedido por confirmação.** Dois cliques, duas abas ou a repetição depois de uma queda devolvem a mesma demanda. Envio novo exige uma prévia aberta depois do último.

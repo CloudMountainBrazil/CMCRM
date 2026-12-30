@@ -7,12 +7,23 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, situacaoDoPrazo, type Database, type TenantContext } from "db";
+import {
+  diaDaOrganizacao,
+  fimDoPeriodo,
+  fusoDaOrganizacao,
+  inicioDoPeriodo,
+  situacaoDoPrazo,
+  somarDias,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
+import { minutosUteis, resumir, type Expediente, type LinhaDeDesempenho } from "./desempenho.js";
 import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
 import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
@@ -81,6 +92,7 @@ const DETAIL_COLUMNS = [
   "tasks.origin",
   "tasks.created_by_user_id as createdByUserId",
   "tasks.completed_at as completedAt",
+  "tasks.first_response_at as firstResponseAt",
   "tasks.created_at as createdAt",
   "tasks.updated_at as updatedAt",
   "tasks.archived_at as archivedAt",
@@ -517,6 +529,191 @@ export class TasksService {
         .execute();
 
       return this.detalhe(trx, tenantContext.organizationId, id);
+    });
+  }
+
+  /**
+   * R4-3-004: o BDM confirma que respondeu ao cliente. Nada interno conta (status, comentário,
+   * conclusão) e nenhum e-mail é lido. Vale a primeira confirmação; trocar o responsável zera.
+   */
+  async confirmClientResponse(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    respondedAt?: string,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("tasks")
+        .select([
+          "company_id",
+          "opportunity_id",
+          "person_id",
+          "assignment_started_at",
+          "first_response_at",
+          "archived_at",
+        ])
+        .where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const task = await builder.forUpdate().executeTakeFirst();
+      if (!task) throw new NotFoundException("tarefa não encontrada");
+      if (task.archived_at) throw new BadRequestException("A tarefa está arquivada.");
+      if (!task.company_id && !task.opportunity_id && !task.person_id)
+        throw new BadRequestException("A tarefa não está ligada a um cliente.");
+      if (!task.assignment_started_at)
+        throw new BadRequestException(
+          "Sem início de atribuição registrado: defina o responsável antes de confirmar.",
+        );
+      if (!task.first_response_at) {
+        const quando = respondedAt ? new Date(respondedAt) : new Date();
+        if (quando.getTime() > Date.now() + 60_000)
+          throw new BadRequestException("A resposta não pode estar no futuro.");
+        // Um minuto de folga: o campo da tela não tem segundos.
+        if (quando.getTime() < task.assignment_started_at.getTime() - 60_000)
+          throw new BadRequestException("A resposta não pode ser anterior à atribuição da tarefa.");
+        await trx
+          .updateTable("tasks")
+          .set({
+            first_response_at: new Date(
+              Math.max(quando.getTime(), task.assignment_started_at.getTime()),
+            ),
+          })
+          .where("id", "=", id)
+          .execute();
+      }
+      return this.detalhe(trx, tenantContext.organizationId, id);
+    });
+  }
+
+  /**
+   * `GET /tasks/metrics/performance` — mesmo recorte da lista. Período: vencimentos (atraso) e
+   * atribuições (resposta) entre `from` e `to`, no fuso da empresa; o padrão são 90 dias.
+   */
+  async performance(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filtro: { from?: string; to?: string; assigneeUserId?: string },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const organization = await trx
+        .selectFrom("organizations")
+        .select("business_hours as expediente")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      const fuso = await fusoDaOrganizacao(trx, tenantContext.organizationId);
+      const agora = new Date();
+      const hoje = diaDaOrganizacao(fuso, agora);
+      const to = filtro.to ?? hoje;
+      const from = filtro.from ?? (/^\d{4}-\d{2}-\d{2}$/.test(to) ? somarDias(to, -89) : to);
+      const dia = /^\d{4}-\d{2}-\d{2}$/;
+      const invalido = (d: string) => !dia.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+      if (invalido(from) || invalido(to) || from > to || from < somarDias(to, -731))
+        throw new BadRequestException("Período inválido (AAAA-MM-DD, até dois anos).");
+      const inicio = inicioDoPeriodo(from, fuso);
+      const fim = fimDoPeriodo(to, fuso);
+
+      const feriados = (
+        await trx
+          .selectFrom("organization_holidays")
+          .select([
+            sql<string>`to_char(holiday_date, 'YYYY-MM-DD')`.as("data"),
+            "recurring_yearly as todoAno",
+          ])
+          .execute()
+      ).map((f) => ({ data: f.data, todoAno: f.todoAno }));
+
+      let builder = trx
+        .selectFrom("tasks")
+        .leftJoin("users as assignee", "assignee.id", "tasks.assignee_user_id")
+        .leftJoin("companies as company", "company.id", "tasks.company_id")
+        .leftJoin("opportunities as opportunity", "opportunity.id", "tasks.opportunity_id")
+        .leftJoin("people as person", "person.id", "tasks.person_id")
+        .select([
+          "tasks.id",
+          "tasks.title",
+          "tasks.status",
+          "tasks.due_at as dueAt",
+          "tasks.completed_at as completedAt",
+          "tasks.assignment_started_at as atribuidaEm",
+          "tasks.first_response_at as respondidaEm",
+          "tasks.assignee_user_id as responsavelId",
+          "assignee.name as responsavel",
+          sql<string | null>`coalesce(company.name, opportunity.name, person.name)`.as("cliente"),
+        ])
+        .where("tasks.archived_at", "is", null)
+        .where(tarefaForaDeArquivado)
+        .where("tasks.status", "!=", "cancelada")
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("tasks.due_at", ">=", inicio), eb("tasks.due_at", "<=", fim)]),
+            eb.and([
+              eb("tasks.assignment_started_at", ">=", inicio),
+              eb("tasks.assignment_started_at", "<=", fim),
+            ]),
+          ]),
+        );
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filtro.assigneeUserId)
+        builder = builder.where("tasks.assignee_user_id", "=", filtro.assigneeUserId);
+      const tarefas = await builder.orderBy("tasks.due_at", "asc").execute();
+
+      const dentro = (d: Date | null) => !!d && d >= inicio && d <= fim;
+      const linhas: LinhaDeDesempenho[] = tarefas.map((t) => {
+        let vencimento: LinhaDeDesempenho["vencimento"] = null;
+        if (t.dueAt && dentro(t.dueAt)) {
+          const venceu = situacaoDoPrazo(t.dueAt, fuso, agora).atrasada;
+          if (t.status !== "concluida") vencimento = venceu ? "em-atraso" : null;
+          // Concluída antes de o prazo passar ainda não é um vencimento; sem data de conclusão,
+          // não há o que afirmar.
+          else if (venceu && t.completedAt)
+            vencimento = situacaoDoPrazo(t.dueAt, fuso, t.completedAt).atrasada
+              ? "com-atraso"
+              : "no-prazo";
+        }
+        return {
+          id: t.id,
+          titulo: t.title,
+          responsavelId: t.responsavelId,
+          responsavel: t.responsavel,
+          cliente: t.cliente,
+          prazo: t.dueAt ? t.dueAt.toISOString() : null,
+          vencimento,
+          resposta:
+            t.cliente && t.atribuidaEm && dentro(t.atribuidaEm)
+              ? {
+                  minutosUteis: t.respondidaEm
+                    ? minutosUteis(
+                        t.atribuidaEm,
+                        t.respondidaEm,
+                        fuso,
+                        organization.expediente as Expediente,
+                        feriados,
+                      )
+                    : null,
+                }
+              : null,
+        };
+      });
+      const naBase = linhas.filter((l) => l.vencimento || l.resposta);
+      const porResponsavel = new Map<string | null, LinhaDeDesempenho[]>();
+      for (const l of naBase) {
+        porResponsavel.set(l.responsavelId, [...(porResponsavel.get(l.responsavelId) ?? []), l]);
+      }
+      return {
+        periodo: { from, to },
+        ...resumir(naBase),
+        porResponsavel: [...porResponsavel.values()].map((grupo) => ({
+          responsavelId: grupo[0]!.responsavelId,
+          responsavel: grupo[0]!.responsavel,
+          ...resumir(grupo),
+        })),
+        detalhes: naBase.slice(0, 500),
+        detalhesOmitidos: Math.max(0, naBase.length - 500),
+      };
     });
   }
 

@@ -288,3 +288,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 | `GET /radar/profile` | perfil, `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
 | `POST /radar/profile` | salva o perfil (`ufs`, `modalities`, `terms`, `exclude`, `minHours`, `automatic`, `ownerId`, `enabled`, `revision`) |
 | `POST /radar/profile/preview` | calibra o perfil sobre o que já foi coletado, sem criar nada |
+
+## Desempenho de tarefas (L12, 30/12/2026)
+
+- `GET /tasks/metrics/performance?from=&to=&assigneeUserId=`: datas `AAAA-MM-DD` no fuso da organização, padrão 90 dias, máximo dois anos. Mesmo recorte de `GET /tasks`. Devolve `atraso` (`base`, `noPrazo`, `comAtraso`, `emAtraso`, `percentual`), `resposta` (`respondidas`, `pendentes`, `medianaMinutosUteis`), `porResponsavel` e `detalhes` (até 500). `percentual` e mediana são nulos sem base.
+- Base de atraso: tarefas não canceladas nem arquivadas, com prazo no período e já vencido. Base de resposta: ligadas a empresa, oportunidade ou pessoa e atribuídas no período.
+- `POST /tasks/:id/client-response` `{respondedAt?}`: grava `tasks.first_response_at` (coluna da 0189; a trilha registra o autor). Vale a primeira. 400 sem cliente, sem atribuição registrada, no futuro ou antes da atribuição; 404 fora da carteira.

@@ -201,3 +201,9 @@ O fechamento previsto só aparece como vencido depois que o dia termina no fuso 
 O CRM lê PDF, Word, Excel, texto e imagem (foto ou digitalização) na própria instalação. Quando o texto vem de imagem, o documento avisa: confira valores, datas e CNPJ no original. Foto com sombra forte, reflexo ou fora de foco pode ser lida pela metade.
 
 Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o documento mostra o motivo. Envie uma cópia sem senha, em versão menor ou legível. Enviar de novo o mesmo arquivo no mesmo lugar não cria uma cópia.
+
+## Desempenho das tarefas
+
+1. Em **Tarefas**, quando o cliente receber sua primeira resposta, clique em **Respondi ao cliente** na linha da tarefa, confira a data e a hora e clique em **Confirmar resposta**. Ligar, escrever ao cliente ou reunir-se conta. Anotação interna não conta.
+2. Abra **Desempenho** e escolha o período. Quem vê a equipe também escolhe o responsável.
+3. **Atraso histórico** é a parte dos prazos vencidos que não foi cumprida no dia. **Em atraso agora** são as que continuam abertas. **1ª resposta ao cliente** é a mediana, em horas úteis, só das respondidas. **Sem resposta confirmada** fica à parte.

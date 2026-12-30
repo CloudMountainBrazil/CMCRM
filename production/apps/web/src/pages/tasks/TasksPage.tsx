@@ -35,6 +35,9 @@ import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
 import { useAoCriarRegistro } from "../../shared/registroCriado.js";
 import { EditTaskDialog } from "./EditTaskDialog.js";
+import { RespostaAoClienteDialog } from "./RespostaAoClienteDialog.js";
+import { Desempenho } from "./Desempenho.js";
+import { VisaoDasTarefas } from "./VisaoDasTarefas.js";
 import {
   ArchiveConfirmDialog,
   ArchiveFilterToggle,
@@ -325,6 +328,15 @@ export function TasksPage() {
                   Concluir
                 </Button>
               ) : null}
+              <RespostaAoClienteDialog
+                tarefa={task}
+                desabilitado={escrita.desabilitado}
+                dica={escrita.dica}
+                onSalva={(salva) => {
+                  setTasks((atual) => atual.map((t) => (t.id === salva.id ? salva : t)));
+                  setFeedback("Resposta ao cliente registrada.");
+                }}
+              />
               {/* CRM-L5: editar título e descrição (mesma permissão de concluir e arquivar). */}
               {!task.archivedAt ? (
                 <EditTaskDialog
@@ -441,142 +453,154 @@ export function TasksPage() {
     <div className={PAGE_FRAME}>
       {feedback ? <p className="font-sans type-aux text-text-soft">{feedback}</p> : null}
 
-      {loading ? null : (
-        <KpiRow columns={4}>
-          <KpiCard
-            label="Total"
-            value={formatCount(summary.total)}
-            caption={SCOPE_CAPTION[scope]}
-          />
-          <KpiCard
-            label="Em aberto"
-            value={formatCount(summary.open)}
-            scale={`de ${formatCount(summary.total)}`}
-            caption="aberta, em andamento ou aguardando"
-          />
-          <KpiCard
-            label="Atrasadas"
-            value={formatCount(summary.overdue)}
-            scale={`de ${formatCount(summary.open)}`}
-            delta={
-              summary.overdue > 0
-                ? { text: "prazo vencido", trend: "negativo" }
-                : { text: "nenhuma vencida", trend: "positivo" }
-            }
-            caption="entre as que estão em aberto"
-          />
-          <KpiCard
-            label="Concluídas"
-            value={formatCount(summary.done)}
-            caption="no período carregado"
-          />
-        </KpiRow>
-      )}
+      <VisaoDasTarefas
+        desempenho={<Desempenho usuarios={users} recorte={scope} geracao={generation} />}
+        lista={
+          <>
+            {loading ? null : (
+              <KpiRow columns={4}>
+                <KpiCard
+                  label="Total"
+                  value={formatCount(summary.total)}
+                  caption={SCOPE_CAPTION[scope]}
+                />
+                <KpiCard
+                  label="Em aberto"
+                  value={formatCount(summary.open)}
+                  scale={`de ${formatCount(summary.total)}`}
+                  caption="aberta, em andamento ou aguardando"
+                />
+                <KpiCard
+                  label="Atrasadas"
+                  value={formatCount(summary.overdue)}
+                  scale={`de ${formatCount(summary.open)}`}
+                  delta={
+                    summary.overdue > 0
+                      ? { text: "prazo vencido", trend: "negativo" }
+                      : { text: "nenhuma vencida", trend: "positivo" }
+                  }
+                  caption="entre as que estão em aberto"
+                />
+                <KpiCard
+                  label="Concluídas"
+                  value={formatCount(summary.done)}
+                  caption="no período carregado"
+                />
+              </KpiRow>
+            )}
 
-      <FilterBar
-        searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Buscar tarefa…"
-        searchLabel="Buscar tarefas"
-      >
-        <Select
-          aria-label="Filtrar por status"
-          value={statusFilter}
-          onValueChange={setStatusFilter}
-          options={[
-            { value: ALL_FILTER, label: "Status: todos" },
-            ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
-          ]}
-          className="w-44"
-        />
-        <Select
-          aria-label="Filtrar por prioridade"
-          value={priorityFilter}
-          onValueChange={setPriorityFilter}
-          options={[
-            { value: ALL_FILTER, label: "Prioridade: todas" },
-            ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
-          ]}
-          className="w-44"
-        />
-        <ArchiveFilterToggle
-          checked={showArchived}
-          onChange={setShowArchived}
-          id="mostrar-arquivados-tarefas"
-        />
-        {filtersActive ? (
-          <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={clearFilters}>
-            Limpar filtros
-          </Button>
-        ) : null}
-      </FilterBar>
+            <FilterBar
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Buscar tarefa…"
+              searchLabel="Buscar tarefas"
+            >
+              <Select
+                aria-label="Filtrar por status"
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+                options={[
+                  { value: ALL_FILTER, label: "Status: todos" },
+                  ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+                ]}
+                className="w-44"
+              />
+              <Select
+                aria-label="Filtrar por prioridade"
+                value={priorityFilter}
+                onValueChange={setPriorityFilter}
+                options={[
+                  { value: ALL_FILTER, label: "Prioridade: todas" },
+                  ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
+                ]}
+                className="w-44"
+              />
+              <ArchiveFilterToggle
+                checked={showArchived}
+                onChange={setShowArchived}
+                id="mostrar-arquivados-tarefas"
+              />
+              {filtersActive ? (
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 type-button-sm"
+                  onClick={clearFilters}
+                >
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </FilterBar>
 
-      {selectedTasks.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-accent bg-mist px-3.5 py-2.5">
-          <span className="font-sans text-xs font-semibold text-text">
-            {selectedTasks.length} {selectedTasks.length === 1 ? "selecionada" : "selecionadas"}
-          </span>
-          <Button
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={bulkBusy}
-            onClick={() => handleBulkAction("complete")}
-          >
-            Concluir selecionadas
-          </Button>
-          <Select
-            aria-label="Reatribuir responsável em massa"
-            value={bulkAssignee}
-            onValueChange={setBulkAssignee}
-            options={[
-              { value: "", label: "Reatribuir para…" },
-              ...users.map((u) => ({ value: u.id, label: u.name })),
-            ]}
-            className="h-8 w-48"
-          />
-          <Button
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={bulkBusy || !bulkAssignee}
-            onClick={() => handleBulkAction("reassign", { assigneeUserId: bulkAssignee })}
-          >
-            Aplicar
-          </Button>
-          <Select
-            aria-label="Mudar prioridade em massa"
-            value={bulkPriority}
-            onValueChange={setBulkPriority}
-            options={[
-              { value: "", label: "Mudar prioridade…" },
-              ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
-            ]}
-            className="h-8 w-48"
-          />
-          <Button
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={bulkBusy || !bulkPriority}
-            onClick={() =>
-              handleBulkAction("set-priority", { priority: bulkPriority as TaskPriority })
-            }
-          >
-            Aplicar
-          </Button>
-          <Button
-            variant="ghost"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={bulkBusy}
-            onClick={() => {
-              setSelectedTasks([]);
-              setSelectionEpoch((epoch) => epoch + 1);
-            }}
-          >
-            Limpar seleção
-          </Button>
-        </div>
-      ) : null}
+            {selectedTasks.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-accent bg-mist px-3.5 py-2.5">
+                <span className="font-sans text-xs font-semibold text-text">
+                  {selectedTasks.length}{" "}
+                  {selectedTasks.length === 1 ? "selecionada" : "selecionadas"}
+                </span>
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={bulkBusy}
+                  onClick={() => handleBulkAction("complete")}
+                >
+                  Concluir selecionadas
+                </Button>
+                <Select
+                  aria-label="Reatribuir responsável em massa"
+                  value={bulkAssignee}
+                  onValueChange={setBulkAssignee}
+                  options={[
+                    { value: "", label: "Reatribuir para…" },
+                    ...users.map((u) => ({ value: u.id, label: u.name })),
+                  ]}
+                  className="h-8 w-48"
+                />
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={bulkBusy || !bulkAssignee}
+                  onClick={() => handleBulkAction("reassign", { assigneeUserId: bulkAssignee })}
+                >
+                  Aplicar
+                </Button>
+                <Select
+                  aria-label="Mudar prioridade em massa"
+                  value={bulkPriority}
+                  onValueChange={setBulkPriority}
+                  options={[
+                    { value: "", label: "Mudar prioridade…" },
+                    ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
+                  ]}
+                  className="h-8 w-48"
+                />
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={bulkBusy || !bulkPriority}
+                  onClick={() =>
+                    handleBulkAction("set-priority", { priority: bulkPriority as TaskPriority })
+                  }
+                >
+                  Aplicar
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setSelectedTasks([]);
+                    setSelectionEpoch((epoch) => epoch + 1);
+                  }}
+                >
+                  Limpar seleção
+                </Button>
+              </div>
+            ) : null}
 
-      {tasksBody}
+            {tasksBody}
+          </>
+        }
+      />
       <ArchiveConfirmDialog
         target={archiveAction.target}
         pending={archiveAction.pending}

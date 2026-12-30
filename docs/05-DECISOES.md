@@ -4870,3 +4870,7 @@ Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e
 ## 30/12/2026 — leitura de arquivo separada da indexação (L6)
 
 O texto é gravado em `document_chunks` sem vetor (migração 0226) e não passa pelo histórico do Temporal. Alterar o texto (esquecimento) descarta o vetor. A retomada usa o padrão já existente de `withScheduler` só para listar organizações.
+
+## 30/12/2026 — o que conta como resposta ao cliente (R4-3-004)
+
+Só a confirmação explícita do BDM. O sistema não lê e-mail nem deduz resposta de status, comentário ou conclusão. A base de resposta são as tarefas ligadas a um cliente, porque não há marca de "exige resposta"; se isso distorcer a leitura, o próximo passo é essa marca na tarefa.

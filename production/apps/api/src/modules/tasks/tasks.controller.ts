@@ -4,6 +4,7 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,6 +17,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CreateTaskDto } from "./dto/create-task.dto.js";
+import { ClientResponseDto } from "./dto/client-response.dto.js";
 import { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { UpdateTaskDto } from "./dto/update-task.dto.js";
 import { TasksService } from "./tasks.service.js";
@@ -74,6 +76,35 @@ export class TasksController {
   @ApiOperation({ summary: "Recorte de visibilidade de tarefas aplicado ao usuário autenticado" })
   async scope(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return { scope: await this.tasks.describeScope(tenantContext, viewerEmail) };
+  }
+
+  @Get("metrics/performance")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Atraso histórico e tempo até a primeira resposta confirmada, no recorte do perfil",
+  })
+  performance(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("assigneeUserId", new ParseUUIDPipe({ optional: true })) assigneeUserId?: string,
+  ) {
+    return this.tasks.performance(tenantContext, viewerEmail, { from, to, assigneeUserId });
+  }
+
+  @Post(":id/client-response")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Confirma a primeira resposta ao cliente desta tarefa" })
+  clientResponse(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ClientResponseDto,
+  ) {
+    return this.tasks.confirmClientResponse(tenantContext, viewerEmail, id, dto.respondedAt);
   }
 
   @Get(":id")
