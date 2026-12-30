@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — listas compactas (30/12/2026)
 
+- **Toque.** Nome do lead, o botão de informação da pontuação e a caixa de seleção de tarefa passam a ter área de toque de 24 px, sem mudar o desenho.
+- **Empresas no celular.** Filtros e completude ficam atrás do botão **Filtros e completude**; a lista começa na primeira tela.
+- **Mensagens no celular.** Cada conversa vira um cartão; status e data não são mais cortados.
 - **Linhas menores.** Tabelas, listas do Meu Dia e cartões do Kanban ocupam menos altura, no computador e no celular.
 - **Celular.** No cartão, o nome ocupa a linha e os campos curtos ficam lado a lado.
 - **Toque.** Botão de linha tem ao menos 24 px no computador e 32 px no celular.

@@ -119,6 +119,8 @@ Há um botão de reportar problema na barra da tela. Para o destino do relato e 
 
 ## Valores em dólar e em real
 
+No celular, a lista de **Empresas** começa direto nos registros: a busca fica visível, e os demais filtros e o painel de completude abrem em **Filtros e completude**.
+
 O CMCRM não converte moedas. Onde a tela soma valores (Valor aberto, pipeline, previsão, total da coluna do Kanban), cada moeda aparece separada: "R$ 50 mil · US$ 1.800,00". A gaveta da oportunidade mostra o mesmo estado da proposta que a aba Propostas, por exemplo "Aprovada no Pre-Sales".
 
 ## Apagar um campo opcional

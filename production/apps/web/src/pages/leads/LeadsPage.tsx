@@ -227,7 +227,7 @@ export function LeadsPage() {
         <div className="flex flex-col">
           <button
             type="button"
-            className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="relative -my-[5px] py-[5px] text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             onClick={(event) => {
               event.stopPropagation();
               openLead(row.original);
@@ -281,7 +281,7 @@ export function LeadsPage() {
                 <button
                   type="button"
                   onClick={(event) => event.stopPropagation()}
-                  className="flex h-4 w-4 items-center justify-center rounded-full border border-border-strong font-mono text-[10px] font-semibold text-text-muted hover:text-text"
+                  className="relative flex h-4 w-4 items-center justify-center rounded-full after:absolute after:-inset-[5px] after:content-[''] border border-border-strong font-mono text-[10px] font-semibold text-text-muted hover:text-text"
                 >
                   i
                 </button>

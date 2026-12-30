@@ -224,6 +224,12 @@ describe("CRM-ENT2 — campos opcionais da proposta entregue (aba Propostas e BO
     );
   });
 
+  it("R2-07: proposta sem preço diz 'sem preço' no total, e não zero", () => {
+    render(<ProposalItemsTable items={[]} currency="BRL" totalValue="0" semPreco legenda="BOM" />);
+    expect(screen.getByText("sem preço")).toBeInTheDocument();
+    expect(screen.queryByText(/0,00/)).not.toBeInTheDocument();
+  });
+
   it("R2-07: imposto não informado é dito, e é diferente de incluído e de não incluído", () => {
     render(
       <ProposalItemsTable
