@@ -111,10 +111,15 @@ describe("ganho conta pela data do fechamento, não pela última edição", () =
   });
 
   it("IA, ranking de contas: valor e quantidade ganhos em 12 meses", async () => {
+    const admin = await migratorDb
+      .insertInto("users")
+      .values({ organization_id: orgId, email: `ranking-${orgId}@teste.local`, name: "Admin", role: "org_admin" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
     const contas = await executeReadToolQueryTopAccounts(
       appDb,
       { organizationId: orgId } as never,
-      null,
+      admin.id,
       {},
     );
     expect(contas).toMatchObject([{ wonValue12m: 100000, wonCount12m: 1 }]);

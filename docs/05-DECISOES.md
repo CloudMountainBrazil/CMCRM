@@ -4878,3 +4878,7 @@ Só a confirmação explícita do BDM. O sistema não lê e-mail nem deduz respo
 ## 30/12/2026 — recorte e veredito valem antes de qualquer saída (L7)
 
 A busca da IA usa o mesmo recorte de `documents` que a tela; sem usuário identificado, não devolve nada. Sem veredito do antivírus, o arquivo não sai (falha fechada), o que inclui documentos antigos sem veredito. A IA preenche rascunho; só a pessoa confirma.
+
+## 30/12/2026 — consultas da IA por empresa (L9)
+
+Toda consulta por empresa ou por oportunidade usa o recorte das telas de quem pediu a execução, inclusive a carteira atual. Sem pessoa identificada (gatilho ou agendamento sem solicitante), nada é lido, salvo a conversa que disparou o gatilho.

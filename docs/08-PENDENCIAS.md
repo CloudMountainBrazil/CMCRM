@@ -1397,7 +1397,8 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 ## L7 (30/12/2026)
 
 - O item do L6 sobre `search_company_documents` sem recorte de carteira está corrigido.
-- Outras consultas da IA por empresa (reuniões, tarefas, propostas) ainda não aplicam o recorte de quem pergunta. Não devolvem texto de arquivo.
-- Gravação de reunião segue para a transcrição sem esperar o antivírus. Não há rota de download dela.
+- Corrigido no L9: as consultas da IA por empresa (reuniões, tarefas, propostas, oportunidades, conversas, atividades e ranking de contas) aplicam o recorte de quem pediu; sem pessoa identificada não devolvem registro (exceção: a própria conversa que disparou o gatilho automático).
+- Aberto: os agregados organizacionais (`list_open_opportunities_summary` e `query_*`) seguem sem recorte, protegidos pela permissão de relatórios. A análise de conta gravada por quem vê a conta inteira é lida por quem abre a empresa.
+- Gravação de reunião: a anotação anterior estava errada. O fluxo só transcreve com veredito `clean` desde a fase 6; agora há teste (`gravacao-so-apos-antivirus`). Não há rota de download dela.
 - O esquecimento reescreve o texto e descarta o índice; conferir se sobra vetor antigo em `embeddings` (a busca vetorial e a exportação não o leem).
 - `aud15-erasure-lugares`: `team_letters.envelope` e `bid_leads.separation_reason` sem tratamento (vêm das partes novas do L1; não reconferido na base neste lote).

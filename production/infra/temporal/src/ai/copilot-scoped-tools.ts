@@ -436,3 +436,33 @@ export function copilotSearchHelp(args: { query?: string }): unknown {
   if (results.length === 0) return { note: "nenhum artigo de ajuda real encontrado para esta busca" };
   return results;
 }
+
+async function autoriaActivity(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  if (viewer.role === "org_admin") return null;
+  const meu = sql<boolean>`activities.created_by_user_id = ${viewer.userId}`;
+  if (viewer.profileSlug === "gestor-comercial") {
+    const teamIds = (await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute()).map((t) => t.id);
+    if (teamIds.length === 0) return meu;
+    return sql<boolean>`(${meu} or activities.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)})))`;
+  }
+  if (viewer.profileSlug === "pre-vendas") return meu;
+  if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
+  return meu;
+}
+
+/**
+ * R5-02 — os recortes das telas para quem pediu a execução, para toda consulta da IA por empresa.
+ * `null` no campo = o perfil vê tudo. Sem pessoa identificada não há recorte: quem chama não lê nada.
+ */
+export async function recortesDoPedido(trx: Transaction<Database>, actorUserId: string) {
+  const viewer = await resolveCopilotViewer(trx, actorUserId);
+  const atividades = await autoriaActivity(trx, viewer);
+  return {
+    viewer,
+    oportunidades: await resolveOpportunityScopeCondition(trx, viewer),
+    tarefas: await resolveTaskScopeCondition(trx, viewer),
+    reunioes: await resolveMeetingScopeCondition(trx, viewer),
+    conversas: await resolveCommunicationScopeCondition(trx, viewer),
+    atividades: atividades && (await pelaCarteiraAtual(trx, viewer, "activities", atividades)),
+  };
+}
