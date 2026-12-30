@@ -262,9 +262,7 @@ describe("R5-02: registro da conta segue o responsável atual", () => {
     await expect(
       communications.update(ctx, antigo.email, ids.communication, { subject: "x" }),
     ).rejects.toBeInstanceOf(nf);
-    await expect(documents.getDownloadUrl(ctx, antigo.email, ids.document)).rejects.toBeInstanceOf(
-      nf,
-    );
+    await expect(documents.download(ctx, antigo.email, ids.document)).rejects.toBeInstanceOf(nf);
   });
 
   it("o antigo e o gestor dele perdem leitura, fila do dia e busca", async () => {

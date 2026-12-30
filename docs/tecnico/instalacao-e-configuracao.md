@@ -32,7 +32,7 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 | Banco | `APP_DATABASE_URL`, `BOOTSTRAP_DATABASE_URL` |
 | Sessão | `AUTH_JWT_SECRET` (mínimo de 32 caracteres, obrigatória) |
 | Temporal | `TEMPORAL_*` (dentro da rede do compose, o endereço é o nome do serviço, não loopback) |
-| Armazenamento | `FILESYSTEM_STORAGE_ROOT`, `SIGNED_URL_HMAC_SECRET` |
+| Armazenamento | `FILESYSTEM_STORAGE_ROOT` |
 | Antivírus | `CLAMAV_HOST`, `CLAMAV_PORT` |
 | CMSaaS | `CMSAAS_BASE_URL`, `CMSAAS_INSTALLATION_API_KEY`, `CMSAAS_HEARTBEAT_INTERVAL_SECONDS` (padrão 1800) |
 | PreSales | `PRESALES_BASE_URL` |

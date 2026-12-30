@@ -177,20 +177,6 @@ export class DocumentsController {
     return this.documents.findById(tenantContext, viewerEmail, id);
   }
 
-  @Get(":id/download-url")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: "URL assinada real (HMAC + expiração de 5 minutos) para o objeto em storage",
-  })
-  getDownloadUrl(
-    @TenantCtx() tenantContext: TenantContext,
-    @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
-  ) {
-    return this.documents.getDownloadUrl(tenantContext, viewerEmail, id);
-  }
-
   /**
    * Upload real via `@fastify/multipart` (registrado em `main.ts`, campo 'file') — mesmo
    * padrão de `CompaniesController.importCsv` (Fase 2). `companyId`/`opportunityId` vêm como

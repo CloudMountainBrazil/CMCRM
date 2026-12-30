@@ -72,7 +72,7 @@ Decisão de adoção do Temporal (em vez de motor próprio sobre Postgres): `doc
 
 Nomes de variável (nunca valor), lidos de `.env.example` — nunca de `.env` real:
 
-- `apps/api/.env.example` — 39 variáveis: porta/URL pública, `APP_DATABASE_URL`/`BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, credenciais Meta/WhatsApp (`META_*`), Temporal (`TEMPORAL_*`), armazenamento (`FILESYSTEM_STORAGE_ROOT`, `SIGNED_URL_HMAC_SECRET`), ClamAV, `OPENAI_API_KEY`, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, OAuth Google/Microsoft, observabilidade (`LOG_*`, `OTEL_*`, `GLITCHTIP_DSN`), `CMSAAS_BASE_URL`/`CMSAAS_INSTALLATION_API_KEY`.
+- `apps/api/.env.example` — 39 variáveis: porta/URL pública, `APP_DATABASE_URL`/`BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, credenciais Meta/WhatsApp (`META_*`), Temporal (`TEMPORAL_*`), armazenamento (`FILESYSTEM_STORAGE_ROOT`), ClamAV, `OPENAI_API_KEY`, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, OAuth Google/Microsoft, observabilidade (`LOG_*`, `OTEL_*`, `GLITCHTIP_DSN`), `CMSAAS_BASE_URL`/`CMSAAS_INSTALLATION_API_KEY`.
 - `apps/web/.env.example` — 3 variáveis: `VITE_API_BASE_URL`, `VITE_GLITCHTIP_DSN`, `VITE_GIT_COMMIT_SHA`.
 - `packages/db/.env.example` — variáveis de conexão para 3 bancos lógicos (aplicação, bootstrap, retenção) mais senha.
 - `infra/temporal/.env.example` — 18+ variáveis, superset das de `apps/api` mais credenciais de Grafana/GlitchTip/Temporal-Postgres.

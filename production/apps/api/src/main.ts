@@ -220,6 +220,8 @@ async function bootstrap() {
     origin: webOrigins,
     credentials: true,
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    // O nome do arquivo baixado vem neste cabeçalho; sem expor, a web em outra origem não o lê.
+    exposedHeaders: ["Content-Disposition"],
   });
   app.setGlobalPrefix("api");
 

@@ -4902,3 +4902,7 @@ Contrato das duas pontas: `docs/04-INTEGRACOES.md`, seção de mensagens.
 - Prazo só de data escrita e única no trecho. Expressão como "semana que vem" é mostrada e o campo fica vazio.
 - A mesma tarefa da CMSaaS que resume reunião atende a sugestão: criar outra exigiria cadastro na curadoria.
 - O rascunho não salvo fica só na memória da aba.
+
+## 30/12/2026 — arquivo só sai pela API (substitui a URL assinada)
+
+A URL assinada era `file://` com o caminho interno do servidor: o navegador não abria e o caminho vazava. O armazenamento em disco é o único que existe, então o download passou a ter um caminho só, `GET /documents/:id/content`, que confere acesso, antivírus e conteúdo a cada clique. As rotas `download-url` (documentos e reunião) e a variável `SIGNED_URL_HMAC_SECRET` saíram. Armazenamento novo precisa entregar os bytes por essa mesma rota.

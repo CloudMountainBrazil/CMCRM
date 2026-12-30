@@ -28,7 +28,6 @@ BOOTSTRAP_DATABASE_URL=postgres://cmcrm_bootstrap:$BOOT@$P-pg:5432/cmcrm
 RETENTION_DATABASE_URL=postgres://cmcrm_retention:$RET@$P-pg:5432/cmcrm
 IAM_ADMIN_DATABASE_URL=postgres://cmcrm_iam_admin:$IAM@$P-pg:5432/cmcrm
 AUTH_JWT_SECRET=$(s)
-SIGNED_URL_HMAC_SECRET=$(s)
 INTEGRATIONS_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)
 MESSAGE_ENCRYPTION_KEYS=v1:$(openssl rand -base64 32)
 CMCRM_WORKER_API_SECRET=$(s)

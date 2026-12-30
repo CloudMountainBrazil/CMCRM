@@ -1419,5 +1419,5 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 ## Reunião, R4-3-005 (30/12/2026)
 
 - Sugestão medida só com IA substituta: a qualidade da separação entre ação nossa, promessa e cumprida com o modelo real não foi vista.
-- O arquivo não se baixa pela tela (o `download-url` de documentos devolve `file://`, anterior a este lote).
+- ~~O arquivo não se baixa pela tela.~~ Resolvido em 30/12/2026: **Baixar** na reunião, pela rota `/documents/:id/content`.
 - Apagada a reunião pela retenção, o arquivo fica e passa a seguir o acesso e o prazo de documentos.

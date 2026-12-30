@@ -182,19 +182,6 @@ export class MeetingsController {
     return this.record.save(tenantContext, viewerEmail, id, dto);
   }
 
-  @Get(":id/files/:documentId/download-url")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "URL assinada de um arquivo da reunião" })
-  fileUrl(
-    @TenantCtx() tenantContext: TenantContext,
-    @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
-    @Param("documentId") documentId: string,
-  ) {
-    return this.record.downloadUrl(tenantContext, viewerEmail, id, documentId);
-  }
-
   @Post(":id/actions/analyze")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()

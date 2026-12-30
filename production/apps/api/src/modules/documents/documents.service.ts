@@ -14,12 +14,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { LeadsService } from "../leads/leads.service.js";
-import {
-  putObject,
-  getSignedUrl,
-  buildStorageKey,
-  readStoredObject,
-} from "./storage/filesystem-storage.js";
+import { putObject, buildStorageKey, readStoredObject } from "./storage/filesystem-storage.js";
 import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
 import type { UpdateDocumentDto } from "./dto/update-document.dto.js";
@@ -65,10 +60,6 @@ function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
   if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente (copiar .env.example para .env)");
   return root;
-}
-
-function getHmacSecret(): string {
-  return process.env.SIGNED_URL_HMAC_SECRET ?? "dev-only-change-me";
 }
 
 /**
@@ -424,27 +415,6 @@ export class DocumentsService {
       )
       .executeTakeFirst();
     return found?.id;
-  }
-
-  /** URL assinada com expiração (doc 06 §12.3) — nunca uma URL pública permanente. */
-  async getDownloadUrl(tenantContext: TenantContext, viewerEmail: string, id: string) {
-    // findById aplica o escopo de visibilidade real (404 se fora do escopo do perfil) antes
-    // de gerar a URL assinada — resultado descartado de propósito, só a checagem importa aqui.
-    await this.findById(tenantContext, viewerEmail, id);
-    const doc = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .selectFrom("documents")
-        .select(["storage_key as storageKey", "status", "scan_verdict as scanVerdict"])
-        .where("id", "=", id)
-        .executeTakeFirstOrThrow(),
-    );
-    // A-C-07 (SEGINFO; dono 06/12/2026) e A08: em análise, reprovado ou com erro não se baixa.
-    assertLiberado(doc);
-    return getSignedUrl(getStorageRoot(), getHmacSecret(), {
-      organizationId: tenantContext.organizationId,
-      key: doc.storageKey,
-      expiresInSeconds: 300,
-    });
   }
 
   /**

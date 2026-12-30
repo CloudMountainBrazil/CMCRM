@@ -27,7 +27,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Reaberturas | `GET /api/opportunities/:id/reopenings` | Desfecho anterior (ganha/perdida), motivo da perda, quem reabriu e quando; vem da migration 0148 |
 | Linha do tempo do negócio | `GET /api/opportunities/:id/timeline` | Marcos de negócio da oportunidade, das propostas e das aprovações (criação, etapa, proposta enviada, aprovações, aceite/recusa, ganho/perda, responsável), sem detalhe técnico; 404 fora do escopo de visibilidade (CRM-CADEIA) |
 | Cadeia da trilha | `GET /api/audit-log/chain/verify` | Só Administrador. Confere a cadeia de hashes do `audit_log` da organização: `ok`, primeiro registro quebrado e `headHash` (âncora). Migration 0158 |
-| Download de documento | `GET /api/documents/:id/download-url` | 403 se infectado ou falha de scan; `processando` e `processado` geram URL (5 min) |
+| Download de documento | `GET /api/documents/:id/content` | Entrega os bytes pela própria API, com o nome do arquivo (`Content-Disposition`). Confere na hora perfil, carteira, acesso à reunião, antivírus (só `clean`; senão 403) e SHA-256 (409). Não há URL de armazenamento: a rota `download-url` foi removida |
 | Produtos e propostas | `/api/products`, `/api/proposals` | Catálogo e propostas. `PATCH` só move `enviada` para `aceita` ou `recusada`; outra mudança de status é 409 |
 | Tarefas e agenda | `/api/tasks`, `/api/calendar-events`, `/api/meetings` | Atividades do dia a dia |
 | Meu Dia | `/api/today` | Painel pessoal |
@@ -244,7 +244,7 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - Worker: antes de entregar, cada documento declarado é reconferido (mesmo sha256, mesma oportunidade, liberado pelo antivírus); o conteúdo é conferido por hash antes do upload.
 - `PATCH` ao CMPCP: repete a `margin_percent` do envelope daquela demanda. Quando o `pair/verify` anuncia `demand_clear_supported: true`, o campo apagado no CRM vai também em `opportunity_clear` (`value`, `probability`, `expected_close_date`, `risks`, `origin`); só entra o que tinha valor no envio ou depois dele, pela trilha. Sem o anúncio, nada muda.
 - Análises salvas, execuções, conversas da Análise e do copiloto: filtradas na leitura por `permissions/texto-da-carteira.ts`. É busca por nome no texto: o nome, a razão social e o nome fantasia (apelido) são reconhecidos; abreviação fora desses três, num texto que também cite conta própria, não.
-- `GET /documents/:id/download-url`: confere a carteira ao emitir. Nenhuma rota resgata a assinatura (`verifySignedUrl` sem chamador).
+- `GET /documents/:id/content`: confere a carteira a cada download.
 
 ## Anexo no lead (migração 0195, 30/12/2026)
 

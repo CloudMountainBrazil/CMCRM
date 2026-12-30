@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { detectMimeType } from "./mime.js";
@@ -26,11 +26,6 @@ export interface StoredObjectMeta {
   detectedMimeType: string;
   declaredMimeType: string;
   createdAt: string;
-}
-
-export interface SignedUrl {
-  url: string;
-  expiresAt: string;
 }
 
 function objectPath(root: string, organizationId: string, key: string): string {
@@ -74,30 +69,6 @@ export async function readStoredObject(root: string, organizationId: string, key
 
 export async function deleteObject(root: string, organizationId: string, key: string): Promise<void> {
   await rm(objectPath(root, organizationId, key), { force: true });
-}
-
-export function getSignedUrl(
-  root: string,
-  hmacSecret: string,
-  input: { organizationId: string; key: string; expiresInSeconds: number },
-): SignedUrl {
-  const expiresAtMs = Date.now() + input.expiresInSeconds * 1000;
-  const payload = `${input.organizationId}:${input.key}:${expiresAtMs}`;
-  const signature = createHmac("sha256", hmacSecret).update(payload).digest("hex");
-  const url = `file://${objectPath(root, input.organizationId, input.key)}?expires=${expiresAtMs}&sig=${signature}`;
-  return { url, expiresAt: new Date(expiresAtMs).toISOString() };
-}
-
-export function verifySignedUrl(
-  hmacSecret: string,
-  input: { organizationId: string; key: string; expiresAtMs: number; signature: string },
-): { valid: boolean; reason?: string } {
-  if (Date.now() > input.expiresAtMs) return { valid: false, reason: "expirada" };
-  const payload = `${input.organizationId}:${input.key}:${input.expiresAtMs}`;
-  const expected = createHmac("sha256", hmacSecret).update(payload).digest("hex");
-  if (expected.length !== input.signature.length) return { valid: false, reason: "assinatura invalida" };
-  if (!timingSafeEqual(Buffer.from(expected), Buffer.from(input.signature))) return { valid: false, reason: "assinatura invalida" };
-  return { valid: true };
 }
 
 export function objectPathFor(root: string, organizationId: string, key: string): string {

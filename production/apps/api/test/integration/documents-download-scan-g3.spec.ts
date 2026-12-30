@@ -27,7 +27,7 @@ const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$
  * URL". Só o veredito `clean` libera: em análise, reprovado ou com erro não se baixa (A08, L7).
  * O veredito do ClamAV é gravado pelo worker; o teste grava o mesmo estado que ele grava.
  */
-describe("documents: download-url respeita o scan (A-C-07)", () => {
+describe("documents: o download respeita o scan (A-C-07)", () => {
   let org: SyntheticOrg;
   let user: SyntheticUser;
   let storageRoot: string;
@@ -68,41 +68,43 @@ describe("documents: download-url respeita o scan (A-C-07)", () => {
       .execute();
   }
 
-  it("EICAR reprovado no scan (infectado): sem URL assinada", async () => {
+  it("EICAR reprovado no scan (infectado): não baixa", async () => {
     const doc = await subir("eicar.txt", EICAR);
     await marcar(doc.id, "infectado", "infected");
-    await expect(service.getDownloadUrl(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
+    await expect(service.download(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
       ForbiddenException,
     );
   });
 
-  it("falha do próprio scan (verdict error): sem URL assinada", async () => {
+  it("falha do próprio scan (verdict error): não baixa", async () => {
     const doc = await subir("falha.txt", "conteudo qualquer");
     await marcar(doc.id, "falha", "error");
-    await expect(service.getDownloadUrl(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
+    await expect(service.download(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
       ForbiddenException,
     );
   });
 
-  it("em análise, antes do veredito: sem URL assinada", async () => {
+  it("em análise, antes do veredito: não baixa", async () => {
     const doc = await subir("processando.txt", "conteudo limpo");
     await marcar(doc.id, "processando", null);
-    await expect(service.getDownloadUrl(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
+    await expect(service.download(tenantOf(org, user), user.email, doc.id)).rejects.toThrow(
       ForbiddenException,
     );
   });
 
-  it("aprovado pelo antivírus e ilegível para o leitor: a URL é gerada", async () => {
+  it("aprovado pelo antivírus e ilegível para o leitor: baixa os bytes, com o nome do arquivo", async () => {
     const doc = await subir("ilegivel.txt", "conteudo ilegivel");
     await marcar(doc.id, "falha", "clean");
-    const url = await service.getDownloadUrl(tenantOf(org, user), user.email, doc.id);
-    expect(url).toBeTruthy();
+    const file = await service.download(tenantOf(org, user), user.email, doc.id);
+    expect(file.data.length).toBeGreaterThan(0);
+    expect(file.fileName).toBe(doc.fileName);
   });
 
-  it("processado e limpo: a URL é gerada", async () => {
+  it("processado e limpo: baixa os bytes, com o nome do arquivo", async () => {
     const doc = await subir("limpo.txt", "conteudo limpo");
     await marcar(doc.id, "processado", "clean");
-    const url = await service.getDownloadUrl(tenantOf(org, user), user.email, doc.id);
-    expect(url).toBeTruthy();
+    const file = await service.download(tenantOf(org, user), user.email, doc.id);
+    expect(file.data.length).toBeGreaterThan(0);
+    expect(file.fileName).toBe(doc.fileName);
   });
 });

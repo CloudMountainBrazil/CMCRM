@@ -211,6 +211,20 @@ describe("R4-3-005: registro, arquivo, sugestão e tarefa da reunião", () => {
       .where("id", "=", arquivo)
       .execute();
     expect((await documentos.findById(ctx(ana), ana.email, arquivo)).id).toBe(arquivo);
+
+    // Download: só depois do antivírus, com o nome certo, e nunca para quem não vê a reunião.
+    await expect(documentos.download(ctx(ana), ana.email, arquivo)).rejects.toThrow(
+      /antivírus|verifica/i,
+    );
+    await db()
+      .updateTable("documents")
+      .set({ status: "processado", scan_verdict: "clean" })
+      .where("id", "=", arquivo)
+      .execute();
+    const baixado = await documentos.download(ctx(ana), ana.email, arquivo);
+    expect(baixado.fileName).toBe("ata.txt");
+    expect(baixado.data.toString()).toBe(data.toString());
+    await expect(documentos.download(ctx(outro), outro.email, arquivo)).rejects.toThrow();
   });
 
   it("sugere com trecho; só o que é nosso vira tarefa, e repetir não duplica", async () => {

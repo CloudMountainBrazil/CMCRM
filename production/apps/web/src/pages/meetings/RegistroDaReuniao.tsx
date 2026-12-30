@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client.js";
+import { downloadDocument } from "../../api/documents.js";
 import {
   analyzeMeeting,
   confirmMeetingActions,
@@ -38,6 +39,12 @@ const LEITURA: Record<string, [BadgeVariant, string]> = {
 };
 
 function Arquivos({ files }: { files: MeetingFileDto[] }) {
+  const [falha, setFalha] = useState<{ id: string; texto: string } | null>(null);
+  const baixar = (id: string) =>
+    void downloadDocument(id).then(
+      () => setFalha(null),
+      (e: unknown) => setFalha({ id, texto: erroDe(e, "Falha ao baixar.") }),
+    );
   if (files.length === 0) {
     return <p className="font-sans type-aux text-text-muted">Nenhum arquivo anexado.</p>;
   }
@@ -49,6 +56,17 @@ function Arquivos({ files }: { files: MeetingFileDto[] }) {
           <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
             <span className="min-w-0 break-all font-sans type-aux text-text">{f.fileName}</span>
             <Badge variant={tom}>{rotulo}</Badge>
+            {/* Só o que o antivírus aprovou; a API confere de novo ao entregar. */}
+            {f.scanVerdict === "clean" && f.status !== "infectado" ? (
+              <Button variant="ghost" onClick={() => baixar(f.id)}>
+                Baixar
+              </Button>
+            ) : null}
+            {falha?.id === f.id ? (
+              <span className="w-full">
+                <InlineError message={falha.texto} />
+              </span>
+            ) : null}
             {f.note && f.status !== "infectado" ? (
               <span className="w-full font-sans text-xs text-text-muted">{f.note}</span>
             ) : null}

@@ -58,9 +58,6 @@ export const saveMeetingRecord = (
 export const uploadMeetingFile = (id: string, file: File): Promise<MeetingRecordDto> =>
   apiUpload(`/meetings/${id}/files`, file);
 
-export const getMeetingFileUrl = (id: string, fileId: string): Promise<{ url: string }> =>
-  apiGet(`/meetings/${id}/files/${fileId}/download-url`);
-
 export const analyzeMeeting = (id: string): Promise<MeetingRecordDto> =>
   apiPost(`/meetings/${id}/actions/analyze`);
 

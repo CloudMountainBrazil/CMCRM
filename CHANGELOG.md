@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — download de arquivo (30/12/2026)
+
+- **Baixar funciona.** O arquivo sai pela própria API, com o nome certo, depois de conferir permissão, carteira e antivírus. A reunião ganhou o botão **Baixar**.
+- **Segurança.** As rotas que devolviam o caminho do servidor (`download-url`) foram removidas.
+
 ## Não publicado — registro e ações da reunião (30/12/2026)
 
 - **Registro.** A ficha da reunião guarda situação, resultado e texto ou ata, e salva sem IA.

@@ -161,7 +161,6 @@ describe("rascunho de oportunidade por arquivo (Supertest)", () => {
     ] as const) {
       await veredito(status, verdict);
       expect((await get(anaApp, `/documents/${draftId}/content`)).status).toBe(403);
-      expect((await get(anaApp, `/documents/${draftId}/download-url`)).status).toBe(403);
     }
   });
 
@@ -170,6 +169,8 @@ describe("rascunho de oportunidade por arquivo (Supertest)", () => {
     const res = await get(anaApp, `/documents/${draftId}/content`);
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain("attachment");
+    // A rota que devolvia o caminho do disco (file://) deixou de existir.
+    expect((await get(anaApp, `/documents/${draftId}/download-url`)).status).toBe(404);
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
   });
 

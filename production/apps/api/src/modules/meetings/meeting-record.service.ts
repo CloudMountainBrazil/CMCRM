@@ -5,7 +5,6 @@ import {
   ConflictException,
   Inject,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Kysely } from "kysely";
@@ -206,20 +205,6 @@ export class MeetingRecordService {
       });
     }
     return this.get(tenantContext, viewerEmail, id);
-  }
-
-  async downloadUrl(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    id: string,
-    documentId: string,
-  ) {
-    await this.meetings.findById(tenantContext, viewerEmail, id);
-    const { arquivos } = await this.dados(tenantContext, id);
-    if (!arquivos.some((a) => a.id === documentId)) {
-      throw new NotFoundException("arquivo não encontrado nesta reunião");
-    }
-    return this.documents.getDownloadUrl(tenantContext, viewerEmail, documentId);
   }
 
   /** Única chamada de IA daqui: a pessoa pede, o CMSaaS atende, nada vira tarefa sozinho. */
