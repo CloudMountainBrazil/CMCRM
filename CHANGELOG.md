@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — oportunidade a partir de arquivo e proteção dos anexos (30/12/2026)
+
+- **Segurança: busca da IA.** A busca por empresa e oportunidade só lê arquivo que quem perguntou pode abrir. Antes, o trecho de um arquivo fora da carteira podia aparecer na resposta.
+- **Segurança: antivírus.** O arquivo só sai depois de aprovado. Em análise, reprovado ou com erro não se baixa nem vai ao CMPCP. A proposta recebida do CMPCP é verificada no momento do download. Documento antigo sem veredito registrado deixa de ser baixado.
+- **Documento parado na instalação.** O que estava em processamento antes da atualização é retomado sozinho.
+- **Foto ruim.** A tela avisa que a leitura saiu com baixa confiança e pede conferência; a busca da IA repete o aviso.
+- **Nova oportunidade a partir de arquivo.** A IA preenche um rascunho; a oportunidade só é criada quando a pessoa confirma. O rascunho é visível só para quem enviou o arquivo.
+- **Documentos.** Botão **Baixar** nos arquivos aprovados.
+- Sem migração nova.
+
 ## Não publicado — leitura de arquivo na própria máquina (30/12/2026)
 
 - **Formatos.** PDF, Word (.docx e .doc), Excel (.xlsx e .xls), texto e imagem (PNG, JPEG, WebP), com reconhecimento de texto em português e inglês. Nada é enviado para fora para ler.

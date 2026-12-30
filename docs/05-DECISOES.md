@@ -4870,3 +4870,7 @@ Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e
 ## 30/12/2026 — leitura de arquivo separada da indexação (L6)
 
 O texto é gravado em `document_chunks` sem vetor (migração 0226) e não passa pelo histórico do Temporal. Alterar o texto (esquecimento) descarta o vetor. A retomada usa o padrão já existente de `withScheduler` só para listar organizações.
+
+## 30/12/2026 — recorte e veredito valem antes de qualquer saída (L7)
+
+A busca da IA usa o mesmo recorte de `documents` que a tela; sem usuário identificado, não devolve nada. Sem veredito do antivírus, o arquivo não sai (falha fechada), o que inclui documentos antigos sem veredito. A IA preenche rascunho; só a pessoa confirma.
