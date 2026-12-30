@@ -43,6 +43,7 @@ import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { PasswordPolicyModule } from "./modules/password-policy/password-policy.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
+import { TeamInboxModule } from "./modules/team-inbox/team-inbox.module.js";
 import { OpportunityMessagingModule } from "./modules/opportunity-messaging/opportunity-messaging.module.js";
 import { OpportunityProductsModule } from "./modules/opportunity-products/opportunity-products.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
@@ -111,6 +112,7 @@ import { RadarModule } from "./modules/radar/radar.module.js";
     CommunicationsModule,
     DocumentsModule,
     OpportunityMessagingModule,
+    TeamInboxModule,
     MeetingsModule,
     IntegrationsModule,
     CalendarEventsModule,

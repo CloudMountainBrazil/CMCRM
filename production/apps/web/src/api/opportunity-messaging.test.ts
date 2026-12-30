@@ -6,47 +6,19 @@ vi.mock("../auth/sessao.js", async (original) => ({
   getActiveUser: vi.fn().mockResolvedValue({ access_token: "t" }),
 }));
 
-/** R11-07: o texto não pode aparecer no endereço, em nenhum dos dois caminhos de envio. */
+/** R11-07: o texto não pode aparecer no endereço. */
 describe("sendOpportunityMessage", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sem progresso: texto no corpo, endereço sem query", async () => {
+  it("texto, demanda e identificador no corpo, endereço sem query", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
+    const payload = { body: "MARCA segredo", demandId: "dem-1", messageId: "msg-1" };
 
-    await sendOpportunityMessage("opp-1", { body: "MARCA segredo" });
+    await sendOpportunityMessage("opp-1", payload);
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).not.toMatch(/\?|MARCA/);
-    expect((init.body as FormData).get("body")).toBe("MARCA segredo");
-  });
-
-  it("com progresso e anexo: texto no corpo, antes do arquivo", async () => {
-    const enviados: { url: string; form: FormData }[] = [];
-    class XhrFalso {
-      upload = {};
-      status = 201;
-      responseText = "{}";
-      onload: () => void = () => undefined;
-      url = "";
-      open(_metodo: string, url: string) {
-        this.url = url;
-      }
-      setRequestHeader() {}
-      send(form: FormData) {
-        enviados.push({ url: this.url, form });
-        this.onload();
-      }
-    }
-    vi.stubGlobal("XMLHttpRequest", XhrFalso);
-
-    await sendOpportunityMessage(
-      "opp-1",
-      { body: "MARCA segredo", file: new File(["x"], "a.txt", { type: "text/plain" }) },
-      () => undefined,
-    );
-
-    expect(enviados[0]!.url).not.toMatch(/\?|MARCA/);
-    expect([...enviados[0]!.form.keys()]).toEqual(["body", "file"]);
+    expect(JSON.parse(init.body as string)).toEqual(payload);
   });
 });

@@ -314,7 +314,7 @@ function fraseDoDocumento(origem: ProposalPresalesOriginDto): string {
     return `Documento "${origem.documentFilename}" declarado e ainda não recebido — o arquivo sobe separado do registro.`;
   }
   const tamanho = origem.documentSizeBytes ? ` (${formatarBytes(origem.documentSizeBytes)})` : "";
-  return `Documento "${origem.documentFilename}" recebido${tamanho}, sha256 conferido.`;
+  return `Documento "${origem.documentFilename}" recebido${tamanho}, conteúdo conferido.`;
 }
 
 const ROTULO_DO_TIPO: Record<string, string> = {

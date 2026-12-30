@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,6 +31,12 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+import {
+  criarDemandaEntregue,
+  desligarParComCmpcp,
+  ligarParComCmpcp,
+} from "../helpers/r10-cmpcp.js";
+import { putObject } from "../../src/modules/documents/storage/filesystem-storage.js";
 
 /**
  * Módulo `opportunity-messaging` (949 linhas, 4 arquivos, o maior dos cinco) sem nenhuma
@@ -58,7 +65,7 @@ function overrideAuthAs(user: SyntheticUser, org: SyntheticOrg) {
   };
 }
 
-const fakeTemporal = { startAttachmentScan: async () => undefined };
+const fakeTemporal = { startDelivery: async () => undefined };
 
 async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -88,7 +95,10 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   let otherApp: NestFastifyApplication;
   let storageRoot: string;
 
+  const demandas = new Map<string, string>();
+
   beforeAll(async () => {
+    await ligarParComCmpcp();
     org = await createSyntheticOrg("fase-opp-messaging");
     otherOrg = await createSyntheticOrg("fase-opp-messaging-other");
     comercial = await createSyntheticUser(org, "comercial@opp-messaging.test", "member");
@@ -105,6 +115,7 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   });
 
   afterAll(async () => {
+    await desligarParComCmpcp();
     await app.close();
     await otherApp.close();
     await deleteSyntheticOrg(org.id);
@@ -124,8 +135,32 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
       .set({ owner_user_id: comercial.id })
       .where("id", "=", id)
       .execute();
+    demandas.set(id, (await criarDemandaEntregue(org.id, id)).id);
     return id;
   }
+
+  const enviar = (opportunityId: string, body: string) =>
+    app
+      .get(OpportunityMessagingService)
+      .sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
+        body,
+        demandId: demandas.get(opportunityId),
+        messageId: randomUUID(),
+      });
+
+  /** O CMPCP substituído entrega uma mensagem, na demanda da oportunidade. */
+  const doCmpcp = (opportunityId: string, autor: string, body: string) =>
+    withTenant(getAppDb(), tenantOf(org), (trx) =>
+      app.get(OpportunityMessagingService).recordFromPresales(trx, {
+        organizationId: org.id,
+        opportunityId,
+        demandId: demandas.get(opportunityId)!,
+        messageId: randomUUID(),
+        authorId: "usr_1",
+        senderDisplayName: autor,
+        body,
+      }),
+    );
 
   // ─── getMessages (GET, HTTP real) ──────────────────────────────────────────────────────────
 
@@ -141,16 +176,14 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
       lastMessageAt: null,
       lastMessagePreview: null,
       awaitingComercialResponse: false,
+      envio: expect.objectContaining({ disponivel: true, motivo: null }),
       messages: [],
     });
   });
 
   it("getMessages: depois de uma mensagem, thread real em ordem cronológica com o remetente certo", async () => {
     const opportunityId = await novaOportunidade("Opp com thread");
-    const service = app.get(OpportunityMessagingService);
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      body: "Olá, tudo bem com a proposta?",
-    });
+    await enviar(opportunityId, "Olá, tudo bem com a proposta?");
 
     const res = await request(app.getHttpServer())
       .get(`/opportunity-messaging/opportunities/${opportunityId}/messages`)
@@ -175,109 +208,41 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
 
   // ─── sendComercialMessage (serviço direto — a rota é multipart) ───────────────────────────
 
-  it("sendComercialMessage: mensagem vazia (sem texto e sem anexo) é recusada com a mensagem real do serviço (borda)", async () => {
+  it("sendComercialMessage: mensagem vazia (sem texto) é recusada com a mensagem real do serviço (borda)", async () => {
     const opportunityId = await novaOportunidade("Opp mensagem vazia");
     const service = app.get(OpportunityMessagingService);
     await expect(
       service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {}),
-    ).rejects.toThrow(/mensagem vazia: informe um texto ou anexe um arquivo/);
+    ).rejects.toThrow(/Escreva o texto da mensagem/);
   });
 
   it("sendComercialMessage: texto longo é resumido em 140 caracteres com reticências no preview da thread", async () => {
     const opportunityId = await novaOportunidade("Opp preview longo");
     const service = app.get(OpportunityMessagingService);
     const corpo = "x".repeat(200);
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      body: corpo,
-    });
+    await enviar(opportunityId, corpo);
 
     const threads = await service.listThreads(tenantOf(org, comercial), comercial.email);
     const thread = threads.find((t) => t.opportunityId === opportunityId);
     expect(thread?.lastMessagePreview).toBe(`${"x".repeat(140)}…`);
   });
 
-  it("sendComercialMessage: com anexo real em disco, grava status 'processando' e dispara o scan (caminho feliz)", async () => {
-    const opportunityId = await novaOportunidade("Opp com anexo");
-    const service = app.get(OpportunityMessagingService);
-    const created = await service.sendComercialMessage(
-      tenantOf(org, comercial),
-      comercial.email,
-      opportunityId,
-      {
-        body: "segue o contrato",
-        file: {
-          fileName: "contrato.pdf",
-          declaredMimeType: "application/pdf",
-          data: Buffer.from("conteudo do contrato, nao sensivel"),
-        },
-      },
-    );
-
-    expect(created.attachments).toHaveLength(1);
-    expect(created.attachments[0].status).toBe("processando");
-    expect(created.attachments[0].fileName).toBe("contrato.pdf");
-    expect(created.attachments[0].sizeBytes).toBe(
-      Buffer.byteLength("conteudo do contrato, nao sensivel"),
-    );
-
-    const row = await getMigratorDb()
-      .selectFrom("opportunity_message_attachments")
-      .select(["storage_key as storageKey"])
-      .where("id", "=", created.attachments[0].id)
-      .executeTakeFirstOrThrow();
-    expect(row.storageKey).toMatch(/^opportunity-messages\//);
-  });
-
   // ─── recordFromPresales (sem rota HTTP própria — chamado por PresalesInboundService dentro
   // da mesma transação da idempotência dele; aqui a transação é aberta só para o teste) ──────
 
-  it("recordFromPresales: mensagem real do lado PreSales marca a thread aguardando resposta do Comercial", async () => {
+  it("recordFromPresales: mensagem do CMPCP marca a thread aguardando resposta do Comercial", async () => {
     const opportunityId = await novaOportunidade("Opp presales manda");
-    const service = app.get(OpportunityMessagingService);
-    const gravado = await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      service.recordFromPresales(trx, {
-        organizationId: org.id,
-        opportunityId,
-        senderDisplayName: "Pré-vendas Ana",
-        body: "  o cliente pediu desconto  ",
-      }),
-    );
+    await doCmpcp(opportunityId, "Pré-vendas Ana", "o cliente pediu desconto");
 
-    const thread = await service.getMessages(
-      tenantOf(org, comercial),
-      comercial.email,
-      opportunityId,
-    );
-    expect(thread.id).toBe(gravado.threadId);
+    const thread = await app
+      .get(OpportunityMessagingService)
+      .getMessages(tenantOf(org, comercial), comercial.email, opportunityId);
     expect(thread.awaitingComercialResponse).toBe(true);
     expect(thread.messages).toHaveLength(1);
     expect(thread.messages[0].senderSide).toBe("presales");
     expect(thread.messages[0].senderUserId).toBeNull();
     expect(thread.messages[0].senderDisplayName).toBe("Pré-vendas Ana");
-    // corpo trimado, mesmo texto sem os espaços das pontas.
     expect(thread.messages[0].body).toBe("o cliente pediu desconto");
-  });
-
-  it("recordFromPresales: corpo só com espaço vira mensagem sem texto (null), não lança erro (borda)", async () => {
-    const opportunityId = await novaOportunidade("Opp presales corpo vazio");
-    const service = app.get(OpportunityMessagingService);
-    await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      service.recordFromPresales(trx, {
-        organizationId: org.id,
-        opportunityId,
-        senderDisplayName: "Pré-vendas Bruno",
-        body: "   ",
-      }),
-    );
-
-    const thread = await service.getMessages(
-      tenantOf(org, comercial),
-      comercial.email,
-      opportunityId,
-    );
-    expect(thread.messages[0].body).toBeNull();
-    // sem texto e sem anexo, o preview cai no fallback vazio (não é upload, não tem fileName).
-    expect(thread.lastMessagePreview).toBe("");
   });
 
   // ─── notifyMessageCreated (sem rota HTTP própria — ponte worker→push chamada pelo controller
@@ -298,15 +263,31 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
 
   // ─── getAttachmentContent (GET, HTTP real) ────────────────────────────────────────────────
 
+  /** Anexo do histórico (arquivo não vai mais pela mensagem, mas o que existe continua lá). */
   async function enviarComAnexo(opportunityId: string, conteudo: string) {
-    const service = app.get(OpportunityMessagingService);
-    return service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      file: {
-        fileName: "anexo.pdf",
-        declaredMimeType: "application/pdf",
-        data: Buffer.from(conteudo),
-      },
+    const mensagem = await enviar(opportunityId, "mensagem com anexo antigo");
+    const storageKey = `opportunity-messages/${mensagem.id}`;
+    await putObject(storageRoot, {
+      organizationId: org.id,
+      key: storageKey,
+      data: Buffer.from(conteudo),
+      declaredMimeType: "application/pdf",
     });
+    const anexo = await getMigratorDb()
+      .insertInto("opportunity_message_attachments")
+      .values({
+        organization_id: org.id,
+        message_id: mensagem.id,
+        file_name: "anexo.pdf",
+        storage_key: storageKey,
+        declared_mime_type: "text/plain",
+        detected_mime_type: "text/plain",
+        size_bytes: Buffer.byteLength(conteudo),
+        status: "processando",
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { id: mensagem.id, attachments: [anexo] };
   }
 
   it("getAttachmentContent: anexo 'limpo' baixa o conteúdo real gravado em disco (caminho feliz)", async () => {
@@ -429,14 +410,7 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   it("listPendingForToday: thread aguardando o Comercial aparece; some depois que o Comercial responde", async () => {
     const opportunityId = await novaOportunidade("Opp meu dia");
     const service = app.get(OpportunityMessagingService);
-    await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      service.recordFromPresales(trx, {
-        organizationId: org.id,
-        opportunityId,
-        senderDisplayName: "Pré-vendas Carla",
-        body: "aguardando retorno do comercial",
-      }),
-    );
+    await doCmpcp(opportunityId, "Pré-vendas Carla", "aguardando retorno do comercial");
 
     const pendentesAntes = await service.listPendingForToday(
       tenantOf(org, comercial),
@@ -444,9 +418,7 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
     );
     expect(pendentesAntes.some((t) => t.opportunityId === opportunityId)).toBe(true);
 
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      body: "Já te retorno",
-    });
+    await enviar(opportunityId, "Já te retorno");
 
     const pendentesDepois = await service.listPendingForToday(
       tenantOf(org, comercial),
@@ -458,9 +430,7 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   it("listPendingForToday: sem nenhuma thread aguardando resposta, lista vazia (borda)", async () => {
     const opportunityId = await novaOportunidade("Opp meu dia sem pendencia");
     const service = app.get(OpportunityMessagingService);
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      body: "mensagem que não gera pendência (comercial fala primeiro)",
-    });
+    await enviar(opportunityId, "mensagem que não gera pendência (comercial fala primeiro)");
 
     const pendentes = await service.listPendingForToday(tenantOf(org, comercial), comercial.email);
     expect(pendentes.some((t) => t.opportunityId === opportunityId)).toBe(false);
@@ -471,18 +441,8 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   it("listThreads: inclui TODAS as threads com atividade, pendentes ou não, mais recente primeiro", async () => {
     const pendenteId = await novaOportunidade("Opp inbox pendente");
     const respondidaId = await novaOportunidade("Opp inbox respondida");
-    const service = app.get(OpportunityMessagingService);
-    await withTenant(getAppDb(), tenantOf(org), (trx) =>
-      service.recordFromPresales(trx, {
-        organizationId: org.id,
-        opportunityId: pendenteId,
-        senderDisplayName: "Pré-vendas Duda",
-        body: "mensagem 1",
-      }),
-    );
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, respondidaId, {
-      body: "mensagem 2, mais recente",
-    });
+    await doCmpcp(pendenteId, "Pré-vendas Duda", "mensagem 1");
+    await enviar(respondidaId, "mensagem 2, mais recente");
 
     const res = await request(app.getHttpServer())
       .get("/opportunity-messaging/threads")
@@ -501,10 +461,7 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
 
   it("listThreads: da outra organização nunca aparece na inbox desta (isolamento)", async () => {
     const opportunityId = await novaOportunidade("Opp inbox isolamento");
-    const service = app.get(OpportunityMessagingService);
-    await service.sendComercialMessage(tenantOf(org, comercial), comercial.email, opportunityId, {
-      body: "mensagem exclusiva da org A",
-    });
+    await enviar(opportunityId, "mensagem exclusiva da org A");
 
     const res = await request(otherApp.getHttpServer())
       .get("/opportunity-messaging/threads")

@@ -83,13 +83,13 @@ export const NAV_TOP: NavItem[] = [
   // gap explícito registrado na seção 6, não resolve sozinho a expectativa de "parecer um
   // cliente de e-mail". "Mensagens" (abaixo) deixou de reaproveitar este mesmo componente: a
   // integração WhatsApp Cloud API foi descontinuada e "Mensagens" virou a inbox agregada da
-  // mensageria PreSales (Comercial↔Oportunidade, `MessagesPage.tsx`).
+  // mensageria PreSales (Comercial↔Oportunidade, `MessagesPage.tsx`). Desde L11 a tela também tem a
+  // conversa da equipe, que não depende do pré-vendas: o item aparece sempre.
   {
     label: "Mensagens",
     path: "/app/messages",
     icon: CommunicationsIcon,
     countKey: "messages",
-    requiresPresales: true,
   },
 ];
 

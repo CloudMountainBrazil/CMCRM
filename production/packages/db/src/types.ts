@@ -2230,6 +2230,7 @@ export interface PlatformPresalesPairTable {
   presales_environment: string | null;
   queue_enabled: boolean | null;
   demand_clear_supported: Generated<boolean>;
+  demand_messages_supported: Generated<boolean>;
   verified_at: ColumnType<Date, string | undefined | null, string | null> | null;
   verify_error: string | null;
   updated_at: ColumnType<Date, string | undefined, string>;
@@ -3103,6 +3104,17 @@ export interface OpportunityMessagesTable {
   body: string | null;
   cifra_chave: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** R10 (0250): demanda escolhida pela pessoa. Nula no histórico anterior. */
+  demand_id: ColumnType<string | null, string | null | undefined, string | null>;
+  /** `pendente` | `entregue` | `falhou`. Nulo: recebida, ou histórico que nunca foi enviado. */
+  delivery_status: ColumnType<string | null, string | null | undefined, string | null>;
+  delivery_error: ColumnType<string | null, string | null | undefined, string | null>;
+  delivered_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** Recebida: o `message_id` do CMPCP. Enviada: o `receipt_id` dele. */
+  remote_message_id: ColumnType<string | null, string | null | undefined, string | null>;
+  remote_author_id: ColumnType<string | null, string | null | undefined, string | null>;
+  read_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  read_reported_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
 /**
@@ -3530,11 +3542,30 @@ export interface TeamLettersTable {
   seq: ColumnType<string, never, never>;
   organization_id: string;
   sender: string;
-  recipient: string;
+  /** Nulo na mensagem de grupo (0240). */
+  recipient: ColumnType<string | null, string | null | undefined, never>;
+  group_id: ColumnType<string | null, string | null | undefined, never>;
   request_id: string;
   envelope: string;
   cifra_chave: string;
   sent_at: Criado;
+}
+
+export interface TeamGroupsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  owner_id: string;
+  created_at: Criado;
+}
+
+export interface TeamGroupMembersTable {
+  id: Generated<string>;
+  organization_id: string;
+  group_id: string;
+  user_id: string;
+  joined_at: Criado;
+  left_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
 export interface Database {
@@ -3554,6 +3585,8 @@ export interface Database {
   supplier_events: SupplierEventsTable;
   document_reviews: DocumentReviewsTable;
   team_letters: TeamLettersTable;
+  team_groups: TeamGroupsTable;
+  team_group_members: TeamGroupMembersTable;
   organizations: OrganizationsTable;
   users: UsersTable;
   teams: TeamsTable;

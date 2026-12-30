@@ -83,7 +83,9 @@ No **Meu Dia**, no **Pipeline** e nos **Relatórios**, o funil mostra cada etapa
 
 ## E-mail e mensagens
 
-**E-mail** envia pela conta conectada. A leitura de caixas está em revisão: mensagens novas não chegam, e as conversas já guardadas continuam na tela. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** traz as conversas vinculadas às oportunidades.
+**E-mail** envia pela conta conectada. A leitura de caixas está em revisão: mensagens novas não chegam, e as conversas já guardadas continuam na tela. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** tem a conversa da equipe e, quando há pré-vendas pareado, a aba **Pré-vendas · CMPCP** com as conversas das oportunidades.
+
+Na aba **Equipe**, escolha um colega ou crie um grupo em **Novo grupo**. **Buscar nesta conversa** procura em todo o histórico que você pode ler. Só os participantes leem. Quem entra num grupo lê as mensagens a partir da entrada, quem sai deixa de ler, e só quem criou o grupo inclui ou remove pessoas. Se o criador for desativado, qualquer participante pode fazer isso. A conversa com um colega desativado fica disponível para leitura.
 
 ## Aprovações
 
@@ -181,6 +183,17 @@ Os números, os riscos e as novidades consideram o que o seu perfil pode consult
 Em "O que mudou desde a última visita" aparecem as conversas, reuniões e documentos que você já vê em Comunicações, Reuniões e Documentos.
 
 Em **Comparação com contas similares**, quem não vê a organização inteira compara só com as contas que consulta e cujas oportunidades vê por completo. Com menos de três, a tela informa que a amostra é insuficiente.
+
+## Mensagens com o pré-vendas
+
+Na oportunidade, aba **Mensagens**: escolha a demanda, escreva e envie. Embaixo de cada mensagem aparece o que houve com ela:
+
+- **Pendente:** ainda não chegou ao CMPCP. O sistema continua tentando.
+- **Entregue** ou **Lida:** chegou; “Lida” traz o horário.
+- **Falhou:** não chegou. A tela mostra o motivo e o botão **Tentar de novo**.
+- **Não enviada:** registro antigo, de antes do envio ao CMPCP.
+
+Arquivo vai pela demanda, não pela mensagem. Sem ligação ativa com o CMPCP ou sem demanda aberta, a conversa fica só para leitura.
 
 ## Abas CMPCP e Mensagens na oportunidade
 

@@ -442,6 +442,10 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "rascunho de revisão privado do autor (0189), sem decisão comercial; fica no banco da instalação",
   team_letters:
     "correspondência privada da equipe (0192), cifrada com a chave da instalação; só os participantes leem (R11-06)",
+  team_groups:
+    "grupos de conversa privada da equipe (0240): acompanham a correspondência, que não viaja",
+  team_group_members:
+    "quem está em cada grupo da equipe (0240): acompanha a correspondência, que não viaja",
   cmpex_opportunity_revisions:
     "contador de revisão do outbox do CMPEX (CMPEX F7, migration 0161): par do outbox excluído acima; restaurar só o contador faria a revisão seguinte divergir do que o CMPEX já recebeu",
   audit_chain_head:

@@ -229,9 +229,9 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 
 **Prazo da demanda não entregue:** decisão pendente; define-se só em `PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS` (`packages/db/src/erasure-demands.ts`).
 
-## Mensagem da oportunidade (R11-07)
+## Mensagem da oportunidade (R11-07, R10)
 
-`POST /api/opportunity-messaging/opportunities/:opportunityId/messages` recebe o texto no **corpo**: campo `body` do multipart (com o anexo opcional no campo `file`) ou JSON `{"body": "..."}`. Qualquer parâmetro no endereço é recusado com 400, sem ecoar o conteúdo e sem gravar. Campo de texto acima de 1 MB no multipart: 413. No `proxy` e no nginx da imagem `web`, essa rota registra no `error_log` só a partir de `crit`; estado e horário ficam no registro de acesso do `proxy`.
+`POST /api/opportunity-messaging/opportunities/:opportunityId/messages` recebe JSON no **corpo**: `body` (até 4000), `demandId` e `messageId` (UUID gerado pela tela). Texto na query e multipart são recusados (400). Repetir o mesmo `messageId` devolve a mensagem gravada; com texto ou demanda diferente, 409. `POST .../messages/:messageId/retry` reabre uma que falhou; `POST .../read` marca as recebidas como lidas. As rotas entre produtos estão em [04-INTEGRACOES](../04-INTEGRACOES.md).
 
 ## Carteira atual (R5-02)
 

@@ -47,6 +47,11 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+import {
+  criarDemandaEntregue,
+  desligarParComCmpcp,
+  ligarParComCmpcp,
+} from "../helpers/r10-cmpcp.js";
 
 /**
  * ETAPA3B (parecer de 30/12): R5-03, R5-04, R5-05, R11-02..06. Duas organizações, dado fictício.
@@ -60,6 +65,7 @@ process.env.FILESYSTEM_STORAGE_ROOT = storage;
 const chaveOriginal = process.env.MESSAGE_ENCRYPTION_KEYS!;
 
 interface Mundo {
+  demanda: string;
   org: SyntheticOrg;
   admin: SyntheticUser;
   vendedor: SyntheticUser;
@@ -76,7 +82,8 @@ async function mundo(nome: string): Promise<Mundo> {
   const estagio = await createSyntheticPipelineStage(org);
   const empresa = await createSyntheticCompany(org, `Empresa ${nome}`);
   const opp = await createSyntheticOpportunity(org, empresa, estagio, `Negócio ${nome}`);
-  const m = { org, admin, vendedor, opp };
+  const demanda = (await criarDemandaEntregue(org.id, opp)).id;
+  const m = { org, admin, vendedor, opp, demanda };
   mundos.push(m);
   return m;
 }
@@ -86,11 +93,15 @@ const mensageria = (m: Mundo) =>
   new OpportunityMessagingService(
     getAppDb(),
     { findById: async () => ({}), list: async () => [{ id: m.opp }] } as never,
-    {} as never,
+    { startDelivery: async () => undefined } as never,
     new EventEmitter2(),
   );
 const enviar = (m: Mundo, texto: string, quem = m.vendedor) =>
-  mensageria(m).sendComercialMessage(tenantOf(m.org, quem), quem.email, m.opp, { body: texto });
+  mensageria(m).sendComercialMessage(tenantOf(m.org, quem), quem.email, m.opp, {
+    body: texto,
+    demandId: m.demanda,
+    messageId: randomUUID(),
+  });
 const ler = (m: Mundo) =>
   mensageria(m).getMessages(tenantOf(m.org, m.vendedor), m.vendedor.email, m.opp);
 const cru = async (m: Mundo) =>
@@ -118,11 +129,13 @@ const exportar = async (m: Mundo) => {
 };
 
 beforeAll(async () => {
+  await ligarParComCmpcp();
   a = await mundo("trilha-a");
   b = await mundo("trilha-b");
 });
 
 afterAll(async () => {
+  await desligarParComCmpcp();
   process.env.MESSAGE_ENCRYPTION_KEYS = chaveOriginal;
   for (const m of mundos) await deleteSyntheticOrg(m.org.id);
   await closeTestDbConnections();
@@ -137,6 +150,9 @@ describe("R11-03: conversa cifrada em repouso", () => {
       mensageria(m).recordFromPresales(trx, {
         organizationId: m.org.id,
         opportunityId: m.opp,
+        demandId: m.demanda,
+        messageId: randomUUID(),
+        authorId: "usr_1",
         senderDisplayName: "Pré-vendas",
         body: `${MARCA} do pré-vendas`,
       }),
@@ -296,9 +312,10 @@ describe("R11-04: retenção da conversa nasce desligada", () => {
   it("só apaga o vencido da organização que ligou, com anexo e prévia; a trilha fica", async () => {
     const m = await mundo("trilha-prazo");
     const outra = await mundo("trilha-prazo-b");
-    expect(RETENTION_DATA_TYPES.find((t) => t.key === "opportunity_messages")?.defaultDays).toBe(
-      1095,
-    );
+    // R11-04: nenhum prazo sugerido; o campo fica vazio até o administrador definir.
+    for (const chave of ["opportunity_messages", "team_letters"]) {
+      expect(RETENTION_DATA_TYPES.find((t) => t.key === chave)?.defaultDays).toBeNull();
+    }
     await enviar(m, "vencida");
     await enviar(outra, "vencida na outra");
     const velha = (

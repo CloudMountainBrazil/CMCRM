@@ -1153,3 +1153,7 @@ Temporal 1.28.1 e ClamAV 1.4.5 reais, IA desligada: worker morto durante o OCR d
 ## L7 — 30/12/2026 (só ambiente isolado)
 
 Testes das áreas alteradas e tipos de API, web e worker. Tela real percorrida a 1850 e 390, sem estouro lateral. A leitura do arquivo foi real; a IA foi substituta (o texto diz `[IA SUBSTITUTA]`) e o veredito do antivírus foi gravado pelo roteiro, sem ClamAV naquela pilha. ClamAV, Temporal e CMSaaS de ponta a ponta no fluxo novo: não exercitados. Suíte inteira: não rodada.
+
+## 30/12/2026 — mensagens da equipe (lote-l11-3012)
+
+`team-inbox-l11.spec.ts` (15 casos: isolamento entre organizações, grupos e administrador; desativado; texto ausente do banco, trilha, aviso e saída do processo; rotação de chave; envios simultâneos; 1.000 mensagens com busca; ocultação; arquivo do titular; prévia de retenção), `team-letters-retention.spec.ts` e `aud15-erasure-lugares` (111/111). Fotos 1850 e 390 no dossiê `cmcrm-conferencia/evidencias/l11/`; a aba do CMPCP foi fotografada com o pareamento simulado no navegador. Suíte inteira e e2e não rodaram.

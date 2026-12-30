@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import {
   Connection,
   WorkflowClient,
@@ -6,16 +6,12 @@ import {
 } from "@temporalio/client";
 
 /**
- * infra-temporal não é consumido como dependência de workspace (mesmo achado já registrado em
- * `documents-temporal-client.service.ts`/`communications/whatsapp/temporal-client.service.ts`)
- * — shape do input duplicado deliberadamente, mantenha em sincronia com
- * `MessageAttachmentScanWorkflowInput` de infra/temporal/src/workflows.ts se um campo mudar.
+ * infra-temporal não é consumido como dependência de workspace: o formato do input é duplicado,
+ * em sincronia com `PresalesMessageInput` de infra/temporal/src/workflows.ts.
  */
-export interface MessageAttachmentScanWorkflowInput {
+export interface PresalesMessageWorkflowInput {
   organizationId: string;
-  opportunityId: string;
-  attachmentId: string;
-  storageKey: string;
+  messageId: string;
 }
 
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
@@ -23,12 +19,11 @@ const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
 /**
  * Cliente Temporal do módulo `opportunity-messaging` (F5) — mesma instalação real de
  * `production/infra/temporal` já em produção, nunca uma segunda instância. Só INICIA o workflow
- * (`client.start`, não `client.execute`) — o envio da mensagem responde ao browser sem esperar
- * o scan terminar, mesmo padrão de `DocumentsTemporalClientService`.
+ * (`client.start`, não `client.execute`) — o envio responde ao browser sem esperar
+ * o CMPCP, mesmo padrão de `DocumentsTemporalClientService`.
  */
 @Injectable()
 export class OpportunityMessagingTemporalClientService implements OnModuleDestroy {
-  private readonly logger = new Logger(OpportunityMessagingTemporalClientService.name);
   private clientPromise: Promise<WorkflowClient> | undefined;
   private connection: Connection | undefined;
 
@@ -47,22 +42,17 @@ export class OpportunityMessagingTemporalClientService implements OnModuleDestro
     return this.clientPromise;
   }
 
-  async startAttachmentScan(input: MessageAttachmentScanWorkflowInput): Promise<void> {
+  /** Envia a mensagem (ou o aviso de leitura). O id do workflow evita duas entregas ao mesmo tempo. */
+  async startDelivery(input: PresalesMessageWorkflowInput): Promise<void> {
     const client = await this.getClient();
     try {
-      await client.start("messageAttachmentScanWorkflow", {
+      await client.start("presalesMessageWorkflow", {
         taskQueue: TASK_QUEUE,
-        workflowId: `message-attachment-scan-${input.attachmentId}`,
+        workflowId: `presales-message-${input.messageId}`,
         args: [input],
       });
     } catch (err) {
-      if (err instanceof WorkflowExecutionAlreadyStartedError) {
-        this.logger.log(
-          `workflow de scan já iniciado para attachment_id=${input.attachmentId} — ignorado`,
-        );
-        return;
-      }
-      throw err;
+      if (!(err instanceof WorkflowExecutionAlreadyStartedError)) throw err;
     }
   }
 

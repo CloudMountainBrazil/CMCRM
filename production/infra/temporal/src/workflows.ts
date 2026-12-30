@@ -1,4 +1,5 @@
-import { patched,
+import {
+  patched,
   proxyActivities,
   sleep,
   continueAsNew,
@@ -1155,6 +1156,22 @@ export async function presalesVerticalCatalogSyncWorkflow(input: {
   organizationId: string;
 }): Promise<string> {
   return presalesVerticalCatalogSyncActivity(input);
+}
+
+const { entregarMensagemPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  // Sem teto de tentativas: a mensagem fica `pendente` até o CMPCP responder ou o par acabar.
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "15 minutes" },
+});
+
+export interface PresalesMessageInput {
+  organizationId: string;
+  messageId: string;
+}
+
+/** R10: uma mensagem (ou o aviso de leitura dela) a caminho do CMPCP. */
+export async function presalesMessageWorkflow(input: PresalesMessageInput): Promise<string> {
+  return entregarMensagemPresalesActivity(input);
 }
 
 /** Verificação sob demanda do par, disparada pela tela (o botão "verificar agora"). */

@@ -83,7 +83,7 @@ export async function verificarParDoPresales(db: Kysely<Database>): Promise<{
       ok: false,
       status: 0,
       queueEnabled: null,
-      erro: "sem chave do par (nenhum par ativo declarado no CMSaaS)",
+      erro: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
     };
 
   try {
@@ -108,6 +108,7 @@ export async function verificarParDoPresales(db: Kysely<Database>): Promise<{
       environment: r.corpo.environment,
       queueEnabled: r.corpo.queue_enabled === true,
       demandClearSupported: r.corpo.demand_clear_supported === true,
+      demandMessagesSupported: (r.corpo.demand_messages_version ?? 0) >= 1,
     });
     return { ok: true, status: r.status, queueEnabled: r.corpo.queue_enabled === true, erro: null };
   } catch (erro) {
@@ -175,14 +176,14 @@ export async function entregarDemanda(
     await marcarFalha(
       db,
       { ...input, opportunityId: demanda.opportunity_id },
-      "sem chave do par — o CMSaaS não está entregando a chave desta instalação",
+      "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
     );
     return {
       ok: false,
       status: 0,
       desfecho: "sem_par",
       demandRef: demanda.demand_ref,
-      detalhe: "sem chave do par",
+      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
     };
   }
 
@@ -531,13 +532,18 @@ export async function subirDocumento(
 
   const pairKey = await chaveOuNada(db);
   if (!pairKey) {
-    await marcarUpload(db, input, "falhou", "sem chave do par");
+    await marcarUpload(
+      db,
+      input,
+      "falhou",
+      "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
+    );
     return {
       ok: false,
       status: 0,
       desfecho: "falhou",
       documentRef: linha.document_ref,
-      detalhe: "sem chave do par",
+      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
     };
   }
 
@@ -747,7 +753,7 @@ export async function atualizarDemandaNoPresales(
       status: 0,
       desfecho: "sem_par",
       pendingUpdates: null,
-      detalhe: "sem chave do par",
+      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
     };
   }
 
@@ -862,7 +868,13 @@ export async function cancelarDemandaNoPresales(
   }
 
   const pairKey = await chaveOuNada(db);
-  if (!pairKey) return { ok: false, status: 0, desfecho: "sem_par", detalhe: "sem chave do par" };
+  if (!pairKey)
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "sem_par",
+      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
+    };
 
   const r = await cancelarDemanda(pairKey, pedido.demandRef, {
     justification: pedido.justification,
@@ -943,7 +955,13 @@ export async function expurgarNoPresales(
   }
   const pairKey = await chaveOuNada(db);
   if (!pairKey) {
-    return { ok: false, status: 0, purged: [], executedAt: null, detalhe: "sem chave do par" };
+    return {
+      ok: false,
+      status: 0,
+      purged: [],
+      executedAt: null,
+      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
+    };
   }
   try {
     const r = await expurgar(pairKey, input);

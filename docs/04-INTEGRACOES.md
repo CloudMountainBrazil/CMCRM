@@ -318,3 +318,18 @@ PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/te
 ## Antivírus na saída do arquivo (30/12/2026)
 
 Regra única em `packages/db/src/document-scope.ts`: só sai arquivo com `scan_verdict = clean` e status diferente de `infectado`. Vale para URL de download, envio ao CMPCP e reentrega. A proposta recebida do CMPCP não passa pela fila de documentos: o ClamAV a verifica no download (infectada 403; sem resposta do antivírus 503).
+
+## Mensagens entre CMCRM e CMPCP (R10, 30/12/2026)
+
+Autenticação do par (`X-Pair-Key` + TLS) e `Idempotency-Key` igual ao `message_id`. Cada lado anuncia `demand_messages_version: 1` no `pair/verify`; sem isso o outro não envia.
+
+| Sentido | Rota | Resposta |
+|---|---|---|
+| CMCRM → CMPCP | `POST /api/external/crm/v1/demands/{demand_ref}/messages` | 201 com recibo |
+| CMCRM → CMPCP | `POST /api/external/crm/v1/demands/{demand_ref}/messages/{message_id}/read` | 200 |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/demands/{demand_ref}/messages` | 201 com recibo |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/demands/{demand_ref}/messages/{message_id}/read` | 200 |
+
+Corpo: `schema_version` 1, `message_id` (UUID), `demand_ref`, `crm_opportunity_id`, `body` (1 a 4000), `actor` (`crm_user_id` ou `presales_user_id`, e `name`), `sent_at`. Recibo: `schema_version`, `message_id`, `receipt_id`, `received_at`; repetir devolve o mesmo. Erros: 404 demanda que não é deste par, 409 `message_conflict`, 422 versão ou campo inválido. Falha temporária é repetida; recusa definitiva vira “Falhou” com o motivo.
+
+Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os dois anunciarem a versão. O lado do CMPCP é construído a partir do contrato completo entregue ao dossiê da conferência; no CMCRM ele foi provado contra um CMPCP substituto (`infra/temporal/test/helpers/cmpcp-substituto.ts`), não contra o produto real.

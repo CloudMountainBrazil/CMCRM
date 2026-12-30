@@ -10,7 +10,8 @@
  * que estiver fora do Postgres (arquivo em storage). Tipo que a varredura não apaga de fato
  * não aparece na tela — prometer retenção que não acontece é pior do que não oferecer.
  *
- * Os prazos padrão são ponto de partida editável pelo admin, e toda política nasce
+ * Os prazos padrão são ponto de partida editável pelo admin (as conversas não têm nenhum, R11-04),
+ * e toda política nasce
  * **desligada** (migration 0038): nenhuma organização perde dado por causa de um default.
  *
  * ---
@@ -30,7 +31,8 @@ export interface RetentionDataType {
   key: string;
   label: string;
   description: string;
-  defaultDays: number;
+  /** `null`: sem sugestão. O campo fica vazio até o administrador definir o prazo. */
+  defaultDays: number | null;
   /** Apaga também objeto em storage de arquivo, não só a linha. */
   hasStoredFiles?: boolean;
 }
@@ -49,8 +51,16 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     label: "Conversas das oportunidades",
     description:
       "Mensagens e anexos trocados com o pré-vendas em cada negócio. Separado das comunicações com contatos.",
-    defaultDays: 1095,
+    defaultDays: null,
     hasStoredFiles: true,
+  },
+  /** R11-04: conversa privada ou de grupo da equipe. A idade é a de cada mensagem. */
+  {
+    key: "team_letters",
+    label: "Mensagens da equipe",
+    description:
+      "Conversas privadas e de grupo entre usuários. Separado das conversas das oportunidades.",
+    defaultDays: null,
   },
   {
     key: "meetings",

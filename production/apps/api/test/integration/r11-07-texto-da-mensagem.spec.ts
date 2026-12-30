@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { decifrarTexto } from "db";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,6 +26,11 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+import {
+  criarDemandaEntregue,
+  desligarParComCmpcp,
+  ligarParComCmpcp,
+} from "../helpers/r10-cmpcp.js";
 
 /** R11-07: o texto da mensagem vai no corpo do pedido, nunca no endereço. */
 describe("R11-07: texto da mensagem fora do endereço", () => {
@@ -32,6 +38,7 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
   let user: SyntheticUser;
   let app: NestFastifyApplication;
   let opportunityId: string;
+  let demandId: string;
 
   beforeAll(async () => {
     org = await createSyntheticOrg("r11-07");
@@ -39,6 +46,8 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
     const stage = await createSyntheticPipelineStage(org);
     const companyId = await createSyntheticCompany(org, "Empresa R11");
     opportunityId = await createSyntheticOpportunity(org, companyId, stage, "Opp R11");
+    await ligarParComCmpcp();
+    demandId = (await criarDemandaEntregue(org.id, opportunityId)).id;
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -58,7 +67,7 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
         },
       })
       .overrideProvider(OpportunityMessagingTemporalClientService)
-      .useValue({ startAttachmentScan: async () => undefined })
+      .useValue({ startDelivery: async () => undefined })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.register(fastifyMultipart);
@@ -67,6 +76,7 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
   });
 
   afterAll(async () => {
+    await desligarParComCmpcp();
     await app.close();
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
@@ -85,33 +95,40 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
     );
   }
 
-  it("campo do multipart grava o texto uma vez", async () => {
-    const res = await enviar().field("body", "texto no corpo multipart").expect(201);
-    expect(res.body.body).toBe("texto no corpo multipart");
-    expect((await gravadas()).filter((b) => b === "texto no corpo multipart")).toHaveLength(1);
-  });
+  const pedido = (body: string) => ({ body, demandId, messageId: randomUUID() });
 
   it("JSON grava o texto uma vez", async () => {
-    await enviar().send({ body: "texto em JSON" }).expect(201);
+    await enviar().send(pedido("texto em JSON")).expect(201);
     expect((await gravadas()).filter((b) => b === "texto em JSON")).toHaveLength(1);
+  });
+
+  it("multipart (forma antiga, com arquivo) é recusado sem gravar nem repetir o texto", async () => {
+    const res = await enviar().field("body", "MARCA multipart").expect(400);
+    expect(JSON.stringify(res.body)).not.toContain("MARCA");
+    expect((await gravadas()).join()).not.toContain("MARCA");
   });
 
   it.each(["?body=MARCA-antiga", "?%62ody=MARCA-antiga", "?texto=MARCA-antiga"])(
     "forma antiga %s é recusada sem gravar nem repetir o texto",
     async (sufixo) => {
-      const res = await enviar(sufixo).field("body", "junto").expect(400);
+      const res = await enviar(sufixo).send(pedido("junto")).expect(400);
       expect(JSON.stringify(res.body)).not.toContain("MARCA");
       expect((await gravadas()).join()).not.toMatch(/MARCA|junto/);
     },
   );
 
-  it("corpo sem o campo de texto e sem anexo é recusado", async () => {
+  it("corpo sem o campo de texto é recusado", async () => {
     const res = await enviar().send({ outro: "x" });
     expect(res.status).toBe(400);
   });
 
-  it("texto acima do limite do campo é recusado inteiro, sem gravar cortado", async () => {
-    await enviar().field("body", "a".repeat(1_100_000)).expect(413);
+  it("texto acima do limite é recusado inteiro, sem gravar cortado", async () => {
+    await enviar()
+      .send(pedido("a".repeat(4001)))
+      .expect(400);
+    await enviar()
+      .send(pedido("a".repeat(1_100_000)))
+      .expect(413);
     expect((await gravadas()).some((b) => b?.startsWith("aaaa"))).toBe(false);
   });
 

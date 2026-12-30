@@ -49,7 +49,11 @@ import {
   resolverPipelineEEtapa,
 } from "../opportunities/pipeline-routing.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
-import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
+import {
+  ehUuid,
+  OpportunityMessagingService,
+  TEXTO_MAXIMO,
+} from "../opportunity-messaging/opportunity-messaging.service.js";
 import {
   concluirIdempotencia,
   hashDoCorpo,
@@ -96,10 +100,6 @@ const ESCOPO_PROPOSTA = "demand_proposal";
 // oportunidade.
 const ESCOPO_EMPRESA = "company_create";
 const ESCOPO_OPORTUNIDADE = "opportunity_create";
-// F5: mensagem PreSales→Comercial na thread de mensageria da oportunidade. Escopo próprio pela
-// mesma razão dos dois acima — a chave é do CHAMADOR, e nada garante que ele não reuse a mesma
-// para espécies de escrita diferentes.
-const ESCOPO_MENSAGEM = "demand_message";
 
 /**
  * Os estados de proposta em que o valor SOBRESCREVE o da oportunidade (D21).
@@ -1494,62 +1494,69 @@ export class PresalesInboundService {
     return resposta;
   }
 
-  // ─── POST /demands/{ref}/messages (F5) ───────────────────────────────────────────────────────
+  // ─── POST /demands/{ref}/messages (contrato de mensagens v1) ─────────────────────────────────
 
-  /**
-   * Corpo esperado: `{ body?: string, actor: { name: string } }`. Validação própria, deliberada
-   * e SEM state machine — mensagem não tem "estado atual da demanda" para caber ou não caber
-   * (isso é `validarEvento`, fora do escopo aqui). `body` pode vir ausente/vazio: o PreSales não
-   * envia anexo nesta direção nesta fase, então uma mensagem sem texto não teria conteúdo
-   * nenhum, e é por isso que ele é o único campo exigido de fato.
-   */
   private validarMensagem(
+    demandRef: string,
+    idempotencyKey: string,
     corpo: unknown,
   ):
-    { ok: true; valor: { body: string; actorName: string } } | { ok: false; erro: ErroDoContrato } {
-    const erros: string[] = [];
+    | {
+        ok: true;
+        valor: {
+          messageId: string;
+          opportunityId: string | null;
+          body: string;
+          authorId: string;
+          actorName: string;
+        };
+      }
+    | { ok: false; erro: ErroDoContrato } {
+    const invalido = (details: string[]) => ({
+      ok: false as const,
+      erro: { error: "invalid_payload", message: "Mensagem inválida.", details },
+    });
     if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) {
-      return {
-        ok: false,
-        erro: { error: "invalid_payload", message: "O corpo deve ser um objeto JSON." },
-      };
+      return invalido(["o corpo deve ser um objeto JSON"]);
     }
     const c = corpo as Record<string, unknown>;
-
-    let body = "";
-    if (c.body !== undefined && c.body !== null) {
-      if (typeof c.body !== "string") erros.push("body deve ser texto");
-      else body = c.body.trim();
-    }
-    if (!body) erros.push("body é obrigatório (o CMPCP ainda não envia anexo nesta direção)");
-
-    let actorName = "";
-    if (typeof c.actor !== "object" || c.actor === null || Array.isArray(c.actor)) {
-      erros.push("actor é obrigatório");
-    } else {
-      const actor = c.actor as Record<string, unknown>;
-      if (typeof actor.name !== "string" || actor.name.trim().length === 0) {
-        erros.push("actor.name é obrigatório");
-      } else {
-        actorName = actor.name.trim();
-      }
-    }
-
-    if (erros.length > 0) {
+    if (c.schema_version !== 1) {
       return {
         ok: false,
-        erro: { error: "invalid_payload", message: "Mensagem inválida.", details: erros },
+        erro: { error: "unsupported_version", message: "Só a versão 1 do contrato é aceita." },
       };
     }
-    return { ok: true, valor: { body, actorName } };
+    const erros: string[] = [];
+    const curto = (v: unknown) =>
+      typeof v === "string" && v.trim() && v.trim().length <= 200 ? v.trim() : "";
+    if (!ehUuid(c.message_id) || c.message_id.toLowerCase() !== idempotencyKey.toLowerCase()) {
+      erros.push("message_id deve ser um UUID igual ao Idempotency-Key");
+    }
+    if (c.demand_ref !== demandRef) erros.push("demand_ref deve ser o do caminho");
+    const body = typeof c.body === "string" ? c.body.trim() : "";
+    if (!body || body.length > TEXTO_MAXIMO) erros.push("body deve ter de 1 a 4000 caracteres");
+    const actor = (c.actor ?? {}) as Record<string, unknown>;
+    const actorName = curto(actor.name);
+    const authorId = curto(actor.presales_user_id);
+    if (!actorName) erros.push("actor.name é obrigatório");
+    if (!authorId) erros.push("actor.presales_user_id é obrigatório");
+    if (erros.length > 0) return invalido(erros);
+    return {
+      ok: true,
+      valor: {
+        messageId: (c.message_id as string).toLowerCase(),
+        opportunityId: typeof c.crm_opportunity_id === "string" ? c.crm_opportunity_id : null,
+        body,
+        authorId,
+        actorName,
+      },
+    };
   }
 
   /**
-   * A mensagem PreSales→Comercial. Mesmo padrão de idempotência de `registrarProposta` —
-   * reserva, executa dentro de `withTenant`, conclui/solta — mas sem state machine nenhuma: é
-   * um insert na thread de mensageria da oportunidade ATUAL da demanda (`OpportunityMessaging
-   * Service.recordFromPresales`, chamado dentro desta MESMA transação para que a reserva de
-   * idempotência e a escrita da mensagem comitem juntas).
+   * A mensagem CMPCP→CMCRM. Quem autoriza é o par e a demanda dele; o nome é só exibição. A
+   * identidade da mensagem é única no banco por demanda, e a gravação e o aviso vão na mesma
+   * transação: repetir a entrega não duplica texto, aviso nem estado.
    */
   async registrarMensagem(
     par: VerifiedPair,
@@ -1563,66 +1570,129 @@ export class PresalesInboundService {
     const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
-    const validado = this.validarMensagem(corpo);
+    const validado = this.validarMensagem(demandRef, chave, corpo);
     if (!validado.ok) return erro(422, validado.erro);
     const mensagem = validado.valor;
-
-    const tenant = { organizationId: demanda.organizationId };
-    const hash = hashDoCorpo(corpo);
-
-    const reserva = await withTenant(this.db, tenant, (trx) =>
-      reservarIdempotencia(trx, demanda.organizationId, ESCOPO_MENSAGEM, chave, hash),
-    );
-    if (reserva.tipo === "repetida") return { status: reserva.status, corpo: reserva.corpo };
-    if (reserva.tipo === "em_execucao") {
-      return erro(409, {
-        error: "idempotency_in_progress",
-        message: "A request with this Idempotency-Key is still being processed.",
-      });
-    }
-    if (reserva.tipo === "conflito") {
-      return erro(409, {
-        error: "idempotency_key_reused",
-        message: "This Idempotency-Key was already used with a different body.",
+    if (mensagem.opportunityId && mensagem.opportunityId !== demanda.opportunityId) {
+      return erro(422, {
+        error: "invalid_payload",
+        message: "Mensagem inválida.",
+        details: ["crm_opportunity_id não é a oportunidade desta demanda"],
       });
     }
 
-    let resposta: RespostaDaPorta;
-    try {
-      resposta = await withTenant(this.db, tenant, async (trx) => {
-        const criada = await this.mensageria.recordFromPresales(trx, {
+    const gravada = await withTenant(
+      this.db,
+      { organizationId: demanda.organizationId },
+      async (trx) => {
+        const r = await this.mensageria.recordFromPresales(trx, {
           organizationId: demanda.organizationId,
           opportunityId: demanda.opportunityId,
+          demandId: demanda.id,
+          messageId: mensagem.messageId,
+          authorId: mensagem.authorId,
           senderDisplayName: mensagem.actorName,
           body: mensagem.body,
         });
-
-        const corpoResposta = { crm_message_id: criada.id };
-        await concluirIdempotencia(
-          trx,
-          demanda.organizationId,
-          ESCOPO_MENSAGEM,
-          chave,
-          201,
-          corpoResposta,
-        );
-        return { status: 201, corpo: corpoResposta };
+        if (r.estado === "criada") await this.avisarMensagem(trx, demanda, r.id);
+        return r;
+      },
+    );
+    if (gravada.estado === "conflito") {
+      return erro(409, {
+        error: "message_conflict",
+        message: "This message_id was already used with different content.",
       });
-    } catch (err) {
-      await withTenant(this.db, tenant, (trx) =>
-        soltarIdempotencia(trx, demanda.organizationId, ESCOPO_MENSAGEM, chave),
-      ).catch(() => undefined);
-      throw err;
     }
-
-    if (resposta.status === 201) {
-      // Mesmo canal de push de `notificarMudancaDaDemanda`, mas o sinal PRÓPRIO da mensageria
-      // (`opportunity.message.created`) — a aba de mensagens escuta este, não
-      // `presales.demand.updated`.
+    if (gravada.estado === "criada") {
       this.mensageria.notifyMessageCreated(demanda.organizationId, demanda.opportunityId);
     }
+    return {
+      status: 201,
+      corpo: {
+        schema_version: 1,
+        message_id: mensagem.messageId,
+        receipt_id: gravada.id,
+        received_at: gravada.recebidaEm,
+      },
+    };
+  }
 
-    return resposta;
+  /** O CMPCP avisa que leram o que saiu daqui. Vale a primeira leitura. */
+  async registrarLeitura(
+    par: VerifiedPair,
+    demandRef: string,
+    messageId: string,
+    corpo: unknown,
+  ): Promise<RespostaDaPorta> {
+    const demanda = await this.resolverDemanda(demandRef, par);
+    if (!demanda) return this.naoEncontrada();
+    const c = (corpo ?? {}) as { schema_version?: unknown; read_at?: unknown };
+    if (c.schema_version !== 1) {
+      return erro(422, {
+        error: "unsupported_version",
+        message: "Só a versão 1 do contrato é aceita.",
+      });
+    }
+    const lidaEm = typeof c.read_at === "string" ? new Date(c.read_at) : null;
+    if (!lidaEm || Number.isNaN(lidaEm.getTime())) {
+      return erro(422, { error: "invalid_payload", message: "read_at inválido." });
+    }
+    const linha = ehUuid(messageId)
+      ? await withTenant(this.db, { organizationId: demanda.organizationId }, (trx) =>
+          trx
+            .updateTable("opportunity_messages")
+            .set({
+              read_at: sql<string>`coalesce(read_at, ${lidaEm.toISOString()}::timestamptz)`,
+              delivery_status: "entregue",
+              delivery_error: null,
+              delivered_at: sql<string>`coalesce(delivered_at, now())`,
+            })
+            .where("id", "=", messageId)
+            .where("demand_id", "=", demanda.id)
+            .where("sender_side", "=", "comercial")
+            .where("delivery_status", "is not", null)
+            .returning("read_at as lida")
+            .executeTakeFirst(),
+        )
+      : undefined;
+    if (!linha) {
+      return erro(404, {
+        error: "message_not_found",
+        message: "No message with this id exists on this demand.",
+      });
+    }
+    this.mensageria.notifyMessageCreated(demanda.organizationId, demanda.opportunityId);
+    return {
+      status: 200,
+      corpo: { message_id: messageId, read_at: new Date(linha.lida as Date).toISOString() },
+    };
+  }
+
+  /** Um aviso por mensagem, sem o texto: quem enviou a demanda, senão o dono, senão os admins. */
+  private async avisarMensagem(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    mensagemId: string,
+  ): Promise<void> {
+    const base = {
+      organization_id: demanda.organizationId,
+      kind: "presales_demand",
+      title: `Nova mensagem do pré-vendas em ${demanda.opportunityName}`,
+      body: null,
+      route: `/app/opportunities/${demanda.opportunityId}?tab=mensagens`,
+      source_table: "opportunity_messages",
+      source_id: mensagemId,
+    };
+    const destino = demanda.sentByUserId ?? (await this.donoAtivoDaOportunidade(trx, demanda));
+    const existe = destino
+      ? await trx.selectFrom("users").select("id").where("id", "=", destino).executeTakeFirst()
+      : undefined;
+    if (!existe) return this.avisarAdmins(trx, base);
+    await trx
+      .insertInto("notifications")
+      .values({ ...base, user_id: existe.id })
+      .execute();
   }
 
   /**

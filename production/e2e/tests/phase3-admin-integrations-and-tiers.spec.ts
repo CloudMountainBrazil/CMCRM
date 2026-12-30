@@ -13,12 +13,15 @@ import { obterAccessToken } from "./helpers/sessao.js";
  *   foram REMOVIDOS na Fase 4 do doc 14 (D11/D17) — a escolha de provedor de IA sai do CMCRM,
  *   quem quiser chave própria a cadastra no CMSaaS. Este teste não lista mais "os 2 provedores":
  *   prova que a rota deixou de existir (404), para a remoção ficar provada e não apenas não-testada.
- * - **escopo 3** (critério "WhatsApp configurável pela UI → item Mensagens aparece; rota
- *   bloqueada quando não"): o gate de rota antes, o formulário, e o item de menu depois.
+ * - **escopo 3**: o WhatsApp foi descontinuado; "Mensagens" está sempre no menu (conversa da
+ *   equipe) e a mensagem técnica com o CMPCP só aparece com o par.
  * - **escopo 4**: mesmo mecanismo para Produtos/Propostas.
  * - **escopo 5** (critério "SLA configurado numa org não afeta outra — provado com duas
  *   organizações"): duas organizações com limites diferentes, verificado no dado.
  */
+
+// A barra do topo só mostra os itens por extenso em tela larga.
+test.use({ viewport: { width: 1850, height: 1000 } });
 
 const stamp = Date.now();
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "https://192.168.3.197:3000/api";
@@ -80,50 +83,25 @@ async function abrirMenuVendas(page: Page) {
   await expect(page.getByText("Leads", { exact: true })).toBeVisible();
 }
 
-test("WhatsApp: rota bloqueada antes, configurável pela UI, item de menu aparece depois (escopo 3, D10)", async ({
+test("Mensagens está sempre no menu e abre na equipe; WhatsApp não existe e o CMPCP exige o par", async ({
   page,
   request,
 }) => {
-  const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase3-whatsapp");
+  const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase3-mensagens");
   await login(page, adminEmail, adminPassword);
 
-  // --- ANTES: o item de menu não existe e a rota é barrada -------------------------------
-  const sidebar = page.locator("nav").first();
-  await expect(sidebar.getByText("Mensagens", { exact: true })).toHaveCount(0);
-
-  // Guard de rota real: acesso direto por URL não passa. Antes desta fase a tela abria vazia.
+  // O item não depende de integração: a conversa da equipe é do CRM.
+  await expect(page.locator("nav").first().getByText("Mensagens", { exact: true })).toBeVisible();
   await page.goto("/app/messages");
-  await expect(page.getByText("Mensagens exige a integração de WhatsApp")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mensagens" })).toBeVisible();
+  await expect(page.getByText(/integração de WhatsApp/)).toHaveCount(0);
+  // Sem pré-vendas pareado não há a aba da mensagem técnica.
+  await expect(page.getByRole("group", { name: "Origem das mensagens" })).toHaveCount(0);
 
-  // --- CONFIGURA pela interface -----------------------------------------------------------
   await page.goto("/app/admin/integrations");
   await page.getByRole("tab", { name: "Outras integrações" }).click();
-
-  const whatsappCard = page.getByTestId("integration-catalog-whatsapp");
-  await expect(whatsappCard).toContainText("Não configurada");
-  /**
-   * `organizations.whatsapp_phone_number_id` tem índice ÚNICO parcial — é a chave pela qual o
-   * webhook de entrada resolve o tenant, então dois tenants com o mesmo número seriam ambíguos.
-   * Um valor fixo aqui passaria na primeira execução e colidiria em todas as seguintes (foi
-   * exatamente o que aconteceu ao desenvolver este spec).
-   */
-  const phoneNumberId = String(stamp).slice(-15);
-  await whatsappCard.locator("#integration-whatsapp-whatsappPhoneNumberId").fill(phoneNumberId);
-  // O salvamento dispara um reload para o shell reavaliar os gates de menu. Esperar a navegação
-  // ANTES de reconsultar a sidebar evita afirmar sobre um documento já descartado — sem isto o
-  // teste passa ou falha dependendo de qual lado da corrida ganha.
-  await Promise.all([
-    page.waitForLoadState("load"),
-    whatsappCard.getByRole("button", { name: "Salvar" }).click(),
-  ]);
-
-  // --- DEPOIS: menu e rota liberados ------------------------------------------------------
-  await expect(page.locator("nav").first().getByText("Mensagens", { exact: true })).toBeVisible({
-    timeout: 15_000,
-  });
-
-  await page.goto("/app/messages");
-  await expect(page.getByText("Mensagens exige a integração de WhatsApp")).toHaveCount(0);
+  await expect(page.getByTestId("integration-catalog-presales")).toBeVisible();
+  await expect(page.getByTestId("integration-catalog-whatsapp")).toHaveCount(0);
 });
 
 /**
@@ -151,7 +129,9 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
 
   // E a tela do catálogo abre de verdade, sem gate — não basta o item de menu existir.
   await page.goto("/app/products");
-  await expect(page.getByText("Produtos e Propostas exigem a integração com o CMPCP")).toHaveCount(0);
+  await expect(page.getByText("Produtos e Propostas exigem a integração com o CMPCP")).toHaveCount(
+    0,
+  );
   await expect(page.getByText("Propostas exige a integração com o CMPCP")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -167,13 +147,13 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   // O texto antigo não pode ter sobrado em lugar nenhum da tela.
   await expect(presalesCard).not.toContainText("A sincronização com o CMPCP ainda não existe");
 
-  // Reabre "Vendas" nesta página: o `goto` para /app/admin/integrations remontou o TopNav e
-  // fechou o menu que abrimos antes. Abrir ANTES de salvar mantém o painel no ar enquanto o
-  // shell reavalia o gate, em vez de checar visibilidade contra um menu fechado de novo.
-  await abrirMenuVendas(page);
-
   await presalesCard.locator("#integration-presales-enabled").check();
-  await presalesCard.getByRole("button", { name: "Salvar" }).click();
+  // Salvar recarrega a página para o shell reavaliar o menu: só depois abrir "Vendas".
+  await Promise.all([
+    page.waitForEvent("load"),
+    presalesCard.getByRole("button", { name: "Salvar" }).click(),
+  ]);
+  await abrirMenuVendas(page);
 
   await expect(sidebar.getByText("Propostas", { exact: true })).toBeVisible({ timeout: 15_000 });
   // E Produtos continua lá, sem depender de nada — ligar a integração não muda o que já valia.

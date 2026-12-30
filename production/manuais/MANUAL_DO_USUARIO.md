@@ -3,10 +3,10 @@
 Este manual é para quem vende e para quem lidera vendas. Ele começa pelo trabalho: uma venda inteira, passo a passo, com as telas preenchidas. Depois vem a referência, para consulta: tarefas curtas, cada tela, dúvidas comuns e vocabulário.
 
 <!-- modo:com-cmpcp -->
-Sua empresa usa a integração com o CMPCP, o sistema da equipe de pré-vendas. Por isso o menu mostra também **Mensagens** e **Propostas**.
+Sua empresa usa a integração com o CMPCP, o sistema da equipe de pré-vendas. Por isso o menu mostra também **Propostas**, e a tela **Mensagens** tem, além da aba **Equipe**, a aba **Pré-vendas · CMPCP**.
 <!-- /modo -->
 <!-- modo:sem-cmpcp -->
-Sua empresa não usa a integração com o CMPCP. Por isso o menu não mostra **Mensagens** nem **Propostas**. As propostas continuam dentro de cada negócio.
+Sua empresa não usa a integração com o CMPCP. Por isso o menu não mostra **Propostas**, e a tela **Mensagens** tem só a conversa da equipe. As propostas continuam dentro de cada negócio.
 <!-- /modo -->
 
 A configuração do sistema está no [manual de administração](MANUAL_DE_ADMINISTRACAO.md).

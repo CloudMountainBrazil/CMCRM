@@ -4878,3 +4878,20 @@ Só a confirmação explícita do BDM. O sistema não lê e-mail nem deduz respo
 ## 30/12/2026 — recorte e veredito valem antes de qualquer saída (L7)
 
 A busca da IA usa o mesmo recorte de `documents` que a tela; sem usuário identificado, não devolve nada. Sem veredito do antivírus, o arquivo não sai (falha fechada), o que inclui documentos antigos sem veredito. A IA preenche rascunho; só a pessoa confirma.
+
+## 30/12/2026 — mensagens da equipe (R11-01, 02, 03, 05, 06; R5-14)
+
+Escolhas do porte, onde o parecer não fixava o detalhe (podem ser revistas pelo dono): quem entra num grupo não vê o histórico anterior; o dono do grupo é quem criou, e a posse passa ao participante mais antigo quando ele sai; com pré-vendas pareado, a tela abre no CMPCP; o nome do grupo não é cifrado (entra no esquecimento e fica fora da trilha). A retenção usa 1.095 dias como valor sugerido, desligada. (Superado no mesmo dia: R11-04 manda não sugerir prazo; o campo vem vazio.)
+
+## 30/12/2026 — mensagens com o CMPCP (R10-01 a R10-05, R11-05)
+
+Do parecer: só com par autorizado, vínculo com a demanda e permissão; a pessoa escolhe a demanda; pendente, entregue, falhou e lida são estados diferentes; repetir não duplica; a mesma identidade com conteúdo diferente é conflito; o nome declarado não autoriza nada.
+
+Escolhas do porte, que podem ser revistas pelo dono:
+
+- A mensagem é só texto. Arquivo segue pela demanda, que já tem conferência e varredura. O anexo pela conversa deixou de existir; os antigos continuam baixáveis.
+- O histórico anterior aparece como “Não enviada” e não é disparado depois.
+- A entrega é uma fila persistente: o worker tenta até conseguir (intervalo de até 15 min) e o heartbeat retoma o que ficou pendente.
+- A ocultação do titular vale para o que o CMCRM guarda. A cópia que o CMPCP já recebeu não é alcançada por este contrato.
+
+Contrato das duas pontas: `docs/04-INTEGRACOES.md`, seção de mensagens.

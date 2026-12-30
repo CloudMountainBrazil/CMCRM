@@ -149,6 +149,8 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "supplier_events", label: "Mensagem de fornecedor" },
   { value: "document_reviews", label: "Revisão de documento" },
   { value: "team_letters", label: "Mensagem da equipe" },
+  { value: "team_groups", label: "Grupo da equipe" },
+  { value: "team_group_members", label: "Participante de grupo da equipe" },
   { value: "people", label: "Pessoas" },
   { value: "company_people", label: "Vínculos empresa-pessoa" },
   { value: "leads", label: "Leads" },

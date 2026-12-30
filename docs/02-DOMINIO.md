@@ -234,3 +234,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Etapa usada não muda de tipo (30/12/2026)
 
 `PATCH` da etapa responde 409 quando muda o tipo de uma etapa que já tem histórico de negócios. A data de um ganho antigo depende desse tipo (`closingDates()`). Para mudar o funil, cria-se uma etapa e movem-se os negócios.
+
+## Mensagens da equipe (L11, 30/12/2026)
+
+`team_letters` guarda cada mensagem, cifrada, com `recipient` (conversa a dois) ou `group_id` (grupo), nunca os dois. `team_groups` tem nome e dono; `team_group_members` tem entrada (`joined_at`) e saída (`left_at`). Quem lê: os dois da conversa, ou o participante atual do grupo, só o que chegou depois da entrada. É o RLS que decide; o papel de administrador não tem policy. Ocultação e expurgo declaram `app.privacy_operation`.

@@ -155,7 +155,7 @@ export function AdminDataRetentionPage() {
         timeZone: "America/Sao_Paulo",
       });
       const ativando = ligar && !policy.enabled;
-      const encurtando = policy.enabled && dias < policy.retentionDays;
+      const encurtando = policy.enabled && dias < (policy.retentionDays ?? 0);
       const rotulo = ativando ? "Ativar" : encurtando ? "Encurtar" : "Salvar prazo";
       pedir({
         titulo: `${rotulo === "Salvar prazo" ? "Salvar" : rotulo} o prazo de ${policy.label}`,

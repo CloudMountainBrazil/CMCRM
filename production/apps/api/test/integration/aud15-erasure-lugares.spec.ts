@@ -47,6 +47,30 @@ async function novaOrg(): Promise<SyntheticOrg> {
 }
 
 /**
+ * O que os CHECK amarram entre colunas: o mínimo para a linha existir como o produto a grava. A
+ * mensagem da equipe nasce cifrada; a justificativa só existe em lote separado, com autor.
+ */
+async function minimo(
+  org: string,
+  table: string,
+  column: string,
+): Promise<Record<string, unknown>> {
+  if (table === "bids") return { year: 2026, number: "123/2026" };
+  if (table === "team_letters" && column === "envelope") {
+    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", TEXTO);
+    return { envelope: valor, cifra_chave: chave, recipient: await semear(org, "users", "", "") };
+  }
+  if (table === "bid_leads" && column === "separation_reason") {
+    const bid = await semear(org, "bids", "", "");
+    const lot = randomUUID();
+    await sql`insert into bid_lots (id, organization_id, bid_id, lot)
+      values (${lot}, ${org}, ${bid}, '1')`.execute(migrator);
+    return { bid_id: bid, lot_id: lot, separated_by: await semear(org, "users", "", "") };
+  }
+  return {};
+}
+
+/**
  * Linha mínima só para a coluna sob teste: sem gatilho (réplica), o resto é enchimento. O registro pai
  * das chaves obrigatórias existe, porque o Postgres confere a chave quando a mesma transação
  * reescreve ou reinsere a linha, como na eliminação.
@@ -71,10 +95,12 @@ async function semear(org: string, table: string, column: string, texto: string)
         and is_identity = 'NO' and is_generated = 'NEVER'
     `.execute(migrator)
   ).rows;
+  const fixo = await minimo(org, table, column);
   const row: Record<string, unknown> = {};
   for (const c of cols) {
     const pai = pais.find((p) => p.col === c.n)?.pai;
-    if (c.n === column) {
+    if (c.n in fixo) row[c.n] = fixo[c.n];
+    else if (c.n === column) {
       row[c.n] = c.t === "jsonb" ? { itens: [{ texto }] } : c.t === "ARRAY" ? [texto] : texto;
     } else if (c.n === "organization_id") row[c.n] = org;
     else if (c.n === "id" && c.t === "uuid") row[c.n] = randomUUID();

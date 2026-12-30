@@ -52,6 +52,24 @@ export function notificarApiDeAnexoEscaneado(sinal: {
   }
 }
 
+/** A entrega ou a leitura mudou: a tela aberta relê. Best-effort, sem conteúdo. */
+export function notificarApiDaMensagem(sinal: {
+  organizationId: string;
+  opportunityId: string;
+}): void {
+  const baseUrl = process.env.CMCRM_INTERNAL_API_URL;
+  const secret = process.env.CMCRM_WORKER_API_SECRET;
+  if (!baseUrl || !secret) return;
+  try {
+    const url = new URL("/api/opportunity-messaging/internal/delivery-changed", baseUrl);
+    postJson(url, JSON.stringify(sinal), secret).catch(() => {
+      console.error("[notify-api-of-message-event] aviso de entrega não chegou à API");
+    });
+  } catch {
+    console.error("[notify-api-of-message-event] aviso de entrega não montado");
+  }
+}
+
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 function postJson(url: URL, payload: string, secret: string): Promise<void> {

@@ -163,6 +163,7 @@ A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conte
 ## Conversas das oportunidades e arquivo do titular (30/12/2026)
 
 - **Antes de atualizar**, a instalação precisa da chave de cifra das conversas (ver a instalação). Guarde-a: sem ela o histórico cifrado não abre.
+- **Mensagens da equipe** é outra categoria, também desligada. Ligada, apaga as mensagens privadas e de grupo mais antigas que o prazo. O administrador vê a quantidade, nunca o texto. O arquivo de um funcionário traz só o que ele escreveu.
 - Em **Retenção**, a categoria “Conversas das oportunidades” nasce desligada. Ligada, apaga mensagens e anexos mais antigos que o prazo; a trilha fica.
 - Em **Registrar pedido de titular**, escolha “Usuário da empresa” para acesso ou portabilidade de quem trabalha ou trabalhou com você. A eliminação do usuário continua na tela de Usuários.
 - Quando o arquivo avisar que mensagens citam o titular, revise antes de entregar.

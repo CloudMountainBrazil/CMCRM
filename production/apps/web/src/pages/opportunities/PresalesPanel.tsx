@@ -1062,9 +1062,7 @@ function DocumentosParaEnviar({
           />
           <span className="text-text">{doc.fileName}</span>
           <span>{formatarTamanho(doc.sizeBytes)}</span>
-          {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o reenvio
-              duplicado (D11) — não é enfeite técnico. */}
-          <span>sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}</span>
+          <span>{doc.sha256 ? "esta versão será conferida no envio" : "ainda processando"}</span>
           <span>
             {doc.extractedChars > 0
               ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
@@ -1585,7 +1583,7 @@ function FormularioDeEnvio({
               <Field
                 label="Margem (%)"
                 htmlFor="ficha-margem"
-                help="Opcional. Viaja no envelope para quem assumir a demanda e não é gravada na oportunidade."
+                help="Opcional. Vai para quem assumir a demanda e não é gravada na oportunidade."
                 className="max-w-[220px]"
               >
                 <InputNumero
@@ -1626,8 +1624,8 @@ function FormularioDeEnvio({
               <p className="font-sans type-aux text-text-soft">
                 Vão: a empresa por referência (razão social, CNPJ e raiz, setor), o retrato da
                 oportunidade (valor, probabilidade, margem quando informada, prazo, riscos, origem e
-                etapa), esta ficha, os documentos marcados acima com o hash e o texto já extraído, e
-                o seu nome como quem enviou.
+                etapa), esta ficha, os documentos marcados acima, com o texto já extraído, e o seu
+                nome como quem enviou.
               </p>
               <p className="font-sans text-xs font-medium text-text-soft">
                 Não vai nenhum contato pessoal: nem pessoas da empresa, nem e-mail, nem telefone.
