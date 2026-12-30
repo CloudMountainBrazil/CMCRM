@@ -48,7 +48,7 @@ function Sugestao({ sugestao: s, escolha: e, jaCriada, podeEditar, ...resto }: S
         disabled={!podeEditar || jaCriada}
         onChange={(ev) => resto.onEscolher({ marcada: ev.target.checked })}
       />
-      <div className="grid min-w-0 flex-1 gap-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] 2xl:gap-4">
+      <div className="grid min-w-0 flex-1 gap-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] 2xl:gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           {jaCriada || !podeEditar ? (
             <span className="font-sans text-sm font-semibold text-text">{textoDaIA(s.titulo)}</span>
