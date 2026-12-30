@@ -41,6 +41,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Limite de 10 chamadas por execução**, contando as repetições. Ao chegar nele, a execução para, o que já foi processado fica salvo e a tela avisa como continuar. Os limites por dia, por mês e da assinatura continuam valendo.
 - **Para quem opera.** Migração 0185 (`ai_execution_calls`): um contador por execução, sem conteúdo nem dado pessoal.
 
+## Não publicado — manual do usuário: interessado, dia do vendedor e reabertura (26/12/2026)
+
+- **Manual do usuário.** Os processos "do interessado à oportunidade" e "o dia do vendedor" foram corrigidos conforme a tela, com o passo que faltava (criar a tarefa de retorno) e fotos refeitas ou remarcadas. A seção de reabrir negócio passa a citar o botão **Reabrir** da ficha.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.

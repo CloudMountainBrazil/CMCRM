@@ -32,26 +32,28 @@ Neste manual, "quem altera dados" quer dizer todos os perfis menos o Visualizado
 
 ## O caso que este manual acompanha {#caso}
 
-Os três primeiros processos contam uma venda do começo ao fim. Os dois seguintes mostram o dia do vendedor e o do gestor, com a mesma empresa. Os nomes, valores e datas são inventados. Você pode repetir cada passo numa instalação de teste.
+Os processos 1 a 4 contam uma venda do começo ao fim. Os processos 5 e 6 mostram o dia do vendedor e o do gestor, com a mesma empresa. Os valores, as datas e as pessoas são inventados. Você pode repetir cada passo numa instalação de teste.
 
-- **Cliente:** Colégio Horizonte Azul, que quer câmeras e controle de acesso nos dois prédios antes do ano letivo.
+Os números dos processos vão de 1 a 7. O 2 é o caminho com pré-vendas e só aparece na edição com CMPCP; o 7, pôr a empresa para funcionar, está no Manual de administração.
+
+- **Cliente:** Petrobras, que quer câmeras e controle de acesso nos dois prédios antes do fim do trimestre. O nome é usado como exemplo: o contato, o e-mail e os valores são inventados.
 - **Contato no cliente:** Renata Siqueira, diretora administrativa.
-- **Vendedor:** Diego Matos Pereira (Executivo Comercial).
-- **Gestora de Diego:** Mariana Costa (Gestor Comercial).
-- **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 93.208,00 (proposta aceita).
+- **Vendedor:** nos processos 1 e 5, Bruno Andrade; nos processos 2, 3, 4 e 6, Diego Matos Pereira. São duas instalações de exemplo.
+- **Gestor:** Marcelo Antunes Faria (Gestor Comercial), nos processos 3, 4 e 6.
+- **Valor:** começa em R$ 86.400,00 (estimativa) e termina em R$ 44.224,00 (proposta aceita).
 
 **Antes de começar:**
 
-- O menu muda com a largura da tela. Em tela larga, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, como a das imagens, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
+- O menu muda com a largura da tela. Em tela larga, como a das imagens, ele fica no alto, e cada grupo (**Trabalho**, **Relacionamentos**, **Vendas**, **Inteligência**) abre ao clicar. Em tela menor, clique primeiro em **Abrir menu**, no alto à esquerda. Os grupos já aparecem abertos. Quando o passo diz "no grupo **Trabalho**, clique em **Tarefas**", vale para as duas formas.
 - Para abrir um negócio em tela cheia: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Só o clique no cartão abre um resumo ao lado, sem os botões **Avançar**, **Ganhar** e **Perder**.
-<!-- modo:sem-cmpcp -->
-- A ficha do negócio mostra as abas **CMPCP** e **Mensagens** mesmo sem a integração. Deixe as duas de lado: elas só servem quando há um pré-vendas ligado ao CMCRM.
-<!-- /modo -->
 
 | Processo | Começa quando | Termina com |
 | --- | --- | --- |
 | [1. Do interessado à oportunidade](#p-interessado) | alguém pede preço | negócio qualificado, com quem decide e próximo passo |
 | [2. Proposta, desconto e aprovação](#p-desconto) | é hora de dar preço | proposta enviada |
+<!-- modo:com-cmpcp -->
+| [2, com pré-vendas. A proposta feita no CMPCP](#p-prevendas) | o negócio precisa de projeto técnico | proposta aprovada, mandada ao cliente |
+<!-- /modo -->
 | [3. Negociar, ganhar ou perder](#p-fechar) | o cliente tem a proposta | negócio ganho ou perdido |
 | [4. O dia do vendedor](#p-dia) | começa o expediente | nada vencido e o negócio do dia escolhido |
 | [5. O gestor](#p-gestor) | toda semana | aprovações, cobranças, contas e metas em dia |
@@ -62,9 +64,9 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 **Quando acontece:** alguém demonstra interesse por formulário, telefone, e-mail, evento ou indicação.
 
-**Quem participa:** o vendedor (no caso, Diego). Quem só consulta (Visualizador) não faz estes passos.
+**Quem participa:** o vendedor (no caso, Bruno). Quem só consulta (Visualizador) não faz estes passos.
 
-**Precisa estar pronto:** sua conta no CMCRM.
+**Precisa estar pronto:** sua conta no CMCRM, já com a entrada feita (veja [Como faço para entrar?](#entrar)).
 
 **Resultado:** um negócio no funil, ligado à empresa e ao contato, com o primeiro contato registrado e uma tarefa marcada.
 
@@ -77,7 +79,7 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 
 ### Passo 1: registrar o lead {#p1-lead}
 
-1. No menu, abra **Leads** e clique em **+ Lead**.
+1. No menu, no grupo **Vendas**, clique em **Leads**. Depois clique em **+ Lead**.
 
    **[PRINT: p1-leads.png | Tela de Leads com o botão + Lead marcado]**
 
@@ -89,10 +91,10 @@ Os três primeiros processos contam uma venda do começo ao fim. Os dois seguint
 | --- | --- | --- |
 | Nome do contato | Renata Siqueira | é quem pediu |
 | Origem | Formulário | ela escreveu pelo formulário do site. A origem entra na pontuação |
-| Canal / contato | renata.siqueira@horizonteazul.example | obrigatório: é por onde se responde |
-| Mensagem | o pedido, nas palavras dela | evita perguntar de novo |
+| Canal / contato | renata.siqueira@petrobras.example | obrigatório: é por onde se responde |
+| Mensagem | Precisamos de câmeras e controle de acesso nos dois prédios antes do fim do trimestre. | o pedido, nas palavras dela, para não perguntar de novo |
 
-3. Confira a linha nova na lista.
+3. Confira a linha nova na lista. O contador no alto pode mostrar mais de um lead, porque a lista guarda também os que já passaram por ela. A foto mostra só a linha nova.
 
    **[PRINT: p1-lead-na-lista.png | Lead de Renata Siqueira na lista, com 55 Quente]**
 
@@ -112,25 +114,28 @@ A pontuação não bloqueia nada. Ela ajuda a decidir quem atender primeiro.
 
 O lead não se converte sem empresa cadastrada.
 
-1. Abra **Empresas**, clique em **+ Empresa**, preencha e clique em **Criar empresa**.
+1. No menu, no grupo **Relacionamentos**, clique em **Empresas**. Clique em **+ Empresa**, preencha e clique em **Criar empresa**.
 
    **[PRINT: p1-empresa-preenchida.png | Janela Nova empresa preenchida]**
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
-| Nome | Colégio Horizonte Azul | é como a equipe vai procurar |
-| Razão social | Colégio Horizonte Azul Ltda | nome do contrato |
-| Domínio | horizonteazul.example | o que vem depois do @ no e-mail deles |
-| Setor | Educação | separa a carteira nos filtros |
+| Nome | Petrobras | é como a equipe vai procurar |
+| Razão social | Petróleo Brasileiro S.A. | nome do contrato |
+| Domínio | petrobras.example | o que vem depois do @ no e-mail deles |
+| Tipo | Prospecto (já vem escolhido) | ainda não comprou |
+| Setor | Energia | separa a carteira nos filtros |
 | Status do relacionamento | Em prospecção | ainda não é cliente |
-| Responsável | Diego Matos Pereira | quem cuida da conta |
-| CNPJ | em branco, porque o colégio é fictício | numa venda real, informe: o CMCRM busca os dados na Receita |
+| Responsável | Bruno Andrade | quem cuida da conta |
+| CNPJ | em branco, neste exercício | numa venda real, informe: ao criar a empresa, o CMCRM busca os dados públicos na Receita |
 
-2. Abra a ficha da empresa.
+2. Na lista de empresas, clique no nome **Petrobras**. A ficha abre.
 
-   **[PRINT: p1-empresa-criada.png | Ficha do Colégio Horizonte Azul recém-criada]**
+   **[PRINT: p1-empresa-criada.png | Ficha da Petrobras recém-criada, com o Health score da conta marcado]**
 
-A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois somem nos próximos passos.
+O quadro **Health score da conta** (a saúde da conta) começa em 70 de 100, "Atenção": o sistema desconta 20 por não haver contato e 10 por não haver interação. Os dois descontos somem nos próximos passos, e a nota passa a considerar outros pontos.
+
+O quadro **Dados enriquecidos** avisa que a empresa não tem CNPJ e cita o botão **Enriquecer agora**. Neste exercício é o esperado: não clique em nada. Numa venda real sem CNPJ, clique antes em **Cadastrar CNPJ**.
 
 3. Na aba **Pessoas**, clique em **+ Pessoa**, preencha como abaixo e clique em **Criar pessoa**.
 
@@ -139,7 +144,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 | Campo | No caso | Por quê |
 | --- | --- | --- |
 | Nome | Renata Siqueira | a mesma pessoa do lead |
-| E-mail | renata.siqueira@horizonteazul.example | o mesmo do lead |
+| E-mail | renata.siqueira@petrobras.example | o mesmo do lead |
 | Telefone | (11) 5550-0142 | para ligar |
 | Cargo | Diretora administrativa | ajuda a saber quem decide |
 | Departamento | Administração | separa as áreas do cliente |
@@ -152,26 +157,28 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
 ### Passo 3: converter o lead em oportunidade {#p1-converter}
 
-1. Em **Leads**, clique no nome do lead e depois em **Converter em oportunidade**.
+1. No menu, no grupo **Vendas**, clique em **Leads**. Clique no nome do lead e depois em **Converter em oportunidade**.
+
+   A ficha do lead ainda diz **Nenhuma empresa associada ainda**, mesmo com a Petrobras já cadastrada. Está certo: você escolhe a empresa na conversão, no próximo passo.
 
    **[PRINT: p1-lead-ficha.png | Ficha do lead com o botão Converter em oportunidade]**
 
-2. Preencha e clique em **Converter**.
+2. Preencha e clique em **Converter**. O campo **Nome da oportunidade** já vem como "Oportunidade — Renata Siqueira": troque pelo nome do negócio.
 
    **[PRINT: p1-converter-preenchido.png | Janela de conversão preenchida]**
 
 | Campo | No caso | Por quê |
 | --- | --- | --- |
-| Empresa | Colégio Horizonte Azul | digite parte do nome e escolha na lista |
+| Empresa | Petrobras | digite parte do nome e escolha na lista |
 | Valor | 86.400,00 | primeira estimativa; será corrigido |
-| Responsável | Diego Matos Pereira | já vem do lead |
+| Responsável | Bruno Andrade | já vem do lead |
 | Nome da oportunidade | Câmeras e controle de acesso nos dois prédios | diz o que se vende |
 
 3. O negócio está criado.
 
    **[PRINT: p1-negocio-criado.png | Ficha da oportunidade na etapa Novo Lead]**
 
-**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo. Se a sua empresa tiver uma automação para negócio novo, ela roda agora. Na instalação de teste há uma: em **Tarefas** aparece "Qualificar a oportunidade e levantar requisitos", sem prazo, para o responsável.
+**O que o sistema faz sozinho:** cria o negócio na primeira etapa do funil (**Novo Lead**), marca a origem como **Convertido de lead**, muda o lead para **Convertido** e grava o valor na **Trilha de valor**. Um lead convertido não se converte de novo. Se a sua empresa tiver uma automação para negócio novo, ela roda agora. Essa automação é criada por quem administra o CMCRM; sem ela, nenhuma tarefa aparece sozinha.
 
 ### Passo 4: qualificar {#p1-qualificar}
 
@@ -191,7 +198,7 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 | --- | --- | --- |
 | Papel na decisão | Decisor econômico | é ela quem libera a verba |
 | Influência nesta oportunidade | Alta | sem ela não há venda |
-| Interesse neste negócio | Alto | tem data: o ano letivo |
+| Interesse neste negócio | Alto | tem data: o fim do trimestre |
 | Postura nesta oportunidade | Favorável | procurou a empresa |
 
 4. Confira.
@@ -200,61 +207,277 @@ A **saúde da conta** começa em 70 de 100, "Atenção": o sistema desconta 20 p
 
 Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 
-5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo em **Assunto da atividade** e clique em **Registrar**. No caso: "Renata confirmou 2 prédios, 24 câmeras e controle nas 3 portarias. Decide com a direção em janeiro."
+5. Na aba **Atividades**, escolha **Ligação**, escreva o resumo no campo que mostra o exemplo **Ex.: Ligação de alinhamento** e clique em **Registrar**. No caso: "Renata confirmou 2 prédios, 24 câmeras e controle nas 3 portarias. Decide com a direção em janeiro."
 
    **[PRINT: p1-ligacao-preenchida.png | Resumo da ligação antes de registrar]**
 
-6. A ligação fica no histórico do negócio.
+6. A ligação fica no histórico do negócio. Renata queria tudo antes do fim do trimestre, mas a direção decide em janeiro: registrar a conversa guarda essa mudança.
 
    **[PRINT: p1-ligacao-registrada.png | Ligação registrada na aba Atividades]**
 
 7. No menu, no grupo **Trabalho**, clique em **Tarefas**. Clique em **+ Tarefa**, preencha e clique em **Criar tarefa**.
 
-   **[PRINT: p1-tarefa-preenchida.png | Tarefa de visita técnica preenchida]**
+   **[PRINT: p1-tarefa-preenchida.png | Janela Nova tarefa preenchida, com o botão Criar tarefa marcado]**
 
 | Campo | No caso |
 | --- | --- |
 | Título | Visita técnica nos dois prédios |
-| Responsável | Diego Matos Pereira |
+| Responsável | Bruno Andrade |
+| Descrição | Levantar pontos de câmera e as 3 portarias. |
 | Prioridade | Alta |
 | Prazo | 08/01/2027 |
 | Empresa, Oportunidade, Pessoa | as três do caso, para a tarefa aparecer nas três fichas |
 
-8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Diego.
+8. A tarefa aparece na lista e, no dia, no **Meu Dia** de Bruno. Na foto, a busca está preenchida com o começo do título, para mostrar só essa tarefa.
 
    **[PRINT: p1-tarefa-na-lista.png | Tarefa nova na lista]**
 
-9. Volte ao negócio: em **Oportunidades**, clique no cartão e depois em **Abrir 360**. Clique em **Avançar** e confirme. Ele vai para **Diagnóstico**.
+9. Volte ao negócio: na lista de tarefas, na linha **Visita técnica nos dois prédios**, coluna **Relacionado a**, clique em **Câmeras e controle de acesso nos dois prédios**. A ficha do negócio abre. Clique em **Avançar** e depois em **Confirmar**. Ele vai para **Diagnóstico**.
 
    **[PRINT: p1-diagnostico.png | Negócio na etapa Diagnóstico]**
 
 ### Decisões neste processo {#p1-decisoes}
 
+- **Confirmou o papel errado:** na aba **Stakeholders**, use **Editar** ou **Desconfirmar**.
 - **A empresa já está cadastrada:** não crie outra. Na conversão, escolha a que existe.
-- **O interesse não vai adiante:** não converta. Na lista de Leads, use **Arquivar**. Hoje não há botão na tela para qualificar ou descartar um lead.
+- **O interesse não vai adiante:** não converta. Abra o lead e clique em **Descartar**, escreva o **Motivo do descarte** (obrigatório) e confirme. O motivo fica na ficha, para quem for atender o mesmo contato depois.
+- **O interesse é real, mas ainda não é hora de converter:** clique em **Qualificar**. O motivo é opcional.
+- **O lead é repetido ou foi criado por engano:** use **Arquivar**.
 - **Não sabe o valor:** converta sem valor e preencha depois em **Editar**. Sem valor maior que zero, o negócio não pode ser marcado como ganho.
-- **Ninguém fala com o cliente:** com o prazo de fábrica, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
-
-## Processo 2: proposta, desconto e aprovação {#p-desconto}
+- **Ninguém fala com o cliente:** com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14. O administrador pode mudar os prazos.
 
 <!-- modo:com-cmpcp -->
-> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas (CMPCP) é aprovada lá e não passa pela alçada do CMCRM.
+## Processo 2: a proposta feita no CMPCP, com pré-vendas {#p-prevendas}
+
+**Quando acontece:** o negócio precisa de projeto técnico. Quem monta o preço e a proposta é o pré-vendas, no CMPCP.
+
+**Quem participa:** no CMCRM, o vendedor (Bruno Andrade) e a líder dele (Mariana). No CMPCP, a engenheira de pré-vendas (Marina Duarte) e quem aprova (Rafael Teixeira, Gerente Comercial).
+
+**Precisa estar pronto:**
+
+- o negócio aberto, depois do [processo 1](#p-interessado);
+- a ligação com o CMPCP ativa (o Administrador confere em **Integrações**);
+- uma vertical cadastrada (no caso, **Logística**);
+- pelo menos um documento do cliente para anexar.
+
+**Resultado:** a proposta chega ao negócio aprovada, com PDF, e o vendedor a envia ao cliente.
+
+**O caminho:**
+
+| Ordem | Quem | Onde | O que faz |
+| --- | --- | --- | --- |
+| 1 | Bruno | CMCRM | anexa o pedido do cliente |
+| 2 | Bruno | CMCRM | envia o negócio ao pré-vendas |
+| 3 | Marina | CMPCP | assume a demanda e abre o projeto |
+| 4 | Marina e quem precifica | CMPCP | analisa, faz o preço e gera a proposta |
+| 5 | Rafael | CMPCP | aprova |
+| 6 | Rafael libera; Marina ou Rafael envia | CMPCP | libera a versão final e envia ao CMCRM |
+| 7 | Bruno | CMCRM | baixa o PDF e manda ao cliente |
+
+Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-desconto)), nunca os dois para o mesmo preço.
+
+### Passo 1: anexar o pedido do cliente {#p2c-anexar}
+
+1. Abra o negócio em tela cheia e a aba **Documentos**.
+2. Arraste o arquivo para **Arraste documentos aqui ou clique para escolher**. Se o envio do arquivo falhar, a frase que aparece pode ser a do servidor, em termos técnicos: tente de novo e, se repetir, chame o Administrador. No caso: **Pedido-Petrobras.pdf**, com os dois prédios, as 24 câmeras e as 3 portarias.
+3. Espere o selo **Processado**, com a frase **Documento pronto para o Copiloto**. Antes disso, o arquivo passa pelo antivírus e tem o texto lido. A IA lê o documento nesse momento, sem você pedir.
+
+**[PRINT: p2c-01-documento.png | Pedido do cliente anexado]**
+
+**Por quê:** sem documento não há envio. É dele que o pré-vendas parte, e é dele que a IA tira o rascunho da ficha.
+
+**Regra:** cada documento tem até 25 MB e no máximo 300 páginas. Arquivo reprovado no antivírus não vai.
+
+### Passo 2: enviar ao pré-vendas {#p2c-enviar}
+
+1. No negócio, clique na aba do CMPCP. No logotipo dela se lê **PRESALES**.
+2. Clique em **Enviar para o CMPCP**.
+3. Espere a ficha aparecer. Se o documento já foi lido no anexo, a janela reaproveita essa leitura e avisa: "Vertical, descrição, prazo de entrega, modalidade e subtipo vieram das sugestões já extraídas do edital, sem nova chamada à IA. Validade da proposta e orientação de marca não vêm do edital — preencha à mão." Se não houver leitura pronta, a IA lê os documentos quando a janela abre. Se a IA não estiver disponível, a janela avisa em amarelo, mostra os documentos do mesmo jeito e você preenche a ficha à mão.
+4. Confira campo por campo e complete. São obrigatórios o título, a vertical, a descrição, o prazo de entrega, a validade da proposta e a orientação de marca:
+
+| Campo | No caso | Por quê |
+| --- | --- | --- |
+| **Título** | Câmeras e controle de acesso nos dois prédios | vem do negócio; o projeto nasce com ele |
+| **Vertical** | Logística | obrigatória no envio; fica gravada também no negócio |
+| **Subvertical** | Sem subvertical | opcional; diz o tipo de cliente |
+| **Descrição** | 24 câmeras nos dois prédios, com 40 horas de instalação antes do fim do trimestre. | é o resumo que o pré-vendas lê primeiro |
+| **Prazo de entrega** | 13/01/2027 | a direção se reúne em 15/01; a proposta chega antes |
+| **Validade da proposta** | 29/01/2027 | duas semanas depois da reunião |
+| **Orientação de marca** | Neutro entre fabricantes | o cliente não pediu marca |
+| **Modalidade de compra** | Compra direta | no caso não há edital |
+| **Subtipo / critério** | em branco | só quando há um critério de julgamento |
+| **Idioma de saída** | Português | idioma da análise |
+| **Idioma da proposta** | Português | idioma do documento do cliente |
+| **O que você precisa da pré-venda** | Dimensionar as 24 câmeras e as 40 horas de instalação e devolver a proposta até 13/01. | diz o que se espera e até quando |
+| **Trecho que sustenta a orientação de marca** | em branco | só quando o cliente escreveu a exigência |
+| **Margem (%)** | em branco | opcional; vai para quem assumir e não é gravada no negócio |
+
+5. Em **Documentos que vão junto**, deixe marcado o pedido do cliente.
+6. Leia **O que viaja, e o que não viaja**: vão a empresa, os dados do negócio, a ficha, os documentos marcados com o texto deles e o seu nome. **Nenhum contato pessoal vai**: nem pessoas da empresa, nem e-mail, nem telefone.
+7. Clique em **Enviar para o CMPCP**.
+
+**[PRINT: p2c-02-ficha.png | Ficha de envio preenchida]**
+
+**[PRINT: p2c-03-demanda.png | Demanda 1 entregue e na fila]**
+
+**O que o sistema faz:**
+
+- cria a **Demanda #1** neste negócio e grava quem enviou e quando;
+- grava a vertical no negócio;
+- leva o negócio para **Qualificação**, se ele estiver antes dela. O negócio nunca volta de etapa. No caso ele já está em **Diagnóstico** e fica lá;
+- entrega em segundo plano. O selo passa por **Aguardando entrega** e **Entregando**; enquanto os arquivos sobem, mostra **Enviando arquivos**. **Entregue** só aparece quando a demanda e todos os arquivos chegaram.
+
+A entrega e o trabalho são coisas diferentes: o cartão mostra os dois selos. **Entregue** quer dizer que chegou; **Na fila, sem responsável**, que ninguém assumiu ainda.
+
+**Se algo der errado:** a frase de falha pode vir com um número na frente, como "422:". É o código do erro; leia o que vem depois.
+
+| O que aparece | Causa | Como sair |
+| --- | --- | --- |
+| "Este CRM ainda não está integrado com o CMPCP" | a ligação não está ativa | o Administrador resolve em **Administração**, **Integrações**, **CMPCP** |
+| "Faltam: ..." e o botão apagado | campo ou documento sem preencher | preencha o que a linha lista |
+| "Antes de enviar é preciso ter uma vertical cadastrada." | não há vertical | o Administrador cadastra em **Verticais** |
+| Aviso "A IA não conseguiu ler o edital agora (...) — preencha a ficha manualmente" | a IA falhou | não é impedimento: os documentos continuam na lista. Preencha a ficha com os valores da tabela e envie |
+| Aviso "A leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada) — preencha a ficha manualmente" | falta a chave da instalação | preencha à mão e envie; avise o Administrador |
+| Ao lado do arquivo, "a IA não conseguiu ler este arquivo, por isso ele não vai junto; abra Documentos e tente de novo" (ou "não foi possível ler este arquivo...") e a caixa apagada | o processamento daquele arquivo falhou | abra a aba **Documentos** e tente de novo, ou anexe outro |
+| "estes documentos ainda não podem ser enviados: ..." | arquivo ainda em processamento, reprovado ou com falha | espere, ou anexe outro |
+| "não foi possível iniciar a entrega em segundo plano — use Reenviar" | o serviço de entrega está parado | clique em **Reenviar**. É a mesma demanda, não cria outra |
+| selo **Falhou** e "Não entregue depois de várias tentativas: ... Use Reenviar." | o CMPCP não recebeu a demanda: está fora do ar, sem rede ou respondeu com erro | resolva o que a frase diz e clique em **Reenviar** |
+| selo **Falhou** e "O envio parou sem a confirmação do CMPCP. Use Reenviar." | a entrega parou no meio | clique em **Reenviar** |
+| selo **Falta arquivo** e, no arquivo, "O arquivo não chegou ao CMPCP: ... Use Reenviar arquivo." | a demanda chegou, o arquivo não | clique em **Reenviar arquivo**, na linha dele. Sobe só o que falta, sem criar outra demanda |
+
+### Passo 3: o pré-vendas assume e abre o projeto {#p2c-assumir}
+
+Este passo é no CMPCP. O detalhe está no manual dele.
+
+1. Marina abre a **Fila de Pré-Vendas** do CMPCP, a partir do **Início**, e filtra a coluna **Cliente** por **Petrobras**.
+2. Na linha **Câmeras e controle de acesso nos dois prédios**, clica em **Detalhes** e confere o pedido e o documento.
+3. Clica em **Assumir e abrir projeto**. O projeto nasce com a ficha e os documentos de Bruno.
+
+**[PRINT: p2c-04.png | Demanda na fila do pré-vendas, antes de assumir]**
+
+**No CMCRM, sozinho:**
+
+- o cartão mostra **Assumida** e **Quem assumiu: Marina Duarte**, com **Em análise** como etapa atual;
+- Marina passa a ver este negócio no CMCRM, como **Pré-vendas**, e o cartão do funil mostra o dono do negócio e, embaixo, **Pré-vendas: Marina Duarte**;
+- o negócio vai para **Diagnóstico**, se estiver antes;
+- aparece o quadro **Projeto no CMPCP**, com a situação e o link **Abrir no CMPCP**.
+
+**[PRINT: p2c-05-assumida.png | Demanda assumida no CMCRM]**
+
+**Se o pré-vendas devolver** (falta informação): o sino avisa "O CMPCP devolveu a demanda de ..." com o motivo. Na aba CMPCP, clique em **Revisar e reenviar**, corrija a ficha e clique em **Reenviar para o CMPCP**. Nasce a **Demanda #2**; a primeira fica no histórico com o motivo.
+
+**Se você desistir antes da proposta:**
+
+1. Clique em **Cancelar demanda**, escreva o motivo (pelo menos 10 letras) e clique em **Pedir cancelamento**.
+2. Nada vai ao CMPCP ainda. O pedido vai à **líder** do vendedor (Mariana). Sem equipe ou sem gestor, vai a um administrador. Ninguém aprova o próprio pedido.
+3. Mariana abre a aba CMPCP e clica em **Aprovar cancelamento** ou em **Recusar**.
+4. Aprovado, o CMPCP é avisado. Se alguém já assumiu, a demanda só fica **Cancelada** quando essa pessoa encerrar.
+
+Erros deste caminho: "já existe um pedido de cancelamento aguardando decisão nesta demanda" (espere); "só o líder direto que o pedido nomeou, ou um administrador, pode decidir"; "não há o que cancelar" (a demanda não chegou, foi devolvida, cancelada ou concluída).
+
+**A aba Mensagens:** com a demanda assumida, a aba **Mensagens** do negócio mostra **Nenhuma mensagem ainda**, a frase "Mensagens trocadas entre Comercial e Pré-vendas sobre esta oportunidade aparecem aqui.", o botão **Escolher arquivo** e o botão **Enviar**. A frase da tela fala em troca de mensagens, mas hoje ela não acontece.
+
+> **Atenção:** o que você escreve na aba **Mensagens** fica só no CMCRM. A pré-venda não recebe. Para falar com ela, combine por fora do sistema.
+
+**Mudou o negócio depois do envio?** Valor, etapa, perda e reabertura vão sozinhos para o pré-vendas como atualização. O trabalho de lá não é sobrescrito: quem assumiu decide o que aproveitar, e o cartão conta as atualizações "aguardando decisão do CMPCP".
+
+### Passo 4: análise, preço e proposta {#p2c-proposta}
+
+*Falta foto.*
+
+Este trabalho é no CMPCP. Em resumo:
+
+1. Marina roda a análise por IA e revisa requisitos, riscos e lista de materiais. Sem a análise, os botões **Gerar** ficam desligados.
+2. Quem tem a permissão de precificação faz o preço (o perfil de Marina não tem). Usa os mesmos dois itens da proposta do processo 3: 24 câmeras e 40 horas de instalação, com **18% de desconto só nas câmeras**. Total do caso: **R$ 44.224,00**, com preços que já incluem os impostos.
+3. Marina abre a **Área de Trabalho**, aba **Estúdio de Geração de Propostas**, e clica em **Gerar Proposta Comercial (DOCX/PDF)**. A proposta pronta aparece no **Estúdio de Propostas**.
+
+Desconto abaixo do preço mínimo pede justificativa lá. A alçada de desconto do CMCRM **não** vale para esta proposta.
+
+No CMCRM, Bruno acompanha pelo funil da demanda: **Enviada**, **Assumida**, **Em análise**, **Análise por IA**, **Requisitos revisados**, **Precificação**, **Proposta gerada**, **Aprovada internamente**, **Entregue pelo CMPCP**, **Decisão do cliente** e **Concluída**. A aba também mostra o prazo do CMPCP, quando configurado.
+
+### Passo 5: a aprovação {#p2c-aprovar}
+
+*Falta foto.*
+
+Também no CMPCP.
+
+1. No **Estúdio de Propostas**, Marina clica em **Enviar para Aprovação de Fluxo** e confirma em **Enviar para Aprovação**. É preciso haver um fluxo de aprovação ativo.
+2. Rafael abre o **Centro de Aprovação**, que só o aprovador designado vê, clica em **Aprovar** e em **Confirmar aprovação**. Quem gerou a proposta não a aprova, salvo se o fluxo permitir ou se não houver outra pessoa.
+
+<!-- IMAGEM: **[PRINT: p2c-07-cmpcp-aprovacao.png | Rafael aprova a proposta]** · tela: CMPCP, aprovação da proposta; pessoa: Rafael; estado: proposta de R$ 44.224,00 aguardando a etapa dele, botão de aprovar marcado -->
+
+**Se Rafael recusar:** ele escreve o motivo e o que mudar. O CMCRM avisa "A proposta de ... foi recusada". Rafael clica em **Rejeitar**. Depois Marina clica em **Reabrir e Editar**, corrige e nasce a versão seguinte. O cliente não recebeu nada.
+
+### Passo 6: a proposta volta {#p2c-voltar}
+
+*Falta foto.*
+
+1. No CMPCP, Rafael clica em **Liberar Versão Final** e confirma na janela, no botão de mesmo nome (são dois cliques). Marina gerou a proposta e por isso não pode liberá-la. Depois Marina, ou Rafael, clica em **Enviar ao CMCRM**, no **Estúdio de Propostas**.
+2. No CMCRM, o sino avisa **Proposta entregue pelo CMPCP**, com a versão e o valor. O aviso vai ao dono do negócio e a quem enviou a demanda.
+3. Abra o aviso, ou a aba **Propostas** do negócio.
+
+<!-- IMAGEM: **[PRINT: p2c-08-aviso.png | Aviso de proposta entregue]** · tela: sino; pessoa: Bruno; estado: aviso "Proposta entregue pelo CMPCP" com Versão 1 e R$ 44.224,00 -->
+<!-- IMAGEM: **[PRINT: p2c-09-proposta.png | Proposta do CMPCP na aba Propostas]** · tela: negócio, aba Propostas; pessoa: Bruno; estado: versão 1, selos CMPCP e Entregue pelo CMPCP, botão Baixar proposta (PDF) marcado, origem aberta -->
+
+**O que o sistema faz:**
+
+- grava a proposta com itens, condições, validade e PDF. Item cujo código existe no catálogo é ligado ao produto; os outros entram soltos;
+- quando a proposta está aprovada, o **valor do negócio passa a ser o dela** (no caso, de R$ 86.400,00 para R$ 44.224,00) e a **Trilha de valor** registra quem aprovou. Proposta só técnica não mexe no valor;
+- leva o negócio para **Proposta Enviada**, se estiver antes. Isso acontece já na aprovação, mesmo que você ainda não tenha mandado nada ao cliente.
+
+A situação mostrada acompanha o CMPCP:
+
+| Situação | O que quer dizer |
+| --- | --- |
+| Rascunho, Em revisão no CMPCP | ainda em elaboração |
+| Em aprovação no CMPCP | esperando quem aprova |
+| Reprovada no CMPCP | recusada internamente |
+| Aprovada no CMPCP | aprovada, ainda não entregue |
+| Entregue pelo CMPCP | pronta para você mandar ao cliente |
+
+**Você não edita, não descarta e não reaprova esta proposta no CMCRM.** Se tentar, o sistema responde "esta proposta veio do CMPCP". Mudança de preço ou escopo é versão nova, feita lá.
+
+### Passo 7: mandar ao cliente {#p2c-cliente}
+
+1. Na proposta, clique em **Baixar proposta (PDF)**.
+2. Confira cliente, itens, valor, pagamento e validade.
+3. Mande o arquivo a Renata pelo seu e-mail. **Nem o CMCRM nem o CMPCP mandam a proposta ao cliente.**
+4. Registre em **Atividades** que mandou, e quando.
+5. Siga para a negociação ([processo 4](#p-fechar)).
+
+### Decisões neste processo {#p2c-decisoes}
+
+- **O cliente pede mais desconto:** peça a Marina, fora do CMCRM, a versão nova. Marina a faz no CMPCP; a versão é aprovada de novo e chega como registro novo. As versões anteriores continuam na lista.
+- **O cliente aceita:** quem registra o aceite é o CMPCP, por quem aprova propostas. O CMCRM avisa "O cliente aceitou a proposta de ..."; o aviso abre a janela de ganho, e **você confirma**. Nada vira ganho sozinho.
+- **O cliente recusa:** a recusa é registrada no CMPCP, com o motivo, e o CMCRM avisa. Marque o negócio como **Perdida** quando for o caso.
+- **A proposta não chega no prazo:** o sino avisa que o prazo venceu. Fale com Marina fora do CMCRM.
+- **A demanda parece parada:** clique em **Atualizar estado**.
+<!-- /modo -->
+
+## Processo 3: proposta, desconto e aprovação {#p-desconto}
+
+<!-- modo:com-cmpcp -->
+> **Atenção:** este processo vale para a proposta montada **dentro do CMCRM**. A proposta que vem do pré-vendas tem o seu próprio caminho: veja a [proposta feita no CMPCP](#p-prevendas).
 <!-- /modo -->
 
 **Quando acontece:** você já sabe o que o cliente precisa e vai dar o preço.
 
-**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Mariana).
+**Quem participa:** o vendedor (Diego) e, se o desconto passar do limite, o gestor dele (Marcelo).
 
 **Precisa estar pronto:** negócio aberto, produtos no catálogo e, para o desconto, um gestor definido na equipe do vendedor.
 
 **Resultado:** proposta com situação **Enviada**.
+
+**Como chegar:** no menu, no grupo **Vendas**, clique em **Oportunidades**, clique no cartão do negócio e depois em **Abrir 360**. Neste manual, negócio e oportunidade são a mesma coisa. **Alçada** é até que desconto cada pessoa pode aprovar.
+
+Nas imagens, o navegador escreve a data com o mês primeiro: 01/29/2027 é 29/01/2027. No texto, o dia vem primeiro.
 
 **O caminho:**
 
 1. O vendedor monta a proposta e clica em **Marcar como enviada**.
 2. Desconto de até 15% em todos os itens: a proposta já fica **Enviada**.
 3. Desconto maior: fica **Aguardando aprovação** e o gestor é avisado.
-4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto baixa para 15%).
+4. O gestor aprova (a proposta sai como enviada) ou rejeita (o desconto do item baixa para 15%; se todos os itens do pedido forem rejeitados, a proposta volta a Rascunho).
 
 **Limites de fábrica.** Vale o desconto de **cada item**, não a média. O administrador muda as faixas em Regras comerciais.
 
@@ -263,30 +486,29 @@ Contato cadastrado não vira decisor sozinho: alguém precisa confirmar.
 | até 15% | ninguém, sai direto | não há |
 | acima de 15% até 30% | gestor direto do vendedor | 24 horas |
 | acima de 30% até 50% | gestor direto, se o perfil dele tiver a alçada de exceção; o Administrador sempre pode | 48 horas |
-| acima de 50% | ninguém | a proposta é recusada |
+| acima de 50% | ninguém | o envio é recusado; a proposta continua em Rascunho |
 
 ### Passo 1: montar a proposta {#p2-montar}
 
 1. No negócio, abra a aba **Propostas** e clique em **+ Proposta**.
 2. Para cada linha, escolha o **Produto**, a quantidade e o desconto. Use **+ Item** para a próxima.
 
-   **[PRINT: p3-proposta-preenchida.png | Proposta com cinco itens e 18% de desconto nas câmeras]**
+   **[PRINT: p3-proposta-preenchida.png | Proposta com dois itens e 18% de desconto nas câmeras]**
 
 | Produto | Qtd. | Desc. % | Por quê |
 | --- | --- | --- | --- |
-| Câmera IP 4 MP (CFTV-CAM-IP4) | 24 | 18 | a direção pediu preço melhor nas câmeras |
-| Gravador 64 canais (CFTV-NVR64) | 1 | 0 | um só para os dois prédios |
-| Controladora de 4 portas (ACE-CTRL-4P) | 1 | 0 | três portarias |
-| Leitor facial (ACE-LEITOR-FAC) | 3 | 0 | um por portaria |
-| Instalação, hora técnica (SRV-INSTALA-H) | 40 | 0 | estimativa da visita |
+| Câmera IP (CAM-IP) | 24 | 18 | a direção pediu preço melhor nas câmeras |
+| Hora técnica (HORA-TEC) | 40 | 0 | estimativa da visita |
+
+O catálogo desta instalação tem só esses dois produtos; na sua, escolha os que o negócio leva.
 
 Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até 45 dias após o aceite."), **Válida até** (29/01/2027) e **Responsável** (Diego). Clique em **Criar proposta**.
 
-3. A proposta nasce como **Rascunho**, com R$ 93.208,00. Nada foi enviado.
+3. A proposta nasce como **Rascunho**, com R$ 44.224,00. Nada foi enviado.
 
    **[PRINT: p3-proposta-rascunho.png | Proposta v1 em rascunho]**
 
-**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.850,00 × 0,82 = 36.408,00. Somando os outros itens, 93.208,00.
+**A conta:** em cada item, quantidade × preço do catálogo × (1 − desconto). As câmeras: 24 × 1.800,00 × 0,82 = 35.424,00. A hora técnica: 40 × 220,00 = 8.800,00. Soma: 44.224,00.
 
 ### Passo 2: pedir a aprovação {#p2-pedir}
 
@@ -298,11 +520,11 @@ Preencha também **Condições** ("Pagamento em 3 parcelas. Instalação em até
 
 ### Passo 3: o gestor decide {#p2-decidir}
 
-1. Mariana recebe o aviso no sino.
+1. Marcelo recebe o aviso no sino ("Aprovação pendente: Desconto acima do limite — Proposta v1"). O aviso não diz o cliente; o pedido, em Aprovações, diz.
 
-   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino da gestora]**
+   **[PRINT: p3-aviso-da-gestora.png | Aviso de aprovação pendente no sino do gestor]**
 
-2. Em **Aprovações**, ela lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**.
+2. No menu, no grupo **Trabalho**, ele clica em **Aprovações**, lê o pedido, escreve a **Justificativa da decisão** (obrigatória) e clica em **Aprovar**. O pedido da Petrobras aparece primeiro; os de outros clientes ficam abaixo, na mesma tela.
 
    **[PRINT: p3-gestora-decide.png | Justificativa preenchida e botão Aprovar]**
 
@@ -324,9 +546,9 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 
 ### Decisões e recusas do sistema {#p2-decisoes}
 
-- **O gestor rejeita:** o desconto daquele item baixa para 15%. Se todos os itens do pedido forem rejeitados, a proposta volta a **Rascunho** (veja o [processo 3](#p3-contraproposta)).
+- **O gestor rejeita:** o desconto daquele item baixa para 15%. Se todos os itens do pedido forem rejeitados, a proposta volta a **Rascunho** (veja o [processo 4](#p3-contraproposta)).
 - **Pedido com vários itens:** cada um é decidido à parte. Com parte aprovada e parte rejeitada, a proposta segue com os aprovados e com os rejeitados em 15%.
-- **O prazo venceu:** o pedido aparece como atrasado e os administradores recebem um aviso, uma vez. A decisão não passa sozinha para outra pessoa.
+- **O prazo venceu:** os administradores recebem um aviso no sino, uma vez. O pedido continua pendente, e a decisão não passa sozinha para outra pessoa.
 - **"a proposta tem 1 item(ns) com desconto acima da última alçada configurada":** há desconto acima de 50%. Reduza.
 - **"quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização":** outra pessoa precisa decidir.
 - **"só o gestor direto do vendedor que criou a proposta pode decidir este item":** ser Diretor não basta; precisa ser o gestor da equipe do vendedor, ou Administrador.
@@ -334,7 +556,7 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 - **"aprovação de desconto acima do teto está desligada nesta organização":** só dá para rejeitar. O administrador liga em Regras comerciais.
 - **"já existe uma aprovação pendente para esta proposta":** espere a decisão.
 
-## Processo 3: negociar, ganhar ou perder {#p-fechar}
+## Processo 4: negociar, ganhar ou perder {#p-fechar}
 
 **Quando acontece:** o cliente está com a proposta.
 
@@ -344,11 +566,17 @@ Cada pedido mostra o **cliente e o negócio**. Depois de decidido, mostra també
 
 **Resultado:** negócio **Ganha** ou **Perdida**.
 
+Nas imagens, o navegador escreve a data com o mês primeiro: 01/15/2027 é 15/01/2027. No texto, o dia vem primeiro.
+
 **O caminho:**
 
 1. Avançar para **Negociação**, com próxima ação e data prevista.
 2. Se o cliente pedir mais, fazer nova versão da proposta.
 3. Registrar o aceite, corrigir o valor e marcar como ganho. Ou marcar como perdido, com o motivo.
+
+<!-- modo:com-cmpcp -->
+**Se a proposta veio do CMPCP**, três coisas mudam: a versão nova é feita lá; o aceite e a recusa do cliente são registrados lá, sem os botões **Marcar como aceita** e **Marcar como recusada**; e o valor do negócio já foi atualizado sozinho. Veja as [decisões do processo](#p2c-decisoes).
+<!-- /modo -->
 
 ### Passo 1: entrar em negociação {#p3-negociacao}
 
@@ -367,19 +595,19 @@ No caso: "Reunião com a direção para fechar o desconto", 15/01/2027.
 
 A direção pede 22% nas câmeras. Não se edita a proposta enviada: cria-se outra versão.
 
-1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão. No caso, um item só: **Câmera IP 4 MP**, quantidade 24, desconto 22. Clique em **Criar proposta**.
+1. Em **Propostas**, clique em **+ Proposta** e monte a nova versão. No caso, um item só: **Câmera IP (CAM-IP)**, quantidade 24, desconto 22. Clique em **Criar proposta**.
 
    **[PRINT: p4-contraproposta.png | Segunda versão com 22% nas câmeras]**
 
-2. Clique em **Marcar como enviada**. O pedido vai a Mariana, que escreve o motivo e clica em **Rejeitar**.
+2. Clique em **Marcar como enviada**. O pedido vai a Marcelo, que preenche **Justificativa da decisão** e clica em **Rejeitar**.
 
    **[PRINT: p4-gestora-recusa.png | Recusa com justificativa]**
 
-3. A versão 2 volta a **Rascunho**, agora com 15% (R$ 37.740,00). A versão 1 continua **Enviada** e valendo.
+3. A versão 2 volta a **Rascunho**, agora com 15% (R$ 36.720,00). A versão 1 continua **Enviada** e valendo.
 
    **[PRINT: p4-v2-volta-rascunho.png | Versão 2 em rascunho e versão 1 enviada]**
 
-A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
+A versão 2 do caso tem só as câmeras, para mostrar a recusa (22% está na faixa que o gestor pode aprovar; no caso ele rejeita). Numa contraproposta completa, repita todos os itens. A versão que não for usada pode ser descartada em **Descartar esta versão**.
 
 ### Passo 3: o cliente aceita {#p3-ganhar}
 
@@ -391,7 +619,7 @@ A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contrapropo
 
    **[PRINT: p4-proposta-aceita.png | Proposta aceita]**
 
-3. Corrija o valor do negócio: **Editar**, **Valor** 93.208,00, **Salvar**. Sem isso os relatórios contam a estimativa antiga.
+3. Corrija o valor do negócio: **Editar**, **Valor** 44.224,00, **Salvar**. Sem isso os relatórios contam a estimativa antiga.
 
    **[PRINT: p4-valor-final.png | Valor final preenchido]**
 
@@ -399,11 +627,11 @@ A versão 2 do caso tem só as câmeras, para mostrar a recusa. Numa contrapropo
 
    **[PRINT: p4-ganhar.png | Confirmação de ganho com a data]**
 
-5. O negócio fica **Ganha**.
+5. O negócio fica **Ganha**. O quadro **Situação atual** ainda pode mostrar "Proposta v2 • Rascunho", como na imagem: é a versão mais nova, que o gestor recusou e que não foi usada. A proposta que vale é a versão 1, **Aceita**, na aba **Propostas**.
 
-   **[PRINT: p4-ganha.png | Negócio ganho por R$ 93,2 mil]**
+   **[PRINT: p4-ganha.png | Negócio ganho por R$ 44,2 mil]**
 
-6. A aba **Histórico** conta a venda inteira: quem fez o quê e quando.
+6. A aba **Histórico** conta a venda inteira: quem fez o quê e quando. A linha "Proposta v1 enviada ao cliente" registra que a proposta passou a **Enviada** quando foi aprovada; o CMCRM não manda nada ao cliente. **BRL** quer dizer real.
 
    **[PRINT: p4-historico.png | Linha do tempo do negócio]**
 
@@ -421,103 +649,137 @@ O pré-vendas é avisado de cada mudança de etapa do negócio enviado a ele.
 
    **[PRINT: p4-perder.png | Motivo da perda preenchido]**
 
-- O motivo é obrigatório, com pelo menos 3 letras. Se o administrador cadastrou uma lista de motivos, o texto precisa ser igual a um deles.
+- O motivo é obrigatório. Se o administrador cadastrou uma lista, escolha um item dela; o motivo **Outro**, quando existe, pede a explicação. Sem lista, escreva o motivo, com pelo menos 3 letras.
 - O negócio vai para **Perdida** e o motivo aparece no cartão do funil.
-- A imagem mostra a janela preenchida. No caso o colégio aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
+- A imagem mostra a janela preenchida. No caso o cliente aceitou, então não confirme. Para ver a janela ao repetir o caso, clique em **Perder** antes do passo 3 e depois em **Cancelar**.
 
 **Voltou atrás?** Um negócio ganho ou perdido pode ser [reaberto](#reabrir). O sistema guarda o resultado e o motivo anteriores.
 
-## Processo 4: o dia do vendedor {#p-dia}
+## Processo 5: o dia do vendedor {#p-dia}
 
 **Quando acontece:** todo dia de trabalho.
 
-**Quem participa:** o vendedor (no caso, Diego).
+**Quem participa:** o vendedor (no caso, Bruno).
 
-**Precisa estar pronto:** sua conta no CMCRM.
+**Precisa estar pronto:** sua conta no CMCRM, já com a entrada feita (veja [Como faço para entrar?](#entrar)), e o [processo 1](#p-interessado) feito: este usa a Petrobras, a Renata Siqueira, o negócio e a visita criados lá.
 
-**Resultado:** nada vencido esquecido, compromissos no calendário e você sabendo qual negócio atacar.
+**Resultado:** a cobrança vencida resolvida, compromissos no calendário e você sabendo qual negócio atacar.
 
 **O caminho:**
 
-1. Abrir o **Meu Dia** e ler a **Central de pendências**.
-2. Resolver o que venceu.
-3. Marcar os compromissos.
-4. Olhar o **Foco do dia**.
+1. Criar a tarefa vencida do exercício.
+2. Abrir o **Meu Dia** e ler a **Central de pendências**.
+3. Resolver o que venceu.
+4. Marcar o compromisso.
+5. Olhar o **Foco do dia**.
 
-### Passo 1: ler as pendências {#p4-pendencias}
+### Passo 1: criar a tarefa do exercício {#p4-preparar}
 
-1. Clique em **Meu Dia**.
+No trabalho de verdade, você cria a tarefa de retorno no dia em que combina o retorno. Aqui ela nasce já vencida, para o exercício ter o que resolver.
+
+1. No menu, no grupo **Trabalho**, clique em **Tarefas**.
+2. Clique em **+ Tarefa**, preencha como abaixo e clique em **Criar tarefa**.
+
+**[PRINT: p5-tarefa-retorno.png | Janela Nova tarefa com a cobrança de retorno preenchida]**
+
+| Campo | No caso |
+| --- | --- |
+| Título | Cobrar retorno de Renata sobre os pontos de câmera |
+| Responsável | Bruno Andrade |
+| Descrição | em branco |
+| Prioridade | Média (já vem escolhida) |
+| Prazo | o dia de ontem (no caso, 25/12/2026) |
+| Empresa | Petrobras |
+| Oportunidade | Câmeras e controle de acesso nos dois prédios |
+| Pessoa | Renata Siqueira |
+
+### Passo 2: ler as pendências {#p4-pendencias}
+
+1. No menu do alto, clique em **Meu Dia**.
 2. Na **Central de pendências**, cada quadro conta um tipo de coisa esperando. Quadro zerado fica apagado.
 
-No caso, Diego tem uma aprovação (1) e uma tarefa vencida (2).
+No caso, o quadro **Tarefas vencidas** mostra 2: a cobrança que você acabou de criar e outra, **Ligar para Helena e marcar a visita técnica**, que já estava na conta de Bruno e não faz parte deste exercício. Se você só fez o processo 1, o seu quadro mostra 1. Os outros quadros não entram aqui. As fotos são de 26/12/2026.
 
-**[PRINT: p5-meu-dia.png | Meu Dia de Diego com Aprovações e Tarefas vencidas marcadas]** *(1: aprovações. 2: tarefas vencidas.)*
+**[PRINT: p5-meu-dia.png | Central de pendências do Meu Dia, com o quadro Tarefas vencidas marcado]**
 
 3. Clique em **Tarefas vencidas**. A lista abre logo abaixo, com a data em que venceu.
 
-**[PRINT: p5-vencidas.png | Lista de tarefas vencidas aberta no Meu Dia]**
+**[PRINT: p5-vencidas.png | Lista de tarefas vencidas, com a cobrança de Renata marcada]**
 
-### Passo 2: concluir o que venceu {#p4-concluir}
+### Passo 3: concluir o que venceu {#p4-concluir}
 
 Faça o combinado e só então dê a tarefa por concluída.
 
 1. No menu, no grupo **Trabalho**, clique em **Tarefas**.
-2. Na linha **Cobrar retorno da diretoria da rede de supermercados sobre o aditivo**, clique em **Concluir**.
+2. Na linha **Cobrar retorno de Renata sobre os pontos de câmera**, clique em **Concluir**.
 
 **[PRINT: p5-concluir.png | Lista de tarefas com o botão Concluir marcado na tarefa vencida]**
 
-A tarefa é concluída no mesmo clique, sem janela de confirmação. Os quadros do alto mudam na hora: **Atrasadas** vai a zero.
+A tarefa é concluída no mesmo clique, sem janela de confirmação. Aparece o aviso **Tarefa concluída.** e os quadros do alto mudam na hora: **Atrasadas** (o mesmo que **Tarefas vencidas** no Meu Dia) perde 1 e **Concluídas** ganha 1. Na foto, **Atrasadas** vai de 2 para 1 porque a tarefa da Helena continua vencida.
+
+Na sua rotina, decida cada vencida: **Concluir**, **Editar** (para dar novo **Prazo**) ou **Arquivar**.
 
 **[PRINT: p5-concluida.png | A mesma tarefa já concluída e o aviso Tarefa concluída]**
 
-### Passo 3: marcar o compromisso {#p4-agenda}
+### Passo 4: marcar o compromisso {#p4-agenda}
 
 A tarefa "Visita técnica" diz o que fazer e até quando. O calendário diz a hora.
 
-1. Clique em **Calendário** e em **Novo evento**.
+1. No menu do alto, clique em **Calendário** e depois em **Novo evento**.
 2. Preencha:
 
 | Campo | Valor do caso | Por quê |
 | --- | --- | --- |
-| **Título** | Visita técnica no Colégio Horizonte Azul | quem olha o calendário entende sem abrir |
+| **Título** | Visita técnica na Petrobras | quem olha o calendário entende sem abrir |
 | **Início** | 08/01/2027 09:00 | o mesmo dia do prazo da tarefa |
 | **Fim** | 08/01/2027 11:00 | duas horas para os dois prédios |
 | **Descrição** | Levantar pontos de câmera e as 3 portarias com Renata Siqueira. | o que levar pronto |
+| **Categoria** e **Cor** | Reunião e Azul (já vêm escolhidas) | não precisa mudar |
+| **Tags** | nenhuma | são opcionais |
 
-3. Se outra pessoa da empresa vai junto, clique no nome dela em **Participantes**.
+3. Em **Participantes**, cada colega aparece como um botão com o nome. Clique no nome de quem vai junto: o botão fica preenchido de cor. Clique de novo para desmarcar. No caso, Bruno vai sozinho: não marque ninguém.
 4. Clique em **Criar**.
 
-**[PRINT: p5-evento.png | Janela Criar evento preenchida com a visita técnica]**
+A foto mostra a parte de cima da janela, até a **Descrição** preenchida e os campos logo abaixo; a lista de participantes e o botão **Criar** ficam fora dela.
 
-Em **Lista**, o evento aparece na data.
+**[PRINT: p5-evento.png | Parte de cima da janela Criar evento, preenchida com a visita técnica]**
 
-**[PRINT: p5-evento-na-lista.png | Calendário em lista com os compromissos]**
+5. Clique em **Lista**, no alto à direita do calendário. O evento aparece na data.
 
-### Passo 4: escolher o negócio do dia {#p4-foco}
+**[PRINT: p5-evento-na-lista.png | Calendário em lista, com a visita técnica marcada]**
 
-**Foco do dia** mostra três negócios seus que merecem atenção, com o valor.
+### Passo 5: escolher o negócio do dia {#p4-foco}
 
-1. No **Meu Dia**, clique em **Definir ação** no primeiro.
+**Foco do dia** mostra até três negócios seus que merecem atenção, com o valor.
 
-**[PRINT: p5-foco.png | Foco do dia com o botão Definir ação marcado]**
+1. No **Meu Dia**, procure em **Foco do dia** o negócio **Câmeras e controle de acesso nos dois prédios** e clique em **Definir ação** nessa linha. A posição dele na lista pode mudar: vá pelo nome. Quando o negócio já tem próxima ação, o botão se chama **Ver ação**.
 
-2. A ficha do negócio abre. O quadro **Próxima ação** mostra o passo combinado.
+**[PRINT: p5-foco.png | Linha do negócio da Petrobras no Foco do dia, com o botão Definir ação marcado]**
 
-**[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação e o botão Avançar]** *(1: próxima ação. 2: avançar.)*
+2. A ficha do negócio abre. Com **Definir ação**, a janela **Próxima ação** já vem aberta: preencha **O que fazer** com "Visitar os dois prédios e fechar a lista de pontos de câmera", **Quando** com 08/01/2027 e clique em **Salvar**. Com **Ver ação**, o quadro **Próxima ação** mostra o passo combinado.
 
-> **Dica:** no Meu Dia, **Definir ação** abre direto a janela **Próxima ação**: escreva o que fazer, escolha o dia e clique em **Salvar**.
+**[PRINT: p5-definir-acao.png | Janela Próxima ação preenchida, com o botão Salvar marcado]**
+
+**[PRINT: p5-negocio.png | Ficha do negócio com o quadro Próxima ação preenchido]**
+
+O quadro **Próxima ação** mostra o que fazer e o responsável. A data que você preencheu em **Quando** não aparece nele.
+
+De volta ao **Meu Dia**, o botão desse negócio passa a ser **Ver ação**.
 
 ### Decisões neste processo {#p4-decisoes}
 
+- **A tela mostrou um erro ao carregar?** Clique em **Tentar de novo**.
+- **A tela diz "Nenhuma oportunidade sua" ou "Nenhuma empresa sua"?** O Executivo Comercial e o Visualizador veem só o que é deles. Se faltou um registro, peça ao gestor para conferir o responsável.
+- **Errou o evento?** Clique nele. Quem o criou pode corrigir e clicar em **Salvar**, ou clicar em **Remover**.
 - **A tarefa não faz mais sentido?** Clique em **Arquivar** na linha. Ela sai da lista e não conta como concluída.
 - **O prazo mudou?** Clique em **Editar** e troque o **Prazo**.
-- **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Sete dias sem contato geram alerta; aos quatorze, o padrão da empresa passa o negócio ao gestor.
+- **Vai acompanhar um negócio parado?** Registre a conversa em **Atividades**, como no [processo 1](#p1-qualificar). Com o prazo que já vem configurado, o sistema alerta depois de 7 dias sem contato e passa o negócio ao gestor da equipe depois de 14.
 
-## Processo 5: o gestor acompanha, distribui e cobra {#p-gestor}
+## Processo 6: o gestor acompanha, distribui e cobra {#p-gestor}
 
 **Quando acontece:** toda semana, e sempre que chega um pedido de aprovação.
 
-**Quem participa:** a gestora (Mariana), a diretora (Helena) e o vendedor (Diego).
+**Quem participa:** o gestor (Marcelo), a diretora (Helena) e o vendedor (Diego).
 
 **Precisa estar pronto:** as equipes montadas, com o gestor de cada uma.
 
@@ -534,9 +796,9 @@ Em **Lista**, o evento aparece na data.
 
 ### Passo 1: o que espera por você {#p5-meu-dia}
 
-Para quem lidera, o **Meu Dia** diz **visão de gestor** e soma o que é da equipe. Clique em **Aprovações** e decida como no [processo 2](#p2-decidir).
+Para quem lidera, o **Meu Dia** diz **visão de gestor**. **Tarefas vencidas** e **Pipeline sob sua responsabilidade** contam só o que é seu (no caso, R$ 0,00: o gestor não é dono de negócio). Clique em **Aprovações** e decida como no [processo 3](#p2-decidir).
 
-**[PRINT: p6-meu-dia.png | Meu Dia da gestora com o quadro Aprovações marcado]**
+**[PRINT: p6-meu-dia.png | Meu Dia do gestor com o quadro Aprovações marcado]**
 
 ### Passo 2: ler o funil {#p5-pipeline}
 
@@ -546,7 +808,9 @@ Para quem lidera, o **Meu Dia** diz **visão de gestor** e soma o que é da equi
    - **Permanência média:** quanto um negócio demora em cada etapa.
    - **Conversão:** quantos passam adiante.
 
-O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra suficiente.
+Se a empresa tem mais de um funil, os totais trazem **(todos os funis)** no nome e as etapas mostram só um funil, que a tela nomeia. Em **Oportunidades**, o Kanban também mostra só o funil padrão e diz quantos negócios de outros funis ficaram na **Tabela**.
+
+O quadro **Gargalo** só aparece quando alguma etapa tem pelo menos 3 saídas medidas; ele aponta essa etapa mais demorada. Na imagem nenhuma tem, e no lugar do quadro fica a frase que diz isso.
 
 **[PRINT: p6-pipeline.png | Tabela de etapas do pipeline com permanência e conversão]**
 
@@ -555,7 +819,7 @@ O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra sufi
 1. No menu, no grupo **Inteligência**, clique em **Relatórios** e abra a aba **Pipeline em risco**.
 2. Leia a coluna **Fatores**: ela diz por que o negócio está ali.
 
-**[PRINT: p6-risco.png | Pipeline em risco com o primeiro negócio marcado]**
+**[PRINT: p6-risco.png | Pipeline em risco com o negócio do caso marcado]**
 
 **Como o risco é calculado.** Cada fator soma pontos:
 
@@ -572,7 +836,7 @@ O quadro **Gargalo** aponta a etapa mais demorada entre as que têm amostra sufi
 De 2 a 3 pontos é **Médio**; de 4 a 6, **Alto**; 7 ou mais, **Crítico**. Com menos de 2 o negócio não aparece.
 
 3. Clique em **Criar ação ao vendedor**.
-4. Preencha **O que o vendedor vai receber** ("Ligar para o cliente até segunda e registrar o próximo passo e a data prevista.") e o **Prazo** (04/01/2027).
+4. A janela já traz o **Título** ("Tarefa — " e o nome do negócio). Preencha **O que o vendedor vai receber** ("Ligar para o cliente até segunda e registrar o próximo passo e a data prevista.") e o **Prazo** (4 de janeiro de 2027). Na imagem ele aparece como 01/04/2027, porque o navegador escreve o mês primeiro.
 5. Clique em **Criar ação**.
 
 **[PRINT: p6-acao.png | Janela Nova ação para o vendedor preenchida]**
@@ -583,9 +847,9 @@ Vira uma tarefa para o responsável pelo negócio. A linha passa a mostrar **Tar
 
 ### Passo 4: passar uma conta para outra pessoa {#p5-trocar}
 
-No caso, o Hospital Santa Clara passa para Diego.
+No caso, o Hospital Santa Clara, que estava com Marcelo, passa para Diego.
 
-1. Clique em **Empresas**.
+1. No menu, no grupo **Relacionamentos**, clique em **Empresas**.
 2. Marque a caixa da empresa (1).
 3. Escolha **Diego Matos Pereira** (2).
 4. Clique em **Atribuir responsável** (3).
@@ -594,21 +858,20 @@ No caso, o Hospital Santa Clara passa para Diego.
 
 **[PRINT: p6-responsavel-trocado.png | A empresa com o novo responsável]**
 
-Isto troca o responsável da **empresa**. Para trocar o responsável de um negócio, abra a ficha dele e clique em **Trocar responsável**. Quem passa a cuidar e quem deixa de cuidar recebem aviso.
+Isto troca o responsável da **empresa**, sem aviso no sino: avise a pessoa. Para trocar o responsável de um negócio, abra a ficha dele e clique em **Trocar responsável**; nesse caso, quem passa a cuidar e quem deixa de cuidar recebem aviso.
 
 ### Passo 5: lançar a meta {#p5-meta}
 
-Meta oficial é do Diretor e do Administrador. No caso, Helena lança a de janeiro para Diego.
+Meta oficial para outra pessoa, para a equipe ou para a empresa é do Diretor e do Administrador. O Executivo Comercial cadastra só a dele. Para o gestor, **+ Meta** cria uma meta pessoal (a janela diz **Nova meta pessoal**). No caso, Helena lança a de janeiro para Diego.
+
+Este passo é feito por quem tem perfil de **Diretor** ou Administrador e não tem imagem.
 
 1. Abra **Relatórios**, aba **Metas e forecast**, e clique em **+ Meta**.
 2. Preencha: **Alvo** Vendedor; **Vendedor** Diego Matos Pereira; **Início do período** 01/01/2027; **Fim do período** 31/01/2027; **Métrica** Receita ganha; **Valor da meta (R$)** 120.000,00.
 3. Clique em **Cadastrar meta**.
 
-**[PRINT: p6-meta.png | Janela Nova meta preenchida para Diego]**
 
-A meta nova (1) aparece ao lado da de dezembro (2), que mostra o atingimento de Diego.
-
-**[PRINT: p6-meta-na-lista.png | Lista de metas com a de janeiro e a de dezembro de Diego]**
+A meta nova entra na lista de metas.
 
 **Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
 
@@ -1152,13 +1415,12 @@ Pelo teclado, no Kanban: chegue ao cartão com a tecla **Tab** e use as setas pa
 
 **Quem pode:** quem altera dados.
 
-1. Abra **Oportunidades** e clique em **Kanban**.
-2. Ache o cartão na coluna de ganho ou de perda.
-3. Arraste para uma etapa aberta.
+1. Abra a ficha do negócio fechado e clique em **Reabrir**.
+2. Preencha os campos pedidos, se houver, e clique em **Confirmar**. O negócio vai para a última etapa aberta do funil.
+
+Para escolher outra etapa, use o Kanban: em **Oportunidades**, clique em **Kanban**, ache o cartão na coluna de ganho ou de perda e arraste para a etapa aberta.
 
 **Depois:** o negócio volta ao pipeline. O **Histórico** guarda como estava.
-
-> **Atenção:** a ficha de um negócio fechado não tem botão para reabrir. A reabertura é pelo Kanban.
 
 ## Como faço para corrigir ou excluir um negócio? {#editar-opp}
 
@@ -1486,78 +1748,58 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 
 ## Como faço para enviar um negócio ao pré-vendas? {#enviar-presales}
 
-**Para que serve:** pedir à equipe de pré-vendas a análise e a proposta.
+**Para que serve:** pedir à equipe de pré-vendas a análise e a proposta. O caso completo está no [processo com pré-vendas](#p-prevendas).
 
 **Quem pode:** quem altera dados.
 
-1. Antes, anexe o edital ou o pedido do cliente na aba **Documentos**.
-2. Abra a aba **CMPCP** do negócio.
-3. Clique em **Enviar para pré-vendas**.
-4. Preencha a ficha. São obrigatórios: vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra e pelo menos 1 documento.
-5. Marque os documentos que vão junto.
-6. Confira o quadro **O que viaja, e o que não viaja**. Contatos pessoais não são enviados.
-7. Clique em **Enviar para pré-vendas**.
+1. Anexe o edital ou o pedido do cliente na aba **Documentos**.
+2. Abra a aba do **CMPCP** no negócio.
+3. Clique em **Enviar para o CMPCP**.
+4. Confira a ficha que a IA propôs. São obrigatórios: título, vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra e pelo menos 1 documento.
+5. Marque os documentos que vão junto e clique em **Enviar para o CMPCP**.
 
 **Depois:** a demanda aparece na mesma aba, com o andamento de cada passo.
 
-**O que pode dar errado:**
-
-- *A tela lista o que falta* na linha que começa com "Faltam:". Preencha cada item.
-- *Não há vertical.* Peça ao administrador para cadastrar.
-- *"Este CRM ainda não está integrado com o CMPCP".* Só quem administra resolve.
-
-<!-- IMAGEM: **[PRINT: enviar-presales.png | Ficha de envio ao pré-vendas]** -->
-<!-- VIDEO: **[VIDEO: presales.mp4 | Enviar ao pré-vendas e receber a proposta | capa: enviar-presales.png | legenda: presales.vtt]** -->
+**O que pode dar errado:** veja a [tabela de erros do envio](#p2c-enviar).
 
 ## Como faço para acompanhar ou cancelar uma demanda? {#demanda}
 
 Para acompanhar:
 
-1. Abra o negócio e a aba **CMPCP**.
+1. Abra o negócio e a aba do **CMPCP**.
 2. Clique em **Atualizar estado**.
 3. Para ver o projeto no outro sistema, clique em **Abrir no CMPCP**.
 
 Para cancelar:
 
 1. Clique em **Cancelar demanda**.
-2. Escreva a justificativa e clique em **Pedir cancelamento**.
-3. Seu líder direto abre a mesma aba e clica em **Aprovar cancelamento**.
+2. Escreva a justificativa, com pelo menos 10 letras, e clique em **Pedir cancelamento**.
+3. Seu líder direto abre a mesma aba e clica em **Aprovar cancelamento** ou em **Recusar**.
 
 **Depois:** nada é mandado ao pré-vendas antes da aprovação do líder.
 
-**Para recusar um cancelamento:** o líder clica em **Recusar** no pedido.
-
 **Se o envio falhou ou está pendente:** clique em **Reenviar**.
 
-**Se o pré-vendas devolver:** a aba mostra "Devolvida pelo pré-vendas". Corrija a ficha e clique em **Reenviar para pré-vendas**.
+**Se o pré-vendas devolver:** clique em **Revisar e reenviar**, corrija a ficha e clique em **Reenviar para o CMPCP**.
 
 ## Como faço para receber a proposta do pré-vendas? {#receber-proposta}
 
-1. Quando o aviso chegar no sino, abra o negócio.
+1. Quando o aviso **Proposta entregue pelo CMPCP** chegar no sino, abra o negócio.
 2. Abra a aba **Propostas**.
 3. Clique em **Baixar proposta (PDF)**.
-4. Envie ao cliente.
+4. Envie ao cliente pelo seu e-mail.
 
-**Depois:** a proposta aparece como entregue pelo CMPCP, com itens e versão. O menu **Propostas** lista todas.
-
-**O que vai e volta**
-
-- **Vai:** a empresa, os dados do negócio, a ficha, os documentos marcados e o seu nome.
-- **Volta:** o andamento, as mensagens e a proposta pronta em PDF.
+**Depois:** o menu **Propostas** lista todas.
 
 > **Atenção:** essa proposta não se edita nem se aprova no CMCRM. Mudança de preço ou escopo vira uma versão nova no CMPCP. O aceite do cliente também é registrado lá.
 
-## Como faço para falar com o pré-vendas? {#mensagens}
+## Como faço para ver a aba Mensagens do negócio? {#mensagens}
 
 1. Abra o negócio e a aba **Mensagens**.
-2. Escreva a mensagem. Se quiser, anexe um arquivo.
-3. Clique em **Enviar**.
 
-Para baixar um anexo recebido, clique nele.
+> **Atenção:** o que você escreve na aba **Mensagens** fica só no CMCRM. A pré-venda não recebe. Para falar com ela, combine por fora do sistema.
 
-No menu **Mensagens** você vê as conversas de todos os seus negócios, marcadas como **Aguardando sua resposta** ou **Respondida**.
-
-**O que pode dar errado:** *"Não foi possível enviar a mensagem."* Tente de novo. Se continuar, avise o administrador.
+Sem mensagens, a tela mostra **Nenhuma mensagem ainda**, a frase "Mensagens trocadas entre Comercial e Pré-vendas sobre esta oportunidade aparecem aqui.", o botão **Escolher arquivo** e o botão **Enviar**.
 
 ## Como faço para confirmar um ganho quando o cliente aceita? {#aceite}
 
@@ -1668,7 +1910,7 @@ Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da
 | Estimativa × realidade | Quanto o valor previsto acertou |
 | Relatório manual | Um relatório montado por você |
 
-Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos. As sugestões de análise contavam pela data da última edição do negócio. Agora contam pela data em que ele foi ganho ou perdido; por isso o valor do mês anterior pode mudar bastante.
 
 **O que pode dar errado:** a aba está vazia? Confira o período em **De** e **Até**.
 
@@ -1816,7 +2058,7 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 | Análise de IA | Inteligência | Perguntas em texto | [Ver](#analise-ia) |
 | Minha conta | Menu do usuário | Telefone, cargo, e-mail e agenda | [Ver](#conectar-email) |
 <!-- modo:com-cmpcp -->
-| Mensagens | menu | Conversas com o pré-vendas | [Ver](#mensagens) |
+| Mensagens | menu e aba do negócio | A aba Mensagens do negócio | [Ver](#mensagens) |
 | Propostas | Vendas | Todas as propostas | [Ver](#receber-proposta) |
 <!-- /modo -->
 
@@ -1850,4 +2092,4 @@ Chegam avisos de aprovação pendente ou decidida, negócio sem contato há muit
 | Forecast | Previsão de vendas |
 | Copiloto | Assistente de IA que responde perguntas |
 | CMIaM | Sistema de acesso e senhas da empresa |
-| CMPCP, CMPCP, pré-vendas | Sistema e equipe que preparam a proposta técnica |
+| CMPCP, pré-vendas | Sistema e equipe que preparam a proposta técnica |
