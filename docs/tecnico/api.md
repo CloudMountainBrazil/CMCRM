@@ -260,3 +260,11 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - Vínculo pessoa-empresa: `partnerQualification`, `partnerQualificationSource` e `partnerQualificationAt` (0211). `GET /stakeholders/candidates` usa o mesmo recorte de dono da confirmação.
 - Sócio sem dono só passa ao responsável da conta quando foi criado pela consulta e tem um único vínculo, na nova consulta ou quando a conta ganha responsável.
 
+
+## Radar (Administrador)
+
+| Rota | Faz |
+|---|---|
+| `GET /radar/profile` | perfil, `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
+| `POST /radar/profile` | salva o perfil (`ufs`, `modalities`, `terms`, `exclude`, `minHours`, `automatic`, `ownerId`, `enabled`, `revision`) |
+| `POST /radar/profile/preview` | calibra o perfil sobre o que já foi coletado, sem criar nada |

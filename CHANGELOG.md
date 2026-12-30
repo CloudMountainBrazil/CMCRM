@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — coleta de licitações no PNCP (30/12/2026)
+
+- **Radar.** Com o perfil ligado pelo Administrador (estados, modalidades, termos e exclusões), o CRM lê o PNCP, completa cada edital, diz por que ele atende ou não e cria o lead quando a aderência é alta. Ainda sem tela: só as rotas do perfil.
+- **Sem lead repetido.** O PNCP publica a mesma licitação mais de uma vez, com CNPJ e número diferentes. Nesses casos o segundo lead fica retido até uma pessoa decidir.
+- **Mudanças.** Retificação, suspensão e reabertura atualizam o mesmo registro e avisam o responsável. Licitação suspensa continua acompanhada.
+- **Falhas.** Portal fora do ar ou limitando pedidos: o CRM espera, mantém o que já tem e informa de quando são os dados.
+- **Banco (migração 0230).**
+
 ## Não publicado — base do Radar, da licitação sem lead repetido e das mensagens da equipe (30/12/2026)
 
 - **Banco (migrações 0186 a 0192).** Estrutura das partes novas; nenhuma tela ou rota nova ainda.

@@ -245,3 +245,20 @@ Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, 
 
 **Ordem das migrações.** Banco novo e banco parado até a 0185 aplicam 0186 a 0212 em sequência. Banco que já recebeu a 0193 ou posterior sem as 0186 a 0192 é recusado pelo migrador ("corrupted migrations") antes de executar qualquer coisa: só existe em banco de teste, que se recria.
 
+
+## Radar: coleta no PNCP (30/12/2026, migração 0230)
+
+`apps/api/src/modules/radar/`. O trabalho roda na API, a cada 30 s, por organização com perfil ligado; bloqueio de licença o para.
+
+- **Contrato de fonte** (`fonte.ts`): `ler` (o que é novo na janela), `normalizar` (sem rede) e `completar` (itens e arquivos em blocos, com posição). Falha é `FonteErro(codigo, espera)`. Fonte nova implementa `Fonte` e entra em `FONTES` (`radar.module.ts`); `radar_tracks` e `radar_pending` já têm a coluna `source`. Fonte sem modalidade usa `modality = 0`. Falta, para as estaduais: criar a busca delas ao salvar o perfil.
+- **Janela:** um dia por vez, página a página, em `radar_tracks`; retoma do último dia lido.
+- **Pendência por edital** (`radar_pending`): um edital que falha não segura a página. Espera de 1 min a 60 min, nunca menor que o `Retry-After`; na quinta falha o responsável do perfil é avisado.
+- **Edital grande:** o total vem de `itens/quantidade`; só decide com todos lidos. Duas páginas de 500 por passagem. Se o edital muda no meio, recomeça.
+- **Certame:** tudo entra por `registrarCertame`. O número de controle do PNCP é apelido. O ano vem do número ("0218/2026"), porque a republicação sai com o `anoCompra` do ano seguinte.
+- **Dúvida pelo processo** (0230): processo com 12 algarismos ou mais, mesmo ano e mesmo sequencial de compra, em órgãos diferentes, abre `bid_doubts`. Nunca une sozinho.
+- **Aderência** (`qualification.ts`): pontos por objeto, itens, cobertura e prazo, com os motivos; termo só no objeto não cria lead; compra mista e julgamento possivelmente indivisível vão à revisão. A prévia não grava nada.
+- **Datas:** prazo, abertura e sessão são campos distintos; o PNCP não informa fuso e a data é lida como Brasília. Sessão fica vazia.
+- **Sem IA:** nenhum passo do Radar chama modelo.
+- **Trabalho de fundo:** `shared/scheduled-organizations.ts` lê só `organizations.id` com `withScheduler()` (incluído na lista revisada).
+
+**Falta (L9):** tela, lista e decisão, resolver dúvida, origem própria do lead (hoje `integracao`), lembretes e previsão a partir das datas, PDF.

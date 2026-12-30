@@ -133,3 +133,7 @@ A tabela `ai_execution_calls` guarda `execution_id` (`workflowId/runId`) e `call
 - A atualização grava vazio em `password_encrypted` das linhas pessoais (`user_id` preenchido) de `integration_custom_email_connections`. Não tem volta: a descida da migração não devolve a senha.
 - A linha da organização (`user_id` nulo), as mensagens, o histórico e a trilha não mudam. Rodar de novo não altera nada.
 - Conferência na trilha: ação `privacy.mailbox_password_erased`, uma por organização, com `quantidade`.
+
+## Radar (coleta no PNCP)
+
+Saída HTTPS da API para `pncp.gov.br`, um pedido por segundo. `GET /radar/profile` mostra `dadosDe` (nulo enquanto alguma busca não alcançou o dia de hoje) e o código do último erro (`PNCP_HTTP_429`, `PNCP_FORA_DO_AR`, `PNCP_PAGE`, `PNCP_SCHEMA`). Nada precisa ser apagado para retomar. O portal é lento: cerca de 10 s por edital medidos em 30/12/2026.
