@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
 
+- Anexos: em tela estreita o nome do arquivo aparece inteiro, quebrando a linha.
 - **Lead.** Anexos no próprio lead; na conversão passam à oportunidade sem novo envio, com o mesmo antivírus, permissão, carteira e trilha (migração 0195).
 - **Envio ao CMPCP.** Abrir a janela não chama a IA. Ela lê só os arquivos marcados. Sem arquivo, vai só a ficha, depois de confirmação.
 - **Copiloto.** Tarefas, reuniões e conversas seguem a carteira atual, com a mesma regra da API.
