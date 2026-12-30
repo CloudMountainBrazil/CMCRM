@@ -2,6 +2,7 @@ import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { pelaCarteiraAtual } from "db";
+import { resolveMeetingRowCondition } from "../meetings/meeting-scope.js";
 
 async function recorteDeAutoria(
   trx: Transaction<Database>,
@@ -50,5 +51,10 @@ export async function resolveDocumentRowCondition(
   },
 ) {
   const autor = await recorteDeAutoria(trx, viewer);
-  return autor && pelaCarteiraAtual(trx, viewer, "documents", autor);
+  if (!autor) return autor;
+  const proprio = await pelaCarteiraAtual(trx, viewer, "documents", autor);
+  // R4-3-005: arquivo de reunião exige também o acesso à reunião.
+  const reuniao = await resolveMeetingRowCondition(trx, viewer);
+  if (!reuniao) return proprio;
+  return sql<boolean>`(${proprio}) and (documents.meeting_id is null or exists (select 1 from meetings where meetings.id = documents.meeting_id and (${reuniao})))`;
 }

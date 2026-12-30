@@ -1700,6 +1700,8 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
       .where("documents.status", "=", "processado")
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca busca em documento arquivado sem pedido explícito.
       .where("documents.archived_at", "is", null)
+      // R4-3-005: arquivo de reunião segue o acesso da reunião e fica fora da busca da IA.
+      .where("documents.meeting_id", "is", null)
       .limit(8);
     // B3 da revisão de segurança: o valor É parametrizado (sem injeção), mas `%`/`_` vindos
     // do modelo viram curinga e transformam a busca numa varredura completa dos trechos da

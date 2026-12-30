@@ -92,7 +92,7 @@ export async function captureAccountHealthSnapshots(
             (c.owner_user_id is not null) as has_owner,
             (select count(*) from tasks t where t.company_id = c.id and t.status = 'aberta') as open_tasks,
             (select coalesce(json_agg(t.due_at), '[]') from tasks t where t.company_id = c.id and t.status = 'aberta' and t.due_at < now()) as overdue_tasks,
-            (select count(*) from meetings m where m.company_id = c.id and m.scheduled_at >= now() - interval '90 days') as meetings_90d
+            (select count(*) from meetings m where m.company_id = c.id and m.scheduled_at >= now() - interval '90 days' and m.situation not in ('cancelada', 'nao_realizada')) as meetings_90d
           from companies c
           left join opportunities o on o.company_id = c.id and o.deleted_at is null and o.kind = 'standard'
           left join ${closingDates(trx)} as fechamento on fechamento.opportunity_id = o.id

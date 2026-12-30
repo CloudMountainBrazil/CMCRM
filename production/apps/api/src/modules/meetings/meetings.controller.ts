@@ -15,7 +15,9 @@ import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { readSingleUpload } from "../shared/multipart-upload.js";
+import { readSingleUpload, readUploads } from "../shared/multipart-upload.js";
+import { ConfirmMeetingActionsDto, SaveMeetingRecordDto } from "./dto/meeting-record.dto.js";
+import { MeetingRecordService } from "./meeting-record.service.js";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -31,6 +33,7 @@ import { MeetingsService } from "./meetings.service.js";
 export class MeetingsController {
   constructor(
     @Inject(MeetingsService) private readonly meetings: MeetingsService,
+    @Inject(MeetingRecordService) private readonly record: MeetingRecordService,
     // Fase 3: limite de upload por organização exige o banco.
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
   ) {}
@@ -152,5 +155,84 @@ export class MeetingsController {
       declaredMimeType: file.declaredMimeType,
       data: buffer,
     });
+  }
+
+  @Get(":id/record")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Situação, resultado, texto, arquivos, sugestões e tarefas da reunião" })
+  getRecord(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.record.get(tenantContext, viewerEmail, id);
+  }
+
+  @Patch(":id/record")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Salva situação, resultado e texto, sem IA" })
+  saveRecord(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: SaveMeetingRecordDto,
+  ) {
+    return this.record.save(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Get(":id/files/:documentId/download-url")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "URL assinada de um arquivo da reunião" })
+  fileUrl(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Param("documentId") documentId: string,
+  ) {
+    return this.record.downloadUrl(tenantContext, viewerEmail, id, documentId);
+  }
+
+  @Post(":id/actions/analyze")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Sugere ações pela IA do CMSaaS; não cria tarefa" })
+  analyze(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.record.analyze(tenantContext, viewerEmail, id);
+  }
+
+  @Post(":id/actions/confirm")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria as tarefas escolhidas; repetir não duplica" })
+  confirm(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: ConfirmMeetingActionsDto,
+  ) {
+    return this.record.confirm(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Post(":id/files")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Anexa ata ou arquivo (multipart 'file'): antivírus e leitor local, sem IA",
+  })
+  async attach(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Req() request: FastifyRequest,
+  ) {
+    const files = await readUploads(request, this.db, tenantContext, { profile: "documento" });
+    return this.record.attach(tenantContext, viewerEmail, id, files);
   }
 }

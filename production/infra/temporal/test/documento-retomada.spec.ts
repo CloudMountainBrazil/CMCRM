@@ -11,6 +11,7 @@ import {
   embedDocumentChunksActivity,
   extractAndChunkDocumentActivity,
   persistDocumentResultActivity,
+  proposeOpportunityEnrichmentActivity,
 } from "../src/activities.js";
 
 /**
@@ -166,5 +167,58 @@ describe("leitura de documento com retomada", () => {
       ).rejects.toMatchObject({ type: "ArquivoRecusado", nonRetryable: true });
       expect(await trechos(org, doc.id)).toEqual([]);
     }
+  });
+});
+
+describe("R4-3-005: arquivo de reunião é lido e não vai para a IA", () => {
+  it("não indexa nem propõe enriquecimento, mesmo com a IA ligada", async () => {
+    const organizationId = await organizacao();
+    await migrator
+      .updateTable("organizations")
+      .set({ ai_enabled: true, ai_monthly_budget_usd: "10" })
+      .where("id", "=", organizationId)
+      .execute();
+    const { id, storageKey } = await documento(organizationId, "edital.pdf");
+    const reuniao = await migrator
+      .insertInto("meetings")
+      .values({
+        organization_id: organizationId,
+        title: "Ata",
+        kind: "interna",
+        scheduled_at: new Date().toISOString(),
+        company_id: null,
+        opportunity_id: null,
+        recording_storage_key: null,
+        recording_declared_mime_type: null,
+        transcript_text: null,
+        transcript_provider: null,
+        briefing_summary: null,
+        processing_error: null,
+        created_by_user_id: null,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await migrator
+      .updateTable("documents")
+      .set({ meeting_id: reuniao.id })
+      .where("id", "=", id)
+      .execute();
+    const lido = await extractAndChunkDocumentActivity({
+      organizationId,
+      storageKey,
+    });
+    expect(lido.numChunks).toBeGreaterThan(0);
+    await expect(
+      embedDocumentChunksActivity({
+        organizationId,
+        documentId: id,
+      }),
+    ).resolves.toEqual({ embeddedChunks: 0, totalCostUsd: 0 });
+    await expect(
+      proposeOpportunityEnrichmentActivity({
+        organizationId,
+        documentId: id,
+      }),
+    ).resolves.toEqual({ proposed: false, fields: [] });
   });
 });
