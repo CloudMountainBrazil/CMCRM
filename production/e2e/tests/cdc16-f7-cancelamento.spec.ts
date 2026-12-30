@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+import { confirmacaoDoEnvio } from "./helpers/presales.js";
 
 /**
  * F7 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o CANCELAMENTO PELA TELA
@@ -118,6 +119,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
   const envio = await request.post(`${apiBase}/presales/opportunities/${opportunityId}/demands`, {
     headers: auth,
     data: {
+      ...confirmacaoDoEnvio(),
       sheet: {
         title: `Edital para cancelar F7 ${stamp}`,
         vertical: "Serviços",

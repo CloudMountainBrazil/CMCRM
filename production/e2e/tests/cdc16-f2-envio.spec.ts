@@ -131,6 +131,9 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   await page.locator("#ficha-orientacao").click();
   await page.getByRole("option", { name: "Neutro entre fabricantes" }).click();
   await page.getByRole("button", { name: "Enviar para o CMPCP" }).last().click();
+  // Nenhum arquivo marcado: a tela avisa que vai só a ficha e pede a confirmação.
+  await expect(page.getByText(/Nenhum arquivo marcado/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar: enviar só a ficha" }).click();
 
   // A entrega acontece em segundo plano (D10): a tela mostra o estado real, e ele muda sozinho
   // quando o worker termina.

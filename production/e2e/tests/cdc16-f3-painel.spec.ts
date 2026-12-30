@@ -4,6 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+import { anexarArquivoEnviavel, confirmacaoDoEnvio } from "./helpers/presales.js";
 
 /**
  * F3 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o PAINEL e a TIMELINE na aba
@@ -85,10 +86,19 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
   expect(oportunidade.ok(), await oportunidade.text()).toBeTruthy();
   const opportunityId = (await oportunidade.json()).id as string;
 
-  // ---- 1. A demanda nasce pelo caminho real do produto ---------------------------------------
+  // ---- 1. A demanda nasce pelo caminho real do produto, com um arquivo marcado ---------------
+  const anexo = await anexarArquivoEnviavel(
+    request,
+    apiBase,
+    auth,
+    opportunityId,
+    `termo-de-referencia-${stamp}.txt`,
+    "Termo de referência: substituição da rede MPLS por SD-WAN em 12 unidades.",
+  );
   const envio = await request.post(`${apiBase}/presales/opportunities/${opportunityId}/demands`, {
     headers: auth,
     data: {
+      ...confirmacaoDoEnvio(0, [anexo.id], { [anexo.id]: anexo.sha256 }),
       sheet: {
         title: `Modernização de rede corporativa ${stamp}`,
         vertical: "Indústria",

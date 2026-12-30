@@ -4,6 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { primeiroAcesso } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+import { confirmacaoDoEnvio } from "./helpers/presales.js";
 
 /**
  * F6 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a FILA DE OPORTUNIDADES SEM
@@ -99,6 +100,7 @@ test("o comercial vê a oportunidade que o pré-vendas criou sem dono, e a adota
   const envio = await request.post(`${apiBase}/presales/opportunities/${opportunityId}/demands`, {
     headers: auth,
     data: {
+      ...confirmacaoDoEnvio(),
       sheet: {
         title: `Edital do vendedor F6 ${stamp}`,
         vertical: "Serviços",

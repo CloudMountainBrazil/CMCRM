@@ -254,11 +254,21 @@ async function main() {
     `docs=${rascunho.documentos.length}`,
   );
 
+  // A confirmação da tela: arquivos explícitos, o hash conferido, uma chave por confirmação e a
+  // última sequência vista.
+  const confirmacao = (baseSequence: number) => ({
+    documentIds: [cenario.documentoId],
+    documentHashes: { [cenario.documentoId]: sha256 },
+    clientRequestId: randomUUID(),
+    baseSequence,
+  });
+
   linhas.push("== 3. Ficha incompleta não envia (D09) ==");
   let recusou = false;
   let mensagem = "";
   try {
     await presales.criarDemanda(tenant, cenario.email, cenario.oportunidadeId, {
+      ...confirmacao(0),
       sheet: { ...(rascunho.sheet as never), proposal_validity_date: "" },
     });
   } catch (e) {
@@ -280,6 +290,7 @@ async function main() {
 
   linhas.push("== 4. O envio: demanda criada aqui, entrega em segundo plano (D10) ==");
   const criada = await presales.criarDemanda(tenant, cenario.email, cenario.oportunidadeId, {
+    ...confirmacao(0),
     sheet: rascunho.sheet as never,
     objective: "Precisamos do dimensionamento técnico e da proposta comercial.",
     marginPercent: 22.5,
@@ -376,7 +387,7 @@ async function main() {
   );
 
   linhas.push("== 6. Reenviar não duplica, e a segunda demanda é a de número 2 (D26) ==");
-  await presales.reenviar(tenant, criada.id);
+  await presales.reenviar(tenant, criada.id, true);
   await espera(3000);
   const apos = await presales.listarDemandas(tenant, cenario.oportunidadeId);
   checar("continua havendo UMA demanda", apos.length === 1, `demandas=${apos.length}`);
@@ -387,6 +398,7 @@ async function main() {
   );
 
   const segunda = await presales.criarDemanda(tenant, cenario.email, cenario.oportunidadeId, {
+    ...confirmacao(1),
     sheet: { ...(rascunho.sheet as never), title: `${rascunho.sheet.title} — segundo envio` },
   });
   checar(
