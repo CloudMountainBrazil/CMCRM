@@ -21,3 +21,9 @@ export function diasDeAtrasoDoFechamento(
   const dia = data instanceof Date ? data.toISOString().slice(0, 10) : data.slice(0, 10);
   return Math.max(0, (Date.parse(hoje) - Date.parse(dia)) / 86_400_000);
 }
+
+/** A data prevista de fechamento como a pessoa lê: DD/MM/AAAA, sem hora nem fuso. */
+export function fechamentoEmPortugues(data: Date | string): string {
+  const dia = data instanceof Date ? data.toISOString().slice(0, 10) : data.slice(0, 10);
+  return dia.split("-").reverse().join("/");
+}

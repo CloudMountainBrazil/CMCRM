@@ -200,6 +200,21 @@ describe("F02: relógio no worker", () => {
     const leste = await montar("Pacific/Kiritimati", ontemNoLeste);
     await runSlaSweep();
     await captureAccountHealthSnapshots(appDb);
+    // A data aparece para a pessoa como dia/mês/ano, na tarefa e no registro do alerta.
+    const [ano, mes, diaDoMes] = ontemNoLeste.split("-");
+    const emPortugues = `(${diaDoMes}/${mes}/${ano})`;
+    const tarefa = await migratorDb
+      .selectFrom("tasks")
+      .select("description")
+      .where("organization_id", "=", leste.orgId)
+      .executeTakeFirstOrThrow();
+    expect(tarefa.description).toContain(emPortugues);
+    const alerta = await migratorDb
+      .selectFrom("sla_events")
+      .select("detail")
+      .where("organization_id", "=", leste.orgId)
+      .executeTakeFirstOrThrow();
+    expect(alerta.detail).toContain(emPortugues);
     const eventos = (orgId: string) =>
       migratorDb
         .selectFrom("sla_events")

@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — data na tarefa e cartões de agenda (30/12/2026)
+
+- A tarefa e o alerta “Revisar fechamento atrasado” mostram a data como dia/mês/ano.
+- Os cartões Google e Microsoft, em Integrações, passam a dizer só “Agenda”.
+
 ## Não publicado — e-mail e convite (30/12/2026)
 
 - **E-mail.** Cadastro gravado com maiúsculas entra digitando de qualquer forma; convite e instalação gravam o e-mail em minúsculas.

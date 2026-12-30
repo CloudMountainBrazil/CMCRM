@@ -66,6 +66,7 @@ import {
   reservadorDeSaldoDeIa,
   diaDaOrganizacao,
   diasDeAtrasoDoFechamento,
+  fechamentoEmPortugues,
   fusoDaOrganizacao,
 } from "db";
 import {
@@ -1073,7 +1074,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
               days_overdue: daysOverdue,
               previous_owner_user_id: opportunity.ownerUserId,
               new_owner_user_id: opportunity.ownerUserId,
-              detail: `data de fechamento estimada (${opportunity.expectedCloseDate}) ${daysOverdue} dia(s) no passado`,
+              detail: `data de fechamento estimada (${fechamentoEmPortugues(opportunity.expectedCloseDate)}) ${daysOverdue} dia(s) no passado`,
             })
             .execute();
 
@@ -1082,7 +1083,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
             .values({
               organization_id: org.id,
               title: `Revisar fechamento atrasado: ${opportunity.name}`,
-              description: `Data de fechamento estimada (${opportunity.expectedCloseDate}) já passou há ${daysOverdue} dia(s) — oportunidade continua aberta.`,
+              description: `Data de fechamento estimada (${fechamentoEmPortugues(opportunity.expectedCloseDate)}) já passou há ${daysOverdue} dia(s) — oportunidade continua aberta.`,
               assignee_user_id: opportunity.ownerUserId,
               priority: "alta",
               company_id: opportunity.companyId,
