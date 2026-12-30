@@ -90,6 +90,8 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 **Avisos de licença.** Há três situações, cada uma com aviso próprio no topo da tela. **Somente leitura**: consulta liberada, escrita bloqueada; regularize em Subscrição. **Bloqueio total**: o acesso fica suspenso; regularize em Subscrição. **Verificação indisponível**: o servidor não conseguiu confirmar a licença e, por segurança, recusa as operações por instantes; use "Tentar de novo". Nada se perde, e o aviso some sozinho quando a verificação volta. Se persistir, avise o administrador.
 
+**Saldo de IA.** Antes de cada chamada o CMCRM separa o custo máximo daquela operação dentro do limite do ciclo. Se não couber, nada é enviado, mesmo que reste algum saldo. Uma chamada que ficou sem resposta continua contando até o ciclo virar, porque pode ter sido cobrada. A leitura de CNPJ por foto só funciona depois de a organização ser criada.
+
 **IA com o CMSaaS fora do ar.** Toda a IA do CMCRM passa pela plataforma da CloudMountain. Se ela não responder, ficam indisponíveis o copiloto, os agentes e as análises, a explicação da pontuação do lead, a leitura de edital e de CNPJ por imagem, o resumo de reunião, a transcrição e a busca por conteúdo de documentos. A tela avisa que a IA está indisponível, nada é enviado a outro destino e o restante do CRM segue funcionando. Instalação sem CMSaaS fica sem IA; o aviso é de que a chave da instalação não está configurada.
 
 Antes de salvar ou ativar um prazo, a tela mostra quantos registros passariam a sair e pede confirmação. O mesmo pedido de confirmação aparece nas outras ações da Administração que mudam ou apagam dado.

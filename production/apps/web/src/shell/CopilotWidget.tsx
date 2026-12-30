@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA } from "../shared/textoDaIA.js";
 import { InlineError } from "../shared/InlineError.js";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -493,7 +494,11 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
             />
           ) : null}
 
-          <div className="flex flex-shrink-0 items-end gap-2 border-t border-border/50 p-3">
+          <div className="flex-shrink-0 border-t border-border/50 px-3 pt-2">
+            <AvisoDeCustoDeIa>Cada mensagem usa IA e gera custo.</AvisoDeCustoDeIa>
+          </div>
+
+          <div className="flex flex-shrink-0 items-end gap-2 p-3">
             <Textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}

@@ -132,10 +132,14 @@ export class BillingService {
    * genérico (doc 10, achado geral já aplicado nas Fases 5-10) — aqui o "provedor externo" é
    * o próprio CMSaaS (que por sua vez governa a chamada ao provider real de IA).
    */
-  async runAiProxyTest(dto: RunAiProxyTestDto): Promise<AiProxyTestResultDto> {
+  async runAiProxyTest(
+    organizationId: string,
+    dto: RunAiProxyTestDto,
+  ): Promise<AiProxyTestResultDto> {
     let result;
     try {
       result = await this.temporalClient.runAiProxyTest({
+        organizationId,
         // CM2: só o task_type — o modelo é decisão do CMSaaS (curadoria/override da instalação).
         // `analise-ia` é um task_type do catálogo do CMCRM no CMSaaS; `platform_operations_test`
         // não consta nele.
@@ -150,7 +154,10 @@ export class BillingService {
     }
 
     if (!result.ok) {
-      const status = result.httpStatus === 403 ? HttpStatus.FORBIDDEN : HttpStatus.BAD_GATEWAY;
+      const status =
+        result.httpStatus === 403 || result.httpStatus === 402
+          ? HttpStatus.FORBIDDEN
+          : HttpStatus.BAD_GATEWAY;
       throw new HttpException(result.errorMessage ?? "chamada de IA governada falhou", status);
     }
 

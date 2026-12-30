@@ -42,6 +42,7 @@ import {
   type ChatMensagem,
   type ChatFerramenta,
   LimiteDeChamadasDeIaError,
+  RecusaDeSaldoError,
 } from "ai-gateway";
 import {
   resolveModelSpec,
@@ -75,6 +76,10 @@ import {
 // vira loop infinito) sem truncar execução que estava seguindo as instruções corretamente —
 // e, desde esta fase, truncar deixou de ser gravado como sucesso (ver o fim de
 // `runAgentToolLoop`), então um limite baixo demais fica VISÍVEL em vez de silencioso.
+const STATUS_DA_RECUSA: Record<string, "orcamento_excedido" | "sem_provedor"> = {
+  orcamento_excedido: "orcamento_excedido",
+  ia_desativada: "sem_provedor",
+};
 const MAX_STEPS = 8;
 const STEP_TIMEOUT_MS = 30_000;
 
@@ -2493,6 +2498,20 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
         return finish({
           status: "truncado",
           output: {
+            summary: parcial ? `${err.message}\n\n${parcial}` : err.message,
+            ...(parcial ? { parcial } : {}),
+            blocks: [],
+          },
+          errorMessage: err.message,
+          retryTrace,
+        });
+      }
+      if (err instanceof RecusaDeSaldoError) {
+        // Nada saiu neste passo: saldo, IA desligada ou chamada sem confirmação.
+        return finish({
+          status: STATUS_DA_RECUSA[err.recusa] ?? "falha",
+          output: {
+            reason: err.message,
             summary: parcial ? `${err.message}\n\n${parcial}` : err.message,
             ...(parcial ? { parcial } : {}),
             blocks: [],

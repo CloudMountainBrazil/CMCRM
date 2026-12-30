@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -15,7 +15,6 @@ import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
-  addBudgetUsage,
   avaliarEstadoDoPar,
   lerEstadoDoPar,
   resolveCmsaasApiKey,
@@ -24,6 +23,7 @@ import {
   type Database,
   type PresalesPairState,
   type TenantContext,
+  reservadorDeSaldoDeIa,
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -368,6 +368,34 @@ export class PresalesService {
     const listaDeVerticais = nomes.length
       ? `\nPara \`vertical\`, quando um destes nomes servir, use-o exatamente: ${nomes.join("; ")}.`
       : "";
+    const prompt = `${PROMPT_DA_FICHA}${listaDeVerticais}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`;
+    // R2-08: reabrir a mesma ficha (mesmos documentos e dados) não cobra de novo.
+    const conteudoHash = createHash("sha256").update(prompt).digest("hex");
+    const jaLida = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("ai_runs")
+        .select("output")
+        .where("agent_key", "=", "sistema:ficha-presales")
+        .where("target_id", "=", opportunityId)
+        .where("status", "=", "concluido")
+        .where(sql<boolean>`output->>'conteudoHash' = ${conteudoHash}`)
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst(),
+    );
+    const guardada = (jaLida?.output as { sheet?: Partial<ProjectSheet> } | null)?.sheet;
+    if (guardada) {
+      const sheet = { ...guardada, ...catalogo };
+      return {
+        sheet,
+        faltando: faltamNaFicha(sheet),
+        documentos,
+        caracteresLidos,
+        custoUsd: null,
+        aviso: "Estes documentos já foram lidos pela IA; nenhuma nova cobrança.",
+      };
+    }
+
     const resultado = await gerarTextoViaGateway(
       {
         baseUrl: requireEnv(this.config, "CMSAAS_BASE_URL"),
@@ -375,11 +403,13 @@ export class PresalesService {
         // D16: há um vendedor parado na tela esperando a ficha. Falha vira mensagem legível, não
         // exceção crua, e nunca uma retentativa silenciosa que o deixe olhando para um spinner.
         natureza: "sincrono",
-        // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
+        reservarSaldo: reservadorDeSaldoDeIa(this.db, tenantContext.organizationId, {
+          operacao: `ficha:${opportunityId}:${conteudoHash.slice(0, 16)}`,
+        }),
       },
       {
         taskType: "sistema:ficha-presales",
-        prompt: `${PROMPT_DA_FICHA}${listaDeVerticais}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`,
+        prompt,
         json: true,
       },
       { agentKey: "sistema:ficha-presales", triggerType: "user" },
@@ -418,14 +448,18 @@ export class PresalesService {
           target_type: "opportunity",
           target_id: opportunityId,
           status: "concluido",
-          output: JSON.stringify({ caracteresLidos, custoUsd: resultado.custoCobradoUsd }),
+          output: JSON.stringify({
+            caracteresLidos,
+            custoUsd: resultado.custoCobradoUsd,
+            conteudoHash,
+            sheet,
+          }),
           cost_usd: String(resultado.custoCobradoUsd),
           pricing_source: "proxy",
           origin: "proxy",
           finished_at: new Date().toISOString(),
         })
         .execute();
-      await addBudgetUsage(trx, tenantContext.organizationId, resultado.custoCobradoUsd);
     });
 
     return {

@@ -744,7 +744,7 @@ export async function ackCommand(
     const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
     return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };
   } catch (error) {
-    // Mesma disciplina de `callAiProxyGenerateText`: falha de rede vira resultado estruturado, não
+    // Mesma disciplina das demais chamadas: falha de rede vira resultado estruturado, não
     // exceção crua. Um ack perdido não é perda de dado — o CMSaaS reenvia o comando, e o registro
     // local (`platform_commands`) já guardou o que aconteceu.
     return { status: 0, ok: false, message: `falha de rede ao confirmar o comando: ${error instanceof Error ? error.message : String(error)}` };
@@ -795,59 +795,4 @@ export async function fetchReleaseNotes(
   } catch (error) {
     return { ok: false, message: `falha de rede ao buscar as notas da release: ${error instanceof Error ? error.message : String(error)}` };
   }
-}
-
-export interface AiProxyCallInput {
-  task_type: string;
-  prompt: string;
-}
-
-export interface AiProxyResult {
-  success: true;
-  text: string;
-  input_tokens: number;
-  output_tokens: number;
-  billed_cost_usd: number;
-}
-
-export interface AiProxyProviderError {
-  success: false;
-  code: string;
-  message: string;
-}
-
-/**
- * `POST /ai-proxy/generate-text` real — governança de custo/token centralizada no CMSaaS (ADR
- * 0011 §6, add-on `ia_kb`). Sem `X-Signature` (só exigida em `/heartbeat`, ADR 0011 §5).
- *
- * Achado real da Fase 14 (doc 10 §3, revisão de segurança): diferente de `submitHeartbeat`
- * (roda num Schedule de fundo, deixa a exceção propagar de propósito para o retry do
- * `proxyActivities` do Temporal cuidar), esta função é chamada via `client.execute` (não
- * `client.start`) a partir de uma ação SÍNCRONA e interativa — o admin clica "Testar chamada
- * de IA governada" e espera o resultado na hora (`BillingTemporalClientService`). Uma falha
- * de rede/TLS crua aqui (ex. o achado real desta fase: worker reiniciado sem
- * `NODE_EXTRA_CA_CERTS`, já corrigido na origem em `infra/temporal/package.json`) propagava
- * como exceção não tratada da Activity → Temporal reportava "Workflow execution failed", uma
- * mensagem genérica sem a causa real, exatamente o que a regra geral desta fase proíbe
- * (nunca deixar exceção de SDK/rede vazar sem tratamento). Try/catch aqui é defesa em
- * profundidade: mesmo com a causa raiz já corrigida, qualquer futura instabilidade de rede
- * até `saasmanager-01` agora vira um resultado estruturado (`success:false` com a mensagem
- * real), não mais um erro opaco.
- */
-export async function callAiProxyGenerateText(
-  opts: CmsaasClientOptions,
-  input: AiProxyCallInput,
-): Promise<{ status: number; data: AiProxyResult | AiProxyProviderError | { success: false; message: string } }> {
-  let response: Response;
-  try {
-    response = await fetch(`${opts.baseUrl}/api/ai-proxy/generate-text`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
-      body: JSON.stringify(input),
-    });
-  } catch (error) {
-    return { status: 0, data: { success: false, message: `falha de rede ao chamar o CMSaaS: ${error instanceof Error ? error.message : String(error)}` } };
-  }
-  const data = (await response.json()) as AiProxyResult | AiProxyProviderError | { success: false; message: string };
-  return { status: response.status, data };
 }

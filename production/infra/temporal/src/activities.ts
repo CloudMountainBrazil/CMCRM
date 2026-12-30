@@ -16,7 +16,6 @@ import { licencaEhReplay } from "./platform/license-replay.js";
 import {
   submitHeartbeat,
   verificarLicencaComLog,
-  callAiProxyGenerateText,
   ackCommand,
   fetchReleaseNotes,
   avaliarKeyset,
@@ -48,7 +47,6 @@ import {
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
 import {
-  addBudgetUsage,
   aplicarDesfechoDoLote,
   EXPORTED_TABLES,
   createDb,
@@ -65,6 +63,7 @@ import {
   withTenant,
   resolveCmsaasApiKey,
   type Database,
+  reservadorDeSaldoDeIa,
 } from "db";
 import {
   aplicarChaveCmpexDaLicenca,
@@ -111,6 +110,8 @@ import {
   chaveDoPasso,
   GatewayConflitoDeIdempotenciaError,
   LimiteDeChamadasDeIaError,
+  RecusaDeSaldoError,
+  gerarTextoViaGateway,
   type GatewayOptions,
   type NaturezaDaChamada,
   type Atribuicao,
@@ -1181,6 +1182,23 @@ const TRANSCRICAO_PROVIDER = "openai";
 const TRANSCRICAO_MODEL = "whisper-1";
 
 /**
+ * Identidade durável da operação para a reserva de saldo: a mesma em toda repetição da
+ * Activity, ao contrário da chave de idempotência, que leva o número da tentativa.
+ */
+function operacaoDaActivity(): { operacao?: string; tentativa?: number } {
+  try {
+    const { workflowExecution, activityId, attempt } = Context.current().info;
+    if (!workflowExecution) return {};
+    return {
+      operacao: `${workflowExecution.workflowId}/${workflowExecution.runId}/${activityId}`,
+      tentativa: attempt,
+    };
+  } catch {
+    return {}; // fora de uma Activity (teste direto de função).
+  }
+}
+
+/**
  * Obra "Cobrança de IA à prova de reenvio", fase 1: `idempotencyKey` é gerada pelo WORKFLOW,
  * uma vez por chamada lógica, e chega no input da Activity — por isso é a mesma em todo retry
  * do Temporal. Ausente (workflow em voo de antes desta versão), o gateway sorteia uma por
@@ -1204,6 +1222,7 @@ async function opcoesDoGateway(
     baseUrl,
     apiKey,
     natureza,
+    reservarSaldo: reservadorDeSaldoDeIa(getDb(), organizationId, operacaoDaActivity()),
     ...(idempotencyKey ? { idempotencyKey } : {}),
     ...(antesDeChamar ? { antesDeChamar } : {}),
   };
@@ -1215,6 +1234,8 @@ async function comConflitoDefinitivo<T>(chamada: () => Promise<T>): Promise<T> {
     return await chamada();
   } catch (err) {
     if (err instanceof LimiteDeChamadasDeIaError)
+      throw ApplicationFailure.create({ message: err.message, type: err.name, nonRetryable: true });
+    if (err instanceof RecusaDeSaldoError)
       throw ApplicationFailure.create({ message: err.message, type: err.name, nonRetryable: true });
     if (err instanceof GatewayConflitoDeIdempotenciaError)
       throw ApplicationFailure.create({
@@ -1485,7 +1506,6 @@ export async function finishCnpjOcrRunActivity(
     ...(input.errorMessage ? { errorMessage: input.errorMessage.slice(0, 1000) } : {}),
   });
 
-  await addMonthlyUsage(db, input.organizationId, costUsd);
 
   // O cartão CNPJ é documento do cliente: retenção de segundos, nunca permanente. Melhor
   // esforço — se o worker morrer entre a extração e aqui, o arquivo fica órfão (registrado
@@ -2289,22 +2309,6 @@ interface FinishRunPatch {
 }
 
 /**
- * Fase 2 — soma ao acumulado de orçamento da organização (período = CICLO de cobrança do CMSaaS,
- * com o mês civil como fallback sem heartbeat — ver `packages/db/src/ai-budget.ts`). Extraído para função porque agora há
- * QUATRO caminhos que gastam dinheiro de IA e precisam somar do mesmo jeito: agente, briefing
- * de reunião, transcrição e OCR de CNPJ. Antes só o agente somava — os outros três descartavam
- * o `usage` e o painel de orçamento reportava menos do que a fatura (doc 14 §4.1 item 2).
- */
-async function addMonthlyUsage(
-  db: Kysely<Database>,
-  organizationId: string,
-  costUsd: number,
-): Promise<void> {
-  if (!(costUsd > 0)) return;
-  await withTenant(db, { organizationId }, (trx) => addBudgetUsage(trx, organizationId, costUsd));
-}
-
-/**
  * Heartbeat → acumulador de orçamento (contrato f4-cmcrm-r6f). O `cycle_billed_cost_usd` do
  * CMSaaS é a verdade do ciclo e CORRIGE o acumulador em tempo real: para CIMA sempre; para BAIXO
  * só se nenhuma execução terminou/está em curso depois de `enviadoEm` (o instante ANTES do envio
@@ -2376,7 +2380,8 @@ export type SystemAiTask =
   | "transcricao-reuniao"
   | "ocr-cnpj"
   | "embeddings-documento"
-  | "enriquecimento-edital";
+  | "enriquecimento-edital"
+  | "teste-ia";
 
 /** Erro de política (IA desligada / orçamento estourado). Não é falha transitória: retentar não resolve. */
 export class AiNotAllowedError extends Error {
@@ -2461,7 +2466,6 @@ async function recordSystemAiRun(
       .returning(["id"])
       .executeTakeFirstOrThrow(),
   );
-  await addMonthlyUsage(db, organizationId, params.costUsd);
   return aiRunId.id;
 }
 
@@ -2834,9 +2838,6 @@ export async function runAiAgentActivity(
       );
     } catch (err) {
       const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
-      if (partial && partial.costUsd > 0)
-        await addMonthlyUsage(db, organizationId, partial.costUsd);
-
       const status = err instanceof ModelCallError ? err.status : null;
       const transient = err instanceof ModelCallError ? err.retryable : true;
       if (transient) {
@@ -2857,10 +2858,6 @@ export async function runAiAgentActivity(
       return { status: "falha" };
     }
   }
-
-  // Uso mensal real atualizado mesmo em no_action — tokens reais foram gastos com o provider.
-  // (Em `dry_run` o custo é zero por construção, não por descarte.)
-  if (outcome.costUsd > 0) await addMonthlyUsage(db, organizationId, outcome.costUsd);
 
   const commonPatch = {
     evidence: outcome.evidence,
@@ -2886,6 +2883,19 @@ export async function runAiAgentActivity(
   const outputWithTrace = outcome.retryTrace?.length
     ? { ...outcome.output, retryTrace: outcome.retryTrace }
     : outcome.output;
+
+  // Recusa da reserva no meio do laço: nada mais saiu, e a execução fecha com o motivo.
+  if (outcome.status === "orcamento_excedido" || outcome.status === "sem_provedor") {
+    await finishAiRun(db, organizationId, input.runId, {
+      status: outcome.status,
+      output: outputWithTrace,
+      tokensInput: outcome.tokensInput,
+      tokensOutput: outcome.tokensOutput,
+      costUsd: outcome.costUsd,
+      errorMessage: String(outputWithTrace.summary ?? ""),
+    });
+    return { status: outcome.status };
+  }
 
   if (outcome.status === "falha") {
     await finishAiRun(db, organizationId, input.runId, {
@@ -3928,6 +3938,8 @@ async function upsertPlatformInstallationStatus(
 }
 
 export interface CmsaasAiProxyTestInput {
+  /** Quem paga e de quem é o saldo: sem organização nada sai (R2-08). */
+  organizationId?: string;
   taskType: string;
   prompt: string;
 }
@@ -3968,27 +3980,38 @@ export async function callCmsaasAiProxyTest(
     };
   }
 
-  const result = await callAiProxyGenerateText(
-    { baseUrl, apiKey },
-    { task_type: input.taskType, prompt: input.prompt },
+  const result = await gerarTextoViaGateway(
+    {
+      baseUrl,
+      apiKey,
+      natureza: "sincrono",
+      reservarSaldo: reservadorDeSaldoDeIa(getDb(), input.organizationId, operacaoDaActivity()),
+    },
+    { taskType: input.taskType, prompt: input.prompt },
+    { triggerType: "user" },
   );
 
-  if (result.status === 200 && "text" in result.data) {
+  if (!result.ok) {
     return {
-      ok: true,
-      httpStatus: result.status,
-      text: result.data.text,
-      billedCostUsd: result.data.billed_cost_usd,
+      ok: false,
+      httpStatus: result.httpStatus,
+      errorCode: result.codigo,
+      errorMessage: result.motivo,
     };
   }
 
-  const errorData = result.data as { message?: string; code?: string };
-  return {
-    ok: false,
-    httpStatus: result.status,
-    errorCode: errorData.code,
-    errorMessage: errorData.message ?? `HTTP ${result.status}`,
-  };
+  await recordSystemAiRun(getDb(), input.organizationId!, {
+    task: "teste-ia",
+    targetType: null,
+    targetId: null,
+    provider: "cmsaas",
+    model: "cmsaas",
+    tokensInput: result.dados.inputTokens,
+    tokensOutput: result.dados.outputTokens,
+    costUsd: result.custoCobradoUsd,
+    summary: {},
+  });
+  return { ok: true, httpStatus: 200, text: result.dados.text, billedCostUsd: result.custoCobradoUsd };
 }
 
 // =============================================================================================

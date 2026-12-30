@@ -39,7 +39,7 @@ const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catal
 /** 0181 — controle da exportação da organização. */
 const TABELAS_AUDITADAS_EXPORTACAO = ["tenant_exports"];
 /** 0185 — contador de chamadas de IA por execução. */
-const TABELAS_AUDITADAS_IA = ["ai_execution_calls"];
+const TABELAS_AUDITADAS_IA = ["ai_execution_calls", "ai_budget_reservations"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -169,6 +169,21 @@ describe("0154: cobertura das 55 tabelas", () => {
       old: { calls: 1 },
       new: { calls: 2 },
     });
+  });
+  it("0193: reservar e liquidar saldo de IA deixa trilha com o ator", async () => {
+    const chave = `op-${randomUUID()}`;
+    await comAtor(async (trx) => {
+      await sql`insert into ai_budget_reservations (organization_id, operation_key, task_type, period_key, reserved_usd)
+        values (${org.id}, ${chave}, 'analise-ia', '2026-12', 1)`.execute(trx);
+      await sql`update ai_budget_reservations set status = 'liquidada', charged_usd = 0.1
+        where organization_id = ${org.id} and operation_key = ${chave}`.execute(trx);
+    });
+    const linhas = await trilha(
+      "ai_budget_reservations",
+      uuidV5("ai_budget_reservations", [org.id, chave]),
+    );
+    expect(linhas.map((l) => l.action).sort()).toEqual(["insert", "update"]);
+    expect(linhas.every((l) => l.actor_user_id === user.id)).toBe(true);
   });
 
   it("(b) toda coluna de nome sensível das 55 está na lista de omitidas", async () => {

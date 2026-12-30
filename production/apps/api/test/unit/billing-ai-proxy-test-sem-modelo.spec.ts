@@ -19,7 +19,7 @@ describe("billing ai-proxy-test sem escolha de modelo", () => {
     await expect(pipe.transform({ prompt: "oi" }, meta)).resolves.toBeInstanceOf(RunAiProxyTestDto);
   });
 
-  it("o service entrega ao Temporal só taskType e prompt, nenhum provider/model", async () => {
+  it("o service entrega ao Temporal organização, taskType e prompt, nenhum provider/model", async () => {
     const runAiProxyTest = vi.fn(async () => ({
       ok: true,
       httpStatus: 200,
@@ -33,10 +33,10 @@ describe("billing ai-proxy-test sem escolha de modelo", () => {
       {} as never,
     );
 
-    await service.runAiProxyTest({ prompt: "oi" } as RunAiProxyTestDto);
+    await service.runAiProxyTest("org-1", { prompt: "oi" } as RunAiProxyTestDto);
 
     const input = (runAiProxyTest.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
-    expect(Object.keys(input).sort()).toEqual(["prompt", "taskType"]);
+    expect(Object.keys(input).sort()).toEqual(["organizationId", "prompt", "taskType"]);
     expect(input.taskType).toBe("analise-ia");
   });
 });

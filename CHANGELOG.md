@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — a IA reserva o saldo antes de cada chamada (30/12/2026)
+
+- **Para quem usa.** As telas avisam, antes do clique, quando uma ação usa IA e gera custo. Reabrir a ficha de pré-vendas com os mesmos documentos não cobra de novo. Sem saldo ou com a IA desligada, nada é enviado e o preenchimento manual continua.
+- **Assistente de instalação.** A leitura de CNPJ por foto deixou de usar IA antes de a organização existir: digite o CNPJ ou envie o PDF.
+- **Para quem opera.** Cada chamada separa o custo máximo da operação no limite da organização (migração 0193). Chamada sem resposta continua contando até o ciclo virar. "Testar a IA" passa a respeitar o limite e a IA desligada.
+
 ## Não publicado — contador de chamadas de IA entra na trilha (30/12/2026)
 
 - **Para quem opera.** A migração 0185 passa a registrar na trilha de auditoria a criação e cada soma do contador de chamadas de IA por execução.

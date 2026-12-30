@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InputNumero } from "../../shared/Formulario.js";
 import { avisoDoNumero, lerNumero } from "../../shared/numero.js";
 import {
@@ -244,6 +245,9 @@ function BotaoEnviarParaPreVendas({
   return (
     <div>
       <Button onClick={onAbrirFormulario}>Enviar para o CMPCP</Button>
+      <AvisoDeCustoDeIa>
+        Ao abrir a ficha, a IA lê os documentos e gera custo. A mesma leitura não é cobrada de novo.
+      </AvisoDeCustoDeIa>
     </div>
   );
 }

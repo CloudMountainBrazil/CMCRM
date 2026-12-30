@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { useContext as useCasca } from "react";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
@@ -650,6 +651,7 @@ function PipelinePageConteudo() {
           ) : undefined
         }
       >
+        {podeEscrever ? <AvisoDeCustoDeIa /> : null}
         {/* Fase 2.5 (doc 18 §2.5 item 3): banner original usava classes Tailwind inexistentes
             (border-danger-border/bg-danger-surface/text-danger-text — nenhum token real do
             design system, nunca renderizavam borda/fundo/texto vermelho de verdade) — achado
