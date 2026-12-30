@@ -23,6 +23,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { vincularLeadAoCertame } from "./bid-link.js";
+import { sincronizarPrevisao } from "../radar/lembretes.js";
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
 import type { UpdateLeadDto } from "./dto/update-lead.dto.js";
@@ -551,6 +552,14 @@ export class LeadsService {
         })
         .where("id", "=", id)
         .execute();
+
+      // R3-9C-A05: a previsão nasce da sessão confirmada, sem passar por cima da data digitada.
+      const certame = await trx
+        .selectFrom("bid_leads")
+        .select("bid_id")
+        .where("lead_id", "=", id)
+        .executeTakeFirst();
+      if (certame) await sincronizarPrevisao(trx, tenantContext.organizationId, certame.bid_id);
 
       // R4-3-008: os anexos do lead passam à oportunidade, sem novo envio.
       await trx

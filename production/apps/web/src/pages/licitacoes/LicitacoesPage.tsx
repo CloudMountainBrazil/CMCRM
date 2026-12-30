@@ -6,7 +6,7 @@ import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { cartoes } from "../../shared/cartoes.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
-import { BOTAO, Fontes, Selos, identificacao, quando, textoDoOrcamento } from "./comum.js";
+import { BOTAO, Fontes, Prazo, Selos, identificacao, textoDoOrcamento } from "./comum.js";
 
 const ABAS: { grupo: Grupo; rotulo: string; vazio: string }[] = [
   { grupo: "decidir", rotulo: "Para decidir", vazio: "Nada esperando decisão." },
@@ -19,8 +19,8 @@ const ABAS: { grupo: Grupo; rotulo: string; vazio: string }[] = [
 
 const TITULOS = [
   "Licitação",
-  "Órgão",
   "Proposta até",
+  "Órgão",
   "Orçamento",
   "Aderência",
   "Responsável",
@@ -33,6 +33,7 @@ function Linha({ l }: { l: LicitacaoResumo }) {
     <tr className={`${cartoes.linha} border-b border-border last:border-b-0`}>
       <td className={`${TD} md:w-[32%]`}>
         <span className="flex flex-col gap-1">
+          <span className="type-aux font-semibold text-text">{identificacao(l)}</span>
           <Link
             to="/app/leads/licitacoes/$entradaId"
             params={{ entradaId: l.id }}
@@ -40,15 +41,14 @@ function Linha({ l }: { l: LicitacaoResumo }) {
           >
             {l.objeto}
           </Link>
-          <span className="type-aux text-text-muted">{identificacao(l)}</span>
           <Selos l={l} />
         </span>
       </td>
+      <td className={TD} data-rotulo="Proposta até: ">
+        <Prazo l={l} />
+      </td>
       <td className={TD} data-rotulo="Órgão: ">
         {l.orgao} <span className="text-text-muted">({l.uf})</span>
-      </td>
-      <td className={TD} data-rotulo="Proposta até: ">
-        {quando(l.prazoProposta)}
       </td>
       <td className={`${TD} md:whitespace-nowrap`} data-rotulo="Orçamento: ">
         {textoDoOrcamento(l.orcamento)}
@@ -123,6 +123,7 @@ export function LicitacoesPage() {
   const dados = consulta.data;
 
   usePageChrome({
+    title: "Licitações",
     subtitle: dados ? `${dados.contagem.todas} na sua carteira` : "Carregando…",
     actions: (
       <>

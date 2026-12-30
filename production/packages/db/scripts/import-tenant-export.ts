@@ -201,6 +201,7 @@ const TABLE_ORDER = [
   "bid_merges",
   "bid_reminders",
   "bid_lot_values",
+  "bid_forecasts",
 ] as const;
 
 /** Arquivo gerado antes do porte L1 não traz nenhuma destas: fica fora do checksum só nesse caso. */

@@ -414,6 +414,7 @@ export const EXPORTED_TABLES = [
   "bid_merges",
   "bid_reminders",
   "bid_lot_values",
+  "bid_forecasts",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

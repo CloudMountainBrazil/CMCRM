@@ -3528,6 +3528,15 @@ export interface RadarPdfImportsTable {
   created_at: Criado;
 }
 
+export interface BidForecastsTable {
+  opportunity_id: string;
+  organization_id: string;
+  bid_id: string;
+  derived: Opcional<string>;
+  manual: Generated<boolean>;
+  updated_at: Gravado;
+}
+
 export interface SupplierInboxTable {
   organization_id: string;
   address: string;
@@ -3588,6 +3597,7 @@ export interface Database {
   bid_merges: BidMergesTable;
   bid_reminders: BidRemindersTable;
   bid_lot_values: BidLotValuesTable;
+  bid_forecasts: BidForecastsTable;
   radar_profiles: RadarProfilesTable;
   radar_tracks: RadarTracksTable;
   radar_pending: RadarPendingTable;

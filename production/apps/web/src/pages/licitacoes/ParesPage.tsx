@@ -190,6 +190,7 @@ export function ParesPage() {
   }
 
   usePageChrome({
+    title: "Licitações",
     subtitle: dados ? `${dados.pares.length} para decidir` : "Carregando…",
     actions: (
       <Link to="/app/leads/licitacoes" className={BOTAO}>

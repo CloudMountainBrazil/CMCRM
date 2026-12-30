@@ -14,7 +14,8 @@ import { Acoes, Campo, FormDialog, Grade, Input, InputDeReais } from "../../shar
 import { InlineError } from "../../shared/InlineError.js";
 import { formatCurrencyExactBRL } from "../../shared/currency.js";
 import { lerNumero } from "../../shared/numero.js";
-import { BLOCO, BOTAO, textoDoOrcamento } from "./comum.js";
+import { formatEventDate } from "../../shared/datetime.js";
+import { BLOCO, BOTAO, quando, textoDoOrcamento } from "./comum.js";
 
 /** Executa, mostra a recusa do servidor e recarrega; devolve se deu certo. */
 export type Agir = (acao: () => Promise<unknown>) => Promise<boolean>;
@@ -29,20 +30,31 @@ const DATAS: {
   { kind: "sessao", rotulo: "Sessão", campo: "sessao" },
 ];
 
+// Datas de edital são sempre lidas e digitadas no horário de Brasília, seja qual for o do aparelho.
 const paraCampo = (iso: string | null | undefined) => {
   if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  return new Date(iso)
+    .toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" })
+    .slice(0, 16)
+    .replace(" ", "T");
 };
+const deBrasilia = (campo: string) => new Date(`${campo}-03:00`).toISOString();
 
-function situacaoDoLembrete(lembrete: Licitacao["lembretes"][number] | undefined, data: string) {
-  if (!data) return "A fonte não informa.";
+type Lembrete = Licitacao["lembretes"][number];
+
+function origemDaData(lembrete: Lembrete | undefined, data: string) {
+  if (!data) return "A confirmar: a fonte não informa.";
+  if (!lembrete?.manual) return "Informada pela fonte.";
+  const quem = lembrete.ajustadaPor ? ` por ${lembrete.ajustadaPor}` : "";
+  return `Ajustada à mão${quem} em ${formatEventDate(lembrete.ajustadaEm)}.`;
+}
+
+function situacaoDoLembrete(lembrete: Lembrete | undefined, data: string) {
+  if (!data) return null;
   if (!lembrete) return "Sem lembrete: ele começa quando a licitação tem lead.";
   if (lembrete.estado === "suspenso") return "Lembrete suspenso junto com o edital.";
   if (lembrete.estado === "cancelado") return "Lembrete cancelado.";
-  return lembrete.manual
-    ? "Lembrete ativo, data ajustada à mão."
-    : "Lembrete ativo, data da fonte.";
+  return "Lembrete ativo.";
 }
 
 function DataDoEdital({
@@ -57,7 +69,10 @@ function DataDoEdital({
   pode: boolean;
 }) {
   const lembrete = l.lembretes.find((x) => x.kind === item.kind);
-  const atual = paraCampo(lembrete?.data ?? l[item.campo]);
+  const daFonte = l[item.campo];
+  // Lembrete cancelado sem ajuste à mão é data que a fonte retirou: o campo volta a ficar vazio.
+  const retirada = lembrete?.estado === "cancelado" && !lembrete.manual && !daFonte;
+  const atual = paraCampo(retirada ? null : (lembrete?.data ?? daFonte));
   const [valor, setValor] = useState(atual);
   const id = `data-${item.kind}`;
   const salvar = (data: string | null) =>
@@ -77,11 +92,7 @@ function DataDoEdital({
           className="h-[34px] min-w-0 rounded-lg border border-border-strong bg-surface px-2 font-sans text-xs text-text"
         />
         {pode && valor && valor !== atual ? (
-          <button
-            type="button"
-            className={BOTAO}
-            onClick={() => salvar(new Date(valor).toISOString())}
-          >
+          <button type="button" className={BOTAO} onClick={() => salvar(deBrasilia(valor))}>
             Salvar data
           </button>
         ) : null}
@@ -91,6 +102,10 @@ function DataDoEdital({
           </button>
         ) : null}
       </div>
+      <span className="type-aux text-text-muted">{origemDaData(lembrete, atual)}</span>
+      {lembrete?.manual && daFonte && paraCampo(daFonte) !== atual ? (
+        <span className="type-aux text-warning">A fonte informa {quando(daFonte)}.</span>
+      ) : null}
       <span className="type-aux text-text-muted">{situacaoDoLembrete(lembrete, atual)}</span>
     </div>
   );
@@ -99,7 +114,8 @@ function DataDoEdital({
 export function Datas({ l, agir, pode }: { l: Licitacao; agir: Agir; pode: boolean }) {
   return (
     <section className={BLOCO} aria-label="Datas do edital">
-      <h3 className="type-eyebrow pb-2 text-text-muted">Datas e lembretes</h3>
+      <h3 className="type-eyebrow text-text-muted">Datas e lembretes</h3>
+      <p className="pb-2 pt-1 type-aux text-text-muted">Horário de Brasília.</p>
       <div className="grid gap-3 lg:grid-cols-3">
         {DATAS.map((item) => (
           <DataDoEdital
@@ -111,7 +127,30 @@ export function Datas({ l, agir, pode }: { l: Licitacao; agir: Agir; pode: boole
           />
         ))}
       </div>
+      {l.previsao ? <Previsao l={l} previsao={l.previsao} /> : null}
     </section>
+  );
+}
+
+function Previsao({ l, previsao }: { l: Licitacao; previsao: NonNullable<Licitacao["previsao"]> }) {
+  const origem = previsao.manual
+    ? "Definida à mão: o edital não muda."
+    : "Segue a sessão do edital.";
+  return (
+    <p className="mt-3 border-t border-border pt-3 type-aux text-text">
+      <strong>Previsão de fechamento: </strong>
+      {previsao.data ? previsao.data.split("-").reverse().join("/") : "a confirmar"}
+      <span className="block text-text-muted">
+        {previsao.data ? origem : "Sem sessão confirmada."}{" "}
+        <Link
+          to="/app/opportunities/$opportunityId"
+          params={{ opportunityId: l.oportunidadeId! }}
+          className="text-accent underline"
+        >
+          Ver na oportunidade
+        </Link>
+      </span>
+    </p>
   );
 }
 

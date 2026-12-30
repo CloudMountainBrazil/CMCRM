@@ -149,6 +149,7 @@ export function LicitacaoPage() {
   };
 
   usePageChrome({
+    title: "Licitações",
     subtitle: l ? identificacao(l) : "Carregando…",
     actions: (
       <Link to="/app/leads/licitacoes" className={BOTAO}>

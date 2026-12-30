@@ -52,6 +52,37 @@ export const identificacao = (l: { numero: string | null; processo: string | nul
 
 export const quando = (data: string | null) => (data ? formatEventDateTime(data) : "—");
 
+/** Quanto falta para o prazo de proposta, no calendário de Brasília. Longe ou passado não avisa. */
+export function avisoDePrazo(data: string | null, agora = new Date()): string | null {
+  if (!data) return null;
+  const fim = new Date(data);
+  if (fim.getTime() <= agora.getTime()) return "Prazo encerrado";
+  const dia = (d: Date) =>
+    Date.parse(d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
+  const dias = Math.round((dia(fim) - dia(agora)) / 86_400_000);
+  if (dias === 0) return "Vence hoje";
+  if (dias === 1) return "Vence amanhã";
+  return dias <= 7 ? `Vence em ${dias} dias` : null;
+}
+
+export function Prazo({ l }: { l: LicitacaoResumo }) {
+  if (!l.prazoProposta) return <span className="text-text-muted">A confirmar</span>;
+  // Suspensa, anulada ou revogada não tem prazo correndo.
+  const aviso = l.situacao === "divulgada" ? avisoDePrazo(l.prazoProposta) : null;
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <span className="whitespace-nowrap">{quando(l.prazoProposta)}</span>
+      {aviso ? (
+        <span
+          className={`${SELO} ${aviso === "Prazo encerrado" ? "border-border-strong text-text-muted" : "border-warning text-warning"}`}
+        >
+          {aviso}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 const SELO =
   "inline-flex w-fit items-center rounded-full border px-2 py-0.5 type-aux font-semibold";
 const SITUACAO = { suspensa: "Suspensa", anulada: "Anulada", revogada: "Revogada" } as const;

@@ -608,3 +608,120 @@ describe("lotes, conversão e vínculo", () => {
     expect(await ve()).toHaveLength(1);
   });
 });
+
+describe("R3-9C-A05: sessão, prazo de proposta e previsão são datas distintas", () => {
+  async function convertida() {
+    const t = await cenario();
+    const funil = await getMigratorDb()
+      .insertInto("pipelines")
+      .values({ organization_id: t.org.id, name: "Funil", is_default: true })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await getMigratorDb()
+      .insertInto("stages")
+      .values({
+        organization_id: t.org.id,
+        pipeline_id: funil.id,
+        key: "qualificacao",
+        name: "Qualificação",
+        stage_order: 1,
+        type: "aberta",
+      })
+      .execute();
+    t.portal.editais = [edital("saeb")];
+    await t.passar();
+    const [e] = await t.item();
+    await leads.convert(t.ctx, t.dona.email, e!.leadId!, {
+      companyId: await t.empresa(),
+      opportunityName: "Certame",
+      value: 100,
+    });
+    const atual = async () => (await t.item())[0]!;
+    const sessao = async (data: string | null) => {
+      const x = await atual();
+      await tela.setDate(t.ctx, x.id, x.sequence, "sessao", data);
+    };
+    const previsao = async () => (await tela.detail(t.ctx, (await atual()).id)).previsao;
+    const digitar = (data: string) =>
+      sql`update opportunities set expected_close_date = ${data} where organization_id = ${t.org.id}`.execute(
+        getMigratorDb(),
+      );
+    return { ...t, sessao, previsao, digitar, atual };
+  }
+
+  it("sem sessão fica a confirmar; com sessão segue antecipação e adiamento", async () => {
+    const t = await convertida();
+    expect(await t.previsao()).toEqual({ data: null, manual: false });
+    // Meia-noite e meia em UTC ainda é o dia anterior em Brasília.
+    await t.sessao("2030-02-11T00:30:00Z");
+    expect(await t.previsao()).toEqual({ data: "2030-02-10", manual: false });
+    await t.sessao("2030-02-05T15:00:00Z");
+    expect(await t.previsao()).toEqual({ data: "2030-02-05", manual: false });
+    await t.sessao("2030-03-01T15:00:00Z");
+    expect(await t.previsao()).toEqual({ data: "2030-03-01", manual: false });
+    const d = await tela.detail(t.ctx, (await t.atual()).id);
+    expect(d.lembretes.find((l) => l.kind === "sessao")).toMatchObject({ manual: true });
+    expect(d.lembretes.find((l) => l.kind === "proposta")).toMatchObject({ manual: false });
+    // A fonte não informa sessão: voltar a ela deixa a previsão a confirmar.
+    await t.sessao(null);
+    expect(await t.previsao()).toEqual({ data: null, manual: false });
+  });
+
+  it("a data digitada pelo BDM nunca se perde, nem com retificação, suspensão e reabertura", async () => {
+    const t = await convertida();
+    await t.sessao("2030-02-10T15:00:00Z");
+    await t.digitar("2030-04-30");
+    await t.sessao("2030-02-20T15:00:00Z");
+    expect(await t.previsao()).toEqual({ data: "2030-04-30", manual: true });
+    for (const [n, muda] of [
+      { dataEncerramentoProposta: "2030-01-25T09:00:00" },
+      { situacaoCompraId: 4 },
+      { situacaoCompraId: 1 },
+    ].entries()) {
+      t.portal.editais = [
+        edital("saeb", { dataAtualizacaoGlobal: `2030-01-0${n + 1}T10:00:00`, ...muda }),
+      ];
+      await t.passar();
+      expect(await t.previsao()).toEqual({ data: "2030-04-30", manual: true });
+    }
+    // Voltar ao valor que um dia foi automático não devolve a data à fonte.
+    await t.digitar("2030-02-10");
+    await t.sessao("2030-05-01T15:00:00Z");
+    expect(await t.previsao()).toEqual({ data: "2030-02-10", manual: true });
+  });
+
+  it("conversão com sessão já confirmada nasce com a previsão; data informada na conversão fica", async () => {
+    const t = await cenario();
+    await getMigratorDb()
+      .insertInto("pipelines")
+      .values({ organization_id: t.org.id, name: "Funil", is_default: true })
+      .returning("id")
+      .executeTakeFirstOrThrow()
+      .then((funil) =>
+        getMigratorDb()
+          .insertInto("stages")
+          .values({
+            organization_id: t.org.id,
+            pipeline_id: funil.id,
+            key: "qualificacao",
+            name: "Qualificação",
+            stage_order: 1,
+            type: "aberta",
+          })
+          .execute(),
+      );
+    t.portal.editais = [edital("saeb")];
+    await t.passar();
+    const [e] = await t.item();
+    await tela.setDate(t.ctx, e!.id, e!.sequence, "sessao", "2030-02-10T15:00:00Z");
+    await leads.convert(t.ctx, t.dona.email, e!.leadId!, {
+      companyId: await t.empresa(),
+      opportunityName: "Certame",
+      value: 100,
+    });
+    expect((await tela.detail(t.ctx, e!.id)).previsao).toEqual({
+      data: "2030-02-10",
+      manual: false,
+    });
+  });
+});

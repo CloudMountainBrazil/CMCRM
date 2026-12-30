@@ -244,9 +244,27 @@ export class RadarTelaService {
       ).rows;
       const lembretes = await trx
         .selectFrom("bid_reminders")
-        .select(["kind", "due_at as data", "manual", "state as estado"])
+        .leftJoin("users", "users.id", "bid_reminders.updated_by")
+        .select([
+          "kind",
+          "due_at as data",
+          "manual",
+          "state as estado",
+          "users.name as ajustadaPor",
+          "bid_reminders.updated_at as ajustadaEm",
+        ])
         .where("bid_id", "=", l.bidId)
         .execute();
+      const previsao = l.opportunityId
+        ? (
+            await sql<{ data: string | null; manual: boolean }>`
+              select to_char(o.expected_close_date, 'YYYY-MM-DD') as data,
+                     (o.expected_close_date is not null and
+                       (coalesce(f.manual, true) or f.derived is distinct from o.expected_close_date)) as manual
+                from opportunities o left join bid_forecasts f on f.opportunity_id = o.id
+               where o.id = ${l.opportunityId}`.execute(trx)
+          ).rows[0]
+        : undefined;
       return {
         ...resumo(l),
         itens: l.notice.itens.map((i) => {
@@ -276,6 +294,8 @@ export class RadarTelaService {
           documentoId: pdfs.find((p) => p.numero === a.numero)?.documentId ?? null,
         })),
         lembretes,
+        previsao: previsao ?? null,
+        fuso: l.notice.fuso,
         mudancas: l.sequence > l.ciencia && vista ? mudancasDoEdital(vista.notice, l.notice) : [],
         versoes: versoes.map((v) => ({ sequence: v.sequence, em: v.createdAt })),
         podeSeparar: ehGestor(quem),

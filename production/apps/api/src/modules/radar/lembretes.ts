@@ -86,6 +86,58 @@ export async function sincronizarLembretes(trx: Tx, org: string, bidId: string, 
       .where("id", "=", salvo.id)
       .execute();
   }
+  // Suspenso ou revogado não apaga previsão: só o edital no ar pode deixá-la "a confirmar".
+  if (n.situacao === "divulgada") await sincronizarPrevisao(trx, org, bidId, true);
+}
+
+/**
+ * Previsão comercial das oportunidades abertas do certame, derivada da sessão confirmada. Sem
+ * sessão fica a confirmar. O que difere do que a fonte escreveu é do BDM e não volta a mudar.
+ * `retirar`: a fonte no ar deixou de informar a sessão, e a previsão automática sai junto.
+ */
+export async function sincronizarPrevisao(trx: Tx, org: string, bidId: string, retirar = false) {
+  const sessao = (
+    await sql<{
+      dia: string;
+    }>`select to_char(due_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as dia
+      from bid_reminders where bid_id = ${bidId} and kind = 'sessao' and state = 'ativo'`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!sessao && !retirar) return;
+  const dia = sessao?.dia ?? null;
+  const opps = (
+    await sql<{
+      id: string;
+      atual: string | null;
+      derivada: string | null;
+      manual: boolean | null;
+    }>`
+      select o.id, to_char(o.expected_close_date, 'YYYY-MM-DD') as atual,
+             to_char(f.derived, 'YYYY-MM-DD') as derivada, f.manual
+        from bid_leads bl
+        join leads l on l.id = bl.lead_id
+        join opportunities o on o.id = l.converted_opportunity_id and o.status = 'aberta' and o.deleted_at is null
+        left join bid_forecasts f on f.opportunity_id = o.id
+       where bl.bid_id = ${bidId}
+         for no key update of o`.execute(trx)
+  ).rows;
+  for (const o of opps) {
+    const novo = o.manual === null;
+    if (novo && !dia && !o.atual) continue;
+    const manual = o.manual === true || o.atual !== (novo ? null : o.derivada);
+    const derivada = manual ? o.derivada : dia;
+    await sql`insert into bid_forecasts(opportunity_id, organization_id, bid_id, derived, manual)
+        values (${o.id}, ${org}, ${bidId}, ${derivada}, ${manual})
+      on conflict (opportunity_id) do update set bid_id = excluded.bid_id, derived = excluded.derived,
+        manual = excluded.manual, updated_at = now()
+      where (bid_forecasts.bid_id, bid_forecasts.derived, bid_forecasts.manual)
+        is distinct from (excluded.bid_id, excluded.derived, excluded.manual)`.execute(trx);
+    if (!manual && o.atual !== dia)
+      await sql`update opportunities set expected_close_date = ${dia} where id = ${o.id}`.execute(
+        trx,
+      );
+  }
 }
 
 /**

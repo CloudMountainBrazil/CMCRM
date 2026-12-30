@@ -72,7 +72,11 @@ export interface Licitacao extends LicitacaoResumo {
     data: string;
     manual: boolean;
     estado: "ativo" | "suspenso" | "cancelado";
+    ajustadaPor: string | null;
+    ajustadaEm: string;
   }[];
+  previsao: { data: string | null; manual: boolean } | null;
+  fuso: string;
   mudancas: string[];
   versoes: { sequence: number; em: string }[];
   podeSeparar: boolean;
