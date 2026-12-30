@@ -271,28 +271,30 @@ export function OpportunityFromFile({
                     {new Date(row.createdAt).toLocaleString("pt-BR")}
                   </p>
                 </div>
-                {ready(row) ? (
-                  <button
-                    className="flex min-h-9 items-center gap-1 font-semibold text-accent"
-                    type="button"
-                    disabled={progress !== null || !!archiving}
-                    onClick={() => onReview(row)}
-                  >
-                    {status(row)} <ChevronRight size={14} />
-                  </button>
-                ) : (
-                  <span role="status">{status(row)}</span>
-                )}
-                {!pending(row) && (
-                  <button
-                    type="button"
-                    className="min-h-9 text-text-muted hover:underline"
-                    disabled={!!archiving}
-                    onClick={() => void archive(row.id)}
-                  >
-                    Arquivar
-                  </button>
-                )}
+                <div className="flex items-center gap-3">
+                  {ready(row) ? (
+                    <button
+                      className="flex min-h-9 items-center gap-1 font-semibold text-accent"
+                      type="button"
+                      disabled={progress !== null || !!archiving}
+                      onClick={() => onReview(row)}
+                    >
+                      {status(row)} <ChevronRight size={14} />
+                    </button>
+                  ) : (
+                    <span role="status">{status(row)}</span>
+                  )}
+                  {!pending(row) && (
+                    <button
+                      type="button"
+                      className="min-h-9 text-text-muted hover:underline"
+                      disabled={!!archiving}
+                      onClick={() => void archive(row.id)}
+                    >
+                      Arquivar
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

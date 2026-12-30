@@ -74,7 +74,7 @@ describe("rascunho de oportunidade por arquivo", () => {
     const r = await rascunho(false);
     const { note } = await proposeOpportunityDraftActivity(r);
     expect(ia).not.toHaveBeenCalled();
-    expect(note).toContain("manualmente");
+    expect(note).toBe("A IA não analisou o arquivo e não sugeriu valores.");
     expect((await r.ler()).draft_state).toBe("manual");
   });
 

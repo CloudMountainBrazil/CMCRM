@@ -1740,7 +1740,7 @@ export async function proposeOpportunityDraftActivity(input: {
     return { note };
   };
   const texto = lido.chunks.map((c) => c.text).join("\n\n");
-  if (!texto.trim()) return gravar(null, "Sem texto legível. Preencha os campos manualmente.");
+  if (!texto.trim()) return gravar(null, "Sem texto legível: a IA não sugeriu campos.");
 
   try {
     await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
@@ -1763,14 +1763,14 @@ export async function proposeOpportunityDraftActivity(input: {
       summary: { source: "rascunho-de-oportunidade", fields: Object.keys(result.fields) },
     });
     if (Object.keys(result.fields).length === 0)
-      return gravar(null, "Nenhum campo com evidência suficiente. Preencha manualmente.");
+      return gravar(null, "Nenhum campo com evidência suficiente: a IA não sugeriu valores.");
     return gravar(
       JSON.stringify({ ...result.fields, evidence: result.evidence, locations: locateEvidence(result.evidence, lido.chunks) }),
       result.truncated ? "Análise parcial: só os primeiros 150 mil caracteres foram lidos pela IA." : null,
     );
   } catch (err) {
     console.warn("rascunho: a IA não concluiu", input.documentId, (err as Error).name);
-    return gravar(null, "A IA não concluiu a análise. Preencha manualmente.");
+    return gravar(null, "A IA não analisou o arquivo e não sugeriu valores.");
   }
 }
 
