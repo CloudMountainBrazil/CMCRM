@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   ArrayMaxSize,
@@ -85,6 +94,12 @@ export class RadarSalvarDto extends RadarPerfilDto {
 @UseGuards(JwtAuthGuard, BusinessWriteGuard, OrgAdminGuard)
 export class RadarController {
   constructor(@Inject(RadarService) private readonly radar: RadarService) {}
+
+  /** Origens, itens e edital de um certame (tela do Radar). */
+  @Get("certames/:id/origens")
+  origens(@TenantCtx() c: TenantContext, @Param("id", ParseUUIDPipe) id: string) {
+    return this.radar.origens(c, id);
+  }
 
   @Get("profile")
   status(@TenantCtx() c: TenantContext) {

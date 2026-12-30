@@ -43,6 +43,8 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private busy = false;
   private shutdown = new AbortController();
+  /** Fonte que pediu para esperar (429): vale para os ciclos seguintes e para toda organização. */
+  private calmaAte = new Map<FonteId, number>();
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
@@ -122,6 +124,14 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
     if (!work) return;
     const fonte = this.fontes.find((f) => f.id === work.source);
     if (!fonte) return;
+    const falta = this.falta(work.source);
+    if (falta) {
+      await withTenant(this.db, c, (t) =>
+        sql`update radar_tracks set token = null, lease_until = null,
+          next_run = now() + make_interval(secs => ${falta}) where token = ${token}`.execute(t),
+      );
+      return;
+    }
     try {
       const pagina = await fonte.ler(
         {
@@ -149,7 +159,8 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
               where radar_pending.raw is distinct from excluded.raw`.execute(t);
         }
         const more = sql<boolean>`${pagina.mais}::boolean`;
-        await sql`update radar_tracks set token = null, lease_until = null, last_error = null, failures = 0,
+        await sql`update radar_tracks set token = null, lease_until = null,
+          last_error = ${pagina.aviso ?? null}, failures = 0,
           checkpoint = case when ${more} then checkpoint when ${inteira} then ${hoje} else scan_end end,
           page = case when ${more} then page + 1 else 1 end,
           scan_end = case when ${more} then scan_end else null end,
@@ -160,6 +171,7 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
           where token = ${token}`.execute(t);
       });
     } catch (err) {
+      this.pedirCalma(work.source, err);
       // Fonte fora do ar ou resposta mudada: nada é apagado; a data dos dados fica a da última leitura.
       await withTenant(this.db, c, async (t) => {
         const r = await sql<{ failures: number }>`select failures from radar_tracks
@@ -211,12 +223,12 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
             returning x.source, x.reference, x.raw, x.partial, x.attempts`.execute(t)
         ).rows,
     );
-    const calma = new Set<FonteId>();
     for (const p of due) {
       if (this.shutdown.signal.aborted) break;
       const fonte = this.fontes.find((f) => f.id === p.source);
-      if (!fonte || calma.has(p.source)) {
-        await this.release(c, p);
+      const falta = this.falta(p.source);
+      if (!fonte || falta) {
+        await this.release(c, p, falta);
         continue;
       }
       try {
@@ -239,16 +251,27 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
             and reference = ${p.reference}`.execute(t);
         });
       } catch (err) {
-        if (fontePedeCalma(err)) calma.add(p.source);
+        this.pedirCalma(p.source, err);
         await this.fail(c, cfg, p, err);
       }
     }
     return results;
   }
 
-  private release(c: TenantContext, p: Pendencia) {
+  private pedirCalma(fonte: FonteId, err: unknown) {
+    if (!fontePedeCalma(err)) return;
+    const segundos = (err as FonteErro).esperarSegundos ?? 60;
+    this.calmaAte.set(fonte, Date.now() + segundos * 1000);
+  }
+
+  /** Segundos que ainda faltam da espera pedida pela fonte. */
+  private falta(fonte: FonteId) {
+    return Math.max(0, Math.ceil(((this.calmaAte.get(fonte) ?? 0) - Date.now()) / 1000));
+  }
+
+  private release(c: TenantContext, p: Pendencia, falta: number) {
     return withTenant(this.db, c, (t) =>
-      sql`update radar_pending set next_run = now() + interval '1 minute'
+      sql`update radar_pending set next_run = now() + make_interval(secs => ${Math.max(60, falta)})
         where source = ${p.source} and reference = ${p.reference}`.execute(t),
     );
   }

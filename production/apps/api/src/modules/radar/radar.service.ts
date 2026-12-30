@@ -1,10 +1,18 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { registrarCertame, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import type { Aviso, FonteId, Situacao } from "./fonte.js";
 import { FONTES_ESTADUAIS, NOMES } from "./estaduais/catalogo.js";
+import { certamesDiferentes } from "./mesmo-certame.js";
+import { origensDoCertame } from "./origens.js";
 import { assess, hash, type Aderencia, type Perfil } from "./qualification.js";
 
 type Tx = Transaction<Database>;
@@ -78,13 +86,26 @@ function headline(antes: Situacao | null, agora: Situacao): string {
   return "Atualização de licitação";
 }
 
+function avisoDaFonte(erro: string | null) {
+  const ano = /_SEM_ARQUIVO_(\d{4})$/.exec(erro ?? "")?.[1];
+  return ano
+    ? `O portal ainda não publicou o arquivo de ${ano}. Os dados já carregados continuam valendo.`
+    : null;
+}
+
+/** Leads novos avisados um a um por dia; a primeira carga traz centenas. */
+const AVISOS_DE_LEAD_POR_DIA = 10;
+const NOVO_LEAD = "Novo lead de licitação";
+const MAIS_LEADS = "Há mais leads novos de licitação";
+
 /** Origem, data e atribuição do dado estadual, no texto que a pessoa lê no lead. */
 function origemDoDado(source: Exclude<FonteId, "pncp">, n: Aviso) {
   const dia = new Date(n.atualizadoEm).toLocaleDateString("pt-BR", {
     timeZone: "America/Sao_Paulo",
   });
   const { nome, atribuicao } = NOMES[source];
-  return `Origem: ${nome}; dados de ${dia}. ${atribuicao} Ainda não visto no PNCP.`;
+  const semItens = n.itens.length ? "" : " Itens não informados pela fonte.";
+  return `Origem: ${nome}; dados de ${dia}. ${atribuicao} Ainda não visto no PNCP.${semItens}`;
 }
 
 @Injectable()
@@ -138,6 +159,14 @@ export class RadarService {
         on conflict (organization_id, source, uf, modality) do update set page = 1, token = null,
           lease_until = null, next_run = now(), last_error = null, failures = 0`.execute(trx);
       return r.rows[0];
+    });
+  }
+
+  async origens(c: TenantContext, certameId: string) {
+    return withTenant(this.db, c, async (trx) => {
+      const achado = await origensDoCertame(trx, certameId);
+      if (!achado.origens.length) throw new NotFoundException("certame não encontrado");
+      return achado;
     });
   }
 
@@ -200,6 +229,7 @@ export class RadarService {
             dadosDe: lidos.find((l) => l.source === id)?.dados ?? null,
             ultimaLeitura: busca?.dadosDe ?? null,
             erro: busca?.erro ?? null,
+            aviso: avisoDaFonte(busca?.erro ?? null),
           };
         }),
         config: config ?? null,
@@ -281,9 +311,14 @@ export class RadarService {
       referencia: n.referencia,
     });
     const bidId = old?.bid_id ?? certame.bidId;
-    let novaDuvida = false;
-    for (const outro of new Set([...vistos.exatos, ...vistos.parciais]))
-      if (outro !== bidId) novaDuvida = (await this.duvidar(trx, org, bidId, outro)) || novaDuvida;
+    for (const outro of new Set([
+      ...vistos.exatos,
+      ...vistos.parciais,
+      ...(await this.emOutroSistema(trx, source, n)),
+    ]))
+      if (outro !== bidId) await this.duvidar(trx, org, bidId, outro);
+    if (source === "pncp") await this.liberarDiferentes(trx, bidId, n);
+    const temDuvida = await this.temDuvida(trx, bidId);
     const existing = await trx
       .selectFrom("bid_leads")
       .select("lead_id")
@@ -304,14 +339,16 @@ export class RadarService {
       evidence.group = "revisao";
       evidence.reasons.push("Conferir titularidade da conta");
     }
-    if (held || ((certame.temDuvida || novaDuvida) && !existing)) {
+    if (held || (temDuvida && !existing)) {
       if (evidence.eligible) evidence.group = "revisao";
       evidence.reasons.push("Pode ser a mesma licitação de outra já cadastrada: confira");
     }
     if (old?.decision === "recusar") evidence.group = "arquivo";
     if (existing) evidence.group = "lead";
     const version = old ? old.sequence + Number(changed) : 1;
-    const notice = JSON.stringify({ ...n, fonte: source });
+    // Origem, data do dado (`atualizadoEm`), atribuição e licença ficam gravadas com a publicação.
+    const { atribuicao, licenca } = NOMES[source];
+    const notice = JSON.stringify({ ...n, fonte: source, atribuicao, licenca });
     const entry = (
       await sql<{ id: string }>`insert into radar_entries (organization_id, bid_id, control, notice,
           fingerprint, evidence, classification, owner_id, profile_revision)
@@ -367,7 +404,7 @@ export class RadarService {
       .insertInto("bid_leads")
       .values({ organization_id: org, bid_id: bidId, lead_id: lead.id })
       .execute();
-    await this.notifyLead(trx, org, lead.id, entry.id, "Novo lead de licitação");
+    await this.notifyLead(trx, org, lead.id, entry.id, NOVO_LEAD);
     return { certameNovo: certame.novo, lead: "criado" };
   }
 
@@ -390,6 +427,57 @@ export class RadarService {
       exatos: await procurar("chaves", n.chaves ?? [], false),
       parciais: await procurar("indicios", n.indicios ?? [], true),
     };
+  }
+
+  /**
+   * Outro sistema republica a mesma compra com outro CNPJ (SAEB e Licitações-e na Bahia) e o banco
+   * não vê relação: mesmo processo longo no mesmo estado vira pergunta.
+   */
+  private async emOutroSistema(trx: Tx, source: FonteId, n: Aviso) {
+    const longos = (n.indicios ?? []).filter((i) => /^[A-Z]{2}~\d{10,}$/.test(i));
+    if (source !== "pncp" || !n.sistema || !longos.length) return [];
+    const r = await sql<{ bid_id: string }>`select distinct e.bid_id from radar_entries e
+        join bids b on b.id = e.bid_id and b.merged_into is null
+       where e.control <> ${n.referencia} and e.notice->'indicios' ?| ${longos}::text[]
+         and e.notice->>'fonte' = 'pncp' and e.notice->>'sistema' <> ${n.sistema}
+       order by 1`.execute(trx);
+    return r.rows.map((x) => x.bid_id);
+  }
+
+  /**
+   * Resolve como "diferente", sem autor (decisão do sistema, na trilha), a dúvida entre certames
+   * que só têm publicações do PNCP e em que TODOS os pares são comprovadamente distintos.
+   */
+  private async liberarDiferentes(trx: Tx, bidId: string, n: Aviso) {
+    const duvidas = await sql<{ id: string; outro: string }>`select id,
+        case when bid_id = ${bidId} then other_bid_id else bid_id end as outro from bid_doubts
+       where state = 'pendente' and ${bidId}::uuid in (bid_id, other_bid_id)`.execute(trx);
+    if (!duvidas.rows.length) return;
+    const publicacoes = async (certame: string) => {
+      const r = await sql<{ source: string; ref: string; notice: Aviso | null }>`
+        select o.source, o.external_ref as ref, e.notice from bid_origins o
+          left join radar_entries e on e.organization_id = o.organization_id
+           and e.control = o.external_ref
+         where o.bid_id = ${certame}`.execute(trx);
+      const lidas = r.rows.map((p) => (p.ref === n.referencia ? n : p.notice));
+      return r.rows.every((p) => p.source === "pncp") && lidas.every(Boolean)
+        ? (lidas as Aviso[])
+        : null;
+    };
+    const meus = await publicacoes(bidId);
+    if (!meus) return;
+    for (const d of duvidas.rows) {
+      const dele = await publicacoes(d.outro);
+      if (!dele?.every((b) => meus.every((a) => certamesDiferentes(a, b)))) continue;
+      await sql`update bid_doubts set state = 'diferente', decided_at = now()
+        where id = ${d.id}`.execute(trx);
+    }
+  }
+
+  private async temDuvida(trx: Tx, bidId: string) {
+    const r = await sql`select 1 from bid_doubts where state = 'pendente'
+      and ${bidId}::uuid in (bid_id, other_bid_id) limit 1`.execute(trx);
+    return r.rows.length > 0;
   }
 
   /** "Pode ser a mesma licitação": a pessoa decide. Decisão já tomada não volta a ser perguntada. */
@@ -421,10 +509,27 @@ export class RadarService {
          where l.id = ${lead} and l.archived_at is null and l.anonymized_at is null`.execute(trx)
     ).rows[0];
     if (!target) return;
+    let body = "Confira o objeto, os itens, a situação e os prazos.";
+    if (title === NOVO_LEAD && target.owner) {
+      const hoje = await sql<{ novos: string; resumo: boolean }>`select
+          count(*) filter (where title = ${NOVO_LEAD}) as novos,
+          coalesce(bool_or(title = ${MAIS_LEADS}), false) as resumo
+          from notifications where user_id = ${target.owner} and kind = 'licitacao'
+           and created_at > now() - interval '24 hours'`.execute(trx);
+      if (Number(hoje.rows[0]!.novos) >= AVISOS_DE_LEAD_POR_DIA) {
+        if (hoje.rows[0]!.resumo) return;
+        title = MAIS_LEADS;
+        body = "Os demais leads de hoje não geram aviso um a um: abra a lista de leads.";
+      }
+    }
     await notify(trx, org, target.owner, {
       title,
-      body: "Confira o objeto, os itens, a situação e os prazos.",
-      route: target.opportunity ? "/app/opportunities/" + target.opportunity : "/app/leads/" + lead,
+      body,
+      route: target.opportunity
+        ? "/app/opportunities/" + target.opportunity
+        : title === MAIS_LEADS
+          ? "/app/leads"
+          : "/app/leads/" + lead,
       sourceTable: "radar_entries",
       sourceId: entry,
     });

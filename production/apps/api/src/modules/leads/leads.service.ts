@@ -48,6 +48,7 @@ import {
 } from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { licitacaoDoLead } from "../radar/origens.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -326,7 +327,8 @@ export class LeadsService {
       if (scopeCondition) builder = builder.where(scopeCondition);
       const lead = await builder.executeTakeFirst();
       if (!lead) throw new NotFoundException("lead não encontrado");
-      return this.withScore(lead);
+      // Só depois do recorte de visibilidade: origem, itens e edital da licitação do lead.
+      return { ...this.withScore(lead), licitacao: await licitacaoDoLead(trx, id) };
     });
   }
 
