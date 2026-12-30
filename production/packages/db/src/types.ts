@@ -644,7 +644,7 @@ export interface DataSubjectRequestsTable {
   organization_id: string;
   /** 'acesso' | 'esquecimento' | 'portabilidade'. */
   kind: string;
-  /** 'pessoa' | 'lead'. */
+  /** 'pessoa' | 'lead' | 'usuario'. */
   subject_type: string;
   subject_id: string | null;
   subject_label: string;
@@ -3020,6 +3020,8 @@ export interface OpportunityMessageThreadsTable {
   opportunity_id: string;
   last_message_at: ColumnType<Date | null, string | undefined | null, string | null>;
   last_message_preview: string | null;
+  /** Versão da chave que cifrou a prévia; nula = gravada antes da cifra (0200). */
+  cifra_chave: ColumnType<string | null, string | null | undefined, string | null>;
   awaiting_comercial_response: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
@@ -3035,6 +3037,7 @@ export interface OpportunityMessagesTable {
   sender_user_id: string | null;
   sender_display_name: string;
   body: string | null;
+  cifra_chave: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 

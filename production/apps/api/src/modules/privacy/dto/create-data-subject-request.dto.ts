@@ -7,11 +7,11 @@ export class CreateDataSubjectRequestDto {
   @IsIn(["acesso", "esquecimento", "portabilidade"])
   kind!: "acesso" | "esquecimento" | "portabilidade";
 
-  @ApiProperty({ enum: ["pessoa", "lead"] })
-  @IsIn(["pessoa", "lead"])
-  subjectType!: "pessoa" | "lead";
+  @ApiProperty({ enum: ["pessoa", "lead", "usuario"] })
+  @IsIn(["pessoa", "lead", "usuario"])
+  subjectType!: "pessoa" | "lead" | "usuario";
 
-  @ApiProperty({ description: "Id da pessoa ou do lead titular do dado." })
+  @ApiProperty({ description: "Id da pessoa, do lead ou do usuário titular do dado." })
   @IsUUID()
   subjectId!: string;
 

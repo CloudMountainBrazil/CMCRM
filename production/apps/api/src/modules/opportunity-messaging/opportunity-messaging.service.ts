@@ -6,12 +6,21 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
-import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
+import {
+  ChaveDeMensagensError,
+  cifrarTexto,
+  decifrarTexto,
+  whereOpportunityNotDeleted,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import {
@@ -67,6 +76,39 @@ function buildPreview(body: string | null, fileName: string | undefined): string
   return fileName ? `📎 ${fileName}` : "";
 }
 
+/** Falha de chave vira 503 sem texto nem detalhe; nada é apagado. */
+function comChave<T>(operacao: () => T): T {
+  try {
+    return operacao();
+  } catch (erro) {
+    if (!(erro instanceof ChaveDeMensagensError)) throw erro;
+    new Logger("CifraDeMensagens").error(erro.message);
+    throw new ServiceUnavailableException(
+      "As mensagens estão indisponíveis: a cifra desta instalação precisa ser conferida.",
+    );
+  }
+}
+
+const previaCifrada = (organizationId: string, previa: string) => {
+  const { valor, chave } = comChave(() =>
+    cifrarTexto(organizationId, "opportunity_message_threads.preview", previa),
+  );
+  return { last_message_preview: valor, cifra_chave: chave };
+};
+
+const corpoCifrado = (organizationId: string, texto: string | null) => {
+  if (texto === null) return { body: null, cifra_chave: null };
+  const { valor, chave } = comChave(() =>
+    cifrarTexto(organizationId, "opportunity_messages.body", texto),
+  );
+  return { body: valor, cifra_chave: chave };
+};
+
+const lerPrevia = (organizationId: string, valor: string | null, chave: string | null) =>
+  comChave(() =>
+    decifrarTexto(organizationId, "opportunity_message_threads.preview", valor, chave),
+  );
+
 @Injectable()
 export class OpportunityMessagingService {
   private readonly logger = new Logger(OpportunityMessagingService.name);
@@ -115,7 +157,7 @@ export class OpportunityMessagingService {
         .set({
           awaiting_comercial_response: params.awaitingComercialResponse,
           last_message_at: params.lastMessageAt.toISOString(),
-          last_message_preview: params.lastMessagePreview,
+          ...previaCifrada(params.organizationId, params.lastMessagePreview),
         })
         .where("id", "=", existing.id)
         .execute();
@@ -131,7 +173,7 @@ export class OpportunityMessagingService {
         opportunity_id: params.opportunityId,
         awaiting_comercial_response: params.awaitingComercialResponse,
         last_message_at: params.lastMessageAt.toISOString(),
-        last_message_preview: params.lastMessagePreview,
+        ...previaCifrada(params.organizationId, params.lastMessagePreview),
       })
       .execute();
     return { id };
@@ -161,7 +203,7 @@ export class OpportunityMessagingService {
         sender_side: params.senderSide,
         sender_user_id: params.senderUserId,
         sender_display_name: params.senderDisplayName,
-        body: params.body,
+        ...corpoCifrado(params.organizationId, params.body),
         created_at: createdAt,
       })
       .execute();
@@ -230,6 +272,7 @@ export class OpportunityMessagingService {
           "id",
           "last_message_at as lastMessageAt",
           "last_message_preview as lastMessagePreview",
+          "cifra_chave as cifraChave",
           "awaiting_comercial_response as awaitingComercialResponse",
         ])
         .where("opportunity_id", "=", opportunityId)
@@ -256,6 +299,7 @@ export class OpportunityMessagingService {
           "sender_user_id as senderUserId",
           "sender_display_name as senderDisplayName",
           "body",
+          "cifra_chave as cifraChave",
           "created_at as createdAt",
         ])
         .where("thread_id", "=", thread.id)
@@ -290,7 +334,11 @@ export class OpportunityMessagingService {
         id: thread.id,
         opportunityId,
         lastMessageAt: thread.lastMessageAt ? new Date(thread.lastMessageAt).toISOString() : null,
-        lastMessagePreview: thread.lastMessagePreview,
+        lastMessagePreview: lerPrevia(
+          tenantContext.organizationId,
+          thread.lastMessagePreview,
+          thread.cifraChave,
+        ),
         awaitingComercialResponse: thread.awaitingComercialResponse,
         messages: messages.map((m) => ({
           id: m.id,
@@ -299,7 +347,14 @@ export class OpportunityMessagingService {
           senderSide: m.senderSide as OpportunityMessageDto["senderSide"],
           senderUserId: m.senderUserId,
           senderDisplayName: m.senderDisplayName,
-          body: m.body,
+          body: comChave(() =>
+            decifrarTexto(
+              tenantContext.organizationId,
+              "opportunity_messages.body",
+              m.body,
+              m.cifraChave,
+            ),
+          ),
           createdAt: new Date(m.createdAt).toISOString(),
           attachments: attachments
             .filter((a) => a.messageId === m.id)
@@ -365,7 +420,7 @@ export class OpportunityMessagingService {
           sender_side: "comercial",
           sender_user_id: viewer.id,
           sender_display_name: viewer.name,
-          body,
+          ...corpoCifrado(tenantContext.organizationId, body),
         })
         .execute();
       const createdAt = new Date().toISOString();
@@ -605,6 +660,7 @@ export class OpportunityMessagingService {
             "opportunities.name as opportunityName",
             "opportunity_message_threads.last_message_at as lastMessageAt",
             "opportunity_message_threads.last_message_preview as lastMessagePreview",
+            "opportunity_message_threads.cifra_chave as cifraChave",
           ])
           .$call(whereOpportunityNotDeleted)
           .where("opportunity_message_threads.awaiting_comercial_response", "=", true)
@@ -622,7 +678,11 @@ export class OpportunityMessagingService {
         opportunityId: t.opportunityId,
         opportunityName: t.opportunityName,
         lastMessageAt: t.lastMessageAt ? new Date(t.lastMessageAt).toISOString() : null,
-        lastMessagePreview: t.lastMessagePreview,
+        lastMessagePreview: lerPrevia(
+          tenantContext.organizationId,
+          t.lastMessagePreview,
+          t.cifraChave,
+        ),
       }));
   }
 
@@ -665,6 +725,7 @@ export class OpportunityMessagingService {
             "opportunities.name as opportunityName",
             "opportunity_message_threads.last_message_at as lastMessageAt",
             "opportunity_message_threads.last_message_preview as lastMessagePreview",
+            "opportunity_message_threads.cifra_chave as cifraChave",
             "opportunity_message_threads.awaiting_comercial_response as awaitingComercialResponse",
           ])
           .$call(whereOpportunityNotDeleted)
@@ -682,7 +743,11 @@ export class OpportunityMessagingService {
         opportunityId: t.opportunityId,
         opportunityName: t.opportunityName,
         lastMessageAt: t.lastMessageAt ? new Date(t.lastMessageAt).toISOString() : null,
-        lastMessagePreview: t.lastMessagePreview,
+        lastMessagePreview: lerPrevia(
+          tenantContext.organizationId,
+          t.lastMessagePreview,
+          t.cifraChave,
+        ),
         awaitingComercialResponse: t.awaitingComercialResponse,
       }));
   }

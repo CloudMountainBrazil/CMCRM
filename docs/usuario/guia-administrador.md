@@ -155,3 +155,10 @@ Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria
 ### Demandas que não chegaram ao CMPCP
 
 A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.
+
+## Conversas das oportunidades e arquivo do titular (30/12/2026)
+
+- **Antes de atualizar**, a instalação precisa da chave de cifra das conversas (ver a instalação). Guarde-a: sem ela o histórico cifrado não abre.
+- Em **Retenção**, a categoria “Conversas das oportunidades” nasce desligada. Ligada, apaga mensagens e anexos mais antigos que o prazo; a trilha fica.
+- Em **Registrar pedido de titular**, escolha “Usuário da empresa” para acesso ou portabilidade de quem trabalha ou trabalhou com você. A eliminação do usuário continua na tela de Usuários.
+- Quando o arquivo avisar que mensagens citam o titular, revise antes de entregar.

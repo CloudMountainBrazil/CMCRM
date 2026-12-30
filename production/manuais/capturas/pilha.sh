@@ -30,6 +30,7 @@ IAM_ADMIN_DATABASE_URL=postgres://cmcrm_iam_admin:$IAM@$P-pg:5432/cmcrm
 AUTH_JWT_SECRET=$(s)
 SIGNED_URL_HMAC_SECRET=$(s)
 INTEGRATIONS_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)
+MESSAGE_ENCRYPTION_KEYS=v1:$(openssl rand -base64 32)
 CMCRM_WORKER_API_SECRET=$(s)
 WEB_ORIGIN=http://localhost:$PORTA
 API_PUBLIC_URL=http://localhost:$PORTA/api

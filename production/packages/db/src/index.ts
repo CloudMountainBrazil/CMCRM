@@ -106,7 +106,11 @@ export {
   PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
   type DemandaRetida,
 } from "./erasure-demands.js";
-export { contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export {
+  contarDemandasQueCitam,
+  contarMensagensDeNegocioQueCitam,
+  passaDoLimite,
+} from "./erasure-text-scrub.js";
 export {
   alcanceNoTexto,
   alcancePorNomes,
@@ -223,3 +227,9 @@ export {
   redactAutomationRuleRow,
 } from "./tenant-export.js";
 export type { ExportedTable, TenantExportFile, TenantExportManifest } from "./tenant-export.js";
+export {
+  ChaveDeMensagensError,
+  cifrarTexto,
+  decifrarTexto,
+  cifrarMensagensAntigas,
+} from "./message-crypto.js";

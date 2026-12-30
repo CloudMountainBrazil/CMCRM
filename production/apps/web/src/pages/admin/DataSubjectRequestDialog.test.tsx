@@ -1,23 +1,45 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 
-const listPeople = vi.hoisted(() =>
-  vi.fn().mockResolvedValue([{ id: "a1", name: "Carlota Fictícia", archivedAt: "2026-12-01" }]),
-);
-vi.mock("../../api/people.js", () => ({ listPeople }));
-vi.mock("../../api/users-teams.js", () => ({ listUsers: vi.fn().mockResolvedValue([]) }));
-vi.mock("../../api/privacy.js", () => ({ createDataSubjectRequest: vi.fn() }));
+const { criar } = vi.hoisted(() => ({ criar: vi.fn().mockResolvedValue({}) }));
 
-describe("busca do pedido de titular", () => {
-  it("pede também as arquivadas e marca quem está arquivada", async () => {
-    const user = userEvent.setup();
-    render(<RegisterDataSubjectRequestDialog onDone={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "Registrar pedido de titular" }));
-    await user.type(screen.getByRole("textbox", { name: /Buscar pessoa/ }), "Carlota");
-    await user.click(screen.getByRole("button", { name: "Buscar" }));
-    expect(listPeople).toHaveBeenCalledWith("Carlota", undefined, true);
-    expect(await screen.findByText("Carlota Fictícia (arquivada)")).toBeInTheDocument();
+vi.mock("../../api/privacy.js", () => ({ createDataSubjectRequest: criar }));
+vi.mock("../../api/people.js", () => ({ listPeople: vi.fn().mockResolvedValue([]) }));
+vi.mock("../../api/users-teams.js", () => ({
+  listUsers: vi
+    .fn()
+    .mockResolvedValue([{ id: "u1", name: "Fulana Teste", email: "fulana@exemplo.invalid" }]),
+}));
+
+const { RegisterDataSubjectRequestDialog } = await import("./DataSubjectRequestDialog.js");
+
+async function escolher(rotulo: string, opcao: RegExp) {
+  await userEvent.click(screen.getByLabelText(rotulo));
+  await userEvent.click(await screen.findByRole("option", { name: opcao }));
+}
+
+// O Select (Radix) usa APIs que o jsdom não tem.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.scrollIntoView ??= () => undefined;
+});
+
+describe("R5-03: pedido de titular que é usuário", () => {
+  it("registra acesso de um usuário e não oferece esquecimento por aqui", async () => {
+    render(<RegisterDataSubjectRequestDialog onDone={() => undefined} />);
+    await userEvent.click(screen.getByRole("button", { name: "Registrar pedido de titular" }));
+    await escolher("Quem é o titular", /Usuário da empresa/);
+    await escolher("Usuário", /Fulana Teste/);
+    await escolher("Tipo de pedido", /Esquecimento/);
+    expect(screen.getByText(/feita na tela de Usuários/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Registrar pedido" })).toBeDisabled();
+    await escolher("Tipo de pedido", /Acesso aos dados/);
+    await userEvent.click(screen.getByRole("button", { name: "Registrar pedido" }));
+    expect(criar).toHaveBeenCalledWith({
+      kind: "acesso",
+      subjectType: "usuario",
+      subjectId: "u1",
+    });
   });
 });

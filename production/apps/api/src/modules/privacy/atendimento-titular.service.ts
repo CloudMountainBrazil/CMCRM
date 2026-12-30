@@ -3,7 +3,9 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import {
   avisosDasConversas,
+  contarMensagensDeNegocioQueCitam,
   conversasDoTitular,
+  decifrarTexto,
   separarContatos,
   withTenant,
   type Database,
@@ -107,10 +109,12 @@ export class AtendimentoTitularService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const pedido = await this.pedidoAberto(trx, pedidoId);
       const avisos: string[] = [];
-      const secoes =
-        pedido.subject_type === "pessoa"
-          ? await this.pessoa(trx, tenantContext.organizationId, pedido.subject_id, avisos)
-          : await this.lead(trx, tenantContext.organizationId, pedido.subject_id, avisos);
+      const montar = {
+        pessoa: () => this.pessoa(trx, tenantContext.organizationId, pedido.subject_id, avisos),
+        lead: () => this.lead(trx, tenantContext.organizationId, pedido.subject_id, avisos),
+        usuario: () => this.usuario(trx, tenantContext.organizationId, pedido.subject_id, avisos),
+      }[pedido.subject_type as "pessoa" | "lead" | "usuario"];
+      const secoes = await montar();
       const portabilidade = pedido.kind === "portabilidade";
       const titulo = portabilidade ? "Portabilidade dos seus dados" : "Seus dados pessoais";
       const conteudo = portabilidade
@@ -208,6 +212,93 @@ export class AtendimentoTitularService {
     });
   }
 
+  /** Menção em conversa de negócio não entra no arquivo: só o aviso para revisão restrita. */
+  private async avisarMencoes(
+    trx: Transaction<Database>,
+    organizationId: string,
+    ids: { nomes: Array<string | null>; emails: string[]; telefones: string[] },
+    avisos: string[],
+  ): Promise<void> {
+    const n = await contarMensagensDeNegocioQueCitam(trx, organizationId, {
+      names: ids.nomes.filter((v): v is string => Boolean(v)),
+      emails: ids.emails,
+      phones: ids.telefones,
+    });
+    if (n > 0) {
+      avisos.push(
+        `${n} mensagem(ns) de conversas de negócio citam o titular e não entraram no arquivo: revise antes de entregar.`,
+      );
+    }
+  }
+
+  /** O funcionário: o cadastro e o que ele mesmo escreveu, sem as mensagens dos outros. */
+  private async usuario(
+    trx: Transaction<Database>,
+    organizationId: string,
+    id: string,
+    avisos: string[],
+  ): Promise<SecaoDoTitular[]> {
+    const u = await trx
+      .selectFrom("users")
+      .select(["name", "email", "phone", "job_title", "status", "created_at"])
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (!u) throw new NotFoundException("usuário não encontrado");
+    const mensagens = await trx
+      .selectFrom("opportunity_messages as m")
+      .innerJoin("opportunities as o", "o.id", "m.opportunity_id")
+      .select(["m.created_at", "o.name as negocio", "m.body", "m.cifra_chave"])
+      .where("m.sender_user_id", "=", id)
+      .orderBy("m.created_at")
+      .execute();
+    const perguntas = await trx
+      .selectFrom("copilot_messages as m")
+      .innerJoin("copilot_conversations as c", "c.id", "m.conversation_id")
+      .select(["m.created_at", "m.content"])
+      .where("c.user_id", "=", id)
+      .where("m.role", "=", "user")
+      .orderBy("m.created_at")
+      .execute();
+    const atividades = await trx
+      .selectFrom("activities")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("created_by_user_id", "=", id)
+      .executeTakeFirstOrThrow();
+    if (Number(atividades.n) > 0) {
+      avisos.push(
+        `${atividades.n} atividade(s) registradas por este usuário tratam de clientes e não entraram: revise antes de entregar.`,
+      );
+    }
+    await this.avisarMencoes(
+      trx,
+      organizationId,
+      { nomes: [u.name], emails: [u.email], telefones: u.phone ? [u.phone] : [] },
+      avisos,
+    );
+    return [
+      secao("Cadastro", [u as unknown as Linha], {
+        name: "Nome",
+        email: "E-mail",
+        phone: "Telefone",
+        job_title: "Cargo",
+        status: "Situação",
+        created_at: "Cadastrado em",
+      }),
+      secao(
+        "Mensagens que você escreveu nos negócios",
+        mensagens.map((m) => ({
+          ...m,
+          body: decifrarTexto(organizationId, "opportunity_messages.body", m.body, m.cifra_chave),
+        })),
+        { created_at: "Quando", negocio: "Negócio", body: "Texto" },
+      ),
+      secao("Perguntas que você fez ao copiloto", perguntas, {
+        created_at: "Quando",
+        content: "Texto",
+      }),
+    ];
+  }
+
   private async campos(
     trx: Transaction<Database>,
     entidade: "person" | "lead",
@@ -259,6 +350,12 @@ export class AtendimentoTitularService {
       .where("person_id", "=", id)
       .orderBy("occurred_at")
       .execute();
+    await this.avisarMencoes(
+      trx,
+      organizationId,
+      { nomes: [p.name], emails: p.emails ?? [], telefones: p.phones ?? [] },
+      avisos,
+    );
     return [
       secao("Cadastro", [p as unknown as Linha], {
         name: "Nome",
@@ -314,6 +411,17 @@ export class AtendimentoTitularService {
     if (!l) throw new NotFoundException("lead não encontrado");
     if (l.anonymized_at)
       throw new BadRequestException("os dados deste contato já foram eliminados");
+    const porEmail = l.channel_handle.includes("@");
+    await this.avisarMencoes(
+      trx,
+      organizationId,
+      {
+        nomes: [l.contact_name],
+        emails: porEmail ? [l.channel_handle] : [],
+        telefones: porEmail ? [] : [l.channel_handle],
+      },
+      avisos,
+    );
     return [
       secao("Cadastro", [l as unknown as Linha], {
         contact_name: "Nome",

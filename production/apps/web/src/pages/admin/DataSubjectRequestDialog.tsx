@@ -30,6 +30,9 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PersonListItemDto[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState("");
+  const [titular, setTitular] = useState<"pessoa" | "usuario">("pessoa");
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [todos, setTodos] = useState<UserDto[]>([]);
   const [kind, setKind] = useState<"acesso" | "esquecimento" | "portabilidade" | "">("");
   const [notes, setNotes] = useState("");
   const [usuarios, setUsuarios] = useState<UserDto[]>([]);
@@ -43,7 +46,15 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
     listUsers({ assignable: true })
       .then(setUsuarios)
       .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
+    // Titular pode ser quem já saiu da empresa: a lista aqui é a completa.
+    listUsers()
+      .then(setTodos)
+      .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
   }, [open]);
+
+  const deUsuario = titular === "usuario";
+  const subjectId = deUsuario ? selectedUserId : selectedPersonId;
+  const semEsquecimento = deUsuario && kind === "esquecimento";
 
   async function handleSearch() {
     setSearching(true);
@@ -68,8 +79,8 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
     try {
       await createDataSubjectRequest({
         kind,
-        subjectType: "pessoa",
-        subjectId: selectedPersonId,
+        subjectType: titular,
+        subjectId,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         ...(responsavel ? { responsibleUserId: responsavel } : {}),
       });
@@ -77,6 +88,8 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       setQuery("");
       setResults([]);
       setSelectedPersonId("");
+      setSelectedUserId("");
+      setTitular("pessoa");
       setNotes("");
       setResponsavel("");
       onDone();
@@ -117,37 +130,73 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
             ]}
           />
         </Field>
-        <Field
-          label="Buscar pessoa"
-          htmlFor="dsr-query"
-          largura={results.length > 0 ? "curto" : "tres"}
-          help="Nome ou parte do nome do titular."
-        >
-          <div className="flex gap-2">
-            <Input
-              id="dsr-query"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Button type="button" variant="secondary" disabled={searching} onClick={handleSearch}>
-              {searching ? "Buscando…" : "Buscar"}
-            </Button>
-          </div>
+        <Field label="Quem é o titular" htmlFor="dsr-titular" largura="curto">
+          <Select
+            id="dsr-titular"
+            value={titular}
+            onValueChange={(value) => setTitular(value as typeof titular)}
+            options={[
+              { value: "pessoa", label: "Contato (pessoa)" },
+              { value: "usuario", label: "Usuário da empresa" },
+            ]}
+          />
         </Field>
-        {results.length > 0 ? (
-          <Field label="Titular" htmlFor="dsr-person" largura="metade">
+        {deUsuario ? (
+          <Field label="Usuário" htmlFor="dsr-user" largura="metade">
             <Select
-              id="dsr-person"
-              value={selectedPersonId}
-              onValueChange={setSelectedPersonId}
-              options={results.map((person) => ({
-                value: person.id,
-                label: person.archivedAt ? `${person.name} (arquivada)` : person.name,
-              }))}
+              id="dsr-user"
+              value={selectedUserId}
+              placeholder="Escolha o usuário"
+              onValueChange={setSelectedUserId}
+              options={todos.map((u) => ({ value: u.id, label: `${u.name} (${u.email})` }))}
             />
           </Field>
+        ) : (
+          <>
+            <Field
+              label="Buscar pessoa"
+              htmlFor="dsr-query"
+              largura={results.length > 0 ? "curto" : "tres"}
+              help="Nome ou parte do nome do titular."
+            >
+              <div className="flex gap-2">
+                <Input
+                  id="dsr-query"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={searching}
+                  onClick={handleSearch}
+                >
+                  {searching ? "Buscando…" : "Buscar"}
+                </Button>
+              </div>
+            </Field>
+            {results.length > 0 ? (
+              <Field label="Titular" htmlFor="dsr-person" largura="metade">
+                <Select
+                  id="dsr-person"
+                  value={selectedPersonId}
+                  onValueChange={setSelectedPersonId}
+                  options={results.map((person) => ({
+                    value: person.id,
+                    label: person.archivedAt ? `${person.name} (arquivada)` : person.name,
+                  }))}
+                />
+              </Field>
+            ) : null}
+          </>
+        )}
+        {kind ? (
+          <p className="col-span-full type-aux text-text-soft">
+            {semEsquecimento
+              ? "A eliminação de um usuário é feita na tela de Usuários. Aqui, escolha acesso ou portabilidade."
+              : O_QUE_FAZ[kind]}
+          </p>
         ) : null}
-        {kind ? <p className="col-span-full type-aux text-text-soft">{O_QUE_FAZ[kind]}</p> : null}
         <Field label="Responsável (opcional)" htmlFor="dsr-responsavel" largura="metade">
           <Select
             id="dsr-responsavel"
@@ -165,7 +214,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
           rotulo="Registrar pedido"
           rotuloEnviando="Registrando…"
           enviando={submitting}
-          desabilitado={!selectedPersonId || !kind}
+          desabilitado={!subjectId || !kind || semEsquecimento}
           onConfirmar={handleSubmit}
         />
       </div>

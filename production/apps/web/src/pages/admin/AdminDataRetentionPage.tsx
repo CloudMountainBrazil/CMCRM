@@ -393,8 +393,12 @@ export function AdminDataRetentionPage() {
                               <td className="px-3 py-2 font-medium text-text">
                                 {request.subjectLabel}
                                 <span className="block font-normal text-text-muted">
-                                  {request.subjectType === "pessoa" ? "Pessoa" : "Lead"} · protocolo{" "}
-                                  {protocoloDoPedido(request.id)}
+                                  {
+                                    { pessoa: "Pessoa", lead: "Lead", usuario: "Usuário" }[
+                                      request.subjectType
+                                    ]
+                                  }{" "}
+                                  · protocolo {protocoloDoPedido(request.id)}
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-text-soft">

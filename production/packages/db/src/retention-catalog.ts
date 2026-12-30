@@ -43,6 +43,15 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
       "Conversas, mensagens e anexos trocados com contatos. Contém dado pessoal de terceiros.",
     defaultDays: 1095,
   },
+  /** R11-04: conversa de negócio (Comercial e pré-vendas). A idade é a de cada mensagem. */
+  {
+    key: "opportunity_messages",
+    label: "Conversas das oportunidades",
+    description:
+      "Mensagens e anexos trocados com o pré-vendas em cada negócio. Separado das comunicações com contatos.",
+    defaultDays: 1095,
+    hasStoredFiles: true,
+  },
   {
     key: "meetings",
     label: "Reuniões, gravações e transcrições",

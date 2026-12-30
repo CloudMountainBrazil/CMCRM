@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — conversas cifradas, prazo próprio e arquivo do titular (30/12/2026)
+
+- **Conversas das oportunidades.** Texto e prévia passam a ser guardados cifrados, com chave própria da instalação (`MESSAGE_ENCRYPTION_KEYS`, obrigatória na API e no worker antes de subir esta versão). A chave pode ser trocada sem perder o histórico.
+- **Prazo de guarda.** Nova categoria “Conversas das oportunidades” em Retenção, desligada até o administrador ligar.
+- **Pedido de titular.** Usuário da empresa pode pedir acesso ou portabilidade: leva o cadastro, o que escreveu nos negócios e o que perguntou ao copiloto. Menções em conversas viram aviso para revisão, sem entrar no arquivo.
+- **Esquecimento.** Alcança o texto cifrado e descarta a exportação da organização que estava pronta ou em preparo.
+- **Trilha.** Os filtros incluem “Ocultação retomada” e “Solicitação de ocultação descartada”.
+
 ## Não publicado — envio ao CMPCP só com o que foi escolhido (30/12/2026)
 
 - **Arquivos.** Nenhum vem marcado. Vão só os marcados, inclusive o texto. Pedido sem a lista é recusado; lista vazia não envia arquivo.

@@ -194,3 +194,12 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 ## Manual do produto (24/12/2026)
 
 Fonte e regras em `production/manuais/` (ver o README de lá). O build do web roda `build-manual.mjs`, que grava `apps/web/public/manuais/` (fora do git) e falha com link, âncora ou arquivo quebrado. O nginx da imagem serve `/manuais/` sem o fallback da aplicação: o que não existe é 404. As páginas são arquivos estáticos, abertos sem login; o rodapé só esconde o link de administração. "Ajuda desta tela" usa o mapa `apps/web/src/shell/manual.ts`.
+
+## Cifra das conversas das oportunidades (30/12/2026, migration 0200)
+
+- `packages/db/src/message-crypto.ts`: AES-256-GCM. `MESSAGE_ENCRYPTION_KEYS="v2:<base64>,v1:<base64>"` (a primeira cifra, todas decifram), diferente da chave dos tokens de integração. Chave derivada por organização (HKDF); organização, coluna e versão são dado autenticado.
+- `opportunity_messages.body` e `opportunity_message_threads.last_message_preview`, com a versão em `cifra_chave` (nula = gravado antes). Falha de chave: 503, sem texto; nada é apagado. Não é cifra ponta a ponta.
+- Decifram: a API de mensagens, a troca do esquecimento (recifra o que muda), o arquivo do titular e a exportação da organização (sai legível; o importador recifra com a chave do destino).
+- Texto anterior: `tsx packages/db/scripts/cifrar-mensagens.ts <organização>…` (idempotente; não roda sozinho).
+- Perder a chave torna o histórico cifrado ilegível: ela entra na guarda de segredos da instalação.
+- A base não tem busca nem paginação de mensagens, nem anexo cifrado em disco.

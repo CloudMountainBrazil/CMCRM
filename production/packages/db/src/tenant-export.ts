@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { COLUNAS_CIFRADAS, decifrarTexto } from "./message-crypto.js";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 /**
@@ -768,6 +769,17 @@ export function linhaExportavel(
   if (excluded) {
     saida = { ...saida };
     for (const column of excluded) delete saida[column];
+  }
+  const cifrada = COLUNAS_CIFRADAS.find((c) => c.table === table);
+  if (cifrada && typeof saida.cifra_chave === "string") {
+    // O arquivo da organização sai legível e sem a versão da chave, que não vale em outra instalação.
+    const texto = decifrarTexto(
+      String(saida.organization_id),
+      cifrada.coluna,
+      saida[cifrada.column] as string | null,
+      saida.cifra_chave,
+    );
+    return { ...saida, [cifrada.column]: texto, cifra_chave: null };
   }
   if (table === "audit_log") return redactAuditLogRow(saida);
   if (table === "automation_rules") return redactAutomationRuleRow(saida);

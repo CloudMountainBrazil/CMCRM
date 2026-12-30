@@ -1,6 +1,8 @@
 import { apiDownload, apiGet, apiPatch, apiPost } from "./client.js";
 
 /** Fase 1 do doc 14 — LGPD: retenção, direito do titular e exportação de dados do tenant. */
+export type TipoDeTitular = "pessoa" | "lead" | "usuario";
+
 export interface RetentionPolicyDto {
   dataType: string;
   label: string;
@@ -17,7 +19,7 @@ export interface RetentionPolicyDto {
 export interface DataSubjectRequestDto {
   id: string;
   kind: "acesso" | "esquecimento" | "portabilidade";
-  subjectType: "pessoa" | "lead";
+  subjectType: TipoDeTitular;
   subjectId: string | null;
   subjectLabel: string;
   status: "pendente" | "concluido" | "rejeitado";
@@ -67,7 +69,7 @@ export function listDataSubjectRequests(): Promise<DataSubjectRequestDto[]> {
 
 export function createDataSubjectRequest(payload: {
   kind: "acesso" | "esquecimento" | "portabilidade";
-  subjectType: "pessoa" | "lead";
+  subjectType: TipoDeTitular;
   subjectId: string;
   notes?: string;
   responsibleUserId?: string;

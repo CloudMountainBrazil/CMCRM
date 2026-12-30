@@ -177,6 +177,21 @@ export class TenantExportJobService {
     };
   }
 
+  /**
+   * R5-04: depois de um esquecimento, o arquivo pronto ou em preparo ainda teria o dado eliminado.
+   * Sai o arquivo; o pedido e a trilha ficam.
+   */
+  async descartarAposEsquecimento(tenantContext: TenantContext): Promise<void> {
+    const atual = await this.ultima(tenantContext);
+    if (!atual) return;
+    if (atual.status === "preparando") {
+      await this.encerrar(tenantContext, atual.id, "preparando", "cancelado");
+    } else if (atual.status === "pronto" || atual.status === "expirado") {
+      await this.apagarArquivo(tenantContext.organizationId, atual.id);
+      await this.encerrar(tenantContext, atual.id, "pronto", "expirado");
+    }
+  }
+
   private async encerrar(
     tenantContext: TenantContext,
     id: string,

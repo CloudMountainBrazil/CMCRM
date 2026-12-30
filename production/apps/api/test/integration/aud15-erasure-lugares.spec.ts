@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
+import { decifrarTexto, OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
@@ -106,6 +106,20 @@ async function semear(org: string, table: string, column: string, texto: string)
 }
 
 async function ler(org: string, table: string, column: string): Promise<string> {
+  // R11-03: a troca devolve a conversa cifrada; a leitura aqui decifra antes de comparar.
+  if (
+    (column === "body" && table === "opportunity_messages") ||
+    (column === "last_message_preview" && table === "opportunity_message_threads")
+  ) {
+    const coluna =
+      table === "opportunity_messages"
+        ? "opportunity_messages.body"
+        : "opportunity_message_threads.preview";
+    const c = await sql<{ v: string; k: string | null }>`select ${sql.ref(column)} as v,
+      cifra_chave as k from ${sql.table(table)}
+      where organization_id = ${org} and ${sql.ref(column)} is not null`.execute(migrator);
+    return c.rows.map((x) => decifrarTexto(org, coluna, x.v, x.k)).join(" ");
+  }
   const r = await sql<{ v: string }>`select to_jsonb(${sql.ref(column)})::text as v
     from ${sql.table(table)} where organization_id = ${org} and ${sql.ref(column)} is not null`.execute(
     migrator,

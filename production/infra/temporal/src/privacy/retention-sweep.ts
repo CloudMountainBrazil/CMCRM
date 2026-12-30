@@ -157,6 +157,30 @@ async function purgeTenantData(
           .executeTakeFirst();
         return Number(deleted.numDeletedRows);
       }
+      case "opportunity_messages": {
+        // Arquivo sai antes da linha; a linha do anexo cai por cascata.
+        const anexos = await trx
+          .selectFrom("opportunity_message_attachments as a")
+          .innerJoin("opportunity_messages as m", "m.id", "a.message_id")
+          .select("a.storage_key as key")
+          .where("m.created_at", "<", limit)
+          .execute();
+        for (const anexo of anexos) {
+          await deleteStoredFile(storageRoot, organizationId, anexo.key, result);
+        }
+        const deleted = await trx
+          .deleteFrom("opportunity_messages")
+          .where("created_at", "<", limit)
+          .executeTakeFirst();
+        // A prévia é da última mensagem: só fica velha quando a conversa esvazia.
+        await sql`update opportunity_message_threads t
+          set last_message_preview = null, cifra_chave = null, last_message_at = null,
+              awaiting_comercial_response = false
+          where not exists (select 1 from opportunity_messages m where m.thread_id = t.id)`.execute(
+          trx,
+        );
+        return Number(deleted.numDeletedRows);
+      }
       case "meetings": {
         const rows = await trx
           .selectFrom("meetings")

@@ -229,6 +229,9 @@ export class PrivacyService {
    * como prova (existe pedido pendente, com data, mesmo que a execução venha depois).
    */
   async createDataSubjectRequest(tenantContext: TenantContext, dto: CreateDataSubjectRequestDto) {
+    if (dto.subjectType === "usuario" && dto.kind === "esquecimento") {
+      throw new BadRequestException("a eliminação de um usuário é feita na tela de Usuários");
+    }
     return withTenant(this.db, tenantContext, async (trx) => {
       const subjectLabel = await this.resolveSubjectLabel(trx, dto.subjectType, dto.subjectId);
       if (dto.responsibleUserId)
@@ -603,6 +606,15 @@ export class PrivacyService {
     subjectType: string,
     subjectId: string,
   ): Promise<string> {
+    if (subjectType === "usuario") {
+      const user = await trx
+        .selectFrom("users")
+        .select("name")
+        .where("id", "=", subjectId)
+        .executeTakeFirst();
+      if (!user) throw new NotFoundException("usuário não encontrado");
+      return user.name;
+    }
     if (subjectType === "pessoa") {
       const person = await trx
         .selectFrom("people")
