@@ -133,6 +133,7 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "companies", label: "Empresas" },
   { value: "tenant_exports", label: "Exportação dos dados" },
   { value: "ai_execution_calls", label: "Chamadas de IA por execução" },
+  { value: "opportunity_win_dates", label: "Data efetiva da venda" },
   { value: "ai_budget_reservations", label: "Reservas de saldo de IA" },
   { value: "people", label: "Pessoas" },
   { value: "company_people", label: "Vínculos empresa-pessoa" },
