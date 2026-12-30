@@ -4,10 +4,12 @@ import type { CountTrendDto } from "./trends.js";
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
 export interface PipelineFunnelStageDto {
+  stageId: string;
   key: string;
   label: string;
   count: number;
   value: number;
+  valueByCurrency?: Record<string, number>;
 }
 
 export interface DistributionSliceDto {
@@ -27,7 +29,7 @@ export interface PipelineOverviewDto {
   openOpportunitiesCount: number;
   /** Nome do funil do gráfico, só quando a organização tem mais de um. */
   funnelPipelineName?: string | null;
-  /** Funil de conversão do pipeline, cumulativo por estágio (doc 12 §3 Fase 9). */
+  /** Funil por etapa atual do funil padrão, sem a etapa de perda (R4-3-010). */
   funnel: PipelineFunnelStageDto[];
   /**
    * 4 distribuições reais do pipeline aberto para `DistributionPieChart` (design-system,
@@ -248,6 +250,8 @@ export interface PipelineManagementDto {
   /** `true` quando a lista base bateu no teto de 500 — a tela avisa em vez de mentir. */
   truncated: boolean;
   truncationNote: string | null;
+  funnel?: PipelineFunnelStageDto[];
+  funnelPipelineName?: string | null;
   pipelines: Array<{ id: string; name: string; dealType: string | null; isDefault: boolean }>;
   appliedFilters: { pipelineId: string | null; dealType: string | null };
   openCount: number;

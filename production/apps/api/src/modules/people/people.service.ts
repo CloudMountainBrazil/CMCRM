@@ -1,3 +1,4 @@
+import { aniversariosProximos, colunasDoNascimento } from "./birthday.js";
 import {
   BadRequestException,
   ConflictException,
@@ -86,6 +87,15 @@ const HIERARCHY_MAX_PEOPLE = 500;
 /** Campos que só a ficha individual precisa — não entram na lista para não inchar o payload. */
 const PERSON_DETAIL_COLUMNS = [
   "people.birth_date as birthDate",
+  sql<number | null>`coalesce(people.birth_day, extract(day from people.birth_date))::int`.as(
+    "birthDay",
+  ),
+  sql<number | null>`coalesce(people.birth_month, extract(month from people.birth_date))::int`.as(
+    "birthMonth",
+  ),
+  sql<number | null>`extract(year from people.birth_date)::int`.as("birthYear"),
+  "people.birthday_reminder as birthdayReminder",
+  "people.social_links as socialLinks",
   "people.joined_company_at as joinedCompanyAt",
   "people.language",
   "people.timezone",
@@ -111,6 +121,15 @@ function normalizePersonName(name: string): string {
 }
 
 /** Dona de `people`/`company_people` (doc 10 §2 item 3) — nenhum outro módulo consulta estas tabelas direto. */
+/** "AAAA-MM-DD..." -> partes. */
+function partesDaData(iso: string) {
+  return {
+    year: Number(iso.slice(0, 4)),
+    month: Number(iso.slice(5, 7)),
+    day: Number(iso.slice(8, 10)),
+  };
+}
+
 @Injectable()
 export class PeopleService {
   constructor(
@@ -389,6 +408,10 @@ export class PeopleService {
     };
   }
 
+  birthdayReminders(tenantContext: TenantContext) {
+    return aniversariosProximos(this.db, tenantContext);
+  }
+
   async findById(tenantContext: TenantContext, id: string, viewerEmail?: string) {
     const person = await withTenant(this.db, tenantContext, async (trx) => {
       const ownerScope = viewerEmail
@@ -567,7 +590,15 @@ export class PeopleService {
         ? { relationship_strength: dto.relationshipStrength ?? null }
         : {}),
       ...(dto.stance !== undefined ? { stance: dto.stance ?? null } : {}),
-      ...(dto.birthDate !== undefined ? { birth_date: dto.birthDate ?? null } : {}),
+      // R4-3-007: `birthDate` (formato antigo) e `birth` gravam as mesmas colunas.
+      ...(dto.birthDate !== undefined
+        ? colunasDoNascimento(dto.birthDate ? partesDaData(dto.birthDate) : null)
+        : {}),
+      ...(dto.birth !== undefined ? colunasDoNascimento(dto.birth) : {}),
+      ...(dto.birthdayReminder !== undefined
+        ? { birthday_reminder: dto.birth === null ? false : dto.birthdayReminder }
+        : {}),
+      ...(dto.socialLinks !== undefined ? { social_links: dto.socialLinks } : {}),
       ...(dto.joinedCompanyAt !== undefined
         ? { joined_company_at: dto.joinedCompanyAt ?? null }
         : {}),
@@ -1025,7 +1056,6 @@ export class PeopleService {
         ...(contact.department ? { department: contact.department } : {}),
         ...(contact.decisionLevel ? { decision_level: contact.decisionLevel } : {}),
         ...(contact.linkedinUrl ? { linkedin_url: contact.linkedinUrl } : {}),
-        ...(contact.photoUrl ? { photo_url: contact.photoUrl } : {}),
         ...(contact.observedAt ? { enrichment_observed_at: contact.observedAt } : {}),
       };
 

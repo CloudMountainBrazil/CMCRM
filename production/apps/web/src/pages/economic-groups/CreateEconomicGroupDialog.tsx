@@ -1,3 +1,5 @@
+import { CampoDeFoto } from "../../shared/FotoDoCadastro.js";
+import { useFotoNaCriacao } from "../../shared/useFotoNaCriacao.js";
 import type { ComponentProps } from "react";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -48,6 +50,7 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const foto = useFotoNaCriacao();
   const {
     register,
     handleSubmit,
@@ -65,6 +68,7 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
     if (!next) {
       reset();
       setError(null);
+      foto.limpar();
     }
   }
 
@@ -72,6 +76,7 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
     setSubmitting(true);
     setError(null);
     try {
+      await foto.conferir();
       const group = await createEconomicGroup({
         name: values.name,
         sector: values.sector || undefined,
@@ -80,7 +85,9 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
         summary: values.summary || undefined,
       });
       onCreated(group);
-      handleOpenChange(false);
+      const semFoto = await foto.enviar("economic-group", group.id);
+      if (semFoto) setError(semFoto);
+      else handleOpenChange(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar o grupo econômico.");
     } finally {
@@ -149,9 +156,14 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
               {...register("summary")}
             />
           </Campo>
+          <div className="col-span-full min-w-0">
+            <CampoDeFoto onEscolher={foto.setArquivo} />
+          </div>
         </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Acoes rotulo="Criar grupo" rotuloEnviando="Criando…" enviando={submitting} />
+        {foto.criadoSemFoto ? null : (
+          <Acoes rotulo="Criar grupo" rotuloEnviando="Criando…" enviando={submitting} />
+        )}
       </form>
     </FormDialog>
   );

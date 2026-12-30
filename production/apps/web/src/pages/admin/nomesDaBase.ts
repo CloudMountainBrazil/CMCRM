@@ -48,6 +48,10 @@ export const NOME_DO_CAMPO: Record<string, string> = {
   joined_company_at: "Entrada na empresa",
   linkedin_url: "Perfil profissional",
   photo_url: "Foto",
+  social_links: "Outras redes",
+  birth_day: "Dia do aniversário",
+  birth_month: "Mês do aniversário",
+  birthday_reminder: "Lembrete de aniversário",
   language: "Idioma",
   timezone: "Fuso horário",
   preferred_channel: "Canal preferido",
@@ -74,6 +78,7 @@ export const NOME_DO_CAMPO: Record<string, string> = {
 
 /** Nome do que é reatribuído, pela tabela. */
 export const NOME_DO_VINCULO: Record<string, string> = {
+  record_photos: "foto do cadastro",
   opportunities: "negócios",
   leads: "leads",
   activities: "atividades",

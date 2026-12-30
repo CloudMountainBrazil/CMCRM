@@ -19,8 +19,38 @@ import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { rotuloDe } from "../../shared/rotulos.js";
 import { nomeDoVinculo } from "./VincularEmpresaDialog.js";
 import { EditarPessoaDialog } from "./EditarPessoaDialog.js";
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
+import { MESES } from "./camposPessoais.js";
 
 const STATUS_PESSOA_LABEL: Record<string, string> = { ativo: "Ativo", inativo: "Inativo" };
+
+function AniversarioERedes({ person }: { person: PersonDetailDto }) {
+  return (
+    <>
+      {person.birthDay && person.birthMonth ? (
+        <p className="font-sans type-aux text-text">
+          Aniversário: {person.birthDay} de {MESES[person.birthMonth - 1]}
+          {person.birthYear ? ` de ${person.birthYear}` : ""}
+          {person.birthdayReminder ? " · lembrete ativo" : ""}
+        </p>
+      ) : null}
+      {[
+        ...(person.linkedinUrl ? [{ url: person.linkedinUrl, rotulo: "LinkedIn" }] : []),
+        ...(person.socialLinks ?? []).map((url) => ({ url, rotulo: url })),
+      ].map((rede) => (
+        <a
+          key={rede.url}
+          href={rede.url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-6 items-center self-start break-all type-aux font-semibold text-accent hover:underline"
+        >
+          {rede.rotulo}
+        </a>
+      ))}
+    </>
+  );
+}
 
 /**
  * Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`,
@@ -115,7 +145,8 @@ export function PersonDetailPage() {
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-        <div className="flex flex-col gap-1">
+        <FotoDoCadastro tipo="person" id={person.id} nome={person.name} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2">
             <h2 className="type-page-title text-text">{person.name}</h2>
             <ArchivedBadge archivedAt={person.archivedAt} />
@@ -149,6 +180,7 @@ export function PersonDetailPage() {
           <p className="font-sans type-aux text-text">
             Situação: {rotuloDe(STATUS_PESSOA_LABEL, person.status)}
           </p>
+          <AniversarioERedes person={person} />
         </div>
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
           <h4 className="type-eyebrow text-text-muted">Empresas vinculadas</h4>

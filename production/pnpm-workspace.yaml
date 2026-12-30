@@ -19,6 +19,8 @@ packages:
   # sintaxe de exclusão que o `packages` do pnpm aceita) a tira sem precisar listar cada pacote
   # que fica.
 allowBuilds:
+  # sharp traz binário pronto; o script de instalação não é necessário.
+  sharp: false
   '@scarf/scarf': false
   '@swc/core': true
   esbuild: true

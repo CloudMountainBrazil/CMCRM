@@ -1114,6 +1114,28 @@ O CMCRM abre no navegador do celular. Não há aplicativo para instalar.
 
 **O que pode dar errado:** *a ficha não abre.* A empresa é de outra pessoa, ou seu perfil não a alcança.
 
+## Como faço para pôr foto, redes e aniversário no cadastro? {#foto-cadastro}
+
+1. Abra a pessoa, a empresa ou o grupo e clique em **Editar**.
+2. Em **Enviar foto** ou **Trocar foto**, envie um JPG, PNG ou WebP de até 10 MB. A foto muda na hora.
+3. Na pessoa, preencha o **Nascimento** (dia e mês bastam) e marque o lembrete se quiser o aviso no **Meu Dia**.
+4. Escreva o link do **LinkedIn** e das outras redes, se quiser.
+5. Clique em **Salvar alterações**.
+
+Para cancelar o lembrete, desmarque-o e salve. O sistema não busca esses dados fora nem manda mensagem à pessoa.
+
+*Falta foto.*
+
+## Como faço para ler o funil por etapa? {#funil-valor}
+
+1. No **Meu Dia**, no **Pipeline** ou nos **Relatórios**, escolha **Valor** ou **Quantidade**.
+2. Se houver mais de uma moeda, escolha a moeda. O sistema não soma moedas.
+3. Clique na etapa para abrir a lista daqueles negócios.
+
+No Meu Dia entram só os seus negócios abertos.
+
+*Falta foto.*
+
 ## Como faço para pedir a análise de uma conta à IA? {#analise-conta}
 
 **Quem pode:** quem altera dados.

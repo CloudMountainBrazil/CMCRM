@@ -243,6 +243,7 @@ const foraDaTroca = (motivo: string, tabelas: string): Record<string, string> =>
   Object.fromEntries(tabelas.split(" ").map((tabela) => [tabela, motivo]));
 
 export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
+  record_photos: "imagem de cadastro; a do titular é apagada pela anonimização da pessoa",
   ...foraDaTroca(
     "tratada por outro passo do esquecimento ou pela ocultação da trilha",
     "audit_log data_subject_requests users erasure_demand_envelopes erasure_text_jobs erasure_value_trail_scrub",

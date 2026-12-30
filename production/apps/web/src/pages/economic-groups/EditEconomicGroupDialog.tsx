@@ -1,3 +1,4 @@
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useState } from "react";
@@ -109,6 +110,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <FotoDoCadastro tipo="economic-group" id={group.id} nome={group.name} editar />
         <Grade>
           <Campo
             label="Nome"

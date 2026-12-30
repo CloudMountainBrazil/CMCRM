@@ -77,6 +77,11 @@ export interface PersonDetailDto extends PersonListItemDto {
   companyLinks: PersonCompanyLinkDto[];
   /** ⚠ Dado pessoal sensível (LGPD) — limpo pelo direito ao esquecimento. */
   birthDate: string | null;
+  birthDay?: number | null;
+  birthMonth?: number | null;
+  birthYear?: number | null;
+  birthdayReminder?: boolean;
+  socialLinks?: string[];
   joinedCompanyAt: string | null;
   language: string | null;
   timezone: string | null;
@@ -117,8 +122,11 @@ export interface CreatePersonPayload {
   relationshipStrength?: string;
   stance?: string;
   birthDate?: string;
+  birth?: { day: number; month: number; year?: number } | null;
+  birthdayReminder?: boolean;
+  socialLinks?: string[];
   joinedCompanyAt?: string;
-  linkedinUrl?: string;
+  linkedinUrl?: string | null;
   photoUrl?: string;
   language?: string;
   timezone?: string;
@@ -205,4 +213,16 @@ export function linkPersonCompany(
   link: { companyId: string; title?: string; linkType: string },
 ): Promise<unknown> {
   return apiPost(`/people/${personId}/companies`, link);
+}
+
+export interface AniversarioDto {
+  personId: string;
+  name: string;
+  day: number;
+  month: number;
+  inDays: number;
+}
+
+export function listarAniversarios(): Promise<AniversarioDto[]> {
+  return apiGet("/people/birthday-reminders");
 }

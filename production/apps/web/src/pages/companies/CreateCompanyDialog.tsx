@@ -1,3 +1,5 @@
+import { CampoDeFoto } from "../../shared/FotoDoCadastro.js";
+import { useFotoNaCriacao } from "../../shared/useFotoNaCriacao.js";
 import type { ComponentProps } from "react";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -202,6 +204,7 @@ function CreateCompanyDialogInterno({
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [criarGrupo, setCriarGrupo] = useState(true);
   const [semGrupo, setSemGrupo] = useState<CompanyDetailDto | null>(null);
+  const foto = useFotoNaCriacao();
   const [customFieldValues, setCustomFieldValues] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
@@ -242,6 +245,7 @@ function CreateCompanyDialogInterno({
       setAnalysisError(null);
       setCriarGrupo(true);
       setCustomFieldValues({});
+      foto.limpar();
     }
   }
 
@@ -257,6 +261,7 @@ function CreateCompanyDialogInterno({
     setSubmitting(true);
     setError(null);
     try {
+      await foto.conferir();
       const payload = {
         name: values.name,
         legalName: values.legalName || undefined,
@@ -272,22 +277,28 @@ function CreateCompanyDialogInterno({
       };
 
       const holding = analysis?.verdict === "grupo-por-holding" ? analysis.holding : null;
+      let company: CompanyDetailDto;
+      let faltouGrupo = false;
       if (holding && criarGrupo) {
-        const { company, group } = await createCompanyWithHoldingGroup({
+        const criado = await createCompanyWithHoldingGroup({
           company: payload,
           holdingCnpj: holding.cnpjMatriz,
           holdingName: holding.legalName ?? undefined,
           groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
         });
-        if (!group) {
-          setSemGrupo(company);
-          return;
-        }
-        onCreated(company);
+        company = criado.company;
+        faltouGrupo = !criado.group;
       } else {
-        onCreated(await createCompany(payload));
+        company = await createCompany(payload);
       }
-      handleOpenChange(false);
+      const semFoto = await foto.enviar("company", company.id);
+      if (semFoto) setError(semFoto);
+      if (faltouGrupo) {
+        setSemGrupo(company);
+        return;
+      }
+      onCreated(company);
+      if (!semFoto) handleOpenChange(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar a empresa.");
     } finally {
@@ -448,6 +459,9 @@ function CreateCompanyDialogInterno({
               className="w-full"
             />
           </Campo>
+          <div className="col-span-full min-w-0">
+            <CampoDeFoto onEscolher={foto.setArquivo} />
+          </div>
           <CustomFieldsCreateFields
             entityType="company"
             values={customFieldValues}
@@ -457,7 +471,9 @@ function CreateCompanyDialogInterno({
           />
         </Secao>
         {error ? <InlineError message={error} /> : null}
-        <Acoes rotulo="Criar empresa" rotuloEnviando="Criando…" enviando={submitting} />
+        {foto.criadoSemFoto ? null : (
+          <Acoes rotulo="Criar empresa" rotuloEnviando="Criando…" enviando={submitting} />
+        )}
       </form>
     </FormDialog>
   );

@@ -47,6 +47,7 @@ import { OpportunityMessagingModule } from "./modules/opportunity-messaging/oppo
 import { OpportunityProductsModule } from "./modules/opportunity-products/opportunity-products.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
+import { RecordPhotosModule } from "./modules/record-photos/record-photos.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
 import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
 import { PlatformOperationsModule } from "./modules/platform-operations/platform-operations.module.js";
@@ -99,6 +100,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     CnpjEnrichmentModule,
     EnrichmentModule,
     PeopleModule,
+    RecordPhotosModule,
     EconomicGroupsModule,
     PipelinesModule,
     OpportunitiesModule,

@@ -1,16 +1,22 @@
 import { ApiProperty } from "@nestjs/swagger";
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsISO8601,
   IsObject,
   IsOptional,
   IsString,
   IsUrl,
   IsUUID,
+  Max,
+  Min,
   MinLength,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 
 /**
  * ⚠ **Grafia unificada nesta fase** (§4.2 do doc 14). Havia duas em produção: esta
@@ -53,6 +59,27 @@ export const PERSON_DECISION_ROLES = [
   "consultor",
   "desconhecido",
 ] as const;
+
+/** R4-3-007: dia e mês, com o ano só quando a pessoa o informou. */
+export class BirthDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  day!: number;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month!: number;
+
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1900)
+  year?: number | null;
+}
 
 export class CreatePersonDto {
   @ApiProperty()
@@ -142,6 +169,24 @@ export class CreatePersonDto {
   @IsOptional()
   @IsISO8601()
   birthDate?: string;
+
+  @ApiProperty({ required: false, nullable: true, type: BirthDto, description: "null apaga" })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BirthDto)
+  birth?: BirthDto | null;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  birthdayReminder?: boolean;
+
+  @ApiProperty({ required: false, type: [String], description: "Links de outras redes" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true }, { each: true })
+  socialLinks?: string[];
 
   @ApiProperty({ required: false, description: "AAAA-MM-DD" })
   @IsOptional()

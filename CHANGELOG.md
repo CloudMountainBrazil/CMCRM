@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — funil por etapa, foto, redes e aniversário (30/12/2026)
+
+- **Funil.** Meu Dia, Pipeline e Relatórios mostram cada etapa por valor ou quantidade, sem somar moedas. O clique abre a lista dos mesmos negócios. O Meu Dia mostra só os seus negócios abertos.
+- **Tipo da etapa.** Etapa que já tem histórico de negócios não muda mais de tipo (aberta, ganha, perdida), para não recalcular vendas passadas.
+- **Foto.** Opcional e privada em pessoa, empresa e grupo econômico. O servidor confere o arquivo, apaga os metadados e guarda duas cópias reduzidas (migração 0218). Entra no acesso e no apagamento de dados do titular.
+- **Nascimento e redes.** Opcionais na pessoa: dia e mês, com ou sem ano, LinkedIn e outros links. O lembrete aparece no Meu Dia de quem é responsável e pode ser desligado (migração 0219). Nada é buscado fora nem enviado à pessoa.
+- **Dependência nova.** `sharp`, na API.
+
 ## Não publicado — IA com custo máximo antes do clique (30/12/2026)
 
 - **Teto por chamada.** O CMCRM pede ao CMSaaS o custo máximo, reserva por ele e paga o que for cobrado. Sem custo máximo, não gasta.

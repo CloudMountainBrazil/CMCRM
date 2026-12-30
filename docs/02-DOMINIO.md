@@ -224,3 +224,13 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Anexo que nasce no lead (migração 0195)
 
 `documents.lead_id` é opcional. Na conversão o mesmo registro ganha empresa e oportunidade: não há cópia nem novo envio. Só os arquivos marcados no envio ao CMPCP atravessam, inclusive como texto e como leitura da IA.
+
+## Foto do cadastro, nascimento e redes (migrations `0218`/`0219`, 30/12/2026)
+
+- `record_photos`: uma foto por pessoa, empresa ou grupo (`num_nonnulls = 1`), com RLS forçada. `image` e `thumb` são JPEG em base64, recodificados no servidor, sem metadado; a trilha registra o evento e mascara o conteúdo. Some junto com o cadastro (cascade) e no apagamento do titular. Na fusão de duplicados, o registro que fica sem foto herda a do outro.
+- `people.birth_day`, `birth_month`, `birthday_reminder`, `social_links`. `birth_date` só é preenchido quando há ano. O lembrete é calculado na leitura (7 dias; 29/02 vale 28/02 fora de ano bissexto): nada é agendado nem enviado.
+- `photo_url` deixou de ser preenchido pelo enriquecimento.
+
+## Etapa usada não muda de tipo (30/12/2026)
+
+`PATCH` da etapa responde 409 quando muda o tipo de uma etapa que já tem histórico de negócios. A data de um ganho antigo depende desse tipo (`closingDates()`). Para mudar o funil, cria-se uma etapa e movem-se os negócios.

@@ -67,6 +67,7 @@ export interface TodayMetricsDto {
     currency: "BRL";
     valueByCurrency: Record<string, number>;
     funnel: PipelineFunnelStageDto[];
+    ownerUserId?: string | null;
   };
   avgResponseTimeHours: TodayTrendMetric;
   aiRecommendationApprovalRate: TodayTrendMetric;
@@ -175,14 +176,13 @@ export class TodayService {
       (o) => o.status === "aberta" && o.ownerUserId === userId,
     );
     const pipelineValue = somaNaMoedaBase(ownedOpen);
-    // Funil de conversão (doc 12 §3 Fase 9) — mesmo escopo "dono" de `ownedOpen`, mas inclui
-    // `ganha` também (não só `aberta`) para que o estágio final do funil reflita fechamento
-    // real, mesma decisão já tomada em `buildPipelineFunnel` para o funil de organização
-    // inteira do `AnalyticsService`.
-    const ownedAll = allOpportunities.filter((o) => o.ownerUserId === userId);
+    // Funil do Meu Dia (R4-3-010): só as minhas ABERTAS, por etapa aberta do funil padrão.
     const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
     const pipelineFunnel: PipelineFunnelStageDto[] = defaultPipeline
-      ? buildPipelineFunnel(ownedAll, defaultPipeline.stages)
+      ? buildPipelineFunnel(
+          ownedOpen,
+          defaultPipeline.stages.filter((stage) => stage.type === "aberta"),
+        )
       : [];
     const pipelineSparkline = dayKeys.map((key) => {
       const cutoff = new Date(`${key}T23:59:59.999Z`);
@@ -259,6 +259,8 @@ export class TodayService {
 
     return {
       pipelineOwned: {
+        // O funil abre a lista filtrada em quem está vendo.
+        ownerUserId: userId,
         value: pipelineValue,
         currency: "BRL",
         valueByCurrency: totaisPorMoeda(ownedOpen),

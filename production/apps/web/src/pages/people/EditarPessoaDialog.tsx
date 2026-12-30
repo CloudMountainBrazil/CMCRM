@@ -8,6 +8,9 @@ import { ComEscrita } from "../../shared/ComEscrita.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
+import { CamposPessoais } from "./CamposPessoais.js";
+import { lerCamposPessoais, valorDaPessoa } from "./camposPessoais.js";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Informe o nome."),
@@ -29,6 +32,7 @@ function Editar({ person, onSaved }: { person: PersonDetailDto; onSaved: () => v
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const escrita = useEscritaBloqueada();
+  const [pessoais, setPessoais] = useState(() => valorDaPessoa(person));
   const {
     register,
     handleSubmit,
@@ -46,12 +50,22 @@ function Editar({ person, onSaved }: { person: PersonDetailDto; onSaved: () => v
         title: person.title ?? "",
       });
       setLidoEm(person.updatedAt);
+      setPessoais(valorDaPessoa(person));
       setError(null);
     }
     setOpen(next);
   }
 
   async function onSubmit(values: Valores) {
+    const extras = lerCamposPessoais(pessoais);
+    if (extras.erro !== null) {
+      setError(extras.erro);
+      return;
+    }
+    // Só vai o que mudou em relação ao que estava na ficha.
+    const antes = lerCamposPessoais(valorDaPessoa(person));
+    const mudou = (chave: "birth" | "birthdayReminder" | "linkedinUrl" | "socialLinks") =>
+      antes.erro !== null || JSON.stringify(antes[chave]) !== JSON.stringify(extras[chave]);
     setSubmitting(true);
     setError(null);
     try {
@@ -62,6 +76,12 @@ function Editar({ person, onSaved }: { person: PersonDetailDto; onSaved: () => v
         ...(dirtyFields.title ? { title: values.title || null } : {}),
         ...(dirtyFields.email ? { emails: trocarPrimeiro(person.emails, values.email ?? "") } : {}),
         ...(dirtyFields.phone ? { phones: trocarPrimeiro(person.phones, values.phone) } : {}),
+        ...(mudou("birth") ? { birth: extras.birth } : {}),
+        ...(mudou("birth") || mudou("birthdayReminder")
+          ? { birthdayReminder: extras.birthdayReminder }
+          : {}),
+        ...(mudou("linkedinUrl") ? { linkedinUrl: extras.linkedinUrl } : {}),
+        ...(mudou("socialLinks") ? { socialLinks: extras.socialLinks } : {}),
       });
       setOpen(false);
       onSaved();
@@ -90,6 +110,7 @@ function Editar({ person, onSaved }: { person: PersonDetailDto; onSaved: () => v
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <FotoDoCadastro tipo="person" id={person.id} nome={person.name} editar />
         <Grade>
           <Campo
             label="Nome"
@@ -121,6 +142,7 @@ function Editar({ person, onSaved }: { person: PersonDetailDto; onSaved: () => v
             <Input id="edit-person-title" {...register("title")} />
           </Campo>
         </Grade>
+        <CamposPessoais value={pessoais} onChange={setPessoais} />
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Salvar alterações" enviando={submitting} />
       </form>

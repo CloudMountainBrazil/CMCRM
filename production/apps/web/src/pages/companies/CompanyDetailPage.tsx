@@ -1,3 +1,4 @@
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { EscritaDaFicha, podeEscreverNaEmpresa, usePodeEscrever } from "../../shared/permissao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -558,7 +559,8 @@ export function CompanyDetailPage() {
     <EscritaDaFicha permitida={podeEscreverNaEmpresa(usuarioDaSessao, company)}>
       <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
         <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-          <div className="min-w-0">
+          <FotoDoCadastro tipo="company" id={company.id} nome={company.name} />
+          <div className="min-w-0 flex-1">
             <div className="type-eyebrow text-text-muted">Empresa</div>
             <h2 className="type-page-title text-text">{company.name}</h2>
             <p className="mt-0.5 type-body text-text-soft">

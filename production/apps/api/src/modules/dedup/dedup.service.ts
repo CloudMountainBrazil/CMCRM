@@ -102,6 +102,8 @@ const COMPANY_CONFLICT_REFS: ConflictFkRef[] = [
     canDelete: false,
   },
   { table: "account_visits", column: "company_id", extraColumn: "user_id", canDelete: false },
+  // Foto do cadastro: quem fica sem foto herda a de quem sai.
+  { table: "record_photos", column: "company_id", extraColumn: null },
 ];
 
 /** `people.reports_to_person_id` (self-FK) fica FORA desta lista — tratamento dedicado (`reassignReportsTo`): reatribuir genericamente poderia fazer o VENCEDOR passar a "reportar a si mesmo" quando ele reportava ao perdedor, violando `people_reports_to_not_self`. */
@@ -118,6 +120,7 @@ const PERSON_CONFLICT_REFS: ConflictFkRef[] = [
     extraColumn: "economic_group_id",
     updateGrant: false,
   },
+  { table: "record_photos", column: "person_id", extraColumn: null },
 ];
 
 /** Só para contagem no preview (honestidade sobre o impacto real) — o merge em si reatribui via `reassignReportsTo`, dedicado. */

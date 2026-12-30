@@ -1,3 +1,4 @@
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { forwardRef, useEffect, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
@@ -281,6 +282,7 @@ export function EditCompanyDialog({
       initialFocusId={initialFocus === "nextAction" ? "edit-company-next" : "edit-company-name"}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <FotoDoCadastro tipo="company" id={company.id} nome={company.name} editar />
         <Secao titulo="Identificação">
           <Campo label="CNPJ (opcional)" htmlFor="edit-company-taxid" largura="curto">
             <InputDeCnpj
