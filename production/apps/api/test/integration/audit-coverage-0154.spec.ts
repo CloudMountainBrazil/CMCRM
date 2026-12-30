@@ -40,6 +40,23 @@ const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catal
 const TABELAS_AUDITADAS_EXPORTACAO = ["tenant_exports"];
 /** 0185 — contador de chamadas de IA por execução. */
 const TABELAS_AUDITADAS_IA = ["ai_execution_calls", "ai_budget_reservations"];
+/** 0188 a 0192 — certame, Radar, fornecedores, revisão e mensagens da equipe. */
+const TABELAS_AUDITADAS_L1 = [
+  "bids",
+  "bid_origins",
+  "bid_lots",
+  "bid_leads",
+  "bid_doubts",
+  "radar_profiles",
+  "radar_tracks",
+  "radar_entries",
+  "radar_versions",
+  "radar_pdf_imports",
+  "supplier_inbox",
+  "supplier_events",
+  "document_reviews",
+  "team_letters",
+];
 /** 0210 — data efetiva confirmada da venda. */
 const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];
 let org: SyntheticOrg;
@@ -132,6 +149,7 @@ describe("0154: cobertura das 55 tabelas", () => {
         ...TABELAS_AUDITADAS_EXPORTACAO,
         ...TABELAS_AUDITADAS_VERTICAL,
         ...TABELAS_AUDITADAS_IA,
+        ...TABELAS_AUDITADAS_L1,
         ...TABELAS_AUDITADAS_VENDA,
       ]),
     );

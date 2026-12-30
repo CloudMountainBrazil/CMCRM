@@ -392,6 +392,19 @@ export const EXPORTED_TABLES = [
    */
   "opportunity_cmpex_projects",
   "opportunity_addendum_ledger",
+  // Porte L1 (0188 a 0192), no fim e na mesma ordem do importador: o certame antes de quem o usa.
+  "bids",
+  "bid_origins",
+  "bid_lots",
+  "bid_leads",
+  "bid_doubts",
+  "radar_profiles",
+  "radar_tracks",
+  "radar_entries",
+  "radar_versions",
+  "radar_pdf_imports",
+  "supplier_inbox",
+  "supplier_events",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -422,6 +435,10 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "controle do envio da lista de verticais ao CMPCP (migration 0174): versão e último envio pertencem à instalação; a importação do catálogo recria a versão",
   cmpex_outbox:
     "fila de entrega de eventos de venda ao CMPEX (CMPEX F7, migration 0161): estado de entrega da instalação de origem, com bytes já enviados; num restore o CMPEX relê o retrato pela rota de snapshot, e reenviar eventos antigos criaria revisões fora de ordem",
+  document_reviews:
+    "rascunho de revisão privado do autor (0189), sem decisão comercial; fica no banco da instalação",
+  team_letters:
+    "correspondência privada da equipe (0192), cifrada com a chave da instalação; só os participantes leem (R11-06)",
   cmpex_opportunity_revisions:
     "contador de revisão do outbox do CMPEX (CMPEX F7, migration 0161): par do outbox excluído acima; restaurar só o contador faria a revisão seguinte divergir do que o CMPEX já recebeu",
   audit_chain_head:
@@ -598,6 +615,11 @@ export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
    * vencida) — o que, aliás, é o comportamento correto para quem volta sem senha.
    */
   users: ["password_hash"],
+  // Porte L1: colunas geradas (o banco recalcula na importação) e estado de coleta da instalação.
+  bids: ["agency_name_key", "agency_tax_key", "process_key", "number_key"],
+  bid_lots: ["lot_key"],
+  radar_profiles: ["token", "lease_until", "last_error"],
+  radar_tracks: ["token", "lease_until", "last_error"],
   /**
    * Achado da revisão de segurança da Fase 1: `organizations` é exportada com `select *` e
    * carregava a chave de API do provedor de LLM do cliente (`ai_byo_api_key_ciphertext`), cifrada
