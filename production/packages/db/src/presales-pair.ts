@@ -55,6 +55,8 @@ export interface PresalesPairState {
   presalesEnvironment: string | null;
   queueEnabled: boolean | null;
   demandClearSupported: boolean;
+  /** R10: o CMPCP anuncia `demand_messages_version: 1`. */
+  demandMessagesSupported: boolean;
   verifiedAt: string | null;
   verifyError: string | null;
   /** D03: derivado dos DOIS ambientes atuais, nunca de uma lembrança do pareamento. */
@@ -144,6 +146,7 @@ export async function aplicarChaveDaLicenca(
       key_removed_at: agora,
       queue_enabled: null,
       demand_clear_supported: false,
+      demand_messages_supported: false,
       verified_at: null,
       verify_error: null,
       ...(ambiente ? { environment: ambiente } : {}),
@@ -167,6 +170,7 @@ export async function aplicarChaveDaLicenca(
     key_removed_at: null,
     queue_enabled: null,
     demand_clear_supported: false,
+    demand_messages_supported: false,
     verified_at: null,
     verify_error: null,
     presales_installation_id: null,
@@ -208,6 +212,7 @@ export async function registrarVerificacao(
         queueEnabled: boolean;
         /** O CMPCP aceita `opportunity_clear` (R2-03). Ausente = não aceita. */
         demandClearSupported?: boolean;
+        demandMessagesSupported?: boolean;
       }
     | { ok: false; erro: string },
 ): Promise<void> {
@@ -218,6 +223,7 @@ export async function registrarVerificacao(
       presales_environment: resultado.environment,
       queue_enabled: resultado.queueEnabled,
       demand_clear_supported: resultado.demandClearSupported === true,
+      demand_messages_supported: resultado.demandMessagesSupported === true,
       verified_at: new Date().toISOString(),
       verify_error: null,
     });
@@ -282,6 +288,7 @@ export async function lerEstadoDoPar(db: Kysely<Database>): Promise<PresalesPair
     presalesEnvironment: ambienteRemoto,
     queueEnabled: linha?.queue_enabled ?? null,
     demandClearSupported: linha?.demand_clear_supported === true,
+    demandMessagesSupported: linha?.demand_messages_supported === true,
     verifiedAt: iso(linha?.verified_at ?? null),
     verifyError: linha?.verify_error ?? null,
     // Só afirma o cruzamento quando conhece os dois lados. Com um deles desconhecido, `false` é a

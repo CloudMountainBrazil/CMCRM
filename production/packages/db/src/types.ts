@@ -2204,6 +2204,7 @@ export interface PlatformPresalesPairTable {
   presales_environment: string | null;
   queue_enabled: boolean | null;
   demand_clear_supported: Generated<boolean>;
+  demand_messages_supported: Generated<boolean>;
   verified_at: ColumnType<Date, string | undefined | null, string | null> | null;
   verify_error: string | null;
   updated_at: ColumnType<Date, string | undefined, string>;
@@ -3077,6 +3078,17 @@ export interface OpportunityMessagesTable {
   body: string | null;
   cifra_chave: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** R10 (0250): demanda escolhida pela pessoa. Nula no histórico anterior. */
+  demand_id: ColumnType<string | null, string | null | undefined, string | null>;
+  /** `pendente` | `entregue` | `falhou`. Nulo: recebida, ou histórico que nunca foi enviado. */
+  delivery_status: ColumnType<string | null, string | null | undefined, string | null>;
+  delivery_error: ColumnType<string | null, string | null | undefined, string | null>;
+  delivered_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** Recebida: o `message_id` do CMPCP. Enviada: o `receipt_id` dele. */
+  remote_message_id: ColumnType<string | null, string | null | undefined, string | null>;
+  remote_author_id: ColumnType<string | null, string | null | undefined, string | null>;
+  read_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  read_reported_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
 /**
