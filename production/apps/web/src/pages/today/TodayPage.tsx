@@ -1573,7 +1573,7 @@ function AcoesDoMeuDia({
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button
         variant="secondary"
-        className="min-h-10 shrink-0 whitespace-nowrap"
+        className="shrink-0 whitespace-nowrap"
         aria-pressed={foco}
         onClick={onFoco}
       >
@@ -1585,10 +1585,6 @@ function AcoesDoMeuDia({
 }
 
 const BLOCOS_DO_FOCO = new Set<MyDayBlock>(["briefing", "agenda"]);
-
-function classeDaPagina(foco: boolean) {
-  return foco ? `${PAGE_FRAME} mx-auto w-full max-w-4xl` : PAGE_FRAME;
-}
 
 export function TodayPage() {
   const navigate = useNavigate();
@@ -1812,7 +1808,7 @@ export function TodayPage() {
   });
 
   return (
-    <div className={classeDaPagina(foco)}>
+    <div className={PAGE_FRAME}>
       {/*
         A preferência de layout não é um bloco visível: quando ela falha, o Meu Dia cai no
         layout padrão e diz isso aqui em cima, em vez de fingir que o usuário nunca desligou

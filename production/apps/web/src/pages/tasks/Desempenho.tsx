@@ -25,6 +25,8 @@ const SITUACAO = {
   "em-atraso": "Em atraso",
 } as const;
 
+const TODOS = "todos";
+
 const porcento = (v: number | null) => (v === null ? "Sem base" : `${v}%`);
 
 export function duracaoUtil(minutos: number | null): string {
@@ -94,7 +96,7 @@ export function Desempenho({
   geracao: number;
 }) {
   const [dias, setDias] = useState("90");
-  const [responsavel, setResponsavel] = useState("");
+  const [responsavel, setResponsavel] = useState(TODOS);
   const [lido, setLido] = useState<{ chave: string; dados?: DesempenhoDto; erro?: string }>();
   const chave = `${dias}|${responsavel}|${geracao}`;
   // Resposta de outro filtro não se mostra: enquanto a nova não chega, é carregamento.
@@ -105,7 +107,10 @@ export function Desempenho({
   useEffect(() => {
     let cancelado = false;
     const from = new Date(Date.now() - (Number(dias) - 1) * 86_400_000).toLocaleDateString("sv-SE");
-    getTaskPerformance({ from, assigneeUserId: responsavel || undefined }).then(
+    getTaskPerformance({
+      from,
+      assigneeUserId: responsavel === TODOS ? undefined : responsavel,
+    }).then(
       (r) => {
         if (!cancelado) setLido({ chave, dados: r });
       },
@@ -135,7 +140,7 @@ export function Desempenho({
           value={responsavel}
           onValueChange={setResponsavel}
           options={[
-            { value: "", label: "Responsável: todos" },
+            { value: TODOS, label: "Responsável: todos" },
             // Na própria carteira não há outros responsáveis a escolher.
             ...(recorte === "carteira" ? [] : usuarios).map((u) => ({
               value: u.id,
