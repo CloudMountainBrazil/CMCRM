@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database, diaNoFuso, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, mesNoFuso, isOwnRowsProfile, pelaCarteiraAtual } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, diaNoFuso, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, mesNoFuso, isOwnRowsProfile, pelaCarteiraAtual, resolveDocumentRowCondition } from "db";
 import { searchProductHelp } from "./product-help-articles.js";
 
 /**
@@ -241,6 +241,7 @@ export async function copilotSearchOpportunityDocuments(
       .selectFrom("documents")
       .select(["id", "opportunity_id as opportunityId", "file_name as fileName", "status"])
       .where("opportunity_id", "in", opportunities.map((o) => o.id))
+      .where(await resolveDocumentRowCondition(trx, viewer))
       .where("archived_at", "is", null)
       .where("status", "<>", "infectado")
       .execute();

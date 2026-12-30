@@ -91,6 +91,7 @@ beforeAll(async () => {
       company_id: null,
       opportunity_id: oppEdital,
       file_name: "edital-cio.pdf",
+      uploaded_by_user_id: diego,
       storage_key: `t/${orgId}/edital.pdf`,
       declared_mime_type: "application/pdf",
       size_bytes: "100",

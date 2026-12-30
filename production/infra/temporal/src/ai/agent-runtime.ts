@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database, diaDaOrganizacao, diasDeAtrasoDoFechamento } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database, diaDaOrganizacao, diasDeAtrasoDoFechamento, resolveDocumentRowCondition } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1620,7 +1620,7 @@ async function executeReadToolGetAccountContacts(db: Kysely<Database>, input: Ru
   // Todas resolvem a empresa alvo pelo MESMO caminho de `get_company`/`get_account_contacts`
   // (empresa direta, ou empresa convertida do lead), para nenhum agente descobrir um jeito
   // diferente de responder "qual é a conta desta execução".
-async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>, toolName: string): Promise<unknown> {
+async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>, toolName: string): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     let companyId: string | null = null;
@@ -1691,12 +1691,16 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
     }
 
     // search_company_documents — busca LEXICAL declarada (ver descrição da tool).
+    // R5-02: só entra trecho de arquivo que quem pediu a execução pode abrir; sem pessoa, nenhum.
+    if (!actorId) return { note: "esta execução não tem um usuário identificado: documentos não são lidos" };
+    const recorte = await resolveDocumentRowCondition(trx, await resolveCopilotViewer(trx, actorId));
     const term = typeof args.query === "string" ? args.query.trim() : "";
     let query = trx
       .selectFrom("document_chunks")
       .innerJoin("documents", "documents.id", "document_chunks.document_id")
       .select(["documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
       .where("documents.company_id", "=", companyId)
+      .where(recorte)
       .where("documents.status", "=", "processado")
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca busca em documento arquivado sem pedido explícito.
       .where("documents.archived_at", "is", null)
@@ -2140,7 +2144,7 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
  * só reduz a complexidade cognitiva de um único bloco de 671 linhas (cc86) para um mapa
  * de funções pequenas e testáveis isoladamente.
  */
-async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
+export async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const handler = READ_TOOL_HANDLERS[toolName];
   if (handler) return handler(db, input, actorId, args);
   return { error: `ferramenta desconhecida: ${toolName}` };
