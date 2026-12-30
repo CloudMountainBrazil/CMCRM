@@ -149,6 +149,9 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // `organizations_select_scheduler`, da migration 0005): nenhuma policy nova. O trabalho parado é
   // lido e o aviso é gravado dentro de `withTenant()`, por organização.
   "apps/api/src/modules/health/health-readiness.service.ts",
+  // L8 (Radar): o coletor precisa saber quais organizações existem. Lê só `organizations.id`, pela
+  // policy `organizations_select_scheduler` (0005); o resto é `withTenant()` por organização.
+  "apps/api/src/modules/shared/scheduled-organizations.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

@@ -213,6 +213,7 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ...places("Licitações (dado público do edital)", "bid_lots", "title", "aviso"),
   ...places("Radar (aviso publicado)", "radar_entries", "notice evidence", "aviso"),
   ...places("Radar (aviso publicado)", "radar_versions", "notice evidence", "aviso"),
+  ...places("Radar (edital na fila)", "radar_pending", "raw partial", "aviso"),
   ...places(
     "Histórico de etapas dos negócios",
     "opportunity_stage_history",
