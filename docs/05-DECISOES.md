@@ -4866,3 +4866,7 @@ Cada execução (um workflow do Temporal) pode fazer 10 chamadas de IA, contando
 ## 30/12/2026 — envio pela organização e acesso por link (R1-02, R1-05, R1-06)
 
 Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e a resposta por e-mail saíram. Recuperação e convite são links diferentes, de uso único, presos à conta e à organização; o banco guarda só o hash (`account_access_links`, 0194). A tela de entrada, sem sessão, consulta `installation_outbound_mail`, mantida por gatilho, para não ler dado de organização. Credenciais pessoais já gravadas continuam no banco, sem uso, até decisão do dono.
+
+## 30/12/2026 — leitura de arquivo separada da indexação (L6)
+
+O texto é gravado em `document_chunks` sem vetor (migração 0226) e não passa pelo histórico do Temporal. Alterar o texto (esquecimento) descarta o vetor. A retomada usa o padrão já existente de `withScheduler` só para listar organizações.

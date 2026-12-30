@@ -1388,3 +1388,8 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
 4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
 5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.
+
+## L6 (30/12/2026)
+
+- A busca de documentos da IA por empresa (`agent-runtime.ts`, `search_company_documents`) filtra por empresa, sem o recorte de carteira de `documents`. É anterior ao L6, foi só lida, e agora alcança texto de mais formatos.
+- Arquivo do titular (dados de uma pessoa) com o texto dos documentos: depende do L13.

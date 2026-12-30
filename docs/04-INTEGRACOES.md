@@ -306,3 +306,7 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da org
 ## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
 
 `platform_presales_pair.demand_clear_supported` (0195) guarda o que o `pair/verify` anunciou. Só com ele o CMCRM envia `opportunity_clear`. Margem não é coluna do CRM e nunca é limpa. O recebedor ainda precisa implementar o contrato.
+
+## Leitura local de arquivos (L6, 30/12/2026)
+
+PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/tecnico/operacao.md`). A IA só recebe o texto na indexação e no enriquecimento, como antes; com IA desligada ou sem saldo, o documento fica pronto sem índice. Como mais formatos passam a ter texto, com a IA ligada há mais indexação do que antes.
