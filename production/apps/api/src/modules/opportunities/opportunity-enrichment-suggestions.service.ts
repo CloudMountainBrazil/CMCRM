@@ -5,6 +5,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { listarSubverticais, listarVerticais } from "../verticals/vertical-choice.js";
 import { hasCapability } from "../permissions/capability.js";
 import { OpportunitiesService } from "./opportunities.service.js";
+import { documentosQueQuemLeAlcanca } from "../presales/presales-selecao.js";
 
 /** Mesmos nomes de `ProjectSheet` (`apps/api/.../presales-sheet.ts`), ver migration 0086/0092. */
 const SCALAR_FIELDS = [
@@ -278,15 +279,17 @@ export class OpportunityEnrichmentSuggestionsService {
     await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
 
     const [rows, atual, canDecide] = await Promise.all([
-      withTenant(this.db, tenantContext, (trx) =>
-        trx
+      withTenant(this.db, tenantContext, async (trx) => {
+        const alcance = await documentosQueQuemLeAlcanca(trx, viewerEmail, opportunityId, true);
+        const linhas = await trx
           .selectFrom("opportunity_enrichment_suggestions")
           .selectAll()
           .where("opportunity_id", "=", opportunityId)
           .orderBy("field", "asc")
           .orderBy("created_at", "desc")
-          .execute(),
-      ),
+          .execute();
+        return linhas.filter((l) => !l.document_id || alcance.has(l.document_id));
+      }),
       withTenant(this.db, tenantContext, (trx) => lerOportunidade(trx, opportunityId)),
       hasCapability(this.db, tenantContext, viewerEmail, "business.write"),
     ]);

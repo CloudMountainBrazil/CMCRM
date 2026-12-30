@@ -216,6 +216,7 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
           size_bytes: 10,
           checksum_sha256: sha,
           status: "processado",
+          scan_verdict: "clean",
           uploaded_by_user_id: vendedor.id,
         })
         .returning("id")
@@ -267,6 +268,13 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
       .where("id", "=", arquivos[1]!.id)
       .execute();
     await expect(enviar(escolha(1))).rejects.toThrow("antivírus");
+    // Em análise, antes do veredito, o arquivo não vai ao CMPCP.
+    await db()
+      .updateTable("documents")
+      .set({ status: "processando", scan_verdict: null })
+      .where("id", "=", arquivos[2]!.id)
+      .execute();
+    await expect(enviar(escolha(2))).rejects.toThrow("ainda não aprovou");
     await db()
       .updateTable("documents")
       .set({ uploaded_by_user_id: outro.id })

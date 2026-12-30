@@ -6,6 +6,7 @@ import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { clamdFalso } from "../helpers/clamd-falso.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { OpportunityProductsModule } from "../../src/modules/opportunity-products/opportunity-products.module.js";
 import { OpportunityProductsService } from "../../src/modules/opportunity-products/opportunity-products.service.js";
@@ -222,8 +223,10 @@ describe("CRM-FINAL3 — reentrega da mesma versão atualiza valor, moeda, itens
     };
     expect(bom.proposal.currency).toBe("USD");
     expect(Number(bom.proposal.items[0]!.lineTotal)).toBe(1800);
+    const antivirus = await clamdFalso();
     const doc = await propostas.downloadDocument(tenantOf(org, dono), dono.email, e.p.id);
     expect(doc.data.equals(DOC_B)).toBe(true);
+    antivirus.close();
 
     // (c) o mesmo envelope repetido (chave nova): idempotente, sem trilha nem histórico novos.
     const r4 = await enviar(

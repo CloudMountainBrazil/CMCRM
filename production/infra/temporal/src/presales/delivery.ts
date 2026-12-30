@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { redactData, redactText } from "integrations-security";
 import type { Kysely } from "kysely";
-import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
+import { withTenant, resolvePairKey, registrarVerificacao, type Database, arquivoLiberado } from "db";
 import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
 import { readStoredObject } from "../storage/filesystem-storage.js";
 import {
@@ -322,7 +322,7 @@ async function arquivosQueMudaram(
         l.atual !== l.sha256 ||
         l.oportunidade !== opportunityId ||
         l.status === "infectado" ||
-        l.veredito === "infected",
+        l.veredito !== "clean",
     )
     .map((l) => l.filename);
 }
@@ -438,6 +438,8 @@ export async function subirDocumento(
         "d.upload_attempts",
         "dem.demand_ref",
         "doc.storage_key as storageKey",
+        "doc.status as docStatus",
+        "doc.scan_verdict as veredito",
       ])
       .where("d.id", "=", input.demandDocumentId)
       .executeTakeFirst(),
@@ -473,6 +475,13 @@ export async function subirDocumento(
       documentRef: linha.document_ref,
       detalhe: "documento apagado no CRM",
     };
+  }
+
+  // Nenhum byte sai sem a aprovação do antivírus, nem em reenvio.
+  if (!arquivoLiberado({ status: linha.docStatus ?? "", scanVerdict: linha.veredito })) {
+    const detalhe = "o arquivo não tem aprovação do antivírus";
+    await marcarUpload(db, input, "falhou", detalhe);
+    return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
   }
 
   const pairKey = await chaveOuNada(db);

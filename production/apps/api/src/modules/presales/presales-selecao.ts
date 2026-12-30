@@ -12,6 +12,7 @@ export async function documentosQueQuemLeAlcanca(
   trx: Transaction<Database>,
   viewerEmail: string,
   opportunityId: string,
+  incluirArquivados = false,
 ): Promise<Set<string>> {
   const viewer = await trx
     .selectFrom("users")
@@ -34,8 +35,8 @@ export async function documentosQueQuemLeAlcanca(
     .selectFrom("documents")
     .select("documents.id")
     .where("documents.opportunity_id", "=", opportunityId)
-    .where("documents.archived_at", "is", null);
-  if (recorte) consulta = consulta.where(recorte);
+    .where(recorte);
+  if (!incluirArquivados) consulta = consulta.where("documents.archived_at", "is", null);
   return new Set((await consulta.execute()).map((d) => d.id));
 }
 

@@ -8,7 +8,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, type Database, type TenantContext, arquivoLiberado } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -73,6 +73,15 @@ function getHmacSecret(): string {
  * activity, doc 10 §3 "backend-first"). Vínculos com empresa/oportunidade validados chamando o
  * SERVIÇO do módulo dono, nunca SELECT direto (doc 10 §2 item 3).
  */
+function assertLiberado(doc: { status: string; scanVerdict: string | null }): void {
+  if (arquivoLiberado(doc)) return;
+  if (doc.status === "infectado" || doc.scanVerdict === "infected")
+    throw new ForbiddenException("download bloqueado — o arquivo foi reprovado no scan de vírus");
+  throw new ForbiddenException(
+    "download bloqueado — a verificação de segurança não foi concluída com aprovação",
+  );
+}
+
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -393,16 +402,8 @@ export class DocumentsService {
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
     );
-    // A-C-07 (SEGINFO; dono 06/12/2026): arquivo reprovado no scan nunca gera URL. Só baixa quem
-    // está limpo ou ainda em processamento (não trava o vendedor durante a extração). `falha`
-    // também ocorre quando o PRÓPRIO scan falha — o arquivo nunca foi dado como limpo, então
-    // bloqueia, a menos que o veredito seja `clean`.
-    if (doc.status === "infectado" || doc.scanVerdict === "infected")
-      throw new ForbiddenException("download bloqueado — o arquivo foi reprovado no scan de vírus");
-    if (doc.status === "falha" && doc.scanVerdict !== "clean")
-      throw new ForbiddenException(
-        "download bloqueado — o arquivo não passou pelo scan de vírus (falha no processamento)",
-      );
+    // A-C-07 (SEGINFO; dono 06/12/2026) e A08: em análise, reprovado ou com erro não se baixa.
+    assertLiberado(doc);
     return getSignedUrl(getStorageRoot(), getHmacSecret(), {
       organizationId: tenantContext.organizationId,
       key: doc.storageKey,

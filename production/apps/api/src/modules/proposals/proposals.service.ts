@@ -5,10 +5,17 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
+import {
+  whereOpportunityNotDeleted,
+  withTenant,
+  type Database,
+  type TenantContext,
+  scanWithClamav,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
@@ -573,6 +580,19 @@ export class ProposalsService {
       tenantContext.organizationId,
       row.documentStorageKey,
     );
+    // Este arquivo chega do CMPCP sem passar pelo processamento de documentos: a varredura é
+    // feita aqui, sobre os mesmos bytes que saem, e a falta de resposta do antivírus recusa.
+    const scan = await scanWithClamav(
+      process.env.CLAMAV_HOST || "clamav",
+      Number(process.env.CLAMAV_PORT) || 3310,
+      data,
+    ).catch(() => null);
+    if (scan?.verdict === "infected")
+      throw new ForbiddenException("download bloqueado — o arquivo foi reprovado no scan de vírus");
+    if (scan?.verdict !== "clean")
+      throw new ServiceUnavailableException(
+        "a verificação de segurança não respondeu: tente baixar de novo em instantes",
+      );
     return {
       fileName: row.documentFilename ?? "proposta.pdf",
       contentType: row.documentMimeType ?? "application/octet-stream",

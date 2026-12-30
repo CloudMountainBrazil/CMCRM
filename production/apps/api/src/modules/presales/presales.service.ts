@@ -24,6 +24,7 @@ import {
   type PresalesPairState,
   type TenantContext,
   reservadorDeSaldoDeIa,
+  arquivoLiberado,
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -1711,6 +1712,7 @@ export class PresalesService {
         else if (linha.status === "infectado" || linha.scanVerdict === "infected")
           motivo = "reprovado no antivírus";
         else if (linha.status === "falha") motivo = motivoDaFalha(linha.errorMessage);
+        else if (!arquivoLiberado(linha)) motivo = "a verificação de segurança ainda não aprovou";
         documentos.push({
           id: linha.id,
           fileName: linha.fileName,

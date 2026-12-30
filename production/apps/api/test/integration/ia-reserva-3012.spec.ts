@@ -66,6 +66,8 @@ async function cenario(limite: number, quantos = 6) {
         company_id: company,
         opportunity_id: opp,
         file_name: "edital.pdf",
+        status: "processado",
+        scan_verdict: "clean",
         storage_key: `teste/${org.id}/${i}.pdf`,
         declared_mime_type: "application/pdf",
         size_bytes: 10,
