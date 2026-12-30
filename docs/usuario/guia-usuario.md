@@ -184,6 +184,8 @@ Em **Comparação com contas similares**, quem não vê a organização inteira 
 
 ## Abas CMPCP e Mensagens na oportunidade
 
+Cada envio ao CMPCP é confirmado por você. Clicar duas vezes, ou enviar o mesmo conteúdo em duas abas, gera uma demanda só. **Reenviar** mostra os arquivos e pede **Confirmar reenvio**. Arquivo que mudou depois da sua conferência, ou que o antivírus ainda não liberou, não é enviado.
+
 As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor do CMPCP em **Outras integrações** libera só os menus, não estas abas. Se a ligação não está ativa e a oportunidade já tem demanda enviada, você continua lendo as demandas e a conversa, sem enviar nada. Sem ligação e sem demanda, as abas não aparecem.
 
 ## Ações da IA recentes: o que cada pessoa vê

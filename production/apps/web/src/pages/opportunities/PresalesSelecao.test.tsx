@@ -89,6 +89,8 @@ describe("envio ao CMPCP: escolha dos arquivos e dados comerciais", () => {
     expect(vi.mocked(presales.createPresalesDemand).mock.calls[0]![1]).toMatchObject({
       documentIds: ["b"],
       documentHashes: { b: "b-hash" },
+      clientRequestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      baseSequence: 0,
     });
   });
 

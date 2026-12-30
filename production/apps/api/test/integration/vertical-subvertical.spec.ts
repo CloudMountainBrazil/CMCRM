@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test } from "@nestjs/testing";
@@ -81,6 +82,14 @@ describe("vertical e subvertical da oportunidade", () => {
     const r = await envio.criarDemanda(tenant(), admin.email, opportunityId, {
       sheet: ficha(extra) as never,
       documentIds: [],
+      clientRequestId: randomUUID(),
+      baseSequence: (
+        await db()
+          .selectFrom("presales_demands")
+          .select("id")
+          .where("opportunity_id", "=", opportunityId)
+          .execute()
+      ).length,
     });
     const demanda = await db()
       .selectFrom("presales_demands")

@@ -30,7 +30,14 @@ const abrir = (uploadStatus: string, uploadError: string | null) =>
           cancelamentos: [],
           projeto: null,
           documentos: [
-            { id: "a1", filename: "edital.pdf", sizeBytes: 10, uploadStatus, uploadError },
+            {
+              id: "a1",
+              filename: "edital.pdf",
+              sizeBytes: 10,
+              sha256: "a".repeat(64),
+              uploadStatus,
+              uploadError,
+            },
           ],
         } as never
       }
@@ -46,6 +53,8 @@ describe("'Entregue' só com todos os arquivos no CMPCP", () => {
     expect(screen.queryByText("Entregue")).not.toBeInTheDocument();
     expect(screen.getByText(/não chegou ao CMPCP/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reenviar arquivo" }));
+    expect(reenviar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar reenvio" }));
     expect(reenviar).toHaveBeenCalledWith("d1");
   });
 

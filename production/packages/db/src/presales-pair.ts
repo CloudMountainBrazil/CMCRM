@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Kysely } from "kysely";
 import { decryptSecret, encryptSecret } from "integrations-security";
 import type { Database } from "./types.js";
@@ -98,6 +99,11 @@ async function gravar(db: Kysely<Database>, valores: Record<string, unknown>): P
     .insertInto("platform_presales_pair")
     .values({ id: "singleton", ...valores } as never)
     .execute();
+}
+
+/** Qual chave o envio confirmou: o despacho recusa se ela tiver mudado. Nunca a chave. */
+export function impressaoDaChaveDoPar(chave: string): string {
+  return createHash("sha256").update(chave).digest("hex");
 }
 
 export function pairKeyHintOf(chave: string): string | null {

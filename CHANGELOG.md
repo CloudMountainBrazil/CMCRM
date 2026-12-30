@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — envio ao CMPCP sem repetição (30/12/2026)
+
+- **Um pedido por confirmação.** Dois cliques, duas abas ou a repetição depois de uma queda devolvem a mesma demanda. Envio novo exige uma prévia aberta depois do último.
+- **Reenvio confirmado.** **Reenviar** e **Reenviar arquivo** mostram o que vai e só saem depois de **Confirmar reenvio**. A trilha guarda quem confirmou.
+- **Conferência na hora de sair.** O arquivo precisa ser o mesmo que foi revisado, seguir na oportunidade, não estar arquivado e estar liberado pelo antivírus. Se a chave ou o par com o CMPCP mudou, a demanda não sai sozinha.
+- **Antivírus.** Documento ainda não verificado deixou de ser enviável.
+- **API.** `POST .../demands` exige `clientRequestId` e `baseSequence`; `POST .../retry` exige `{"confirmed": true}`.
+
 ## Não publicado — funil por etapa, foto, redes e aniversário (30/12/2026)
 
 - **Funil.** Meu Dia, Pipeline e Relatórios mostram cada etapa por valor ou quantidade, sem somar moedas. O clique abre a lista dos mesmos negócios. O Meu Dia mostra só os seus negócios abertos.

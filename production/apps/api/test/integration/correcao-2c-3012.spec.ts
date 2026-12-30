@@ -166,9 +166,11 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
     ai_orientation_mode: MODOS_DE_ORIENTACAO[0],
   };
   const arquivos: Array<{ id: string; sha: string }> = [];
-  const enviar = (selecao: Record<string, unknown>) =>
+  const enviar = async (selecao: Record<string, unknown>) =>
     envio.criarDemanda(ctx(vendedor), vendedor.email, negocioBeta, {
       sheet: ficha as never,
+      clientRequestId: randomUUID(),
+      baseSequence: await quantas(),
       ...selecao,
     });
   const escolha = (...i: number[]) => ({
@@ -216,6 +218,7 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
           size_bytes: 10,
           checksum_sha256: sha,
           status: "processado",
+          scan_verdict: "clean",
           uploaded_by_user_id: vendedor.id,
         })
         .returning("id")

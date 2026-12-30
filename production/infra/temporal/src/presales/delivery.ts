@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { redactData, redactText } from "integrations-security";
 import type { Kysely } from "kysely";
-import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
+import {
+  withTenant,
+  resolvePairKey,
+  registrarVerificacao,
+  impressaoDaChaveDoPar,
+  type Database,
+} from "db";
 import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
 import { readStoredObject } from "../storage/filesystem-storage.js";
 import {
@@ -126,6 +132,7 @@ export async function entregarDemanda(
         "delivery_attempts",
         "opportunity_id",
         "discarded_at",
+        "delivery_key_fingerprint",
       ])
       .where("id", "=", input.demandId)
       .executeTakeFirst(),
@@ -178,11 +185,27 @@ export async function entregarDemanda(
     };
   }
 
+  if (parMudou(demanda.delivery_key_fingerprint, pairKey)) {
+    await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, PAR_MUDOU);
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      demandRef: demanda.demand_ref,
+      detalhe: PAR_MUDOU,
+    };
+  }
+
   // R4-3-008: o envelope leva o texto dos arquivos marcados. Antes de sair, cada um tem de seguir
-  // o mesmo, ligado à mesma oportunidade e sem reprovação no antivírus.
-  const alterados = await arquivosQueMudaram(db, input, demanda.opportunity_id);
+  // o mesmo, ligado à mesma oportunidade e liberado pelo antivírus.
+  const alterados = await arquivosQueMudaram(
+    db,
+    input.organizationId,
+    { demandId: input.demandId },
+    demanda.opportunity_id,
+  );
   if (alterados.length > 0) {
-    const detalhe = `Não enviado: ${alterados.join("; ")} mudou, saiu da oportunidade ou foi reprovado depois da conferência. Descarte e envie de novo.`;
+    const detalhe = `Não enviado: ${alterados.join("; ")} mudou, saiu da oportunidade ou não está liberado pelo antivírus. Descarte e envie de novo.`;
     await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
     return {
       ok: false,
@@ -296,12 +319,25 @@ export async function entregarDemanda(
   throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
 
+const PAR_MUDOU =
+  "A chave do par com o CMPCP mudou depois da confirmação. Confira e reenvie, confirmando.";
+
+/** Demanda anterior à 0186 não tem impressão: o reenvio confirmado grava a atual. */
+function parMudou(confirmada: string | null, chave: string): boolean {
+  return confirmada !== null && confirmada !== impressaoDaChaveDoPar(chave);
+}
+
+/**
+ * Os arquivos da demanda (ou um só) que já não são os confirmados, ou que o antivírus não libera
+ * agora. Lê o veredito gravado neste instante; o conteúdo é conferido pelo hash no upload.
+ */
 async function arquivosQueMudaram(
   db: Kysely<Database>,
-  input: { organizationId: string; demandId: string },
+  organizationId: string,
+  filtro: { demandId: string } | { demandDocumentId: string },
   opportunityId: string,
 ): Promise<string[]> {
-  const linhas = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+  const linhas = await withTenant(db, { organizationId }, async (trx) =>
     trx
       .selectFrom("presales_demand_documents as d")
       .leftJoin("documents as doc", "doc.id", "d.document_id")
@@ -312,8 +348,13 @@ async function arquivosQueMudaram(
         "doc.opportunity_id as oportunidade",
         "doc.status",
         "doc.scan_verdict as veredito",
+        "doc.archived_at as arquivado",
       ])
-      .where("d.demand_id", "=", input.demandId)
+      .where((eb) =>
+        "demandId" in filtro
+          ? eb("d.demand_id", "=", filtro.demandId)
+          : eb("d.id", "=", filtro.demandDocumentId),
+      )
       .execute(),
   );
   return linhas
@@ -321,8 +362,9 @@ async function arquivosQueMudaram(
       (l) =>
         l.atual !== l.sha256 ||
         l.oportunidade !== opportunityId ||
-        l.status === "infectado" ||
-        l.veredito === "infected",
+        l.arquivado !== null ||
+        l.status !== "processado" ||
+        l.veredito !== "clean",
     )
     .map((l) => l.filename);
 }
@@ -437,6 +479,8 @@ export async function subirDocumento(
         "d.upload_status",
         "d.upload_attempts",
         "dem.demand_ref",
+        "dem.opportunity_id",
+        "dem.delivery_key_fingerprint",
         "doc.storage_key as storageKey",
       ])
       .where("d.id", "=", input.demandDocumentId)
@@ -484,6 +528,22 @@ export async function subirDocumento(
       desfecho: "falhou",
       documentRef: linha.document_ref,
       detalhe: "sem chave do par",
+    };
+  }
+
+  const impedimento = parMudou(linha.delivery_key_fingerprint, pairKey)
+    ? PAR_MUDOU
+    : (await arquivosQueMudaram(db, input.organizationId, input, linha.opportunity_id)).length > 0
+      ? "O arquivo mudou, saiu da oportunidade ou não está liberado pelo antivírus e não foi enviado."
+      : null;
+  if (impedimento) {
+    await marcarUpload(db, input, "falhou", impedimento);
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "falhou",
+      documentRef: linha.document_ref,
+      detalhe: impedimento,
     };
   }
 

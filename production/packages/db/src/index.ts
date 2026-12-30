@@ -46,6 +46,7 @@ export type { CmsaasApiKeyResolution, CmsaasApiKeySource } from "./cmsaas-creden
 export {
   presalesBaseUrl,
   pairKeyHintOf,
+  impressaoDaChaveDoPar,
   aplicarChaveDaLicenca,
   resolvePairKey,
   registrarVerificacao,

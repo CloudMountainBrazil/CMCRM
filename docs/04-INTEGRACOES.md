@@ -306,3 +306,7 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM pede o teto (`/quote
 ## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
 
 `platform_presales_pair.demand_clear_supported` (0195) guarda o que o `pair/verify` anunciou. Só com ele o CMCRM envia `opportunity_clear`. Margem não é coluna do CRM e nunca é limpa. O recebedor ainda precisa implementar o contrato.
+
+## CMCRM → CMPCP: envio sem repetição (30/12/2026, não publicado)
+
+Um pedido por confirmação e conferência de arquivo, antivírus e chave do par na hora de despachar. Contrato em `tecnico/api.md`, seção "Envio ao CMPCP sem repetição". Provado só com o CMPCP substituído; o par real está pendente.

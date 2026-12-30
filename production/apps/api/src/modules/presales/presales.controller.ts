@@ -8,7 +8,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { RascunharFichaDto } from "./dto/rascunhar-ficha.dto.js";
-import { CriarDemandaDto } from "./dto/criar-demanda.dto.js";
+import { CriarDemandaDto, ReenviarDemandaDto } from "./dto/criar-demanda.dto.js";
 import { NotificarMudancaInternaDto } from "./dto/notificar-mudanca-interna.dto.js";
 import { DecidirCancelamentoDto, PedirCancelamentoDto } from "./dto/cancelar-demanda.dto.js";
 import { PresalesService } from "./presales.service.js";
@@ -143,6 +143,8 @@ export class PresalesController {
       documentIds: dto.documentIds,
       documentHashes: dto.documentHashes,
       marginPercent: dto.marginPercent,
+      clientRequestId: dto.clientRequestId,
+      baseSequence: dto.baseSequence,
     });
   }
 
@@ -157,9 +159,10 @@ export class PresalesController {
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Param("demandId") demandId: string,
+    @Body() dto: ReenviarDemandaDto,
   ) {
     await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
-    return this.presales.reenviar(tenantContext, demandId);
+    return this.presales.reenviar(tenantContext, demandId, dto.confirmed);
   }
 
   @Get("response-times")

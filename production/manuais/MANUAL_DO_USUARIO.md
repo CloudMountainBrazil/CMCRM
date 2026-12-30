@@ -348,6 +348,11 @@ A entrega e o trabalho são coisas diferentes: o cartão mostra os dois selos. *
 | selo **Falhou** e "Não entregue depois de várias tentativas: ... Use Reenviar." | o CMPCP não recebeu a demanda: está fora do ar, sem rede ou respondeu com erro | resolva o que a frase diz e clique em **Reenviar** |
 | selo **Falhou** e "O envio parou sem a confirmação do CMPCP. Use Reenviar." | a entrega parou no meio | clique em **Reenviar** |
 | selo **Falta arquivo** e, no arquivo, "O arquivo não chegou ao CMPCP: ... Use Reenviar arquivo." | a demanda chegou, o arquivo não | clique em **Reenviar arquivo**, na linha dele. Sobe só o que falta, sem criar outra demanda |
+| "A chave do par com o CMPCP mudou depois da confirmação." | a ligação entre os dois sistemas foi renovada antes de a demanda sair | clique em **Reenviar** e em **Confirmar reenvio** |
+| "Não enviado: ... mudou, saiu da oportunidade ou não está liberado pelo antivírus." | um arquivo deixou de ser o que você conferiu | abra um envio novo, confira os arquivos e envie |
+| "houve outro envio nesta oportunidade depois que você abriu a prévia" | outra aba ou outra pessoa enviou antes | feche, confira a aba CMPCP e, se ainda for preciso, abra um envio novo |
+
+Todo **Reenviar** e **Reenviar arquivo** mostra o que vai e só sai depois de **Confirmar reenvio**. Clicar duas vezes em **Enviar para o CMPCP**, ou enviar o mesmo conteúdo em duas abas, gera uma demanda só.
 
 ### Passo 3: o pré-vendas assume e abre o projeto {#p2c-assumir}
 
@@ -1788,7 +1793,7 @@ Para cancelar:
 
 **Depois:** nada é mandado ao pré-vendas antes da aprovação do líder.
 
-**Se o envio falhou ou está pendente:** clique em **Reenviar**.
+**Se o envio falhou ou está pendente:** clique em **Reenviar**, confira os arquivos e clique em **Confirmar reenvio**.
 
 **Se o pré-vendas devolver:** clique em **Revisar e reenviar**, corrija a ficha e clique em **Reenviar para o CMPCP**.
 

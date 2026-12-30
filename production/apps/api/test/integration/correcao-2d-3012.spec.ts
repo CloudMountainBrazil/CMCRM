@@ -225,6 +225,8 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
       .execute();
     const r = await envio.criarDemanda(ctx(vendedor), vendedor.email, oportunidade, {
       sheet: ficha as never,
+      clientRequestId: randomUUID(),
+      baseSequence: 0,
       documentIds: [anexos[0]!.id, anexos[1]!.id],
       documentHashes: { [anexos[0]!.id]: anexos[0]!.sha, [anexos[1]!.id]: anexos[1]!.sha },
     });
@@ -341,6 +343,14 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
     const r = await envio.criarDemanda(ctx(vendedor), vendedor.email, oportunidade, {
       sheet: ficha as never,
       documentIds: [],
+      clientRequestId: randomUUID(),
+      baseSequence: (
+        await db()
+          .selectFrom("presales_demands")
+          .select("id")
+          .where("opportunity_id", "=", oportunidade)
+          .execute()
+      ).length,
     });
     await db()
       .updateTable("presales_demands")

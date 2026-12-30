@@ -2,7 +2,9 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsObject,
   IsOptional,
@@ -125,6 +127,24 @@ export class CriarDemandaDto {
   @IsObject()
   documentHashes?: Record<string, string>;
 
+  @ApiProperty({
+    required: false,
+    description:
+      "Chave desta confirmação (UUID), gerada ao abrir a prévia. Obrigatória: repetir devolve a mesma demanda",
+  })
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
+
+  @ApiProperty({
+    required: false,
+    description: "Sequência da última demanda que a prévia mostrava (0 = nenhuma). Obrigatória",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  baseSequence?: number;
+
   /**
    * O CRM não tem coluna de margem (medido em 27/08/2026). D33 quer que quem assume veja todos os
    * dados comerciais, então o campo existe no formulário e viaja quando preenchido — e fica
@@ -139,4 +159,11 @@ export class CriarDemandaDto {
   @Min(-100)
   @Max(100)
   marginPercent?: number;
+}
+
+export class ReenviarDemandaDto {
+  @ApiProperty({ required: false, description: "Quem reenvia confirma o envio. Obrigatório" })
+  @IsOptional()
+  @IsBoolean()
+  confirmed?: boolean;
 }

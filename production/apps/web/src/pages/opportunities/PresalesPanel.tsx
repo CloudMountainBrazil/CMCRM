@@ -55,6 +55,7 @@ import {
   IDIOMAS,
   listPresalesDemands,
   MODOS_DE_ORIENTACAO,
+  novaChaveDeConfirmacao,
   reconcilePresalesDemand,
   ROTULO_DO_IDIOMA,
   requestPresalesCancellation,
@@ -424,6 +425,59 @@ function AcoesDaDemanda({
  * NOME do evento (e não `is_milestone`) e mostra também o que ainda não aconteceu.
  */
 
+/** R2-05: nada volta a sair sem a pessoa ver o que vai e confirmar. */
+function ConfirmacaoDoReenvio({
+  aberto,
+  demanda,
+  ocupado,
+  onVoltar,
+  onConfirmar,
+}: {
+  aberto: boolean;
+  demanda: DemandaDto;
+  ocupado: boolean;
+  onVoltar: () => void;
+  onConfirmar: () => void;
+}) {
+  if (!aberto) return null;
+  const soArquivos = demanda.deliveryStatus === "entregue";
+  const arquivos = demanda.documentos.filter(
+    (d) => d.uploadStatus !== "ja_existia" && (!soArquivos || d.uploadStatus !== "enviado"),
+  );
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-2 rounded-md border border-border p-3"
+      data-testid="presales-confirmar-reenvio"
+    >
+      <p className="font-sans type-aux text-text">
+        {soArquivos
+          ? `Reenviar ao CMPCP os arquivos que faltam da demanda #${demanda.sequence}?`
+          : `Reenviar ao CMPCP a demanda #${demanda.sequence}, com a ficha já confirmada? Não abre um pedido novo.`}
+      </p>
+      {arquivos.length > 0 ? (
+        <ul className="flex flex-col gap-1 font-sans type-aux text-text-soft">
+          {arquivos.map((d) => (
+            <li key={d.id} className="break-all">
+              {d.filename} · sha256 {d.sha256.slice(0, 12)}…
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="font-sans type-aux text-text-soft">Nenhum arquivo: só a ficha.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={ocupado} onClick={onConfirmar}>
+          Confirmar reenvio
+        </Button>
+        <Button variant="secondary" disabled={ocupado} onClick={onVoltar}>
+          Voltar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function CartaoDaDemanda({
   demanda,
   medias,
@@ -440,6 +494,7 @@ export function CartaoDaDemanda({
   const entrega = estadoDaEntrega(demanda);
   // F7 (D18): o formulário do pedido de cancelamento, aberto sob demanda.
   const [pedindo, setPedindo] = useState(false);
+  const [confirmandoReenvio, setConfirmandoReenvio] = useState(false);
   const pendente = demanda.cancelamentos?.find((c) => c.status === "pendente") ?? null;
   const podePedirCancelamento =
     demanda.deliveryStatus === "entregue" &&
@@ -479,7 +534,7 @@ export function CartaoDaDemanda({
               <Button
                 variant="secondary"
                 disabled={ocupado}
-                onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
+                onClick={() => setConfirmandoReenvio(true)}
               >
                 Reenviar
               </Button>
@@ -505,6 +560,17 @@ export function CartaoDaDemanda({
       }
     >
       <PresalesFunilStepper demanda={demanda} />
+
+      <ConfirmacaoDoReenvio
+        aberto={confirmandoReenvio}
+        demanda={demanda}
+        ocupado={ocupado}
+        onVoltar={() => setConfirmandoReenvio(false)}
+        onConfirmar={() => {
+          setConfirmandoReenvio(false);
+          void agir(() => retryPresalesDemand(demanda.id));
+        }}
+      />
 
       {erro ? <InlineError message={erro} variant="text" /> : null}
       {demanda.deliveryError ? (
@@ -581,7 +647,7 @@ export function CartaoDaDemanda({
                   <Button
                     variant="secondary"
                     disabled={ocupado}
-                    onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
+                    onClick={() => setConfirmandoReenvio(true)}
                   >
                     Reenviar arquivo
                   </Button>
@@ -1259,6 +1325,10 @@ function FormularioDeEnvio({
   // `demandas` vindo do SSE enquanto o vendedor ainda está editando — isso sobrescreveria a
   // edição em andamento por baixo dele.
   const [reeditando] = useState(() => demandaParaReeditar ?? null);
+  // R2-05: uma chave por formulário aberto, e a última demanda que a PRIMEIRA prévia mostrava
+  // (reler com a IA não vale como ter visto um envio novo).
+  const [chaveDaConfirmacao] = useState(novaChaveDeConfirmacao);
+  const sequenciaVista = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -1267,6 +1337,7 @@ function FormularioDeEnvio({
     draftPresalesSheet(opportunityId)
       .then((r) => {
         if (cancelado) return;
+        sequenciaVista.current ??= r.ultimaSequencia ?? 0;
         setRascunho(r);
         const inicial = fichaInicial(r, reeditando);
         setFicha(inicial.ficha);
@@ -1330,6 +1401,8 @@ function FormularioDeEnvio({
         documentIds: selecionados,
         documentHashes: hashesConferidos(documentos, selecionados),
         marginPercent: margem.trim() === "" ? undefined : lerNumero(margem),
+        clientRequestId: chaveDaConfirmacao,
+        baseSequence: sequenciaVista.current ?? 0,
       });
       onEnviado();
     } catch (e) {

@@ -107,6 +107,19 @@ export interface RascunhoDaFichaDto {
   caracteresLidos: number;
   custoUsd: number | null;
   aviso: string | null;
+  ultimaSequencia?: number;
+}
+
+/**
+ * UUID v4 desta confirmação. `getRandomValues` existe também em HTTP puro, onde
+ * `crypto.randomUUID` não existe.
+ */
+export function novaChaveDeConfirmacao(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export interface DemandaDocumentoDto {
@@ -382,6 +395,10 @@ export function createPresalesDemand(
     documentIds: string[];
     documentHashes?: Record<string, string>;
     marginPercent?: number;
+    /** A chave desta confirmação: repetir o pedido devolve a mesma demanda. */
+    clientRequestId: string;
+    /** A última sequência que a prévia mostrava. */
+    baseSequence: number;
   },
 ): Promise<{ id: string; demandRef: string; sequence: number; documentos: number }> {
   return apiPost(`/presales/opportunities/${opportunityId}/demands`, body);
@@ -410,8 +427,9 @@ export function getPresalesResponseTimes(): Promise<MediasDeRespostaDto> {
   return apiGet<MediasDeRespostaDto>("/presales/response-times");
 }
 
+/** Só é chamado depois de a pessoa confirmar o reenvio na tela. */
 export function retryPresalesDemand(demandId: string): Promise<{ ok: boolean }> {
-  return apiPost(`/presales/demands/${demandId}/retry`);
+  return apiPost(`/presales/demands/${demandId}/retry`, { confirmed: true });
 }
 
 export function reconcilePresalesDemand(

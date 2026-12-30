@@ -96,7 +96,7 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
     const entregarDemanda = vi.fn(async () => {
       naPartida = await arquivo();
     });
-    await servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo);
+    await servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo, true);
     expect(naPartida).toEqual({ status: "pendente", erro: null });
   });
 
@@ -104,7 +104,7 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
     await comArquivoFalhado();
     const entregarDemanda = vi.fn().mockRejectedValue(new Error("fora"));
     await expect(
-      servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo),
+      servico({ entregarDemanda }).reenviar({ organizationId: org.id }, semArquivo, true),
     ).rejects.toThrow("fora");
     expect(await arquivo()).toMatchObject({
       status: "falhou",
@@ -119,7 +119,7 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
       .mockRejectedValue(new WorkflowExecutionAlreadyStartedError("já", "id", "tipo"));
     Object.assign(cliente, { clientPromise: Promise.resolve({ start }) });
     await expect(
-      servico(cliente).reenviar({ organizationId: org.id }, semArquivo),
+      servico(cliente).reenviar({ organizationId: org.id }, semArquivo, true),
     ).resolves.toEqual({ ok: true });
     expect(start).toHaveBeenCalledTimes(1);
   });

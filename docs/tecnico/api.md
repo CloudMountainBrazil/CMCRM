@@ -241,7 +241,7 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 
 - `POST /presales/opportunities/:id/demands`: `documentIds` é obrigatório (`[]` = nenhum arquivo; ausente = 422). `documentHashes` leva o sha256 visto na tela para cada id marcado; diferente ou ausente = 409. Id fora do alcance de quem envia = 422.
 - `POST /presales/opportunities/:id/sheet-draft`: devolve só os documentos que quem lê alcança e o bloco `comercial`. Corpo opcional `{documentIds}`: a IA lê só esses arquivos (e só as sugestões tiradas deles); ausente ou vazio, nenhuma chamada de IA. Id fora do alcance ou não enviável = 422.
-- Worker: antes de entregar, cada documento declarado é reconferido (mesmo sha256, mesma oportunidade, sem reprovação); o conteúdo é conferido por hash antes do upload.
+- Worker: antes de entregar, cada documento declarado é reconferido (mesmo sha256, mesma oportunidade, liberado pelo antivírus); o conteúdo é conferido por hash antes do upload.
 - `PATCH` ao CMPCP: repete a `margin_percent` do envelope daquela demanda. Quando o `pair/verify` anuncia `demand_clear_supported: true`, o campo apagado no CRM vai também em `opportunity_clear` (`value`, `probability`, `expected_close_date`, `risks`, `origin`); só entra o que tinha valor no envio ou depois dele, pela trilha. Sem o anúncio, nada muda.
 - Análises salvas, execuções, conversas da Análise e do copiloto: filtradas na leitura por `permissions/texto-da-carteira.ts`. É busca por nome no texto: o nome, a razão social e o nome fantasia (apelido) são reconhecidos; abreviação fora desses três, num texto que também cite conta própria, não.
 - `GET /documents/:id/download-url`: confere a carteira ao emitir. Nenhuma rota resgata a assinatura (`verifySignedUrl` sem chamador).
@@ -268,3 +268,14 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - `POST`/`PATCH /people`: `birth` (`{day, month, year?}`), `birthdayReminder`, `socialLinks` (até 8 URLs). LinkedIn é só um link: não há integração.
 - `GET /people/birthday-reminders`: aniversários dos próximos 7 dias das pessoas sob responsabilidade de quem chama.
 - O funil do Meu Dia e o de `pipelineManagement` contam por etapa (`stageId`), separados por moeda.
+
+## Envio ao CMPCP sem repetição (lote L5, migração 0186, 30/12/2026)
+
+- `POST /presales/opportunities/:id/demands` exige também `clientRequestId` (UUID gerado ao abrir a prévia) e `baseSequence` (o `ultimaSequencia` devolvido pelo `sheet-draft`; 0 = nenhuma). Sem eles, 400.
+- Mesma chave do mesmo autor, ou outra chave com o mesmo conteúdo e prévia anterior ao envio: devolve a demanda existente (e dispara a entrega se ela ficou `pendente`). Mesma chave com outro conteúdo, ou outro envio depois da prévia: 409. A criação trava a linha da oportunidade.
+- `POST /presales/demands/:id/retry` exige `{"confirmed": true}` (400 sem). Demanda de outro `pair_id`: 409.
+- Documento só é enviável com `status = processado` e `scan_verdict = clean`.
+- Worker, antes do `POST` e de cada upload: impressão SHA-256 da chave do par igual à confirmada (`delivery_key_fingerprint`), mesmo checksum, mesma oportunidade, não arquivado, `processado` e `clean`. O antivírus não reescaneia: lê o veredito gravado naquele instante. Demanda anterior à 0186 não tem impressão e não é barrada por ela.
+- Rodar a chave do par barra o que ainda não saiu: o reenvio confirmado grava a impressão nova.
+- Testes com CMPCP substituto: `envio-confirmacao-l5.spec.ts`. A prova com o par real é outro contrato.
+

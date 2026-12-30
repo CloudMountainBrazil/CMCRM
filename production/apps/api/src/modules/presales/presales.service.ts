@@ -19,6 +19,7 @@ import {
   lerEstadoDoPar,
   resolveCmsaasApiKey,
   resolvePairKey,
+  impressaoDaChaveDoPar,
   withTenant,
   type Database,
   type PresalesPairState,
@@ -53,6 +54,11 @@ import {
 } from "./presales-lifecycle.js";
 import { previaComercial } from "./presales-comercial.js";
 import { conferirSelecao, documentosQueQuemLeAlcanca } from "./presales-selecao.js";
+import {
+  procurarConfirmacao,
+  validarConfirmacao,
+  type DemandaJaConfirmada,
+} from "./presales-confirmacao.js";
 import {
   decidirMovimentoAoDespachar,
   ETAPA_AO_DESPACHAR,
@@ -522,6 +528,17 @@ export class PresalesService {
       ...rascunho,
       documentos: rascunho.documentos.filter((d) => alcance.has(d.id)),
       comercial: previaComercial(oportunidade),
+      // O envio confirmado a partir desta prévia só vale se nenhum outro tiver saído depois.
+      ultimaSequencia: await withTenant(this.db, tenantContext, async (trx) => {
+        const ultima = await trx
+          .selectFrom("presales_demands")
+          .select("sequence")
+          .where("opportunity_id", "=", opportunityId)
+          .orderBy("sequence", "desc")
+          .limit(1)
+          .executeTakeFirst();
+        return ultima?.sequence ?? 0;
+      }),
     };
   }
 
@@ -923,8 +940,19 @@ export class PresalesService {
       documentIds?: string[];
       documentHashes?: Record<string, string>;
       marginPercent?: number;
+      clientRequestId?: string;
+      baseSequence?: number;
     },
   ) {
+    await this.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
+    const confirmacao = validarConfirmacao(corpo);
+    // A repetição é reconhecida antes de qualquer conferência: se o arquivo mudou ou o par caiu
+    // depois do primeiro envio, quem repete recebe a demanda que já existe, não uma recusa.
+    const { existente: repetida } = await withTenant(this.db, tenantContext, (trx) =>
+      procurarConfirmacao(trx, viewerEmail, opportunityId, confirmacao),
+    );
+    if (repetida) return this.devolverRepetida(tenantContext, repetida);
+
     const estado = await this.status();
     if (!estado.integrado) {
       throw new BadRequestException(
@@ -935,6 +963,7 @@ export class PresalesService {
     // declara para a chave em uso — sem ele a demanda ficaria legada (sem par) e voltaria a ser
     // lida por qualquer par.
     const pairId = await this.resolverPairId();
+    const fingerprint = await this.impressaoDaChave();
 
     // 0174: a vertical é obrigatória só aqui; vem do catálogo e grava na oportunidade. Vem antes
     // de `faltamNaFicha` para a ficha sem o campo herdar a da oportunidade.
@@ -1003,20 +1032,29 @@ export class PresalesService {
     const callbackBaseUrl = enderecoDeRetorno();
 
     const criada = await withTenant(this.db, tenantContext, async (trx) => {
+      // Um envio por vez em cada oportunidade: a segunda transação só passa daqui depois do
+      // commit da primeira, e então enxerga a demanda dela.
+      await trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .forUpdate()
+        .execute();
+      const { existente, ultima } = await procurarConfirmacao(
+        trx,
+        viewerEmail,
+        opportunityId,
+        confirmacao,
+      );
+      if (existente) return { existente, criada: null };
+
       const autor = await trx
         .selectFrom("users")
         .select(["id", "name", "email"])
         .where("email", "=", viewerEmail)
         .executeTakeFirst();
 
-      const anterior = await trx
-        .selectFrom("presales_demands")
-        .select(["sequence"])
-        .where("opportunity_id", "=", opportunityId)
-        .orderBy("sequence", "desc")
-        .limit(1)
-        .executeTakeFirst();
-      const sequence = (anterior?.sequence ?? 0) + 1;
+      const sequence = ultima + 1;
 
       // `demand_ref` é gerado aqui e é o endereço nos dois lados. Prefixo legível de propósito: ele
       // aparece em log dos dois produtos, e um UUID cru não diz de onde veio.
@@ -1115,6 +1153,9 @@ export class PresalesService {
           delivery_status: "pendente",
           sent_by_user_id: autor?.id ?? null,
           sent_at: sentAt,
+          client_request_id: confirmacao.requestId,
+          confirmation_digest: confirmacao.digest,
+          delivery_key_fingerprint: fingerprint,
         })
         .returning(["id", "demand_ref as demandRef", "sequence"])
         .executeTakeFirstOrThrow();
@@ -1188,13 +1229,51 @@ export class PresalesService {
       }
 
       return {
-        id: demanda.id,
-        demandRef: demanda.demandRef,
-        sequence: demanda.sequence,
-        docsGravados,
+        existente: null,
+        criada: {
+          id: demanda.id,
+          demandRef: demanda.demandRef,
+          sequence: demanda.sequence,
+          docsGravados,
+        },
       };
     });
+    if (criada.existente) return this.devolverRepetida(tenantContext, criada.existente);
+    return this.iniciarEntrega(tenantContext, criada.criada!);
+  }
 
+  private async impressaoDaChave(): Promise<string | null> {
+    const chave = await resolvePairKey(this.db);
+    return chave ? impressaoDaChaveDoPar(chave) : null;
+  }
+
+  /**
+   * A demanda que a confirmação já criou. Se ficou "pendente", o processo pode ter caído entre o
+   * commit e o disparo: dispara de novo (o id do workflow é o da demanda, e a entrega usa a mesma
+   * chave de idempotência, então o CMPCP segue com um pedido só).
+   */
+  private async devolverRepetida(tenantContext: TenantContext, demanda: DemandaJaConfirmada) {
+    const docs = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_demand_documents")
+        .select("id")
+        .where("demand_id", "=", demanda.id)
+        .execute(),
+    );
+    const criada = { ...demanda, docsGravados: docs.map((d) => d.id) };
+    if (demanda.pendente) return this.iniciarEntrega(tenantContext, criada);
+    return {
+      id: demanda.id,
+      demandRef: demanda.demandRef,
+      sequence: demanda.sequence,
+      documentos: docs.length,
+    };
+  }
+
+  private async iniciarEntrega(
+    tenantContext: TenantContext,
+    criada: { id: string; demandRef: string; sequence: number; docsGravados: string[] },
+  ) {
     // O workflow começa DEPOIS do commit, e nunca dentro dele: uma activity que rode antes do
     // commit lê um banco onde a demanda ainda não existe e devolve "demanda não encontrada" —
     // uma falha que só aparece sob carga, e some quando alguém vai reproduzir.
@@ -1230,12 +1309,23 @@ export class PresalesService {
     };
   }
 
-  /** Reenvio manual: mesma demanda, mesma chave de idempotência, mesmo envelope. */
-  async reenviar(tenantContext: TenantContext, demandId: string) {
+  /**
+   * Reenvio manual, confirmado por quem pede: mesma demanda, mesma chave de idempotência, mesmo
+   * envelope. A trilha guarda quem confirmou (a gravação roda com o usuário no contexto).
+   */
+  async reenviar(tenantContext: TenantContext, demandId: string, confirmed?: boolean) {
+    if (confirmed !== true) {
+      throw new BadRequestException("confirme o reenvio ao CMPCP");
+    }
     const demanda = await withTenant(this.db, tenantContext, async (trx) =>
       trx
         .selectFrom("presales_demands")
-        .select(["id", "delivery_status as deliveryStatus", "discarded_at as discardedAt"])
+        .select([
+          "id",
+          "delivery_status as deliveryStatus",
+          "discarded_at as discardedAt",
+          "pair_id as pairId",
+        ])
         .where("id", "=", demandId)
         .executeTakeFirst(),
     );
@@ -1245,6 +1335,12 @@ export class PresalesService {
         "Esta demanda foi descartada porque citava uma pessoa eliminada. Envie uma nova.",
       );
     }
+    if (demanda.pairId && demanda.pairId !== (await this.resolverPairId())) {
+      throw new ConflictException(
+        "esta demanda é de outro par com o CMPCP e não pode ser reenviada: envie uma nova",
+      );
+    }
+    const fingerprint = await this.impressaoDaChave();
 
     const docs = await withTenant(this.db, tenantContext, async (trx) =>
       trx
@@ -1261,7 +1357,11 @@ export class PresalesService {
     const retomados = await withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("presales_demands")
-        .set({ delivery_status: entregue ? "entregue" : "pendente", delivery_error: null })
+        .set({
+          delivery_status: entregue ? "entregue" : "pendente",
+          delivery_error: null,
+          ...(fingerprint ? { delivery_key_fingerprint: fingerprint } : {}),
+        })
         .where("id", "=", demandId)
         .execute();
       if (!entregue) return [];
@@ -1711,6 +1811,8 @@ export class PresalesService {
         else if (linha.status === "infectado" || linha.scanVerdict === "infected")
           motivo = "reprovado no antivírus";
         else if (linha.status === "falha") motivo = motivoDaFalha(linha.errorMessage);
+        else if (linha.status !== "processado" || linha.scanVerdict !== "clean")
+          motivo = "aguardando a verificação do antivírus";
         documentos.push({
           id: linha.id,
           fileName: linha.fileName,
