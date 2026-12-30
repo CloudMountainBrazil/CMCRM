@@ -622,6 +622,7 @@ const ORIGIN_LABELS: Record<string, string> = {
   importacao: "Importação",
   api: "API",
   integracao: "Integração",
+  licitacao: "Licitação",
   manual: "Manual",
 };
 

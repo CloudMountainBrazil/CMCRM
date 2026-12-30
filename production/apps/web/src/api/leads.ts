@@ -9,6 +9,7 @@ export type LeadOrigin =
   | "importacao"
   | "api"
   | "integracao"
+  | "licitacao"
   | "manual";
 export type LeadStatus = "novo" | "em-qualificacao" | "qualificado" | "descartado" | "convertido";
 
@@ -53,6 +54,9 @@ export interface CreateLeadPayload {
   channelHandle: string;
   message?: string;
   ownerUserId?: string;
+  /** Identifica a licitação do lead; havendo outro lead dela, o servidor recusa com os candidatos. */
+  bid?: { orgao: string; cnpj?: string; processo?: string; numero?: string; ano: number };
+  distinctFrom?: string[];
   /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
   customFields?: Record<string, string | number | boolean | null>;
 }
@@ -70,6 +74,8 @@ export interface ConvertLeadPayload {
   opportunityName: string;
   value?: number;
   ownerUserId?: string;
+  /** Valor por lote da licitação; presente, a soma vale no lugar de `value`. */
+  lots?: { item: number; value: number }[];
 }
 
 /**
@@ -131,4 +137,23 @@ export interface LeadScoreExplanationDto {
 
 export function getLeadScoreExplanation(id: string): Promise<LeadScoreExplanationDto> {
   return apiPost(`/leads/${id}/score-explanation`);
+}
+
+/** A licitação do lead (ou `null`), com os lotes que ainda podem receber valor por ele. */
+export interface LicitacaoDoLead {
+  orgao: string;
+  processo: string | null;
+  numero: string | null;
+  ano: number;
+  lote: string | null;
+  entradaId: string | null;
+  itens: { item: number; descricao: string; valorEstimado: number | null }[];
+}
+
+export function getLeadBid(id: string): Promise<{ bid: LicitacaoDoLead | null }> {
+  return apiGet(`/leads/${id}/licitacao`);
+}
+
+export function linkLeadToOpportunity(id: string, opportunityId: string): Promise<unknown> {
+  return apiPost(`/leads/${id}/vincular-oportunidade`, { opportunityId });
 }

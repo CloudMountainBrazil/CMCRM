@@ -1,7 +1,7 @@
 import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import { usePodeEscrever } from "../../shared/permissao.js";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Popover as RadixPopover } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
@@ -366,6 +366,12 @@ export function LeadsPage() {
     subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
     actions: (
       <>
+        <Link
+          to="/app/leads/licitacoes"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+        >
+          Licitações
+        </Link>
         <ExportarCsvDaLista
           base="leads"
           filtros={{

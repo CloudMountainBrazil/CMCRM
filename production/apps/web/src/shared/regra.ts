@@ -82,6 +82,7 @@ const ORIGEM_DE_LEAD = opcoes({
   importacao: "Importação",
   api: "API",
   integracao: "Integração",
+  licitacao: "Licitação",
   manual: "Manual",
 });
 const STATUS_DE_LEAD = opcoes({

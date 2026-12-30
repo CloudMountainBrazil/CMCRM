@@ -4,7 +4,7 @@ import type { LeadDto } from "../../api/leads.js";
 
 const { listLeadsMock } = vi.hoisted(() => ({ listLeadsMock: vi.fn() }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({ Link: () => null, useNavigate: () => vi.fn() }));
 vi.mock("../../api/leads.js", () => ({ listLeads: listLeadsMock, updateLead: vi.fn() }));
 vi.mock("../../shell/PageChromeContext.js", () => ({ usePageChrome: () => undefined }));
 vi.mock("../../shell/useSession.js", () => ({ useShellData: () => ({ user: null }) }));

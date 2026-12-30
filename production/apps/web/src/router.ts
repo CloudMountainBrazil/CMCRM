@@ -43,7 +43,13 @@ import {
 } from "./routes/app/economic-groups/index.js";
 import { appIndexRoute } from "./routes/app/index.js";
 import { aiAnalysisRoute } from "./routes/app/intelligence/index.js";
-import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
+import {
+  bidDetailRoute,
+  bidPairsRoute,
+  bidsListRoute,
+  leadDetailRoute,
+  leadsListRoute,
+} from "./routes/app/leads/index.js";
 import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/index.js";
 import { messagesRoute } from "./routes/app/messages/index.js";
 import { myAccountRoute } from "./routes/app/my-account/index.js";
@@ -125,6 +131,9 @@ const routeTree = rootRoute.addChildren([
     opportunityDetailRoute,
     proposalsListRoute,
     leadsListRoute,
+    bidsListRoute,
+    bidPairsRoute,
+    bidDetailRoute,
     leadDetailRoute,
     todayRoute,
     tasksListRoute,

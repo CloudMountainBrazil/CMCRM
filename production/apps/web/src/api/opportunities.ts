@@ -27,6 +27,7 @@ export const OPPORTUNITY_ORIGINS = [
   "importacao",
   "api",
   "integracao",
+  "licitacao",
   "manual",
 ] as const;
 
@@ -39,6 +40,7 @@ export const OPPORTUNITY_ORIGIN_LABEL: Record<string, string> = {
   importacao: "Importação",
   api: "API",
   integracao: "Integração",
+  licitacao: "Licitação",
   manual: "Manual",
   "lead-convertido": "Convertido de lead",
   presales: "CMPCP",

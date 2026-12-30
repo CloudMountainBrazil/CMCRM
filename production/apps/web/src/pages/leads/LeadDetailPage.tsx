@@ -19,6 +19,7 @@ import {
   type LeadStatus,
 } from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
+import { LicitacaoDoLeadSecao } from "../licitacoes/DoLead.js";
 import { LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
@@ -381,6 +382,8 @@ export function LeadDetailPage() {
           {lead.statusReason}
         </p>
       ) : null}
+
+      <LicitacaoDoLeadSecao lead={lead} aoMudar={() => void getLead(lead.id).then(setLead)} />
 
       {aiError ? <InlineError message={aiError} /> : null}
       {aiRun && aiRun.status !== "em_execucao" ? (
