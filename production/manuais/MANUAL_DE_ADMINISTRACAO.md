@@ -17,7 +17,7 @@ Este manual é para quem cuida do CMCRM na empresa: pessoas, permissões e confi
 ## O primeiro dia {#primeiro-dia}
 
 1. Entre no CMCRM e troque a senha provisória, se a tela pedir.
-2. Confira o nome da empresa e a assinatura de e-mail.
+2. Confira o nome da empresa e configure o servidor de envio de e-mail.
 3. Cadastre um segundo administrador. Sem ele, se você perder o acesso, ninguém consegue resolver pela tela.
 4. Crie as equipes e escolha o gestor de cada uma. O desconto acima do limite é aprovado por esse gestor.
 5. Convide as pessoas.
@@ -512,24 +512,18 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 <!-- capitulo: Empresa, funil e cadastros -->
 
-## Como faço para mudar o nome da empresa e a assinatura de e-mail? {#dados-e-branding}
+## Como faço para mudar o nome da empresa? {#dados-e-branding}
 
 **Quem pode:** o Administrador da Organização.
 
 1. Abra **Visão Geral** e a aba **Dados e branding**.
 2. Mude o **Nome da organização** e clique em **Salvar nome**.
-3. Em **Assinatura de e-mail padrão**, escreva o modelo. Os campos entre chaves, como {{nome}} e {{telefone}}, são trocados pelos dados de cada pessoa.
-4. Confira a **Pré-visualização** e clique em **Salvar modelo**.
-
-<!-- IMAGEM: admin-assinatura.png | modelo de assinatura e pré-visualização -->
-
-**Depois:** todo e-mail novo, resposta e encaminhamento sai com a assinatura.
 
 **Testar a IA:** na mesma aba, o quadro **Governança de IA (CMSaaS)** mostra o uso do ciclo. O botão **Testar chamada de IA governada** faz uma chamada de verdade, que conta no consumo.
 
-**Como desfazer:** escreva o texto anterior e salve.
+**Como desfazer:** grave o nome anterior.
 
-**O que pode dar errado:** se o cargo ou o telefone saírem vazios, a pessoa precisa preenchê-los em **Minha conta**. Logo, plano e contrato não se mudam aqui: ficam em **Subscrição**.
+Logo, plano e contrato não se mudam aqui: ficam em **Subscrição**.
 
 ## Como faço para criar e ajustar o funil de vendas? {#funil}
 
@@ -1040,7 +1034,7 @@ Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o qu
 | Grupo e aba | Para que serve | Veja |
 | --- | --- | --- |
 | Visão Geral, Saúde do Sistema | Serviços e uso do servidor | [Saúde](#saude) |
-| Visão Geral, Dados e branding | Nome e assinatura | [Nome e assinatura](#dados-e-branding) |
+| Visão Geral, Dados e branding | Nome da empresa | [Nome da empresa](#dados-e-branding) |
 | Usuários e Acessos | Pessoas, perfis, equipes e senha | [Usuários](#tela-usuarios) |
 | Comercial, Regras comerciais | Limite de desconto | [Desconto](#desconto) |
 | Comercial, Pipelines e etapas | Funil | [Funil](#funil) |

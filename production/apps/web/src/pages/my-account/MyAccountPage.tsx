@@ -14,7 +14,7 @@ import { useShellData } from "../../shell/useSession.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 
 /**
- * A tela pessoal do CMCRM: perfil (assinatura) e a agenda própria. A conexão de e-mail pessoal
+ * A tela pessoal do CMCRM: perfil e a agenda própria. A conexão de e-mail pessoal
  * saiu em 30/12/2026 (R1-02): o CMCRM não lê nem escreve e-mail em nome de ninguém.
  */
 export function MyAccountPage() {
@@ -80,7 +80,7 @@ export function MyAccountPage() {
       <SectionCard
         title="Perfil"
         headingLevel={2}
-        description="Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração)."
+        description="Seus dados de contato na organização."
         bodyClassName="flex flex-col gap-3"
       >
         <div className="formulario grid grid-cols-1 gap-3 md:grid-cols-2">

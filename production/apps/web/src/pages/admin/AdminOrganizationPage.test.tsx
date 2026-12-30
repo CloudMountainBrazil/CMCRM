@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const api = vi.hoisted(() => ({
   getMyOrganization: vi.fn(),
   updateOrganizationName: vi.fn(),
-  updateEmailSignatureTemplate: vi.fn(),
   getPlatformOperationsStatus: vi.fn(),
   getAiGovernanceStatus: vi.fn(),
   useShellData: vi.fn(),
@@ -14,7 +13,6 @@ vi.mock("../../api/organizations.js", async (original) => ({
   ...(await original<typeof import("../../api/organizations.js")>()),
   getMyOrganization: api.getMyOrganization,
   updateOrganizationName: api.updateOrganizationName,
-  updateEmailSignatureTemplate: api.updateEmailSignatureTemplate,
 }));
 vi.mock("../../api/platform-operations.js", async (original) => ({
   ...(await original<typeof import("../../api/platform-operations.js")>()),
@@ -26,7 +24,6 @@ vi.mock("../../api/billing.js", async (original) => ({
 }));
 vi.mock("../../shell/useSession.js", () => ({ useShellData: api.useShellData }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("../communications/RichTextEditor.js", () => ({ RichTextEditor: () => null }));
 vi.mock("./AdminLayout.js", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -76,6 +73,13 @@ describe("AdminOrganizationPage — nome da organização", () => {
     expect(screen.getByTestId("organization-name-input")).toHaveValue("CloudMountain");
   });
 
+  it("não oferece assinatura de e-mail: o CMCRM não escreve e-mail", async () => {
+    comPapel("org_admin");
+    render(<AdminOrganizationPage />);
+    await screen.findByTestId("organization-name-input");
+    expect(screen.queryByText(/Assinatura de e-mail/)).toBeNull();
+  });
+
   it("quem não é administrador não vê o campo editável", async () => {
     comPapel("member");
     render(<AdminOrganizationPage />);
@@ -119,6 +123,6 @@ describe("AdminOrganizationPage — falha de carga", () => {
     render(<AdminOrganizationPage />);
 
     expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Salvar modelo" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("organization-name-save")).not.toBeInTheDocument();
   });
 });

@@ -1611,8 +1611,6 @@ A aba **Mapa de contato** mostra em que dia e hora os contatos mais respondem.
 
 > **Limitação:** o CMCRM não lê caixas de e-mail nem escreve ao cliente por aqui. Use o seu programa de e-mail. As conversas antigas continuam guardadas.
 
-**Assinatura das propostas:** em **Minha conta**, preencha **Telefone** e **Cargo** e clique em **Salvar**.
-
 <!-- IMAGEM: **[PRINT: email.png | Tela de E-mail]** -->
 
 <!-- capitulo: Propostas -->
