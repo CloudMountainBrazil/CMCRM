@@ -250,7 +250,7 @@ Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, 
 
 `apps/api/src/modules/radar/`. O trabalho roda na API, a cada 30 s, por organização com perfil ligado; bloqueio de licença o para.
 
-- **Contrato de fonte** (`fonte.ts`): `ler` (o que é novo na janela), `normalizar` (sem rede) e `completar` (itens e arquivos em blocos, com posição). Falha é `FonteErro(codigo, espera)`. Fonte nova implementa `Fonte` e entra em `FONTES` (`radar.module.ts`); `radar_tracks` e `radar_pending` já têm a coluna `source`. Fonte sem modalidade usa `modality = 0`. Falta, para as estaduais: criar a busca delas ao salvar o perfil.
+- **Contrato de fonte** (`fonte.ts`): `ler` (o que é novo na janela), `normalizar` (sem rede) e `completar` (itens e arquivos em blocos, com posição). Falha é `FonteErro(codigo, espera)`. Fonte nova implementa `Fonte` e entra em `FONTES` (`radar.module.ts`); `radar_tracks` e `radar_pending` já têm a coluna `source`. Fonte sem modalidade usa `modality = 0`. As seis estaduais estão na seção seguinte.
 - **Janela:** um dia por vez, página a página, em `radar_tracks`; retoma do último dia lido.
 - **Pendência por edital** (`radar_pending`): um edital que falha não segura a página. Espera de 1 min a 60 min, nunca menor que o `Retry-After`; na quinta falha o responsável do perfil é avisado.
 - **Edital grande:** o total vem de `itens/quantidade`; só decide com todos lidos. Duas páginas de 500 por passagem. Se o edital muda no meio, recomeça.
@@ -261,4 +261,23 @@ Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, 
 - **Sem IA:** nenhum passo do Radar chama modelo.
 - **Trabalho de fundo:** `shared/scheduled-organizations.ts` lê só `organizations.id` com `withScheduler()` (incluído na lista revisada).
 
-**Falta (L9):** tela, lista e decisão, resolver dúvida, origem própria do lead (hoje `integracao`), lembretes e previsão a partir das datas, PDF.
+### Fontes estaduais (30/12/2026, migração 0231)
+
+`radar/estaduais/`. Decisão do dono: só portais estaduais com integração nativa oficial.
+
+| Fonte | Origem | Edital | Itens | Observação |
+|---|---|---|---|---|
+| PE | API do TCE-PE | PDF do TCE | não | o documento precisa ser "Arquivo PDF do Edital" |
+| PB | API de dados abertos (CC BY 4.0) | só o link | não | nada é pedido ao servidor de arquivos, que recusa robôs |
+| RS | ZIP do LicitaCon (TCE-RS), por faixa de bytes | PDF do TCE | não | fica de fora só a fase `ADH`; publicação é o evento `PUE` ou `PUB`; `Crawl-Delay` de 10 s |
+| BA | ZIP do SIMPAS | pelo PNCP | não | o intermediário Sectigo entra só neste cliente, com a verificação ligada (`ba-intermediario.ts`) |
+| RJ | ZIP do SIGA | pelo PNCP (o SIGA exige captcha) | sim | |
+| ES | CSVs de dados.es.gov.br (CC BY) | pelo PNCP | sim | endereços por ano: trocar em 2027 |
+
+- **Motor:** cada arquivo traz o ano inteiro. A fonte entrega só o publicado nos últimos 30 dias ou com abertura por vir, sem certame decidido, em páginas de 200, e é relida uma vez por dia. A carga longa continua sozinha (`<UF>_CARREGANDO`). Falha de uma fonte não para as outras.
+- **Sem marca de alteração:** `versao` é o resumo do conteúdo; `atualizadoEm` é a data dos dados da fonte.
+- **Dado pessoal:** o leitor só entrega as colunas pedidas; fornecedores, participantes e pessoas nunca são lidos para o banco.
+- **Mesmo certame** (`chaves.ts`): a identidade do banco vem primeiro; depois a chave exata da ficha, com um único candidato (`mesmoQue` em `registrarCertame`). Dois candidatos, ou só o processo igual no mesmo estado, abrem `bid_doubts`. Sem número de processo não há chave. Vale para o PNCP que não seja municipal nem federal (estatal do estado sai com esfera `N`).
+- **0231:** código do E-Docs (ES) é comparado inteiro no gatilho de dúvida; antes sobravam só os algarismos.
+
+**Falta (L9):** tela (inclusive origem, data e atribuição, que hoje saem em `GET /radar/profile` e no texto do lead), lista e decisão, resolver dúvida, origem própria do lead (hoje `integracao`), lembretes e previsão a partir das datas, PDF.

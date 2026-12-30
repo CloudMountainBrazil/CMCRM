@@ -306,3 +306,7 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da org
 ## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
 
 `platform_presales_pair.demand_clear_supported` (0195) guarda o que o `pair/verify` anunciou. Só com ele o CMCRM envia `opportunity_clear`. Margem não é coluna do CRM e nunca é limpa. O recebedor ainda precisa implementar o contrato.
+
+## Licitações: PNCP e seis portais estaduais (30/12/2026)
+
+PE e RS (Tribunais de Contas), PB, BA, RJ e ES, só por API ou dados abertos oficiais, sem credencial. Detalhe em `docs/tecnico/arquitetura.md`, "Fontes estaduais".

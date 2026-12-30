@@ -1388,3 +1388,11 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
 4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
 5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.
+
+## Radar estadual (30/12/2026)
+
+- Sem tela: liga/desliga, origem, data e atribuição só pela API e no texto do lead (L9).
+- PE, PB, RS e BA não trazem itens: o certame só visto no estado vai à revisão, não vira lead sozinho.
+- RJ, ES e BA só têm edital quando a publicação do PNCP foi coletada; a coleta do PNCP começa na véspera de ligar o perfil.
+- ES: endereços de 2027 precisam ser descobertos na página.
+- Gatilho de dúvida do 0188: órgãos que repetem o número de compra sob o mesmo CNPJ (BA, Licitações-e) geram muitas dúvidas entre publicações do próprio PNCP.

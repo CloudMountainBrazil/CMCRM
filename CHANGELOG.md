@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — seis portais estaduais no Radar (30/12/2026)
+
+- **Portais.** Pernambuco, Paraíba, Rio Grande do Sul, Bahia, Rio de Janeiro e Espírito Santo, só pela API ou pelos dados abertos oficiais. Cada organização liga os que quiser; o estado precisa estar nos estados atendidos.
+- **Sem lead repetido.** A licitação que aparece no PNCP e no portal do estado fica num registro só, com um lead. Semelhança parcial fica para uma pessoa decidir.
+- **Origem.** O lead criado a partir do estado informa a fonte, a data dos dados e a atribuição que a licença pede.
+- **Edital.** Vem do TCE-PE e do TCE-RS. Na Paraíba há só o link. No Rio, no Espírito Santo e na Bahia vem da publicação no PNCP.
+- **Banco (migração 0231).** O código de processo do Espírito Santo deixa de abrir dúvidas falsas.
+
 ## Não publicado — coleta de licitações no PNCP (30/12/2026)
 
 - **Radar.** Com o perfil ligado pelo Administrador (estados, modalidades, termos e exclusões), o CRM lê o PNCP, completa cada edital, diz por que ele atende ou não e cria o lead quando a aderência é alta. Ainda sem tela: só as rotas do perfil.

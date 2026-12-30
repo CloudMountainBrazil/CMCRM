@@ -4866,3 +4866,7 @@ Cada execução (um workflow do Temporal) pode fazer 10 chamadas de IA, contando
 ## 30/12/2026 — envio pela organização e acesso por link (R1-02, R1-05, R1-06)
 
 Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e a resposta por e-mail saíram. Recuperação e convite são links diferentes, de uso único, presos à conta e à organização; o banco guarda só o hash (`account_access_links`, 0194). A tela de entrada, sem sessão, consulta `installation_outbound_mail`, mantida por gatilho, para não ler dado de organização. Credenciais pessoais já gravadas continuam no banco, sem uso, até decisão do dono.
+
+## 30/12/2026 — portais estaduais: só integração nativa oficial (dono)
+
+"Vamos seguir somente com portais estaduais que tem integração nativa oficial": PE, PB, RS, BA, RJ, ES. Sem leitura de página, Diário Oficial, API não documentada ou captcha. O mesmo certame em duas fontes é um lead; semelhança parcial fica com uma pessoa.

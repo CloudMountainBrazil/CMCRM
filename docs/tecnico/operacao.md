@@ -137,3 +137,7 @@ A tabela `ai_execution_calls` guarda `execution_id` (`workflowId/runId`) e `call
 ## Radar (coleta no PNCP)
 
 Saída HTTPS da API para `pncp.gov.br`, um pedido por segundo. `GET /radar/profile` mostra `dadosDe` (nulo enquanto alguma busca não alcançou o dia de hoje) e o código do último erro (`PNCP_HTTP_429`, `PNCP_FORA_DO_AR`, `PNCP_PAGE`, `PNCP_SCHEMA`). Nada precisa ser apagado para retomar. O portal é lento: cerca de 10 s por edital medidos em 30/12/2026.
+
+### Portais estaduais
+
+Saída HTTPS para `sistemas.tcepe.tc.br`, `api.dados.pb.gov.br`, `dados.tce.rs.gov.br`, `dados.ba.gov.br`, `www.compras.rj.gov.br`, `dados.es.gov.br` e `one.s3.es.gov.br`. O RS lê cerca de 90 MB a 260 KB/s: a primeira carga passa de 5 minutos e o código `RS_CARREGANDO` é esperado. `<UF>_COLUNAS`, `_SCHEMA`, `_ZIP` ou `_TRUNCADO` = a fonte mudou: nada entra e o que já existe fica. Na BA, erro de certificado: conferir o intermediário no campo AIA; nunca desligar a verificação.
