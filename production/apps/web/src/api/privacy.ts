@@ -224,3 +224,37 @@ export function listarDemandasRetidas(): Promise<DemandaRetidaDto[]> {
 export function descartarDemandaRetida(id: string): Promise<{ descartada: true }> {
   return apiPost(`/privacy/erasure-demands/${id}/discard`, {});
 }
+
+export type DecisaoDoPreVendas = "swap_name" | "swap_name_remove_text" | "keep";
+
+export interface PedidoDoPreVendasDto {
+  id: string;
+  source: "presales";
+  userId: string;
+  erasedAt: string;
+  receivedAt: string;
+  opportunities: { id: string; name: string; messages: number }[];
+  messageCount: number;
+  decision: DecisaoDoPreVendas | null;
+  decisionReason: string | null;
+  decidedAt: string | null;
+  decidedByName: string | null;
+}
+
+export function listarPedidosDoPreVendas(): Promise<{
+  requests: PedidoDoPreVendasDto[];
+  undelivered: { id: string; erasedAt: string; reason: string | null }[];
+}> {
+  return apiGet("/privacy/pair-erasures");
+}
+
+export function decidirPedidoDoPreVendas(
+  id: string,
+  decision: DecisaoDoPreVendas,
+  reason: string,
+): Promise<{ messages: number }> {
+  return apiPost(`/privacy/pair-erasures/${id}/decision`, {
+    decision,
+    ...(decision === "keep" ? { reason } : {}),
+  });
+}

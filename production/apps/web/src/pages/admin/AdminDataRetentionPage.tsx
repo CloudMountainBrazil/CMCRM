@@ -23,6 +23,7 @@ import {
 import { AdminLayout } from "./AdminLayout.js";
 import { ExportacaoCard } from "./ExportacaoCard.js";
 import { TrocasDeTexto } from "./TrocasDeTexto.js";
+import { PedidosDoPreVendas } from "./PedidosDoPreVendas.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -235,7 +236,12 @@ export function AdminDataRetentionPage() {
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
-        defaultValue="retencao"
+        // O aviso de privacidade abre direto nos pedidos.
+        defaultValue={
+          new URLSearchParams(window.location.search).get("tab") === "titulares"
+            ? "titulares"
+            : "retencao"
+        }
         items={[
           {
             value: "retencao",
@@ -365,6 +371,7 @@ export function AdminDataRetentionPage() {
                 <div className="flex justify-end">
                   <RegisterDataSubjectRequestDialog onDone={refetch} />
                 </div>
+                <PedidosDoPreVendas />
                 {requests.length === 0 ? (
                   <EmptyState
                     title="Nenhum pedido registrado"
