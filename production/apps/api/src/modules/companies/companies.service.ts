@@ -7,7 +7,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
-import { removerSociosCandidatosNaoUsados } from "./socios-candidatos.js";
+import { removerSociosCandidatosNaoUsados, sociosAcompanhamAConta } from "./socios-candidatos.js";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { assertOwnerAssignable } from "./owner-assignable.js";
@@ -1050,6 +1050,8 @@ export class CompaniesService {
       if (options?.onlyIfUnowned && Number(updatedRows?.numUpdatedRows ?? 0) === 0) {
         throw new ConflictException("esta empresa já tem responsável");
       }
+      // R4-9G: a conta ganhou responsável; os sócios sem dono dela acompanham.
+      if (dto.ownerUserId) await sociosAcompanhamAConta(trx, id);
 
       // CRM-L4: o enriquecimento descreve UM CNPJ. Apagar ou trocar o CNPJ tira o que veio dele.
       if (

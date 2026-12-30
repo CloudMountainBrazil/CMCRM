@@ -1,5 +1,6 @@
 import type { Transaction } from "kysely";
 import type { Database } from "db";
+import { sociosAcompanhamAConta } from "../companies/socios-candidatos.js";
 
 /**
  * "Empresa acompanha" (decisão do dono, 08/12/2026, formulário via gerente): ao ATRIBUIR uma
@@ -30,5 +31,6 @@ export async function empresaAcompanhaDono(
     .where("id", "in", [...companyIds])
     .where("owner_user_id", "is", null)
     .executeTakeFirst();
+  for (const companyId of companyIds) await sociosAcompanhamAConta(trx, companyId);
   return Number(r.numUpdatedRows ?? 0);
 }

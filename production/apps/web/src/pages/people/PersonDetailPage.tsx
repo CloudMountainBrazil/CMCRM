@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QualificacaoSocietaria } from "../../shared/QualificacaoSocietaria.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { VincularEmpresaDialog } from "./VincularEmpresaDialog.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -161,7 +162,14 @@ export function PersonDetailPage() {
                 className="flex items-center justify-between gap-2 py-0.5 text-left font-sans text-xs hover:text-accent"
                 onClick={() => void navigate({ to: `/app/companies/${link.companyId}` })}
               >
-                <span className="font-semibold text-text">{link.companyName}</span>
+                <span className="min-w-0">
+                  <span className="font-semibold text-text">{link.companyName}</span>
+                  <QualificacaoSocietaria
+                    qualificacao={link.partnerQualification}
+                    fonte={link.partnerQualificationSource}
+                    em={link.partnerQualificationAt}
+                  />
+                </span>
                 <span className="type-aux text-text-muted">
                   {link.title ?? nomeDoVinculo(link.linkType)}
                 </span>

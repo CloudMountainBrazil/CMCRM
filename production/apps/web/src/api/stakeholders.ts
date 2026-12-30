@@ -29,6 +29,9 @@ export interface StakeholderCandidateDto {
   personName: string;
   personTitle: string | null;
   companyDepartment: string | null;
+  partnerQualification?: string | null;
+  partnerQualificationSource?: string | null;
+  partnerQualificationAt?: string | null;
   suggestedInfluence: string | null;
   suggestedRole: string | null;
   suggestedStance: string | null;

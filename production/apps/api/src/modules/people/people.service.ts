@@ -30,6 +30,7 @@ import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { assertOwnerAssignable } from "../companies/owner-assignable.js";
+import { sociosAcompanhamAConta } from "../companies/socios-candidatos.js";
 import {
   enqueueAutomationRuns,
   enqueueFieldChangeRuns,
@@ -433,6 +434,9 @@ export class PeopleService {
           "company_people.department",
           "company_people.is_current as isCurrent",
           "company_people.link_type as linkType",
+          "company_people.partner_qualification as partnerQualification",
+          "company_people.partner_qualification_source as partnerQualificationSource",
+          "company_people.partner_qualification_at as partnerQualificationAt",
         ])
         .where("company_people.person_id", "=", id)
         .execute(),
@@ -501,6 +505,7 @@ export class PeopleService {
           organization_id: tenantContext.organizationId,
           name: dto.name,
           title: dto.title ?? null,
+          title_reviewed_at: dto.title ? new Date().toISOString() : null,
           department: dto.department ?? null,
           emails: dto.emails ?? [],
           phones: dto.phones ?? [],
@@ -666,6 +671,9 @@ export class PeopleService {
       const changes = {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.title !== undefined && dto.title !== existing.title
+          ? { title_reviewed_at: new Date().toISOString() }
+          : {}),
         ...(dto.department !== undefined ? { department: dto.department } : {}),
         ...(dto.emails !== undefined ? { emails: dto.emails } : {}),
         ...(dto.phones !== undefined ? { phones: dto.phones } : {}),
@@ -963,6 +971,8 @@ export class PeopleService {
        * primeiro vínculo que ganhou.
        */
       linkType?: string;
+      /** Qualificação do quadro societário: campo próprio do vínculo, nunca o cargo (R4-8.2). */
+      partnerQualification?: string | null;
     },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -970,7 +980,13 @@ export class PeopleService {
       const linked = await trx
         .selectFrom("company_people")
         .innerJoin("people", "people.id", "company_people.person_id")
-        .select(["people.id", "people.emails", "people.name"])
+        .select([
+          "people.id",
+          "people.emails",
+          "people.name",
+          "people.title",
+          "people.title_reviewed_at as titleReviewedAt",
+        ])
         .where("company_people.company_id", "=", companyId)
         .execute();
 
@@ -1013,11 +1029,30 @@ export class PeopleService {
         ...(contact.observedAt ? { enrichment_observed_at: contact.observedAt } : {}),
       };
 
+      const qualificacao = contact.partnerQualification
+        ? {
+            partner_qualification: contact.partnerQualification,
+            partner_qualification_source: contact.source,
+            partner_qualification_at: now,
+          }
+        : null;
+
       if (matchId) {
+        const atual = linked.find((row) => row.id === matchId)!;
+        // A consulta só preenche cargo vazio que nenhuma pessoa escreveu ou apagou.
+        const preencheCargo = !atual.title && !atual.titleReviewedAt && contact.title;
+        if (qualificacao) {
+          await trx
+            .updateTable("company_people")
+            .set(qualificacao)
+            .where("company_id", "=", companyId)
+            .where("person_id", "=", matchId)
+            .execute();
+        }
         await trx
           .updateTable("people")
           .set({
-            ...(contact.title ? { title: contact.title } : {}),
+            ...(preencheCargo ? { title: contact.title } : {}),
             ...(contact.emails.length > 0 ? { emails: contact.emails } : {}),
             ...(contact.phones.length > 0 ? { phones: contact.phones } : {}),
             ...enrichedFromSource,
@@ -1026,6 +1061,7 @@ export class PeopleService {
           })
           .where("id", "=", matchId)
           .execute();
+        if (contact.linkType === "socio") await sociosAcompanhamAConta(trx, companyId);
         return this.selectListRow(trx, matchId).executeTakeFirstOrThrow();
       }
 
@@ -1053,8 +1089,10 @@ export class PeopleService {
           person_id: inserted.id,
           is_current: true,
           link_type: contact.linkType ?? "funcionario",
+          ...qualificacao,
         })
         .execute();
+      if (contact.linkType === "socio") await sociosAcompanhamAConta(trx, companyId);
 
       return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
     });
@@ -1128,7 +1166,7 @@ export class PeopleService {
         } else {
           await trx
             .updateTable("people")
-            .set({ title: contact.value })
+            .set({ title: contact.value, title_reviewed_at: new Date().toISOString() })
             .where("id", "=", match.id)
             .execute();
         }
@@ -1151,6 +1189,7 @@ export class PeopleService {
           organization_id: tenantContext.organizationId,
           name: contact.name ?? contact.email ?? contact.phone ?? "Contato sem nome",
           title: contact.field === "title" ? contact.value : null,
+          title_reviewed_at: contact.field === "title" ? new Date().toISOString() : null,
           emails: contact.email ? [contact.email] : [],
           phones: initialPhones,
           status: "ativo",

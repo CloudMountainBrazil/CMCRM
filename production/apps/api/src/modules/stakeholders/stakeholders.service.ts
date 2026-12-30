@@ -122,8 +122,10 @@ export class StakeholdersService {
       viewerEmail,
       opportunityId,
     );
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // R4-9G: listar usa o MESMO recorte de `confirm()`; ninguém vê quem não pode confirmar.
+      const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
+      return trx
         .selectFrom("company_people")
         .innerJoin("people", "people.id", "company_people.person_id")
         .leftJoin("opportunity_stakeholders", (join) =>
@@ -134,6 +136,8 @@ export class StakeholdersService {
         .where("company_people.company_id", "=", companyId)
         .where("opportunity_stakeholders.id", "is", null)
         .where("people.anonymized_at", "is", null)
+        .where("people.archived_at", "is", null)
+        .$if(personScope !== null, (qb) => qb.where(personScope!))
         .select([
           "people.id as personId",
           "people.name as personName",
@@ -142,10 +146,13 @@ export class StakeholdersService {
           "people.influence as suggestedInfluence",
           "people.decision_role as suggestedRole",
           "people.stance as suggestedStance",
+          "company_people.partner_qualification as partnerQualification",
+          "company_people.partner_qualification_source as partnerQualificationSource",
+          "company_people.partner_qualification_at as partnerQualificationAt",
         ])
         .orderBy("people.name")
-        .execute(),
-    );
+        .execute();
+    });
   }
 
   async list(tenantContext: TenantContext, viewerEmail: string, opportunityId?: string) {

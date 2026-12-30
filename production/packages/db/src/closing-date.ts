@@ -22,7 +22,7 @@ export function closingDates(db: Kysely<Database>) {
       sql<{ history_id: string; effective_date: Date }>`(
         select distinct on (history_id) history_id, effective_date
         from opportunity_win_dates
-        order by history_id, seq desc
+        order by history_id, recorded_at desc
       )`.as("venda"),
       (join) => join.onRef("venda.history_id", "=", "osh.id"),
     )

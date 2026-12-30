@@ -137,7 +137,7 @@ const DETAIL_COLUMNS = [
   ),
   // Quando a venda ganha conta: a data efetiva confirmada do último ganho ou, sem ela, o registro.
   sql<Date | null>`(select coalesce(
-      (select least((w.effective_date + time '12:00') at time zone 'UTC', now()) from opportunity_win_dates w where w.history_id = g.id order by w.seq desc limit 1),
+      (select least((w.effective_date + time '12:00') at time zone 'UTC', now()) from opportunity_win_dates w where w.history_id = g.id order by w.recorded_at desc limit 1),
       g.changed_at)
     from opportunity_stage_history g
     join stages gs on gs.id = g.to_stage_id and gs.type = 'ganha'
@@ -1263,7 +1263,7 @@ export class OpportunitiesService {
         .selectFrom("opportunity_win_dates")
         .select(sql<string>`effective_date::text`.as("data"))
         .where("history_id", "=", ganho.id)
-        .orderBy("seq", "desc")
+        .orderBy("recorded_at", "desc")
         .limit(1)
         .executeTakeFirst();
       const fuso = await fusoDaOrganizacao(trx, tenantContext.organizationId);

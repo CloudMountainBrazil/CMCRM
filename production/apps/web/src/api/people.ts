@@ -65,6 +65,9 @@ export interface PersonCompanyLinkDto {
   department: string | null;
   isCurrent: boolean;
   linkType: string;
+  partnerQualification?: string | null;
+  partnerQualificationSource?: string | null;
+  partnerQualificationAt?: string | null;
 }
 
 export interface PersonDetailDto extends PersonListItemDto {

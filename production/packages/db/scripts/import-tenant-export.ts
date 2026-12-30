@@ -52,6 +52,7 @@ const TABLE_ORDER = [
   "subverticals",
   "opportunities",
   "opportunity_stage_history",
+  "opportunity_win_dates",
   "leads",
   "sla_events",
   "activities",
