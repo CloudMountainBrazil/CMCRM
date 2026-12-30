@@ -90,6 +90,14 @@ const DOCUMENT_EXTENSIONS = [
 /** Aviso do leitor sobre um arquivo já pronto (leitura parcial, texto reconhecido em imagem). */
 function ReadingNote({ document }: { document: { status: string; errorMessage: string | null } }) {
   if (document.status !== "processado" || !document.errorMessage) return null;
+  // Leitura duvidosa pede conferência: aparece como alerta, nunca como nota discreta.
+  if (document.errorMessage.includes("baixa confiança")) {
+    return (
+      <span role="alert" className="font-sans type-aux font-semibold text-warning">
+        {document.errorMessage}
+      </span>
+    );
+  }
   return <span className="font-sans type-aux text-text-muted">{document.errorMessage}</span>;
 }
 

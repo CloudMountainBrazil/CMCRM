@@ -119,6 +119,17 @@ describe("busca da IA por empresa e por oportunidade", () => {
     expect(r).not.toContain(".pdf");
   });
 
+  it("trecho de leitura com baixa confiança chega marcado", async () => {
+    expect(JSON.stringify(await busca(dono))).not.toContain("aviso");
+    await migratorDb
+      .updateTable("documents")
+      .set({ error_message: "Leitura com baixa confiança: o texto pode estar errado." })
+      .where("organization_id", "=", orgId)
+      .where("file_name", "=", "meu.pdf")
+      .execute();
+    expect(JSON.stringify(await busca(dono))).toContain('"aviso"');
+  });
+
   it("oportunidade: o copiloto não traz o arquivo do colega", async () => {
     const r = JSON.stringify(await copilotSearchOpportunityDocuments(appDb, orgId, dono, { opportunityName: "Certame", query: "prazo" }));
     expect(r).toContain("meu.pdf");

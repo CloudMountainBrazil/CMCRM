@@ -114,6 +114,28 @@ describe("leitor local de arquivo", { timeout: 240_000 }, () => {
     expect(score).toBeGreaterThanOrEqual(floor);
   });
 
+  it("foto ruim: a leitura sai marcada como baixa confiança, nunca como certa", async () => {
+    const doc = await read("foto-ruim.jpg");
+    const keys = KEYS.filter((k) => doc.fullText.includes(k)).length;
+    process.stdout.write(`OCR foto-ruim.jpg: palavras ${(accuracy(doc.fullText) * 100).toFixed(1)}% campos ${keys}/4\n`);
+    expect(doc.note).toContain("baixa confiança");
+  });
+
+  it("imagem nítida não recebe o aviso de baixa confiança", async () => {
+    expect((await read("digitalizado.png")).note).not.toContain("baixa confiança");
+  });
+
+  it.each(["digitalizado.pdf", "foto-torta-7.jpg", "foto-torta-13.jpg", "foto-deitada.jpg", "foto-invertida.webp", "baixa-resolucao.png", "desfocada.jpg"])(
+    "campo importante lido errado nunca sai sem o aviso: %s",
+    async (name) => {
+      const doc = await read(name);
+      const low = doc.note?.includes("baixa confiança") ?? false;
+      const keys = KEYS.filter((k) => doc.fullText.includes(k)).length;
+      process.stdout.write(`AVISO ${name}: ${low} campos ${keys}/4\n`);
+      if (keys < KEYS.length) expect(low).toBe(true);
+    },
+  );
+
   it.each([
     ["com-senha.pdf", "password"],
     ["com-senha.xlsx", "password"],

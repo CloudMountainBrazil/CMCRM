@@ -205,6 +205,13 @@ export async function copilotListOpportunities(
   });
 }
 
+/** Trecho duvidoso chega ao modelo marcado, para a resposta não o apresentar como certo. */
+export function avisoDeLeitura(nota: string | null): { aviso?: string } {
+  return nota?.includes("baixa confiança")
+    ? { aviso: "Leitura com baixa confiança: diga que o dado precisa ser conferido no arquivo, não o afirme como certo." }
+    : {};
+}
+
 /**
  * CRM-VIDEO1 D1 — documentos ANEXADOS À OPORTUNIDADE (edital, termo de referência). O Copiloto não
  * tinha nenhuma ferramenta de documento: `search_company_documents` é do agente de conta e só olha
@@ -251,7 +258,7 @@ export async function copilotSearchOpportunityDocuments(
     let chunkQuery = trx
       .selectFrom("document_chunks")
       .innerJoin("documents", "documents.id", "document_chunks.document_id")
-      .select(["documents.opportunity_id as opportunityId", "documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
+      .select(["documents.opportunity_id as opportunityId", "documents.file_name as fileName", "documents.error_message as nota", "document_chunks.page", "document_chunks.text"])
       .where("documents.id", "in", docs.map((d) => d.id))
       .where("documents.status", "=", "processado")
       .limit(8);
@@ -268,7 +275,7 @@ export async function copilotSearchOpportunityDocuments(
     }
     return chunks.map((c) => {
       const opp = byId.get(c.opportunityId as string);
-      return { opportunityName: opp?.name ?? null, companyName: opp?.companyName ?? null, fileName: c.fileName, page: c.page, excerpt: c.text.slice(0, 600), route: `/app/opportunities/${c.opportunityId}` };
+      return { opportunityName: opp?.name ?? null, companyName: opp?.companyName ?? null, fileName: c.fileName, page: c.page, excerpt: c.text.slice(0, 600), route: `/app/opportunities/${c.opportunityId}`, ...avisoDeLeitura(c.nota) };
     });
   });
 }

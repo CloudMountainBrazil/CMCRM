@@ -13,6 +13,7 @@ import {
   copilotSearchHelp,
   copilotSellerPerformance,
   copilotSearchOpportunityDocuments,
+  avisoDeLeitura,
 } from "./copilot-scoped-tools.js";
 
 /**
@@ -1698,7 +1699,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
     let query = trx
       .selectFrom("document_chunks")
       .innerJoin("documents", "documents.id", "document_chunks.document_id")
-      .select(["documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
+      .select(["documents.file_name as fileName", "documents.error_message as nota", "document_chunks.page", "document_chunks.text"])
       .where("documents.company_id", "=", companyId)
       .where(recorte)
       .where("documents.status", "=", "processado")
@@ -1714,7 +1715,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
     if (chunks.length === 0) {
       return { note: term.length > 0 ? `nenhum trecho real com "${term}" nos documentos desta conta` : "nenhum documento processado nesta conta" };
     }
-    return chunks.map((chunk) => ({ fileName: chunk.fileName, page: chunk.page, excerpt: chunk.text.slice(0, 600) }));
+    return chunks.map((chunk) => ({ fileName: chunk.fileName, page: chunk.page, excerpt: chunk.text.slice(0, 600), ...avisoDeLeitura(chunk.nota) }));
   });
 }
 
