@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — senha das caixas pessoais apagada (30/12/2026)
+
+- A senha gravada das caixas de e-mail pessoais, sem uso desde o fim delas, é apagada na atualização (migração 0212). Mensagens, histórico, trilha e o servidor de envio da organização ficam. A trilha registra a quantidade por organização.
+
 ## Não publicado — prazo pelo dia da organização e data de conclusão (30/12/2026)
 
 - **Fechamento previsto.** Só conta como vencido depois que o dia termina no fuso da organização. Vale para risco, Meu Dia, Relatórios, conta, saúde da conta, alerta de fechamento atrasado e IA.

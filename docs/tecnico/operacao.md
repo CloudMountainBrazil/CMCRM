@@ -127,3 +127,9 @@ O SDK 1.28.0 exige `protobufjs` 8 e `long` como dependências pares (o pnpm inst
 ## Limite de chamadas de IA por execução
 
 A tabela `ai_execution_calls` guarda `execution_id` (`workflowId/runId`) e `calls`. Execução parada no limite aparece em Execuções de IA como "Parada no limite". O teto é `LIMITE_DE_CHAMADAS_DE_IA` em `packages/ai-gateway/src/gateway.ts`.
+
+## Senha das caixas pessoais (migração 0212, 30/12/2026)
+
+- A atualização grava vazio em `password_encrypted` das linhas pessoais (`user_id` preenchido) de `integration_custom_email_connections`. Não tem volta: a descida da migração não devolve a senha.
+- A linha da organização (`user_id` nulo), as mensagens, o histórico e a trilha não mudam. Rodar de novo não altera nada.
+- Conferência na trilha: ação `privacy.mailbox_password_erased`, uma por organização, com `quantidade`.

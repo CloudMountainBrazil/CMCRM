@@ -49,6 +49,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "privacy.retention_run": "Expurgo executado à mão",
   "privacy.forget": "Esquecimento executado",
   "privacy.erasure_resumed": "Ocultação retomada",
+  "privacy.mailbox_password_erased": "Senhas de caixa pessoal apagadas",
   "privacy.erasure_demand_discarded": "Solicitação de ocultação descartada",
   "privacy.anonymize": "Anonimização de contato",
   "privacy.subject_export": "Arquivo do titular preparado",

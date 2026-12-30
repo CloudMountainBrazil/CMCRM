@@ -166,3 +166,7 @@ A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conte
 - Em **Retenção**, a categoria “Conversas das oportunidades” nasce desligada. Ligada, apaga mensagens e anexos mais antigos que o prazo; a trilha fica.
 - Em **Registrar pedido de titular**, escolha “Usuário da empresa” para acesso ou portabilidade de quem trabalha ou trabalhou com você. A eliminação do usuário continua na tela de Usuários.
 - Quando o arquivo avisar que mensagens citam o titular, revise antes de entregar.
+
+## Caixas de e-mail pessoais
+
+A senha que estava gravada das caixas pessoais é apagada na atualização. Na Trilha de auditoria, “Senhas de caixa pessoal apagadas” mostra quantas foram. O servidor de envio da organização continua como está.
