@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { comTeto } from "../../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -276,7 +277,7 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
         { status: 200 },
       );
     });
-    vi.stubGlobal("fetch", chamadas);
+    vi.stubGlobal("fetch", comTeto(chamadas));
 
     const semNada = await envio.rascunharFicha(ctx(vendedor), oportunidade);
     expect(chamadas).not.toHaveBeenCalled();

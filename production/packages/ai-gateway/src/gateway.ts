@@ -48,12 +48,26 @@
 // Reabrir exige avaliação jurídica própria.
 
 import { createHash, randomUUID } from "node:crypto";
+import {
+  consultarDesfecho,
+  medirPedido,
+  pedirTeto,
+  perfilDaTarefa,
+  type Desfecho,
+  type OperacaoDeIa,
+  type PedidoDeTeto,
+} from "./teto.js";
 
 /** Onde a chamada nasce, e portanto o que fazer quando ela falha. Ver D16 acima. */
 export type NaturezaDaChamada = "sincrono" | "assincrono";
 
 export interface SaldoReservado {
-  liquidar(custoUsd: number): Promise<void>;
+  /** Chave a enviar quando a reserva retoma uma chamada que o CMSaaS mandou reenviar. */
+  chave?: string;
+  /** A chamada anterior com esta chave ficou sem desfecho: uma recusa agora não a apaga. */
+  reenvio?: boolean;
+  /** `perdida`: cobrada, mas a resposta não chegou. */
+  liquidar(custoUsd: number, perdida?: boolean): Promise<void>;
   cancelar(): Promise<void>;
   marcarIncerta(): Promise<void>;
 }
@@ -62,6 +76,21 @@ export interface SaldoRecusado {
   recusa: string;
   motivo: string;
 }
+
+export interface PedidoDeReserva {
+  taskType: string;
+  chave: string;
+  /** O máximo que o CMSaaS garante cobrar por esta chamada. */
+  tetoUsd: number;
+  quoteId: string;
+  ptax: number | null;
+  consultar(chave: string): Promise<Desfecho | null>;
+}
+
+export type Reservador = ((pedido: PedidoDeReserva) => Promise<SaldoReservado | SaldoRecusado>) & {
+  /** Recusa que dispensa até o pedido de teto (IA desligada, sem organização). */
+  conferir?: () => Promise<SaldoRecusado | null>;
+};
 
 /** A reserva foi negada: nada saiu do produto. Repetir não muda o saldo nem a configuração. */
 export class RecusaDeSaldoError extends Error {
@@ -77,10 +106,10 @@ export class RecusaDeSaldoError extends Error {
 
 export interface GatewayOptions {
   /**
-   * Reserva do custo máximo ANTES de cada ida ao CMSaaS (R2-13). Obrigatória: um chamador novo
-   * sem reserva não compila.
+   * Reserva do teto da chamada ANTES de cada ida ao CMSaaS (R2-13). Obrigatória: um chamador
+   * novo sem reserva não compila.
    */
-  reservarSaldo: (taskType: string, chave: string) => Promise<SaldoReservado | SaldoRecusado>;
+  reservarSaldo: Reservador;
   /** Chamado antes de CADA ida ao proxy; lança para barrar a chamada (limite por execução). */
   antesDeChamar?: () => Promise<void>;
   baseUrl: string;
@@ -204,7 +233,7 @@ function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string)
   }
   if (httpStatus === 402 || codigo === "quota_exceeded")
     return "A cota de IA desta instalação foi atingida. Fale com o administrador.";
-  if (httpStatus === 409)
+  if (httpStatus === 409 && !codigo.startsWith("quote_"))
     return "Esta chamada de IA já foi registrada e não será repetida, para não cobrar duas vezes.";
   if (httpStatus === 504 || codigo === "timeout")
     return "A IA demorou mais do que o limite para responder. Tente novamente.";
@@ -263,6 +292,7 @@ async function postar(
   caminho: string,
   corpo: unknown,
   chave: string,
+  quoteId: string,
 ): Promise<RespostaBruta> {
   const resposta = await fetch(`${opts.baseUrl}/api/ai-proxy/${caminho}`, {
     method: "POST",
@@ -270,6 +300,7 @@ async function postar(
       "Content-Type": "application/json",
       Authorization: `Bearer ${opts.apiKey}`,
       "Idempotency-Key": chave,
+      "Ai-Quote-Id": quoteId,
     },
     body: JSON.stringify(corpo),
   });
@@ -294,14 +325,12 @@ const NAO_SAIU = new Set([
 ]);
 
 /**
- * Só é "não cobrado" o que o contrato do CMSaaS garante: recusa 4xx (menos 408 e 409) e falha
- * declarada por ele (`success: false`), que libera a reserva do lado de lá. Todo o resto fica
- * sem confirmação e continua contando contra o saldo.
+ * Recusa antes de gastar: 4xx (menos 408) e os 409 do teto. O 409 de chave em andamento ou já
+ * consumida pode ter cobrado; ele e todo o resto são resolvidos pela consulta por chave.
  */
-function semCobranca({ status, corpo }: RespostaBruta): boolean {
-  if (status >= 400 && status < 500) return status !== 408 && status !== 409;
-  if (corpo.success !== false) return false;
-  return status === 502 || status === 503 || status === 504 || (status === 500 && !corpo.code);
+function recusadaAntesDeGastar({ status, corpo }: RespostaBruta): boolean {
+  if (status === 409) return String(corpo.code ?? "").startsWith("quote_");
+  return status >= 400 && status < 500 && status !== 408;
 }
 
 /** Falha ao gravar o desfecho deixa a reserva aberta (contando), nunca perde a resposta. */
@@ -317,113 +346,177 @@ async function registrar(passo: () => Promise<void>): Promise<void> {
 }
 
 /**
+ * Sem resposta confiável: a reserva fica incerta e a chave é consultada. `not_received` só
+ * libera quando o CMSaaS respondeu à chamada; numa queda de rede ela ainda pode estar a caminho.
+ */
+async function resolverSemConfirmacao(
+  opts: GatewayOptions,
+  reserva: SaldoReservado,
+  chave: string,
+  respondeu: boolean,
+): Promise<void> {
+  await registrar(() => reserva.marcarIncerta());
+  const d = await consultarDesfecho(opts, chave);
+  if (d?.outcome === "charged") await registrar(() => reserva.liquidar(d.chargedUsd, true));
+  else if (d?.outcome === "not_charged" || (respondeu && d?.outcome === "not_received"))
+    await registrar(() => reserva.cancelar());
+}
+
+type Falha = Extract<ResultadoDoGateway<never>, { ok: false }>;
+
+/** Nada foi gasto. Assíncrono lança (recusa não se repete); síncrono devolve legível. */
+function recusar(opts: GatewayOptions, recusa: string, motivo: string): Falha {
+  if (opts.natureza === "assincrono") throw new RecusaDeSaldoError(motivo, recusa);
+  return {
+    ok: false,
+    motivo,
+    httpStatus: 402,
+    codigo: recusa,
+    providerHttpStatus: null,
+    providerRetryAfter: null,
+  };
+}
+
+function indisponivel(opts: GatewayOptions, httpStatus: number, causa: string): Falha {
+  const codigo = httpStatus === 0 ? "network" : `http_${httpStatus}`;
+  const motivo = motivoLegivel(httpStatus, codigo, causa);
+  if (opts.natureza === "assincrono")
+    throw new GatewayIndisponivelError(`${motivo} (causa: ${causa})`, httpStatus, codigo);
+  return {
+    ok: false,
+    motivo,
+    httpStatus,
+    codigo,
+    providerHttpStatus: null,
+    providerRetryAfter: null,
+  };
+}
+
+/** O pedido de teto desta chamada, ou o motivo de ela não poder ser oferecida. */
+function montarPedidoDeTeto(
+  caminho: OperacaoDeIa,
+  corpo: Record<string, unknown>,
+): PedidoDeTeto | { recusa: string; motivo: string } {
+  const taskType = String(corpo.task_type);
+  const perfil = perfilDaTarefa(taskType);
+  const { arquivoSemTeto, ...medida } = medirPedido(caminho, corpo);
+  if (arquivoSemTeto)
+    return {
+      recusa: "arquivo_sem_teto",
+      motivo:
+        "A IA paga não lê este tipo de arquivo (PDF não tem custo máximo). Envie o texto ou as páginas como imagem.",
+    };
+  if (
+    (medida.input_bytes ?? 0) > perfil.maxEntradaBytes ||
+    (medida.audio_bytes ?? 0) > (perfil.maxAudioBytes ?? Number.MAX_SAFE_INTEGER) ||
+    (medida.images ?? 0) > (perfil.maxImagens ?? 20)
+  )
+    return {
+      recusa: "entrada_grande",
+      motivo:
+        "O conteúdo é maior que o máximo desta ação de IA e não foi enviado. Peça um trecho menor ou divida o documento.",
+    };
+  return {
+    operation: caminho,
+    task_type: taskType,
+    ...(typeof corpo.provider === "string" ? { provider: corpo.provider } : {}),
+    ...(typeof corpo.model === "string" ? { model: corpo.model } : {}),
+    ...medida,
+    ...(perfil.maxSaida ? { max_output_tokens: perfil.maxSaida } : {}),
+  };
+}
+
+/**
  * O ponto onde D16 acontece, e o único lugar do produto que decide o que fazer quando a IA não
- * responde.
- *
- * Uma falha de rede é indistinguível, do lado de cá, de um CMSaaS fora do ar — e as duas têm o
- * mesmo desfecho, por isso caem no mesmo ramo com `httpStatus: 0`.
+ * responde. Ordem: teto, reserva pelo teto, chamada com chave e teto, liquidação pelo cobrado.
  */
 async function chamar<T>(
   opts: GatewayOptions,
-  caminho: string,
-  corpo: unknown,
+  caminho: OperacaoDeIa,
+  corpo: Record<string, unknown>,
   extrair: (c: CorpoDaResposta) => T,
 ): Promise<ResultadoDoGateway<T>> {
-  // Fora do `try`: o limite não é falha de rede.
+  // O limite não é falha de rede.
   await opts.antesDeChamar?.();
-  const chave = opts.idempotencyKey ?? randomUUID();
-  const reserva = await opts.reservarSaldo(
-    String((corpo as { task_type?: unknown }).task_type ?? caminho),
-    chave,
-  );
-  if ("recusa" in reserva) {
-    if (opts.natureza === "assincrono")
-      throw new RecusaDeSaldoError(reserva.motivo, reserva.recusa);
-    return {
-      ok: false,
-      motivo: reserva.motivo,
-      httpStatus: 402,
-      codigo: reserva.recusa,
-      providerHttpStatus: null,
-      providerRetryAfter: null,
-    };
-  }
-  let resposta: RespostaBruta;
-  try {
-    resposta = await postar(opts, caminho, corpo, chave);
-  } catch (erro) {
-    const causa = (erro as { cause?: { code?: string } }).cause?.code;
-    await registrar(() =>
-      causa && NAO_SAIU.has(causa) ? reserva.cancelar() : reserva.marcarIncerta(),
+  const barrada = await opts.reservarSaldo.conferir?.();
+  if (barrada) return recusar(opts, barrada.recusa, barrada.motivo);
+  const pedido = montarPedidoDeTeto(caminho, corpo);
+  if ("recusa" in pedido) return recusar(opts, pedido.recusa, pedido.motivo);
+  const chaveDaChamada = opts.idempotencyKey ?? randomUUID();
+
+  // Duas voltas: a segunda só quando o teto venceu entre o pedido e a chamada.
+  for (let volta = 1; ; volta += 1) {
+    const teto = await pedirTeto(opts, pedido);
+    if (teto.tipo === "recusa") return recusar(opts, teto.codigo, teto.motivo);
+    if (teto.tipo === "indisponivel") return indisponivel(opts, teto.httpStatus, teto.motivo);
+    const reserva = await opts.reservarSaldo({
+      taskType: pedido.task_type,
+      chave: chaveDaChamada,
+      tetoUsd: teto.teto.maxUsd,
+      quoteId: teto.teto.quoteId,
+      ptax: teto.teto.ptax,
+      consultar: (c) => consultarDesfecho(opts, c),
+    });
+    if ("recusa" in reserva) return recusar(opts, reserva.recusa, reserva.motivo);
+    const chave = reserva.chave ?? chaveDaChamada;
+
+    let resposta: RespostaBruta;
+    try {
+      resposta = await postar(opts, caminho, corpo, chave, teto.teto.quoteId);
+    } catch (erro) {
+      const causa = (erro as { cause?: { code?: string } }).cause?.code;
+      if (causa && NAO_SAIU.has(causa)) await registrar(() => reserva.cancelar());
+      else await resolverSemConfirmacao(opts, reserva, chave, false);
+      return indisponivel(opts, 0, erro instanceof Error ? erro.message : String(erro));
+    }
+
+    if (resposta.status === 200 && resposta.corpo?.success === true) {
+      const custo = Number(resposta.corpo.billed_cost_usd ?? 0);
+      if (Number.isFinite(custo) && custo >= 0) await registrar(() => reserva.liquidar(custo));
+      else await resolverSemConfirmacao(opts, reserva, chave, true);
+      return { ok: true, dados: extrair(resposta.corpo), custoCobradoUsd: custo };
+    }
+
+    if (recusadaAntesDeGastar(resposta) && !reserva.reenvio) {
+      await registrar(() => reserva.cancelar());
+      if (volta === 1 && resposta.corpo?.code === "quote_expired") continue;
+    } else {
+      await resolverSemConfirmacao(opts, reserva, chave, true);
+    }
+
+    const codigo = String(resposta.corpo?.code ?? `http_${resposta.status}`);
+    const motivo = motivoLegivel(
+      resposta.status,
+      codigo,
+      String(resposta.corpo?.message ?? `HTTP ${resposta.status}`),
     );
-    const mensagem = erro instanceof Error ? erro.message : String(erro);
-    const motivo = motivoLegivel(0, "network", mensagem);
-    // Assíncrono: propaga, e o retry do Temporal cuida. A mensagem carrega a causa real para que
-    // o histórico do workflow não guarde um "Activity failed" sem explicação.
+    const providerHttpStatus =
+      typeof resposta.corpo?.provider_http_status === "number"
+        ? resposta.corpo.provider_http_status
+        : null;
+    const providerRetryAfter =
+      typeof resposta.corpo?.provider_retry_after === "string"
+        ? resposta.corpo.provider_retry_after
+        : null;
+    if (opts.natureza === "assincrono" && resposta.status === 409 && !codigo.startsWith("quote_"))
+      throw new GatewayConflitoDeIdempotenciaError(motivo, providerHttpStatus, providerRetryAfter);
     if (opts.natureza === "assincrono")
       throw new GatewayIndisponivelError(
-        `${motivo} (causa: ${mensagem})`,
-        0,
-        "network",
-        null,
-        null,
+        motivo,
+        resposta.status,
+        codigo,
+        providerHttpStatus,
+        providerRetryAfter,
       );
     return {
       ok: false,
       motivo,
-      httpStatus: 0,
-      codigo: "network",
-      providerHttpStatus: null,
-      providerRetryAfter: null,
-    };
-  }
-
-  if (resposta.status === 200 && resposta.corpo?.success === true) {
-    const custo = Number(resposta.corpo.billed_cost_usd ?? 0);
-    await registrar(() =>
-      Number.isFinite(custo) && custo >= 0 ? reserva.liquidar(custo) : reserva.marcarIncerta(),
-    );
-    return {
-      ok: true,
-      dados: extrair(resposta.corpo),
-      custoCobradoUsd: Number(resposta.corpo.billed_cost_usd ?? 0),
-    };
-  }
-
-  await registrar(() => (semCobranca(resposta) ? reserva.cancelar() : reserva.marcarIncerta()));
-
-  const codigo = String(resposta.corpo?.code ?? `http_${resposta.status}`);
-  const motivo = motivoLegivel(
-    resposta.status,
-    codigo,
-    String(resposta.corpo?.message ?? `HTTP ${resposta.status}`),
-  );
-  const providerHttpStatus =
-    typeof resposta.corpo?.provider_http_status === "number"
-      ? resposta.corpo.provider_http_status
-      : null;
-  const providerRetryAfter =
-    typeof resposta.corpo?.provider_retry_after === "string"
-      ? resposta.corpo.provider_retry_after
-      : null;
-  if (opts.natureza === "assincrono" && resposta.status === 409)
-    throw new GatewayConflitoDeIdempotenciaError(motivo, providerHttpStatus, providerRetryAfter);
-  if (opts.natureza === "assincrono")
-    throw new GatewayIndisponivelError(
-      motivo,
-      resposta.status,
+      httpStatus: resposta.status,
       codigo,
       providerHttpStatus,
       providerRetryAfter,
-    );
-  return {
-    ok: false,
-    motivo,
-    httpStatus: resposta.status,
-    codigo,
-    providerHttpStatus,
-    providerRetryAfter,
-  };
+    };
+  }
 }
 
 function corpoComAtribuicao(

@@ -42,6 +42,9 @@ vi.mock("../api/copilot.js", () => ({
   getCopilotRun: vi.fn(),
 }));
 
+vi.mock("../api/ai.js", () => ({
+  getCustoDeIa: vi.fn(async () => ({ disponivel: true, mensagem: "Pode custar até US$ 0,01." })),
+}));
 vi.mock("./copilotStorage.js", () => ({
   getStoredCopilotConversationId: vi.fn().mockReturnValue("conv-1"),
   setStoredCopilotConversationId: setStoredMock,

@@ -1,5 +1,5 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
-import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InputNumero } from "../../shared/Formulario.js";
 import { avisoDoNumero, lerNumero } from "../../shared/numero.js";
 import {
@@ -1167,14 +1167,19 @@ function LeituraPorIa({
   marcados: number;
   onLer: () => void;
 }) {
+  const custo = useCustoDeIa(visivel ? "ficha" : null);
   if (!visivel) return null;
   return (
     <div className="mt-3 flex flex-col items-start gap-1">
-      <Button variant="secondary" onClick={onLer} disabled={lendo || marcados === 0}>
+      <Button
+        variant="secondary"
+        onClick={onLer}
+        disabled={lendo || marcados === 0 || custo.bloqueado}
+      >
         {lendo ? "Lendo…" : "Preencher a ficha com IA"}
       </Button>
-      <AvisoDeCustoDeIa>
-        A IA lê só os arquivos marcados e gera custo. A mesma leitura não é cobrada de novo.
+      <AvisoDeCustoDeIa custo={custo}>
+        A IA lê só os arquivos marcados. A mesma leitura não é cobrada de novo.
       </AvisoDeCustoDeIa>
     </div>
   );

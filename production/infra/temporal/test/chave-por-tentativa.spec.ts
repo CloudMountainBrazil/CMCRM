@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import type { GatewayOptions } from "ai-gateway";
 import { chaveDaTentativa } from "../src/ai/chave-da-tentativa.js";
@@ -21,14 +22,14 @@ describe("Idempotency-Key: nova por tentativa da Activity, igual no retry intern
     let n = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
+      comTeto(vi.fn(async (_url: string, init: RequestInit) => {
         chaves.push((init.headers as Record<string, string>)["Idempotency-Key"]!);
         n += 1;
         const corpo = n === 1
           ? { success: false, error: "rate_limited" }
           : { success: true, text: "ok", tool_calls: [], input_tokens: 1, output_tokens: 1, billed_cost_usd: 0 };
         return new Response(JSON.stringify(corpo), { status: n === 1 ? 429 : 200, headers: { "content-type": "application/json" } });
-      }),
+      })),
     );
     vi.useFakeTimers();
     // A MESMA chave de entrada (gerada pelo workflow) nas duas tentativas.

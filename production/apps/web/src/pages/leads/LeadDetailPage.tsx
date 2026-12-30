@@ -1,5 +1,5 @@
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
-import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { SituacaoDoLeadDialog } from "./SituacaoDoLeadDialog.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -166,6 +166,8 @@ export function LeadDetailPage() {
   const escrita = useEscritaBloqueada();
   // CRM-AUD2: análise por IA e explicação da pontuação (POST) exigem `business.write`.
   const podeEscrever = usePodeEscrever();
+  const custoDaAnalise = useCustoDeIa(podeEscrever ? "agente:qualidade-crm" : null);
+  const custoDaExplicacao = useCustoDeIa(podeEscrever ? "explicacao" : null);
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -335,14 +337,14 @@ export function LeadDetailPage() {
               <button
                 type="button"
                 id="analyze-with-ai-button"
-                disabled={aiRunning || escrita.desabilitado}
+                disabled={aiRunning || escrita.desabilitado || custoDaAnalise.bloqueado}
                 title={escrita.dica}
                 onClick={() => void handleAnalyzeWithAi()}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {aiRunning ? "Analisando…" : "Analisar com IA"}
               </button>
-              <AvisoDeCustoDeIa />
+              <AvisoDeCustoDeIa custo={custoDaAnalise} />
             </>
           ) : null}
           {!isConverted && !lead.archivedAt && podeEscrever ? (
@@ -429,7 +431,11 @@ export function LeadDetailPage() {
               <button
                 type="button"
                 id="score-explanation-button"
-                disabled={scoreExplanationLoading || scoreExplanationUnavailable}
+                disabled={
+                  scoreExplanationLoading ||
+                  scoreExplanationUnavailable ||
+                  custoDaExplicacao.bloqueado
+                }
                 title={
                   scoreExplanationUnavailable
                     ? (scoreExplanationError ?? undefined)
@@ -440,7 +446,9 @@ export function LeadDetailPage() {
               >
                 {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
               </button>
-              <AvisoDeCustoDeIa>Usa IA e gera custo só na primeira vez.</AvisoDeCustoDeIa>
+              <AvisoDeCustoDeIa custo={custoDaExplicacao}>
+                Só a primeira explicação é cobrada.
+              </AvisoDeCustoDeIa>
             </>
           ) : null}
         </div>

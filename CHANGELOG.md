@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — IA com custo máximo antes do clique (30/12/2026)
+
+- **Teto por chamada.** O CMCRM pede ao CMSaaS o custo máximo, reserva por ele e paga o que for cobrado. Sem custo máximo, não gasta.
+- **Aviso.** O valor máximo aparece junto de cada botão que usa IA.
+- **Resposta perdida.** Conferida pela chave; o saldo não fica preso e a mesma chamada não é cobrada duas vezes.
+- **Limite em reais.** Opcional, com 10% de margem sobre a última cotação (migração 0215).
+- **Atenção.** Exige o CMSaaS com as rotas de teto. Sem elas, a IA paga fica desligada. Depois de instalar, rodar `ensure-ai-reconcile-schedule`.
+
 ## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
 
 - **Lead.** Anexos no próprio lead; na conversão passam à oportunidade sem novo envio, com o mesmo antivírus, permissão, carteira e trilha (migração 0195).

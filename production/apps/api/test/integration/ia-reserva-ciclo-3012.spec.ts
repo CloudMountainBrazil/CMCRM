@@ -39,10 +39,16 @@ describe("IA: liquidação da reserva", () => {
       ).u,
     );
   const reservar = async (valor: number) => {
-    const r = await reservadorDeSaldoDeIa(getAppDb(), org.id, { custoMaximoUsd: valor })(
-      "analise-ia",
-      randomUUID(),
-    );
+    const r = await reservadorDeSaldoDeIa(
+      getAppDb(),
+      org.id,
+    )({
+      taskType: "analise-ia",
+      chave: randomUUID(),
+      tetoUsd: valor,
+      quoteId: "aiq_teste",
+      ptax: 5,
+    });
     return "recusa" in r ? null : (r as SaldoReservado);
   };
 

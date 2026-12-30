@@ -1,4 +1,5 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError, repetirSe } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -226,6 +227,7 @@ export function AdminAiRunsPage() {
   const [targetType, setTargetType] = useState<AgentTargetType | typeof NO_TARGET>(NO_TARGET);
   const [targetId, setTargetId] = useState("");
   const [mode, setMode] = useState<AgentRunMode>(modoInicial(queryParam("agentKey")));
+  const custo = useCustoDeIa(`agente:${agentKey}`);
   const [triggering, setTriggering] = useState(false);
   const [pollingRunId, setPollingRunId] = useState<string | null>(null);
 
@@ -346,11 +348,12 @@ export function AdminAiRunsPage() {
             id="run-trigger-button"
             variant="primary"
             className="h-[34px] px-3 type-aux"
-            disabled={triggering}
+            disabled={triggering || custo.bloqueado}
             onClick={() => void handleTrigger()}
           >
             {triggering ? "Executando…" : "Executar"}
           </Button>
+          <AvisoDeCustoDeIa custo={custo} />
         </div>
         {error ? <InlineError message={error} onRetry={repetirSe(!runs.length)} /> : null}
       </SectionCard>

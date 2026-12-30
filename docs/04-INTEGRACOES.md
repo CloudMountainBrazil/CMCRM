@@ -299,9 +299,9 @@ Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a 
 - Menus Propostas e Mensagens, rotas `/app/proposals` e `/app/messages` e a versão "com CMPCP" do manual: ainda o interruptor `presales` do catálogo (`unlocked.proposals`).
 
 
-## ai-proxy: reserva local antes de cada chamada (30/12/2026)
+## ai-proxy: teto, reserva e consulta por chave (30/12/2026)
 
-Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da organização. Sequência e desfechos em `docs/tecnico/arquitetura.md`, "Reserva de saldo de IA". "Testar a IA" passou a usar o mesmo gateway (`generate-text`). O contrato com o CMSaaS não mudou.
+Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM pede o teto (`/quote`), reserva saldo por ele e chama com `Idempotency-Key` e `Ai-Quote-Id`. O que fica sem resposta é consultado em `/operations/:chave?view=outcome`. Contrato do CMSaaS de 30/12/2026; contra um CMSaaS sem essas rotas nenhuma IA paga sai. Detalhe em `docs/tecnico/arquitetura.md`, "Reserva de saldo de IA".
 
 ## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
 

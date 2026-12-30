@@ -92,6 +92,8 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - `PUT /external/presales/v1/demands/:ref/proposals/:version/document`: sem `X-Pair-Key` válido o corpo não é lido (401/403 antes do parse).
 
 - `GET/PATCH /api/ai/org-settings` (CRM-Q3 b): além de `aiEnabled` e `monthlyBudgetUsd`, trazem `autoAnalysisPerUserDaily` (0 a 1000; 0 desliga a análise automática de empresa por IA) e `autoAnalysisPerUserDailyDefault` (20). O `PATCH` é só do Administrador e a mudança é auditada.
+- `monthlyBudgetBrl` (no mesmo `org-settings`): limite opcional em reais; `null` retira.
+- `GET /api/ai/cost-notice/:acao` (autenticada): `{disponivel, mensagem, maximoUsd, maximoBrl}`. Ações: `ficha`, `explicacao`, `teste-ia`, `cnpj-imagem`, `gravacao`, `documento`, `agente:<chave>`; outra responde 404. Não gasta IA.
 
 ## Par CMCRM ↔ CMPEX (17/12/2026, branch `cmpex-f7`)
 

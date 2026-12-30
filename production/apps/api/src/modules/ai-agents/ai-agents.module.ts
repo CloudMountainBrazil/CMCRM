@@ -13,6 +13,7 @@ import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { AiAgentsController } from "./ai-agents.controller.js";
+import { AiCostNoticeService } from "./ai-cost-notice.service.js";
 import { AiAgentsService } from "./ai-agents.service.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
@@ -53,6 +54,7 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
     // CMSaaS), e quem quiser usar chave própria a cadastra lá, em
     // `InstallationAiProviderCredential`.
     AiAgentsTemporalClientService,
+    AiCostNoticeService,
     AiApprovalDecisionListener,
   ],
   exports: [AiAgentsService],

@@ -390,6 +390,7 @@ como scripts no `package.json` daquele pacote, e o worker já os carrega (mesma 
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-heartbeat-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-usage-batch-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-ai-reconcile-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-retention-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-sample-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-rollup-schedule

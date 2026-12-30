@@ -1,4 +1,4 @@
-import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { useContext as useCasca } from "react";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
@@ -105,6 +105,7 @@ function PipelinePageConteudo() {
 
   // CRM-AUD2: "Analisar com IA" dispara um agente (`POST /ai/agents/.../run`, `business.write`).
   const podeEscrever = usePodeEscrever();
+  const custoDaAnalise = useCustoDeIa(podeEscrever ? "agente:gestor-comercial" : null);
   const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -645,13 +646,16 @@ function PipelinePageConteudo() {
         description="O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e higiene do funil) e comenta. Ele sugere; nada é executado sozinho."
         actions={
           podeEscrever ? (
-            <Button onClick={() => void analyzeWithAi()} disabled={aiLoading}>
+            <Button
+              onClick={() => void analyzeWithAi()}
+              disabled={aiLoading || custoDaAnalise.bloqueado}
+            >
               {aiLoading ? "Analisando…" : "Analisar com IA"}
             </Button>
           ) : undefined
         }
       >
-        {podeEscrever ? <AvisoDeCustoDeIa /> : null}
+        {podeEscrever ? <AvisoDeCustoDeIa custo={custoDaAnalise} /> : null}
         {/* Fase 2.5 (doc 18 §2.5 item 3): banner original usava classes Tailwind inexistentes
             (border-danger-border/bg-danger-surface/text-danger-text — nenhum token real do
             design system, nunca renderizavam borda/fundo/texto vermelho de verdade) — achado

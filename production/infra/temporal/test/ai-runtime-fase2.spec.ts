@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import type { GatewayOptions, Atribuicao } from "ai-gateway";
 import { runAgentToolLoop, type RunAiAgentInput } from "../src/ai/agent-runtime.js";
 import { computeCostUsd, resolveModelSpec, taskTypeForAgent, PRICING_VERIFIED_AT, PROVIDER_VERIFICATION } from "../src/ai/model-catalog.js";
@@ -86,7 +87,7 @@ describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
       }
       return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 1000, completionTokens: 50 });
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
 
@@ -99,7 +100,7 @@ describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
 
   it("erro definitivo (401) NÃO é retentado e sobe como exceção para o Temporal decidir", async () => {
     const fetchMock = vi.fn(async () => proxyErrorResponse("invalid api key", { providerHttpStatus: 401 }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     await expect(runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db)).rejects.toThrow(/401/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -107,7 +108,7 @@ describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
 
   it("429 persistente esgota as tentativas e sobe como exceção — a Activity não pode mais engolir a falha", async () => {
     const fetchMock = vi.fn(async () => proxyErrorResponse("rate limit", { providerHttpStatus: 429, providerRetryAfter: "0", code: "rate_limited" }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
 
     await expect(runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db)).rejects.toThrow(/429/);
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -132,7 +133,7 @@ describe("Fase 2 item 2 — cache de prompt contabilizado (ETAPA 3C: regressão 
    * Este teste passa a provar o novo chão, não finge que a capacidade antiga ainda existe.
    */
   it("tokensCachedInput fica sempre em 0, e costUsd é exatamente o billed_cost_usd do proxy, nunca um cálculo local por tabela de preço", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 1000, completionTokens: 50 })));
+    vi.stubGlobal("fetch", comTeto(vi.fn(async () => proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 1000, completionTokens: 50 }))));
 
     const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
 
@@ -149,7 +150,7 @@ describe("Fase 2 item 7 — execução truncada deixa de contar como sucesso", (
     // O modelo pede a MESMA tool de leitura para sempre, sem nunca chegar a uma tool terminal.
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => proxyResponse({ toolCalls: [{ id: "call_x", name: "list_my_open_tasks", arguments: {} }] }, { promptTokens: 100, completionTokens: 10 })),
+      comTeto(vi.fn(async () => proxyResponse({ toolCalls: [{ id: "call_x", name: "list_my_open_tasks", arguments: {} }] }, { promptTokens: 100, completionTokens: 10 }))),
     );
 
     const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
@@ -166,13 +167,13 @@ describe("Fase 2 item 5 — autonomy_level com efeito real", () => {
     let toolsEnviadas: string[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
+      comTeto(vi.fn(async (_url: string, init: RequestInit) => {
         // ETAPA 3C: o corpo enviado ao proxy é agora PLANO (`task_type`/`messages`/`tools` na
         // raiz, sem `provider`/`model`/`body` envelopando um dialeto nativo).
         const envelope = JSON.parse(String(init.body)) as { tools: Array<{ name: string }> };
         toolsEnviadas = envelope.tools.map((t) => t.name);
         return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 100, completionTokens: 10 });
-      }),
+      })),
     );
 
     await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("qualidade-crm"), null, db, { autonomyLevel: "sempre_humana" });
@@ -198,11 +199,11 @@ describe("Fase 2 item 9 — structured output com schema fechado", () => {
     let tools: Array<{ name: string; parameters: { additionalProperties?: boolean; required?: string[]; properties?: Record<string, unknown> } }> = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
+      comTeto(vi.fn(async (_url: string, init: RequestInit) => {
         const envelope = JSON.parse(String(init.body)) as { tools: typeof tools };
         tools = envelope.tools;
         return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 100, completionTokens: 10 });
-      }),
+      })),
     );
 
     await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("analise-ia"), null, db);

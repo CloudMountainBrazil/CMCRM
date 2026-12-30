@@ -227,13 +227,17 @@ export type { ExportedTable, TenantExportFile, TenantExportManifest } from "./te
 export {
   reservadorDeSaldoDeIa,
   liquidarReservaDeIa,
-  custoMaximoDaTarefa,
-  CUSTO_MAXIMO_PADRAO_USD,
-  CUSTO_MAXIMO_POR_TAREFA_USD,
+  conciliarReservasDeIa,
+  FOLGA_DO_CAMBIO,
+  ABERTA_ABANDONADA_MS,
+  ESPERA_POR_CHEGADA_MS,
 } from "./ai-reserva.js";
 export type {
+  Conciliacao,
+  ConsultaPorChave,
   ContextoDaOperacao,
   MotivoDaRecusa,
+  PedidoDeReserva,
   SaldoRecusado,
   SaldoReservado,
 } from "./ai-reserva.js";

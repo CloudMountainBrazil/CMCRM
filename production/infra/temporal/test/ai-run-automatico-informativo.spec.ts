@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -135,7 +136,7 @@ describe("runAiAgentActivity — baseline 'automatico_informativo' nunca enfilei
   it("gestor-comercial em modo 'real' propõe uma ação real, mas a execução fecha como 'concluido', SEM aprovação — e notifica o admin", async () => {
     const { orgId, adminId } = await seedOrgComAdmin();
     const runId = await seedRun(orgId);
-    vi.stubGlobal("fetch", vi.fn(async () => proxyProposeResponse()));
+    vi.stubGlobal("fetch", comTeto(vi.fn(async () => proxyProposeResponse())));
 
     const result = await runAiAgentActivity(baseInput(orgId, runId));
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -108,7 +109,8 @@ function proxy(falha: (n: number) => boolean) {
       headers: { "content-type": "application/json" },
     });
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // Pelo contrato do CMSaaS, falha sem resposta do provedor aparece como não cobrada.
+  vi.stubGlobal("fetch", comTeto(fetchMock, { desfecho: () => ({ outcome: "not_charged" }) }));
   return fetchMock;
 }
 
@@ -192,7 +194,7 @@ describe("limite de 10 chamadas de IA por execução", () => {
         { status: 200, headers: { "content-type": "application/json" } },
       );
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", comTeto(fetchMock));
     const chunks = Array.from({ length: 5001 }, (_, index) => ({
       index,
       page: 1,

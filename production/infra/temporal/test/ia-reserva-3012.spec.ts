@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { comTeto } from "../../../packages/ai-gateway/test/cmsaas-substituto.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -57,14 +58,20 @@ const fetchOk = () => {
         status: 200,
       }),
   );
-  vi.stubGlobal("fetch", f);
+  vi.stubGlobal("fetch", comTeto(f));
   return f;
 };
 
 describe("IA em segundo plano: mesma reserva da API", () => {
   it("reserva aberta pela API barra o agente; nada sai", async () => {
     const id = await org(0.5);
-    const daApi = await reservadorDeSaldoDeIa(app, id)("sistema:ficha-presales", randomUUID());
+    const daApi = await reservadorDeSaldoDeIa(app, id)({
+      taskType: "sistema:ficha-presales",
+      chave: randomUUID(),
+      tetoUsd: 0.5,
+      quoteId: "aiq_teste",
+      ptax: 5,
+    });
     expect("recusa" in daApi).toBe(false);
     const run = await db
       .insertInto("ai_runs")
@@ -99,7 +106,7 @@ describe("IA em segundo plano: mesma reserva da API", () => {
     const f = vi.fn(async () => {
       throw new TypeError("fetch failed");
     });
-    vi.stubGlobal("fetch", f);
+    vi.stubGlobal("fetch", comTeto(f));
     const rodar = (attempt: number) =>
       new MockActivityEnvironment({
         attempt,

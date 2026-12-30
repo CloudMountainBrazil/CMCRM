@@ -199,12 +199,18 @@ Fonte e regras em `production/manuais/` (ver o README de lá). O build do web ro
 
 **Caminho único.** Toda inferência sai por `packages/ai-gateway`, que exige `reservarSaldo` no tipo das opções: chamador sem reserva não compila. A implementação é `packages/db/src/ai-reserva.ts`, usada pela API e pelo worker.
 
-**Reserva.** Numa transação, com a linha da organização travada (`for update`): IA ligada; gasto do ciclo (`ai_current_month_usage_usd`) + reservas `aberta` e `incerta` do mesmo ciclo + custo máximo da tarefa <= `ai_monthly_budget_usd`. Tabela `ai_budget_reservations` (migração 0193). Sem organização, nada sai.
+**Teto.** Antes de reservar, o gateway pede `POST /api/ai-proxy/quote` com o tamanho máximo real da chamada (`packages/ai-gateway/src/teto.ts`). Sem teto, nada sai e a tela diz o motivo: `available:false`, teto mensal ou suspensão (403) e CMSaaS antigo, sem a rota (404, ou resposta sem `available`). CMSaaS fora do ar: a chamada síncrona recusa e a Activity do Temporal repete. A chamada leva `Idempotency-Key` e `Ai-Quote-Id`; teto vencido (409 `quote_expired`) é trocado uma vez.
 
-**Custo máximo.** O CMSaaS não informa o preço antes da chamada. Os valores são declarados em `CUSTO_MAXIMO_POR_TAREFA_USD` (0,10 a 1,00; padrão 0,50) e não são garantia: se o cobrado passar, registra-se o cobrado.
+**Máximos por tarefa.** `PERFIS` define entrada, saída, imagens e áudio máximos. Os mesmos números servem ao aviso e à chamada: entrada maior que o máximo é recusada antes de pedir o teto. PDF não tem teto e não sai (só `image/*` como arquivo); a leitura de edital e de CNPJ em PDF usa o texto extraído no servidor.
 
-**Desfecho.** 200: `liquidada` uma vez, soma no acumulador na mesma transação e devolve a diferença. Recusa 4xx (menos 408 e 409), falha declarada pelo CMSaaS ou conexão que nem saiu: `cancelada`. Queda, 408, 409, 500 `internal_error` ou resposta sem corpo do CMSaaS: `incerta`, segue contando no ciclo de origem e a mesma operação não se repete.
+**Reserva.** Numa transação, com a linha da organização travada (`for update`): IA ligada; gasto do ciclo + reservas `aberta` e `incerta` do mesmo ciclo + o teto <= `ai_monthly_budget_usd`. Tabela `ai_budget_reservations` (migrações 0193 e 0215). Sem organização, nada sai.
 
-**Limite do CMSaaS.** O heartbeat não traz o teto nem a franquia; quem os aplica é o CMSaaS, recusando (402/403), e a reserva é cancelada.
+**Limite em reais (opcional).** `organizations.ai_monthly_budget_brl`. O teto garantido é em dólar e o câmbio do fechamento só sai depois, então a conta é a mesma soma x última PTAX informada no teto x 1,10. A margem de 10% é escolha nossa, não garantia do CMSaaS. Sem PTAX e com limite em reais, nada é gasto.
 
-**Pendente.** Prova com o CMSaaS real (os testes substituem o `fetch`); conciliação automática de `incerta` (o CMSaaS não tem consulta por `Idempotency-Key`; há só `liquidarReservaDeIa`); confirmação dos custos máximos. Ordem das migrações: 0186 a 0192 precisam entrar antes de a 0193 chegar a um banco preservado.
+**Desfecho.** 200: `liquidada` uma vez pelo cobrado, soma no acumulador na mesma transação e devolve a diferença. Recusa 4xx (menos 408), 409 `quote_*` ou conexão que nem saiu: `cancelada`. Qualquer outro: `incerta` e consulta imediata pela chave (`GET /api/ai-proxy/operations/:chave?view=outcome`).
+
+**Conciliação.** `conciliarReservasDeIa` aplica a tabela do contrato: `charged` liquida (marca `lost`), `not_charged` libera, `not_received` libera depois de 2 minutos, `in_progress` espera, `uncertain` fica e é reenviada com a MESMA chave (`resend`). Reserva `aberta` há mais de 15 minutos entra na conta. Roda a cada 5 minutos (`ensure-ai-reconcile-schedule`) e também antes de recusar por pendência ou saldo. Repetição automática de operação já cobrada sem resposta é recusada (`resposta_perdida`); um novo clique da pessoa é um pedido novo e pode cobrar.
+
+**Aviso antes do clique.** `GET /api/ai/cost-notice/:acao` soma os tetos do pior caso da ação (agentes e documentos: até 10 chamadas por execução), guardado por 60 s. As telas mostram o valor junto do botão e não oferecem a ação sem ele.
+
+**Limites.** A prova foi com o CMSaaS substituído; o contrato do CMSaaS (ramo `ia-3012` deles) não está publicado em nenhum ambiente, e contra o CMSaaS de hoje toda ação paga fica desligada. Uma repetição do Temporal depois de falha com cobrança confirmada pela própria resposta usa chave nova, como decidido em 12/11/2026. Ordem das migrações: 0186 a 0192 antes da 0193, e 0196 a 0214 antes da 0215, em qualquer banco preservado.

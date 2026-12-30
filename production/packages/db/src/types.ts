@@ -88,6 +88,11 @@ export interface OrganizationsTable {
   /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
   ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   ai_monthly_budget_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  ai_monthly_budget_brl: ColumnType<
+    string | null,
+    ColumnNumeric | null | undefined,
+    ColumnNumeric | null
+  >;
   /** Migration 0160 (CRM-Q3 b) — teto de análises automáticas de IA por usuário em 24h (padrão 20; 0 desliga). */
   ai_auto_analysis_per_user_daily: ColumnType<number, number | undefined, number>;
   ai_current_month_usage_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
@@ -3410,4 +3415,7 @@ export interface AiBudgetReservationsTable {
   status: Generated<string>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  quote_id: ColumnType<string | null, string | null | undefined, string | null>;
+  resend: ColumnType<boolean, boolean | undefined, boolean>;
+  lost: ColumnType<boolean, boolean | undefined, boolean>;
 }

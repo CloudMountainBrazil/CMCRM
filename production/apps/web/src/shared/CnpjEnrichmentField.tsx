@@ -8,6 +8,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "./AvisoDeCustoDeIa.js";
 import { ApiError } from "../api/client.js";
 import {
   extractCnpjFromDocument,
@@ -563,6 +564,7 @@ export function CnpjEnrichmentField({
   const [loading, setLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CnpjEnrichmentDto | null>(null);
+  const custo = useCustoDeIa("cnpj-imagem");
 
   const digitos = onlyDigits(value);
   const digitoNaoConfere = digitos.length === 14 && !isValidCnpjFormat(value);
@@ -637,11 +639,12 @@ export function CnpjEnrichmentField({
       <FileDropzone
         data-testid={`${id}-cartao-cnpj`}
         label="Arraste o cartão CNPJ aqui ou clique para escolher"
-        hint="PDF é lido na hora; foto ou print passam por leitura de imagem com IA, que gera custo. Limite de 300 páginas por documento."
-        accept={[".pdf", ".png", ".jpg", ".jpeg", ".webp"]}
+        hint="PDF é lido na hora, sem custo. Foto ou print passam por leitura de imagem com IA. Limite de 300 páginas por documento."
+        accept={custo.bloqueado ? [".pdf"] : [".pdf", ".png", ".jpg", ".jpeg", ".webp"]}
         maxFiles={1}
         upload={(file) => enviarCartao(file)}
       />
+      <AvisoDeCustoDeIa custo={custo}>Só para foto ou print.</AvisoDeCustoDeIa>
 
       {loading ? <p className="type-aux text-text-muted">Consultando CNPJ…</p> : null}
       {lookupError ? <p className="type-aux text-danger">{lookupError}</p> : null}
