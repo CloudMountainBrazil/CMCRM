@@ -308,3 +308,7 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 - `GET /api/privacy/pair-erasures` (administrador): `requests` (vindos do CMPCP, com `messageCount` e `opportunities`) e `undelivered` (avisos daqui sem recibo, com o motivo).
 - `POST /api/privacy/pair-erasures/:id/decision` (administrador): `decision` = `swap_name`, `swap_name_remove_text` ou `keep` (exige `reason`). Uma vez só; a segunda é 409.
 - Depois da decisão, a repetição de uma mensagem tratada compara só o id do autor e não restaura nome nem texto.
+
+## P0F
+
+`GET /leads/:id/licitacao` traz `bid.repetida`. Fontes de `GET /licitacoes` trazem `atribuicao` e `licenca`. Propostas trazem `netTotalValue`, `cbsValue`, `ibsValue`. `POST /leads/:id/vincular-oportunidade` repetido na mesma oportunidade responde o vínculo já feito.

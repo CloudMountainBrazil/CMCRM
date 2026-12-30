@@ -2,6 +2,15 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — licitações: repetidas, suspensão e proposta (P0F, 30/12/2026)
+
+- Mesma compra publicada em dois sistemas, mesmo com números de processo diferentes, fica "Pode ser repetida": o segundo lead não nasce, o lead que já existe é avisado e uma pessoa compara e junta.
+- Suspensão vinda do PNCP, de portal estadual ou de evento de portal aprovado cala os lembretes; só quem suspendeu reabre.
+- Vincular a uma oportunidade existente: dois cliques ou duas pessoas resultam em um vínculo só.
+- Proposta do CMPCP mostra líquido, CBS e IBS quando vierem (migração 0291). Custo e margem continuam fora.
+- Demandas anteriores à terceira ficam recolhidas.
+- Licitação mostra licença e atribuição de cada fonte; Pernambuco passa a trazer itens.
+
 ## Não publicado — download de arquivo (30/12/2026)
 
 - **Baixar funciona.** O arquivo sai pela própria API, com o nome certo, depois de conferir permissão, carteira e antivírus. A reunião ganhou o botão **Baixar**.

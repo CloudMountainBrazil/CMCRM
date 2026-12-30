@@ -4933,3 +4933,10 @@ A dúvida aberta pelo banco só é resolvida sozinha (`diferente`, sem autor) qu
 ## Esquecimento entre as pontas (30/12/2026)
 
 Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsável**. Ela registra o pedido e avisa quem cuida de privacidade, que decide caso a caso. Nada é apagado nem trocado sozinho.
+
+## P0F — licitação repetida, lembretes e itens de PE (30/12/2026)
+
+- **Sem chave igual, semelhança retém, nunca junta** (`radar/mesmo-certame.ts`, `pareceRepetida`). Só entre sistemas diferentes, no mesmo estado e em ano vizinho. Sinais: valor igual até R$ 1 com data ou órgão; itens iguais; processo contido no outro ou mesmo número, com valor e data; ou objeto muito parecido, mesmo órgão e data, sem valor nem medidas que contradigam. Ano diferente exige data próxima. Medido em dado real: acrescenta 35 pares na BA, 6 na PB, 6 em PE e nenhum em ES, RJ e RS; 22 lidos, os dois falsos positivos da primeira versão (RS) saíram.
+- **Situação do certame soma todas as origens** (`situacaoDoCertame`): revogação ou anulação cancela; suspensão em qualquer publicação cala, e fonte que nunca soube dela não religa. Datas: PNCP primeiro. Evento de portal só vale depois que uma pessoa aprova.
+- **Teto de avisos de lead** vale por destinatário, inclusive quando o aviso vai ao administrador.
+- **Itens de PE**: `Remessa_ProcessoContratacaoOrcamento` com `processoContratacaoId` = `CODIGOPL`, aceito só se o cabeçalho da remessa conferir o número do processo.

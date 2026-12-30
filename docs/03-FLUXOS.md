@@ -176,3 +176,9 @@ Envio com `draft` → antivírus → leitura local → a IA propõe campos com o
 ## Caixa de fornecedores (L10, 30/12/2026)
 
 Portal → servidor de e-mail (autentica o remetente) → `supplier-pipe.mjs` (assina) → API: assinatura → caixa e domínio → antivírus → campos → `registrarCertame` → distribuição (oportunidade, lead, triagem, conta) → aviso. Tudo numa transação; o servidor de e-mail guarda a mensagem até a confirmação. O responsável registra (lead e tarefa) ou descarta. Instalação: `tecnico/caixa-de-fornecedores.md`.
+
+## Licitação repetida e suspensão (P0F)
+
+Publicação chega → chave exata une → sem chave, semelhança abre "Pode ser repetida" → o segundo lead não nasce; o dono do lead existente é avisado → a pessoa compara em Licitações › Pares e junta ou mantém separadas.
+
+Suspensão (PNCP, portal estadual ou evento aprovado do e-mail de portal) → lembretes suspensos → reabertura por quem suspendeu (ou prazo novo registrado do portal) → lembretes voltam com as datas novas.

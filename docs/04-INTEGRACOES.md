@@ -360,7 +360,7 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 **O que o CMPCP deve mandar para distinguir** (a versão atual continua aceita):
 1. Sem preço: omitir `total_value` (ou `null`) com `items: []`, ou em proposta `technical`. Omitir em proposta com itens que não seja `technical` é 422.
 2. Zero de verdade: `total_value: 0` com ao menos um item (com `line_total: 0`).
-3. Opcionais, ainda não gravados pelo CMCRM (são ignorados): `net_total_value` (total sem tributos) e `taxes.cbs`, `taxes.ibs` (valores na moeda da proposta).
+3. Opcionais, gravados desde o P0F: `net_total_value` (total sem tributos) e `taxes.cbs`, `taxes.ibs` (valores na moeda da proposta).
 ### Aviso de esquecimento (R10, seção 13)
 
 | Direção | Rota | Corpo |
@@ -372,3 +372,11 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 - Cada lado anuncia `erasure_notice_version: 1` no `pair/verify`. Sem o anúncio, a origem não envia e pergunta de novo.
 - O aviso é gravado na transação da eliminação, só se houver par, e nunca vira falha definitiva: `pairErasureNoticeWorkflow` repete com espera de até 15 min e o heartbeat retoma o que sobrou.
 - No CMCRM o pedido recebido vale um por empresa (as que o par já exerceu; sem nenhuma, todas), avisa os administradores e espera decisão. Sem retroativo e sem aviso de volta.
+
+## TCE-PE: itens (P0F)
+
+`LicitacaoUG` (lista) → `Remessa_ProcessoContratacao?processoContratacaoId=<CODIGOPL>` (confere o processo) → `Remessa_ProcessoContratacaoOrcamento` (itens). Certame sem remessa responde lista vazia e segue "não informados pela fonte".
+
+## Proposta: líquido, CBS e IBS (P0F)
+
+`net_total_value`, `taxes.cbs` e `taxes.ibs` passam a ser gravados (0291). Reentrega só completa o que faltava; mudar valor já gravado é conteúdo diferente.

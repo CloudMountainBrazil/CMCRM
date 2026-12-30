@@ -237,6 +237,10 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 Promessa do cliente e ação já cumprida aparecem à parte e não viram tarefa. O prazo só vem preenchido quando o texto traz uma data. Criar de novo a mesma ação não gera outra tarefa. O que você digitou e não salvou continua lá se trocar de tela, mas se perde ao recarregar a página.
 ## Licitações
 
+**Pode ser repetida.** Quando duas publicações parecem a mesma compra, o CMCRM não cria o segundo lead. Abra **Comparar e juntar**, confira os dois lados e escolha. Juntar mantém o histórico e os documentos.
+
+**Suspensão.** Licitação suspensa para de gerar lembrete. Os lembretes voltam na reabertura.
+
 Em **Leads**, o botão **Licitações** abre a lista da sua carteira. O prazo de proposta que vence em até 7 dias ganha um aviso.
 
 Na ficha, cada data mostra de onde veio (da fonte ou ajustada à mão) e está no horário de Brasília. A **previsão de fechamento** segue a sessão do edital; sem sessão, fica a confirmar. Se você escrever a data na oportunidade, o edital não a altera mais.

@@ -1431,7 +1431,7 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 ## Radar estadual (30/12/2026)
 
 - Sem tela: liga/desliga, origem, itens e edital só pela API e no texto do lead (L9).
-- PE sem itens: o TCE-PE tem itens em `Remessa_ProcessoContratacaoOrcamento`, mas o `codigoLegadoLICON` não casou com o `CODIGOPL` em 16 licitações recentes testadas.
+- ~~PE sem itens~~ (resolvido no P0F, ver 04): o TCE-PE tem itens em `Remessa_ProcessoContratacaoOrcamento`, mas o `codigoLegadoLICON` não casou com o `CODIGOPL` em 16 licitações recentes testadas.
 - PB: o endpoint de itens só trouxe itens de ata; os 9 editais abertos na leitura de 30/12 não tinham nenhum.
 - RJ, ES e BA só têm edital quando a publicação do PNCP foi coletada; a coleta do PNCP começa na véspera de ligar o perfil.
 - RS: leitura dos dois anos com itens não foi medida ao vivo (cerca de 350 MB a 260 KB/s no pior caso; limite de 50 minutos).
@@ -1441,3 +1441,9 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - Provado com as funções e rotas reais do CMPCP (`mensagens-3012`, 15232235) nos dois sentidos, em pilha descartável. A validação da chave (CMSaaS) e o login de pessoas do CMPCP foram substituídos; falta o par real.
 - O cliente do worker para o CMPCP (`presales/port-client.ts`) não tem tempo limite próprio: um CMPCP que aceita a conexão e não responde segura a chamada até o limite da atividade, e o motivo não é gravado naquela tentativa. Vale para todas as chamadas, não só para o aviso.
 - O manual de administração ainda não tem a imagem do pedido vindo do pré-vendas.
+
+## P0F (30/12/2026)
+
+- Lead digitado ou vindo de e-mail de portal só é comparado pela identidade (órgão, processo, número): não traz objeto, valor nem datas para a comparação por semelhança.
+- Evento de suspensão do e-mail de portal cala os lembretes só depois de aprovado por uma pessoa.
+- Falta a suíte inteira, o e2e e a prova com o par CMPCP real.

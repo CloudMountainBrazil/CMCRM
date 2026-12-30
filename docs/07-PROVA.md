@@ -1186,3 +1186,9 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 - **R4-3-001:** mesma base antes e depois, 1850 e 390 px. Linha de tabela de 36 para 28 ou 29 px; cartão de empresas em 390 de 338 para 168 px. Listas vazias na semente (aprovações, comunicações, mensagens, atividades, demandas) não foram vistas com dados.
 - **R2-07:** `r2-07-valor-da-proposta.spec.ts`, com o CMPCP substituído.
 - **R1-05:** sem código novo; `acesso-3012.spec.ts`, `acesso-3012-envios.spec.ts` e configurar, trocar e testar pela tela contra servidor de e-mail local.
+
+## P0F (30/12/2026)
+
+- Migrações do zero e a partir da 0185 com dado: mesmo catálogo e trilha idêntica (até a 0290); `porte-l1-migracoes` sobe, volta e sobe com a 0291.
+- Dado real, só leitura, em banco descartável: 2.189 publicações do PNCP e das seis fontes estaduais passaram pela ingestão e todos os certames foram aceitos pela tela: 1.765 leads, 260 recusados como "pode ser a mesma", nenhuma compra com dois leads. RS lido por inteiro (280 editais, todos com itens).
+- Testes: `radar-p0f.spec.ts`; o de duas pessoas vinculando falha sem a trava de linha.

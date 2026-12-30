@@ -278,7 +278,7 @@ Módulo `team-inbox` (`GET /team-inbox`, `POST find | send | groups | groups/:id
 
 | Fonte | Origem | Edital | Itens | Observação |
 |---|---|---|---|---|
-| PE | API do TCE-PE (2 anos) | PDF do TCE | não | o documento precisa ser "Arquivo PDF do Edital" |
+| PE | API do TCE-PE (2 anos) | PDF do TCE | sim, pela remessa | o documento precisa ser "Arquivo PDF do Edital" |
 | PB | API de dados abertos (CC BY 4.0) | só o link | sim, se houver | nada é pedido ao servidor de arquivos, que recusa robôs |
 | RS | ZIP do LicitaCon (TCE-RS), por faixa de bytes | PDF do TCE | sim | fica de fora só a fase `ADH`; publicação é o evento `PUE` ou `PUB`; `Crawl-Delay` de 10 s |
 | BA | ZIP do SIMPAS | pelo PNCP | sim | o intermediário Sectigo entra só neste cliente, com a verificação ligada (`ba-intermediario.ts`) |
