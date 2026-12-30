@@ -1878,6 +1878,13 @@ export interface ProposalsTable {
   status: ColumnType<string, string | undefined, string>;
   currency: ColumnType<string, string | undefined, string>;
   total_value: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  net_total_value: ColumnType<
+    string | null,
+    ColumnNumeric | null | undefined,
+    ColumnNumeric | null
+  >;
+  cbs_value: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  ibs_value: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
   valid_until: ColumnType<Date, string | undefined | null, string | null>;
   conditions: string | null;
   responsible_user_id: string | null;

@@ -1101,6 +1101,10 @@ export interface PropostaValidada {
   status: StatusDeProposta;
   proposal_type?: string;
   total_value: number;
+  /** R2-07: opcionais, na moeda da proposta. */
+  net_total_value?: number;
+  cbs?: number;
+  ibs?: number;
   currency: string;
   /** CRM-FINAL3: o envelope não trouxe `currency` — a reentrega mantém a moeda gravada. */
   currency_ausente?: boolean;
@@ -1321,6 +1325,17 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const total = semTotal ? 0 : numero(corpo.total_value, "total_value", erros);
   if (total !== null && total < 0) erros.push("total_value não pode ser negativo");
 
+  const opcional = (v: unknown, campo: string) => {
+    if (v === undefined || v === null) return undefined;
+    const n = numero(v, campo, erros);
+    if (n !== null && n < 0) erros.push(`${campo} não pode ser negativo`);
+    return n ?? undefined;
+  };
+  const liquido = opcional(corpo.net_total_value, "net_total_value");
+  const tributos = (corpo.taxes ?? {}) as { cbs?: unknown; ibs?: unknown };
+  const cbs = opcional(tributos.cbs, "taxes.cbs");
+  const ibs = opcional(tributos.ibs, "taxes.ibs");
+
   // CRM-FINAL3: moeda é código ISO 4217 de 3 letras (BRL, USD, EUR...). Ausente não é BRL: na
   // reentrega da mesma versão vale a moeda já gravada (`currency_ausente`); sem nenhuma, BRL.
   const moedaInformada = textoOpcional(corpo.currency, "currency", erros);
@@ -1414,6 +1429,9 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       status: status as StatusDeProposta,
       proposal_type: tipo,
       total_value: total,
+      net_total_value: liquido,
+      cbs,
+      ibs,
       currency: moeda.toUpperCase(),
       currency_ausente: moedaInformada === undefined,
       valid_until: validade,

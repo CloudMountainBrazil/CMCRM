@@ -365,18 +365,48 @@ export function PresalesPanel({
             description="Quando esta oportunidade for enviada ao CMPCP, cada envio aparece aqui com o estado da entrega."
           />
         ) : (
-          demandas.map((demanda) => (
-            <CartaoDaDemanda
-              key={demanda.id}
-              demanda={demanda}
-              medias={medias}
-              onMudou={() => void recarregar()}
-              somenteLeitura={somenteLeitura}
-            />
-          ))
+          <ListaDeDemandas
+            demandas={demandas}
+            cartao={(demanda) => (
+              <CartaoDaDemanda
+                key={demanda.id}
+                demanda={demanda}
+                medias={medias}
+                onMudou={() => void recarregar()}
+                somenteLeitura={somenteLeitura}
+              />
+            )}
+          />
         )}
       </section>
     </div>
+  );
+}
+
+const DEMANDAS_ABERTAS = 3;
+
+/** Lista longa: as três mais novas à vista, as anteriores recolhidas. */
+export function ListaDeDemandas({
+  demandas,
+  cartao,
+}: {
+  demandas: DemandaDto[];
+  cartao: (demanda: DemandaDto) => ReactNode;
+}) {
+  const ordem = [...demandas].sort((a, b) => b.sequence - a.sequence);
+  const antigas = ordem.slice(DEMANDAS_ABERTAS);
+  return (
+    <>
+      {ordem.slice(0, DEMANDAS_ABERTAS).map(cartao)}
+      {antigas.length ? (
+        <details className="rounded-md border border-border px-3">
+          <summary className="min-h-11 cursor-pointer content-center type-aux font-semibold text-text">
+            Demandas anteriores ({antigas.length})
+          </summary>
+          <div className="flex flex-col gap-3 pb-3">{antigas.map(cartao)}</div>
+        </details>
+      ) : null}
+    </>
   );
 }
 

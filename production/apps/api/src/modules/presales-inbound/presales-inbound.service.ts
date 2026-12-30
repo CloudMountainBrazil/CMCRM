@@ -1160,6 +1160,17 @@ export class PresalesInboundService {
             return conflito;
           }
           const conteudoAtualizado: string[] = [];
+          if (diferencas.length === 0)
+            await sql`update proposals set
+                net_total_value = coalesce(net_total_value, ${proposta.net_total_value ?? null}::numeric),
+                cbs_value = coalesce(cbs_value, ${proposta.cbs ?? null}::numeric),
+                ibs_value = coalesce(ibs_value, ${proposta.ibs ?? null}::numeric)
+              where id = ${jaExiste.proposal_id}
+                and (net_total_value is null and ${proposta.net_total_value ?? null}::numeric is not null
+                  or cbs_value is null and ${proposta.cbs ?? null}::numeric is not null
+                  or ibs_value is null and ${proposta.ibs ?? null}::numeric is not null)`.execute(
+              trx,
+            );
           const valorMudou = diferencas.includes("total_value") || diferencas.includes("currency");
           if (diferencas.length > 0) {
             await this.substituirConteudoDaVersao(
@@ -1317,6 +1328,9 @@ export class PresalesInboundService {
             status: STATUS_NO_CRM[proposta.status],
             currency: proposta.currency,
             total_value: proposta.total_value,
+            net_total_value: proposta.net_total_value ?? null,
+            cbs_value: proposta.cbs ?? null,
+            ibs_value: proposta.ibs ?? null,
             valid_until: proposta.valid_until ?? null,
             // As condições do contrato são dois campos; `proposals.conditions` é um. Juntá-los com
             // rótulo é melhor do que escolher um e perder o outro — e os dois seguem separados na
@@ -2032,7 +2046,7 @@ export class PresalesInboundService {
   ): Promise<string[]> {
     const atual = await trx
       .selectFrom("proposals")
-      .select(["total_value", "currency"])
+      .select(["total_value", "currency", "net_total_value", "cbs_value", "ibs_value"])
       .where("id", "=", proposalId)
       .executeTakeFirst();
     if (!atual) return ["items"];
@@ -2041,6 +2055,14 @@ export class PresalesInboundService {
       dif.push("total_value");
     }
     if (atual.currency !== proposta.currency) dif.push("currency");
+    // Valor que ainda não tínhamos só completa a versão; o que muda um valor gravado é diferença.
+    const tributos = [
+      [atual.net_total_value, proposta.net_total_value],
+      [atual.cbs_value, proposta.cbs],
+      [atual.ibs_value, proposta.ibs],
+    ] as const;
+    if (tributos.some(([a, b]) => a !== null && b !== undefined && Number(a) !== b))
+      dif.push("taxes");
     if (!(await this.mesmosItens(trx, proposalId, proposta))) dif.push("items");
     return dif;
   }
@@ -2062,6 +2084,9 @@ export class PresalesInboundService {
       .set({
         total_value: proposta.total_value,
         currency: proposta.currency,
+        net_total_value: proposta.net_total_value ?? null,
+        cbs_value: proposta.cbs ?? null,
+        ibs_value: proposta.ibs ?? null,
         updated_at: new Date().toISOString(),
       } as never)
       .where("id", "=", proposalId)

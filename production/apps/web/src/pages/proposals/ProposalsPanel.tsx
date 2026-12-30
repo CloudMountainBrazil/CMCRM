@@ -397,6 +397,28 @@ export function proposalTotalValueNumber(
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** Líquido, CBS e IBS quando o CMPCP manda; custo e margem nunca chegam. */
+function Tributos({ proposta }: { proposta: ProposalListItemDto }) {
+  const linhas = [
+    ["Líquido, sem tributos", proposta.netTotalValue],
+    ["CBS", proposta.cbsValue],
+    ["IBS", proposta.ibsValue],
+  ].filter((l): l is [string, string] => l[1] !== null && l[1] !== undefined);
+  if (!linhas.length) return null;
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-1 type-aux">
+      {linhas.map(([rotulo, valor]) => (
+        <div key={rotulo} className="flex gap-1">
+          <dt className="text-text-muted">{rotulo}:</dt>
+          <dd className="font-semibold text-text">
+            {formatarMoeda(Number(valor), proposta.currency)}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function formatValidUntil(iso: string | null): string {
   if (!iso) return "sem validade definida";
   return `válida até ${new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })}`;
@@ -694,6 +716,7 @@ export function ProposalsPanel({
                               origem={detailById[chaveDoDetalhe(proposal.id)]!.presales!}
                             />
                           ) : null}
+                          <Tributos proposta={proposal} />
                           <ProposalItemsTable
                             items={detailById[chaveDoDetalhe(proposal.id)]!.items}
                             currency={proposal.currency}

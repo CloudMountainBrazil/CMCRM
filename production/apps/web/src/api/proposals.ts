@@ -56,6 +56,10 @@ export interface ProposalListItemDto {
   status: ProposalStatus;
   currency: string;
   totalValue: string;
+  /** R2-07: o que o CMPCP mandar; nulo quando não veio. */
+  netTotalValue?: string | null;
+  cbsValue?: string | null;
+  ibsValue?: string | null;
   validUntil: string | null;
   conditions: string | null;
   responsibleUserId: string | null;

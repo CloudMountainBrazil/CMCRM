@@ -239,4 +239,23 @@ describe("R2-07 — valor, moeda e imposto da proposta liberada", () => {
     expect(tudo).not.toContain("631.19");
     expect(tudo).not.toContain("87.77");
   });
+
+  it("líquido, CBS e IBS são gravados quando chegam; reentrega completa o que faltava", async () => {
+    const c = await cenario();
+    const ler = () =>
+      getMigratorDb()
+        .selectFrom("proposals")
+        .select(["net_total_value", "cbs_value", "ibs_value"])
+        .where("opportunity_id", "=", c.opp)
+        .executeTakeFirstOrThrow();
+    await entregar(c.ref, {});
+    expect(await ler()).toEqual({ net_total_value: null, cbs_value: null, ibs_value: null });
+    await entregar(c.ref, { net_total_value: 900, taxes: { cbs: 88, ibs: 12 } });
+    expect(await ler()).toEqual({
+      net_total_value: "900.00",
+      cbs_value: "88.00",
+      ibs_value: "12.00",
+    });
+    expect(Number((await oportunidade(c.opp)).value)).toBe(1000);
+  });
 });
