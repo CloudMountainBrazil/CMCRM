@@ -183,7 +183,23 @@ const TABLE_ORDER = [
   // vínculo com projetos do CMPEX e livro append-only de aditivos (dependem de `opportunities`).
   "opportunity_cmpex_projects",
   "opportunity_addendum_ledger",
+  // Porte L1 (0188 a 0192), no fim e na mesma ordem do exportador: o certame antes de quem o usa.
+  "bids",
+  "bid_origins",
+  "bid_lots",
+  "bid_leads",
+  "bid_doubts",
+  "radar_profiles",
+  "radar_tracks",
+  "radar_entries",
+  "radar_versions",
+  "radar_pdf_imports",
+  "supplier_inbox",
+  "supplier_events",
 ] as const;
+
+/** Arquivo gerado antes do porte L1 não traz nenhuma destas: fica fora do checksum só nesse caso. */
+const DESDE_O_CERTAME = TABLE_ORDER.indexOf("bids");
 
 /**
  * Colunas que NÃO entram no `insert` da própria tabela e são religadas num segundo passo,
@@ -220,6 +236,8 @@ const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
   sales_targets: ["parent_target_id"],
   /** CMPEX F7 (0163): oportunidade de aditivo aponta para a venda de origem, da mesma tabela. */
   opportunities: ["origin_opportunity_id"],
+  /** 0188: certame fundido em outro da mesma tabela. */
+  bids: ["merged_into"],
 };
 
 /**
@@ -262,7 +280,8 @@ function sanitizeAutomationRulePayload(payload: Record<string, unknown>): void {
 
 function canonicalize(data: Record<string, Record<string, unknown>[]>): string {
   const ordered: Record<string, unknown[]> = {};
-  for (const table of TABLE_ORDER) {
+  const antigo = TABLE_ORDER.slice(DESDE_O_CERTAME).every((t) => !Object.hasOwn(data, t));
+  for (const table of antigo ? TABLE_ORDER.slice(0, DESDE_O_CERTAME) : TABLE_ORDER) {
     const rows = data[table] ?? [];
     ordered[table] = rows.map((row) => {
       const sorted: Record<string, unknown> = {};
@@ -399,6 +418,8 @@ async function main() {
     };
 
     await client.query("begin");
+    // As dúvidas de certame vêm prontas no arquivo: o gatilho da 0188 não as refaz na importação.
+    await client.query("select set_config('app.certame_import', 'on', true)");
     let inserted = 0;
     for (const table of TABLE_ORDER) {
       const rows = file.data[table] ?? [];
@@ -406,6 +427,8 @@ async function main() {
 
       for (const row of rows) {
         const payload = { ...row };
+        // Importar não liga recebimento nem coleta na instalação de destino.
+        if (table === "supplier_inbox" || table === "radar_profiles") payload.enabled = false;
         for (const column of DEFERRED_COLUMNS[table] ?? []) delete payload[column];
         if (table === "automation_rules") sanitizeAutomationRulePayload(payload);
         // CRM-Q3 (a): `pair_id` identifica o par DA INSTALAÇÃO de origem. Num banco de destino ele

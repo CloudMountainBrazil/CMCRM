@@ -74,7 +74,8 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
     leads = new LeadsService(
       getAppDb(),
       {
-        create: async (
+        createInTransaction: async (
+          _trx: unknown,
           _t: unknown,
           _e: unknown,
           dto: { ownerUserId: string; companyId: string },

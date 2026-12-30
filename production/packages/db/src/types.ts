@@ -1468,6 +1468,8 @@ export interface ActivitiesTable {
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
+type InstanteGravado = string | Date | null;
+
 /**
  * Dono: módulo `tasks` (doc 10 §2 item 3). Evolui
  * `o pacote de dados mockados do Gate E/src/fixtures/tasks.ts`; `person_id` é campo novo sem
@@ -1497,6 +1499,10 @@ export interface TasksTable {
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
   /** CRM-L5 (migration 0156) — chave de idempotência do `POST /tasks`; nula para quem não a manda. */
   client_request_id: ColumnType<string | null, string | undefined | null, never>;
+  /** 0189: mantida por gatilho. */
+  assignment_started_at: ColumnType<Date | null, never, never>;
+  /** 0189: resposta confirmada ao cliente; mudança interna de status não conta (L12). */
+  first_response_at: ColumnType<Date | null, never, InstanteGravado>;
 }
 
 /**
@@ -1599,6 +1605,12 @@ export interface DocumentsTable {
   id: Generated<string>;
   organization_id: string;
   lead_id: ColumnType<string | null, string | null | undefined, string | null>;
+  /** 0187: rascunho de oportunidade por arquivo (L7). */
+  draft_state: ColumnType<string | null, string | null | undefined, string | null>;
+  draft_fields: ColumnType<unknown, string | null | undefined, string | null>;
+  draft_receipt: ColumnType<string | null, string | null | undefined, string | null>;
+  /** 0187: retomada do envio ao leitor (L6). */
+  dispatch_due_at: ColumnType<Date | null, string | Date | null | undefined, string | Date | null>;
   company_id: string | null;
   opportunity_id: string | null;
   file_name: string;
@@ -2296,6 +2308,10 @@ export interface PresalesDemandsTable {
   sent_at: ColumnType<Date, string, string>;
   created_at: ColumnType<Date, string | undefined, string>;
   updated_at: ColumnType<Date, string | undefined, string>;
+  /** 0186: confirmação idempotente do envio (L5). Demandas antigas e espelhos ficam sem chave. */
+  client_request_id: ColumnType<string | null, string | null | undefined, never>;
+  confirmation_digest: ColumnType<string | null, string | null | undefined, never>;
+  delivery_key_fingerprint: ColumnType<string | null, string | null | undefined, string>;
 }
 
 /**
@@ -3314,8 +3330,213 @@ export interface AccountAccessLinksTable {
   created_at: ColumnType<Date, string | undefined, string>;
 }
 
+/* Porte L1 (0188 a 0192): certame, Radar, caixa de fornecedores, revisão e mensagens da equipe. */
+type Criado = ColumnType<Date, string | Date | undefined, never>;
+type Gravado = ColumnType<Date, string | Date | undefined, string | Date>;
+type Opcional<T> = ColumnType<T | null, T | null | undefined, T | null>;
+type Momento = ColumnType<Date | null, string | Date | null | undefined, string | Date | null>;
+type Gerada = ColumnType<string | null, never, never>;
+type Json = ColumnType<unknown, string, string>;
+type EstadoDaDuvida = "pendente" | "mesma" | "diferente";
+
+export interface BidsTable {
+  id: Generated<string>;
+  organization_id: string;
+  agency_name: string;
+  agency_tax_id: Opcional<string>;
+  process: Opcional<string>;
+  number: Opcional<string>;
+  year: number;
+  title: Opcional<string>;
+  agency_name_key: Gerada;
+  agency_tax_key: Gerada;
+  process_key: Gerada;
+  number_key: Gerada;
+  merged_into: Opcional<string>;
+  created_at: Criado;
+  updated_at: Gravado;
+}
+
+export interface BidOriginsTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  source: string;
+  external_ref: string;
+  created_at: Criado;
+}
+
+export interface BidLotsTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  lot: string;
+  title: Opcional<string>;
+  lot_key: Gerada;
+  created_at: Criado;
+}
+
+export interface BidLeadsTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  lot_id: Opcional<string>;
+  lead_id: string;
+  separation_reason: Opcional<string>;
+  separated_by: Opcional<string>;
+  created_at: Criado;
+}
+
+export interface BidDoubtsTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  other_bid_id: string;
+  state: ColumnType<EstadoDaDuvida, undefined, EstadoDaDuvida>;
+  decided_by: Opcional<string>;
+  decided_at: Momento;
+  created_at: Criado;
+}
+
+export interface RadarProfilesTable {
+  organization_id: string;
+  profile: Json;
+  revision: Generated<number>;
+  enabled: Generated<boolean>;
+  updated_by: string;
+  next_run: Gravado;
+  checkpoint: Momento;
+  scan_end: Momento;
+  page: Generated<number>;
+  token: Opcional<string>;
+  lease_until: Momento;
+  last_success: Momento;
+  failures: Generated<number>;
+  last_error: Opcional<string>;
+  updated_at: Gravado;
+}
+
+export interface RadarTracksTable {
+  organization_id: string;
+  uf: string;
+  modality: number;
+  checkpoint: Momento;
+  scan_end: Momento;
+  page: Generated<number>;
+  token: Opcional<string>;
+  lease_until: Momento;
+  last_success: Momento;
+  failures: Generated<number>;
+  last_error: Opcional<string>;
+  next_run: Gravado;
+}
+
+export interface RadarEntriesTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  control: string;
+  notice: Json;
+  evidence: Json;
+  fingerprint: string;
+  classification: "lead" | "revisao" | "radar" | "arquivo";
+  decision: Opcional<"aceitar" | "recusar">;
+  decided_by: Opcional<string>;
+  decided_at: Momento;
+  owner_id: Opcional<string>;
+  sequence: Generated<number>;
+  profile_revision: number;
+  checked_at: Gravado;
+  changed_at: Gravado;
+}
+
+export interface RadarVersionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  entry_id: string;
+  sequence: number;
+  notice: Json;
+  evidence: Json;
+  created_at: Criado;
+}
+
+export interface RadarPdfImportsTable {
+  organization_id: string;
+  entry_id: string;
+  sequence: number;
+  file_no: number;
+  document_id: string;
+  actor_id: Opcional<string>;
+  checksum: string;
+  created_at: Criado;
+}
+
+export interface SupplierInboxTable {
+  organization_id: string;
+  address: string;
+  domains: string[];
+  enabled: Generated<boolean>;
+  updated_by: string;
+  updated_at: Gravado;
+}
+
+export interface SupplierEventsTable {
+  id: Generated<string>;
+  organization_id: string;
+  dedupe: string;
+  fingerprint: string;
+  owner_id: Opcional<string>;
+  proposal: Json;
+  state: ColumnType<string, string | undefined, string>;
+  created_at: Criado;
+  decided_at: Momento;
+  decided_by: Opcional<string>;
+  bid_id: Opcional<string>;
+  lead_id: Opcional<string>;
+  task_id: Opcional<string>;
+  message_hash: Opcional<string>;
+  opportunity_id: Opcional<string>;
+}
+
+export interface DocumentReviewsTable {
+  document_id: string;
+  id: Generated<string>;
+  organization_id: string;
+  author_id: string;
+  checksum: string;
+  version: number;
+  edits: Json;
+  saved_at: Gravado;
+}
+
+export interface TeamLettersTable {
+  id: Generated<string>;
+  seq: ColumnType<string, never, never>;
+  organization_id: string;
+  sender: string;
+  recipient: string;
+  request_id: string;
+  envelope: string;
+  cifra_chave: string;
+  sent_at: Criado;
+}
+
 export interface Database {
   tenant_exports: TenantExportsTable;
+  bids: BidsTable;
+  bid_origins: BidOriginsTable;
+  bid_lots: BidLotsTable;
+  bid_leads: BidLeadsTable;
+  bid_doubts: BidDoubtsTable;
+  radar_profiles: RadarProfilesTable;
+  radar_tracks: RadarTracksTable;
+  radar_entries: RadarEntriesTable;
+  radar_versions: RadarVersionsTable;
+  radar_pdf_imports: RadarPdfImportsTable;
+  supplier_inbox: SupplierInboxTable;
+  supplier_events: SupplierEventsTable;
+  document_reviews: DocumentReviewsTable;
+  team_letters: TeamLettersTable;
   organizations: OrganizationsTable;
   users: UsersTable;
   teams: TeamsTable;

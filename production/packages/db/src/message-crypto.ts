@@ -14,7 +14,8 @@ import { withTenant } from "./tenant-context.js";
  *
  * `cifra_chave` nula = texto gravado antes desta cifra: é lido como está.
  */
-export type ColunaCifrada = "opportunity_messages.body" | "opportunity_message_threads.preview";
+export type ColunaCifrada =
+  "opportunity_messages.body" | "opportunity_message_threads.preview" | "team_letters.envelope";
 
 export class ChaveDeMensagensError extends Error {
   constructor(motivo: string) {
@@ -93,6 +94,7 @@ export const COLUNAS_CIFRADAS = [
     column: "last_message_preview",
     coluna: "opportunity_message_threads.preview",
   },
+  { table: "team_letters", column: "envelope", coluna: "team_letters.envelope" },
 ] as const;
 
 export const colunaCifrada = (table: string, column: string) =>

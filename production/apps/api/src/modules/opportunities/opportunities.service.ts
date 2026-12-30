@@ -612,139 +612,149 @@ export class OpportunitiesService {
   }
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateOpportunityDto) {
-    return withTenant(this.db, tenantContext, async (trx) => {
-      // Achado 1.2 item 4 (doc 10 §6), repetido aqui: o ator de `opportunity_stage_history.changed_by_user_id`
-      // é resolvido como `users.id` real por e-mail, mesmo padrão de `resolveViewer()` (herança de
-      // quando o `sub` do token não era o `users.id`; desde a F4 do doc 17 é).
-      const actor = await this.resolveViewer(trx, viewerEmail);
-      await this.assertCompanyInOrg(trx, dto.companyId);
-      // CMCRM-Q2 (dono, 28/11/2026): dono NOVO de oportunidade é usuário ATIVO (mesma regra de
-      // empresa/pessoa/R06). Só vale para destino novo; oportunidade antiga de dono inativado não é reescrita.
-      if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
-      if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
-      const dealType: DealType = dto.dealType ?? "nova_venda";
-      const defaults =
-        dto.pipelineId && dto.stageId ? null : await this.resolvePipelineAndStageFor(trx, dealType);
-      const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
-      const stageId = dto.stageId ?? defaults!.stageId;
-      // Pipeline explícito é permitido pelo contrato (nenhuma tela usa hoje), mas mandar uma
-      // renovação para um pipeline que declara atender nova venda é incoerência silenciosa: a
-      // oportunidade some do funil de renovação sem ninguém perceber. Pipeline SEM tipo aceita
-      // qualquer coisa — é o caso de uso do funil manual.
-      if (dto.pipelineId) {
-        const target = await trx
-          .selectFrom("pipelines")
-          .select(["deal_type as dealType", "name"])
-          .where("id", "=", dto.pipelineId)
-          .executeTakeFirst();
-        if (!target) throw new BadRequestException("pipeline inválido");
-        if (target.dealType !== null && target.dealType !== dealType) {
-          throw new BadRequestException(
-            `o pipeline "${target.name}" atende ${DEAL_TYPE_LABEL[target.dealType]}, não ${DEAL_TYPE_LABEL[dealType]}`,
-          );
-        }
+    return withTenant(this.db, tenantContext, (trx) =>
+      this.createInTransaction(trx, tenantContext, viewerEmail, dto),
+    );
+  }
+
+  /** Também usada na conversão do lead (e na confirmação de um documento): um único commit. */
+  async createInTransaction(
+    trx: Transaction<Database>,
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateOpportunityDto,
+  ) {
+    // Achado 1.2 item 4 (doc 10 §6), repetido aqui: o ator de `opportunity_stage_history.changed_by_user_id`
+    // é resolvido como `users.id` real por e-mail, mesmo padrão de `resolveViewer()` (herança de
+    // quando o `sub` do token não era o `users.id`; desde a F4 do doc 17 é).
+    const actor = await this.resolveViewer(trx, viewerEmail);
+    await this.assertCompanyInOrg(trx, dto.companyId);
+    // CMCRM-Q2 (dono, 28/11/2026): dono NOVO de oportunidade é usuário ATIVO (mesma regra de
+    // empresa/pessoa/R06). Só vale para destino novo; oportunidade antiga de dono inativado não é reescrita.
+    if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
+    if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
+    const dealType: DealType = dto.dealType ?? "nova_venda";
+    const defaults =
+      dto.pipelineId && dto.stageId ? null : await this.resolvePipelineAndStageFor(trx, dealType);
+    const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
+    const stageId = dto.stageId ?? defaults!.stageId;
+    // Pipeline explícito é permitido pelo contrato (nenhuma tela usa hoje), mas mandar uma
+    // renovação para um pipeline que declara atender nova venda é incoerência silenciosa: a
+    // oportunidade some do funil de renovação sem ninguém perceber. Pipeline SEM tipo aceita
+    // qualquer coisa — é o caso de uso do funil manual.
+    if (dto.pipelineId) {
+      const target = await trx
+        .selectFrom("pipelines")
+        .select(["deal_type as dealType", "name"])
+        .where("id", "=", dto.pipelineId)
+        .executeTakeFirst();
+      if (!target) throw new BadRequestException("pipeline inválido");
+      if (target.dealType !== null && target.dealType !== dealType) {
+        throw new BadRequestException(
+          `o pipeline "${target.name}" atende ${DEAL_TYPE_LABEL[target.dealType]}, não ${DEAL_TYPE_LABEL[dealType]}`,
+        );
       }
-      // Fase 22 (doc 12): mesma regra de "etapa desativada não pode receber oportunidade" quando o
-      // caller informa stageId explícito (nenhuma tela hoje faz isso, mas o contrato do endpoint permite).
-      if (dto.stageId) {
-        // Mesmo achado MÉDIO acima, aplicado à criação: `dto.pipelineId`/`dto.stageId` são campos
-        // independentes no DTO — sem esta checagem dava pra criar a oportunidade com um par
-        // pipeline/etapa inconsistente entre si.
-        const explicitStage = await trx
-          .selectFrom("stages")
-          .select(["is_active as isActive", "pipeline_id as pipelineId", "type"])
-          .where("id", "=", dto.stageId)
-          .executeTakeFirst();
-        if (!explicitStage || !explicitStage.isActive || explicitStage.pipelineId !== pipelineId) {
-          throw new BadRequestException("etapa inválida, desativada ou de outro pipeline");
-        }
-        // CRM-Q3 (c), decisão do dono 15/12/2026 ("Bloquear"): oportunidade não nasce já ganha ou
-        // perdida — o fechamento passa sempre por `moveStage`, que aplica as regras (motivo da
-        // perda, itens, aviso de ganho, trilha de valor). Antes, a linha entrava com status
-        // 'aberta' numa etapa de fechamento: etapa e status discordavam e nenhuma regra rodava.
-        if (explicitStage.type !== "aberta") {
-          throw new BadRequestException(
-            "Uma oportunidade nova não pode nascer em etapa ganha ou perdida. Crie-a em uma etapa aberta e feche pela movimentação de etapa, que aplica as regras de fechamento.",
-          );
-        }
+    }
+    // Fase 22 (doc 12): mesma regra de "etapa desativada não pode receber oportunidade" quando o
+    // caller informa stageId explícito (nenhuma tela hoje faz isso, mas o contrato do endpoint permite).
+    if (dto.stageId) {
+      // Mesmo achado MÉDIO acima, aplicado à criação: `dto.pipelineId`/`dto.stageId` são campos
+      // independentes no DTO — sem esta checagem dava pra criar a oportunidade com um par
+      // pipeline/etapa inconsistente entre si.
+      const explicitStage = await trx
+        .selectFrom("stages")
+        .select(["is_active as isActive", "pipeline_id as pipelineId", "type"])
+        .where("id", "=", dto.stageId)
+        .executeTakeFirst();
+      if (!explicitStage || !explicitStage.isActive || explicitStage.pipelineId !== pipelineId) {
+        throw new BadRequestException("etapa inválida, desativada ou de outro pipeline");
       }
+      // CRM-Q3 (c), decisão do dono 15/12/2026 ("Bloquear"): oportunidade não nasce já ganha ou
+      // perdida — o fechamento passa sempre por `moveStage`, que aplica as regras (motivo da
+      // perda, itens, aviso de ganho, trilha de valor). Antes, a linha entrava com status
+      // 'aberta' numa etapa de fechamento: etapa e status discordavam e nenhuma regra rodava.
+      if (explicitStage.type !== "aberta") {
+        throw new BadRequestException(
+          "Uma oportunidade nova não pode nascer em etapa ganha ou perdida. Crie-a em uma etapa aberta e feche pela movimentação de etapa, que aplica as regras de fechamento.",
+        );
+      }
+    }
 
-      const escolha = await resolverEscolha(trx, dto);
+    const escolha = await resolverEscolha(trx, dto);
 
-      const inserted = await trx
-        .insertInto("opportunities")
-        .values({
-          deal_type: dealType,
-          organization_id: tenantContext.organizationId,
-          name: dto.name,
-          company_id: dto.companyId,
-          pipeline_id: pipelineId,
-          stage_id: stageId,
-          // CRM-B / A-NEW-01 (dono, 06/12/2026): sem responsável informado, o dono é QUEM CRIOU
-          // (mesmo precedente de `LeadsService.convert`) — a oportunidade nunca nasce invisível
-          // para o próprio criador nem cai na fila sem-dono por omissão de tela.
-          owner_user_id: dto.ownerUserId ?? actor.userId,
-          presales_user_id: dto.presalesUserId ?? null,
-          origin: dto.origin ?? null,
-          value: dto.value ?? 0,
-          currency: dto.currency ?? "BRL",
-          expected_close_date: dto.expectedCloseDate ?? null,
-          probability: dto.probability ?? null,
-          next_action: dto.nextAction ?? null,
-          next_action_date: dto.nextActionDate ?? null,
-          risks: dto.risks ?? [],
-          vertical_id: escolha?.verticalId ?? null,
-          subvertical_id: escolha?.subverticalId ?? null,
-          last_contact_at: new Date().toISOString(),
-        })
-        .returning(["id"])
-        .executeTakeFirstOrThrow();
+    const inserted = await trx
+      .insertInto("opportunities")
+      .values({
+        deal_type: dealType,
+        organization_id: tenantContext.organizationId,
+        name: dto.name,
+        company_id: dto.companyId,
+        pipeline_id: pipelineId,
+        stage_id: stageId,
+        // CRM-B / A-NEW-01 (dono, 06/12/2026): sem responsável informado, o dono é QUEM CRIOU
+        // (mesmo precedente de `LeadsService.convert`) — a oportunidade nunca nasce invisível
+        // para o próprio criador nem cai na fila sem-dono por omissão de tela.
+        owner_user_id: dto.ownerUserId ?? actor.userId,
+        presales_user_id: dto.presalesUserId ?? null,
+        origin: dto.origin ?? null,
+        value: dto.value ?? 0,
+        currency: dto.currency ?? "BRL",
+        expected_close_date: dto.expectedCloseDate ?? null,
+        probability: dto.probability ?? null,
+        next_action: dto.nextAction ?? null,
+        next_action_date: dto.nextActionDate ?? null,
+        risks: dto.risks ?? [],
+        vertical_id: escolha?.verticalId ?? null,
+        subvertical_id: escolha?.subverticalId ?? null,
+        last_contact_at: new Date().toISOString(),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
 
-      // CRM-VIDEO3: a empresa sem responsável acompanha o dono da oportunidade nova.
-      await empresaAcompanhaDono(trx, [dto.companyId], dto.ownerUserId ?? actor.userId);
+    // CRM-VIDEO3: a empresa sem responsável acompanha o dono da oportunidade nova.
+    await empresaAcompanhaDono(trx, [dto.companyId], dto.ownerUserId ?? actor.userId);
 
-      await trx
-        .insertInto("opportunity_stage_history")
-        .values({
-          organization_id: tenantContext.organizationId,
-          opportunity_id: inserted.id,
-          from_stage_id: null,
-          to_stage_id: stageId,
-          changed_by_user_id: actor.userId,
-        })
-        .execute();
+    await trx
+      .insertInto("opportunity_stage_history")
+      .values({
+        organization_id: tenantContext.organizationId,
+        opportunity_id: inserted.id,
+        from_stage_id: null,
+        to_stage_id: stageId,
+        changed_by_user_id: actor.userId,
+      })
+      .execute();
 
-      // F4 do doc 16 (D21): a primeira linha da trilha. Uma oportunidade que nasce com valor nasce
-      // com uma ESTIMATIVA, e é contra ela que a conta do pré-vendas vai ser comparada depois.
-      await this.valueTrail.registrarValorInicialNaTransacao(trx, tenantContext.organizationId, {
-        opportunityId: inserted.id,
-        valor: dto.value ?? 0,
-        moeda: dto.currency ?? "BRL",
-        usuarioId: actor.userId,
-        stageId,
-      });
-
-      await setManyCustomFieldsOnCreate(
-        trx,
-        tenantContext.organizationId,
-        "opportunity",
-        inserted.id,
-        dto.customFields,
-      );
-
-      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
-      const snapshot = await buildAutomationSnapshot(trx, "opportunity", inserted.id, nativeFields);
-      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
-        entityType: "opportunity",
-        entityId: inserted.id,
-        triggerType: "registro_criado",
-        snapshot,
-        dedupeToken: inserted.id,
-        triggerEvent: "opportunity.created",
-      });
-
-      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+    // F4 do doc 16 (D21): a primeira linha da trilha. Uma oportunidade que nasce com valor nasce
+    // com uma ESTIMATIVA, e é contra ela que a conta do pré-vendas vai ser comparada depois.
+    await this.valueTrail.registrarValorInicialNaTransacao(trx, tenantContext.organizationId, {
+      opportunityId: inserted.id,
+      valor: dto.value ?? 0,
+      moeda: dto.currency ?? "BRL",
+      usuarioId: actor.userId,
+      stageId,
     });
+
+    await setManyCustomFieldsOnCreate(
+      trx,
+      tenantContext.organizationId,
+      "opportunity",
+      inserted.id,
+      dto.customFields,
+    );
+
+    const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+    const snapshot = await buildAutomationSnapshot(trx, "opportunity", inserted.id, nativeFields);
+    await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+      entityType: "opportunity",
+      entityId: inserted.id,
+      triggerType: "registro_criado",
+      snapshot,
+      dedupeToken: inserted.id,
+      triggerEvent: "opportunity.created",
+    });
+
+    return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
   }
 
   /**

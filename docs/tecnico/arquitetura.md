@@ -228,3 +228,26 @@ Fonte e regras em `production/manuais/` (ver o README de lá). O build do web ro
 
 - Entrada e histórico de senha procuram por `lower(email)`, coberto pelo índice `users_email_lower_key` (0133).
 - `convite-pendente` vira `ativo` em `AuthService.definirSenha` quando a própria pessoa cria a senha (link de convite ou primeira troca) e, como antes, no primeiro `GET /session`. Os dois só atualizam quem ainda está `convite-pendente`.
+
+## Licitação sem lead repetido (30/12/2026, migrações 0186 a 0192)
+
+Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, L9 e L10.
+
+| Tabela | Papel | Trava no banco |
+|---|---|---|
+| `bids` | um por certame: órgão (nome e CNPJ), processo, número, ano | chaves em colunas geradas (`bid_key`: sem acento, pontuação, zero à esquerda nem ano repetido); índice único por organização; gatilho com fila por organização e ano |
+| `bid_origins` | cada publicação: PNCP, RS, PB, PE, BA, RJ, ES, manual, arquivo, fornecedores | única por fonte e referência |
+| `bid_lots` | lotes dentro do certame | um por número |
+| `bid_leads` | o único vínculo certame-lead | um lead por certame; lead próprio de lote só com justificativa e autor; um lead em um só certame |
+| `bid_doubts` | "pode ser a mesma licitação" | enquanto `pendente` ou `mesma`, o segundo lead é recusado |
+
+- **Mesmo certame** (`bid_exact`): ano, processo e número iguais, e o órgão pelo CNPJ ou, faltando CNPJ num dos lados, pelo nome. CNPJ diferente nunca se funde.
+- **Dúvida:** mesmo órgão e mesmo processo ou número; ou, faltando CNPJ num dos lados, processo e número iguais com o órgão escrito de outro modo. Identidade sem processo ou sem número nunca se funde sozinha.
+- **Entrada única:** `registrarCertame` (`packages/db/src/certame.ts`), para toda fonte, inclusive lead à mão, por arquivo e pela caixa. Quem grava direto na tabela encontra as mesmas travas.
+- **Falta (L9):** juntar dois certames (`merged_into`, mover origens) e a tela de decisão. Só o gestor separa lote: a conferência do papel é da rota.
+- `radar_entries` aponta o certame (`bid_id`) e não tem `lead_id`, ao contrário do pacote. `supplier_events` ganhou `bid_id`.
+
+**Outras correções sobre o pacote.** `documents.lead_id` nasce na 0187, e a 0195 aceita o que já existe (a volta da 0195 não remove a coluna). `first_response_at` não é preenchido por mudança interna de status. `team_letters` guarda `cifra_chave` (coluna `team_letters.envelope` em `message-crypto`). Versão do Radar, mensagem da equipe e revisão privada só são lidas ou reescritas fora do dono com `app.privacy_operation = 'on'`, que a varredura do esquecimento liga só nessas tabelas.
+
+**Ordem das migrações.** Banco novo e banco parado até a 0185 aplicam 0186 a 0212 em sequência. Banco que já recebeu a 0193 ou posterior sem as 0186 a 0192 é recusado pelo migrador ("corrupted migrations") antes de executar qualquer coisa: só existe em banco de teste, que se recria.
+

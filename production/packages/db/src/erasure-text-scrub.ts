@@ -202,7 +202,17 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ),
   ...places("Campos personalizados", "custom_field_values", "value_text"),
   ...places("Cadastros unificados (cópia anterior)", "entity_merges", "loser_snapshot"),
+  // Porte L1 (0187 a 0192).
+  ...places("Rascunhos de oportunidade por arquivo", "documents", "draft_fields"),
+  ...places("Revisões de documento", "document_reviews", "edits"),
+  ...places("Caixa de fornecedores", "supplier_events", "proposal"),
+  ...places("Mensagens da equipe", "team_letters", "envelope"),
+  ...places("Separação de lotes (justificativa)", "bid_leads", "separation_reason"),
   // Só aviso.
+  ...places("Licitações (dado público do edital)", "bids", "agency_name title", "aviso"),
+  ...places("Licitações (dado público do edital)", "bid_lots", "title", "aviso"),
+  ...places("Radar (aviso publicado)", "radar_entries", "notice evidence", "aviso"),
+  ...places("Radar (aviso publicado)", "radar_versions", "notice evidence", "aviso"),
   ...places(
     "Histórico de etapas dos negócios",
     "opportunity_stage_history",
@@ -254,11 +264,11 @@ export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   ),
   ...foraDaTroca(
     "configuração ou catálogo da empresa: não é varrida",
-    "ai_agent_settings approval_tiers automation_rules custom_field_definitions custom_field_options data_retention_policies notification_templates organization_holidays permission_profiles pipelines products report_definitions sales_targets stages subverticals taxonomy_terms teams today_digest_preferences user_ui_preferences vertical_catalog_state verticals",
+    "ai_agent_settings approval_tiers automation_rules custom_field_definitions custom_field_options radar_profiles supplier_inbox data_retention_policies notification_templates organization_holidays permission_profiles pipelines products report_definitions sales_targets stages subverticals taxonomy_terms teams today_digest_preferences user_ui_preferences vertical_catalog_state verticals",
   ),
   ...foraDaTroca(
     "registro técnico, indicador ou integração: não é varrida",
-    "account_health_snapshots ai_budget_reservations ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports",
+    "account_health_snapshots ai_budget_reservations ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports bid_origins bid_doubts radar_tracks radar_pdf_imports",
   ),
   ...foraDaTroca(
     "vínculo de pessoa com conta ou negócio (cargo, área, papel): o texto não é trocado",
@@ -321,6 +331,15 @@ interface Row {
   entregue?: boolean;
 }
 
+/** Tabelas que o dono da linha lê (0189, 0192): a ocultação só as alcança declarando a operação. */
+const SO_NA_PRIVACIDADE = new Set(["document_reviews", "team_letters"]);
+
+/** Vale até o fim da transação; ligada só quando a varredura chega numa dessas tabelas. */
+async function operacaoDePrivacidade(trx: Db, table: string): Promise<void> {
+  const valor = SO_NA_PRIVACIDADE.has(table) ? "on" : "";
+  await sql`select set_config('app.privacy_operation', ${valor}, true)`.execute(trx);
+}
+
 /** Um lote de linhas que citam algum padrão, em ordem de id, depois de `after`. */
 async function selectBatch(
   trx: Db,
@@ -351,6 +370,7 @@ async function selectBatch(
     extra = sql`, (t.delivery_status in ('entregue', 'espelho') or t.discarded_at is not null) as entregue`;
     join = sql`left join erasure_demand_envelopes e on e.demand_id = t.id`;
   }
+  await operacaoDePrivacidade(trx, table);
   const res = await sql<Row>`
     select t.id::text as id, to_jsonb(${value}) as v ${extra}
     from ${sql.table(table)} t ${join}
@@ -377,6 +397,7 @@ async function selectCifradas(
   cita?: (valor: unknown) => boolean,
 ): Promise<Row[]> {
   const { coluna } = colunaCifrada(table, column)!;
+  await operacaoDePrivacidade(trx, table);
   const achadas: Row[] = [];
   let depois = after;
   const pagina = 500;

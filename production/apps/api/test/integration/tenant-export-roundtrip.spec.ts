@@ -176,6 +176,39 @@ describe("exportação do tenant: íntegra e reimportável", () => {
          values ($1, $2, 'company', $3, 'registro_criado', 'export-roundtrip-run-1', 'concluido')`,
         [organizationId, automationRuleId, organizationId],
       );
+
+      // Porte L1: certame fundido, dúvida já decidida, vínculo com lead, Radar e caixa.
+      const lead = (
+        await client.query(
+          "insert into leads (organization_id, origin) values ($1, 'site') returning id",
+          [organizationId],
+        )
+      ).rows[0].id as string;
+      const certame = async (numero: string): Promise<string> =>
+        (
+          await client.query(
+            `insert into bids (organization_id, agency_name, process, number, year)
+             values ($1, 'Prefeitura de Teste', '10/2026', $2, 2026) returning id`,
+            [organizationId, numero],
+          )
+        ).rows[0].id as string;
+      const bid = await certame("001");
+      const outro = await certame("002");
+      await client.query("update bid_doubts set state = 'mesma', decided_at = now()");
+      await client.query("update bids set merged_into = $1 where id = $2", [bid, outro]);
+      await client.query(
+        "insert into bid_origins (organization_id, bid_id, source, external_ref) values ($1, $2, 'pncp', 'x-1')",
+        [organizationId, bid],
+      );
+      await client.query(
+        "insert into bid_leads (organization_id, bid_id, lead_id) values ($1, $2, $3)",
+        [organizationId, bid, lead],
+      );
+      await client.query(
+        `insert into radar_entries (organization_id, bid_id, control, notice, evidence, fingerprint,
+           classification, profile_revision) values ($1, $2, 'c-1', '{}', '{}', 'f', 'radar', 1)`,
+        [organizationId, bid],
+      );
     } finally {
       await client.end();
     }
@@ -259,6 +292,11 @@ describe("exportação do tenant: íntegra e reimportável", () => {
         "data_retention_policies",
         "automation_rules",
         "automation_runs",
+        "bids",
+        "bid_origins",
+        "bid_leads",
+        "bid_doubts",
+        "radar_entries",
       ]) {
         // eslint-disable-next-line sonarjs/sql-queries
         const count = await target.query(
