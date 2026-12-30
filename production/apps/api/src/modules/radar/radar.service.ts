@@ -17,7 +17,7 @@ import {
   sincronizarLembretes,
 } from "./lembretes.js";
 import { FONTES_ESTADUAIS, NOMES } from "./estaduais/catalogo.js";
-import { certamesDiferentes } from "./mesmo-certame.js";
+import { certamesDiferentes, pareceRepetida } from "./mesmo-certame.js";
 import { origensDoCertame } from "./origens.js";
 import { assess, hash, type Aderencia, type Perfil } from "./qualification.js";
 
@@ -317,12 +317,14 @@ export class RadarService {
       referencia: n.referencia,
     });
     const bidId = old?.bid_id ?? certame.bidId;
+    const parecidas: string[] = [];
     for (const outro of new Set([
       ...vistos.exatos,
       ...vistos.parciais,
       ...(await this.emOutroSistema(trx, source, n)),
+      ...(await this.pelaSemelhanca(trx, source, n)),
     ]))
-      if (outro !== bidId) await this.duvidar(trx, org, bidId, outro);
+      if (outro !== bidId && (await this.duvidar(trx, org, bidId, outro))) parecidas.push(outro);
     if (source === "pncp") await this.liberarDiferentes(trx, bidId, n);
     const temDuvida = await this.temDuvida(trx, bidId);
     const existing = await trx
@@ -374,6 +376,7 @@ export class RadarService {
       );
 
     await sincronizarLembretes(trx, org, bidId, n);
+    await this.avisarRepetida(trx, org, entry.id, bidId, parecidas);
 
     const transition = saved && saved.situacao !== n.situacao;
     // Segunda publicação do mesmo certame não avisa de novo, salvo se trouxer outra situação.
@@ -451,6 +454,55 @@ export class RadarService {
          and e.notice->>'fonte' = 'pncp' and e.notice->>'sistema' <> ${n.sistema}
        order by 1`.execute(trx);
     return r.rows.map((x) => x.bid_id);
+  }
+
+  /**
+   * Publicações de outro sistema, no mesmo estado e ano, que parecem a mesma compra mesmo com
+   * outro número de processo (`pareceRepetida`). O SQL só reduz os candidatos.
+   */
+  private async pelaSemelhanca(trx: Tx, source: FonteId, n: Aviso) {
+    const dias = [n.encerramento, n.abertura, n.sessao]
+      .filter((d): d is string => !!d)
+      .flatMap((d) =>
+        [-1, 0, 1].map((k) =>
+          new Date(Date.parse(d.slice(0, 10)) + k * 86_400_000).toISOString().slice(0, 10),
+        ),
+      );
+    const r = await sql<{ bid_id: string; notice: Aviso }>`select e.bid_id, e.notice
+        from radar_entries e join bids b on b.id = e.bid_id and b.merged_into is null
+       where e.control <> ${n.referencia} and b.year = ${n.ano} and e.notice->>'uf' = ${n.uf}
+         and (coalesce(e.notice->>'fonte', 'pncp') <> ${source}
+              or (${source} = 'pncp' and e.notice->>'sistema' <> ${n.sistema ?? null}))
+         and (abs((e.notice->'orcamento'->>'valor')::numeric - ${n.orcamento.valor}::numeric) <= 1
+              or left(e.notice->>'encerramento', 10) = any(${dias}::text[])
+              or left(e.notice->>'abertura', 10) = any(${dias}::text[])
+              or left(e.notice->>'sessao', 10) = any(${dias}::text[])
+              or (left(e.notice->>'cnpj', 8) = ${n.cnpj?.slice(0, 8) ?? null}
+                  and jsonb_array_length(e.notice->'itens') = ${n.itens.length || -1}))
+       order by e.bid_id`.execute(trx);
+    return r.rows.filter((x) => pareceRepetida(n, x.notice)).map((x) => x.bid_id);
+  }
+
+  /** O lead nasceu antes de a segunda publicação chegar: quem cuida dele é avisado. */
+  private async avisarRepetida(
+    trx: Tx,
+    org: string,
+    entry: string,
+    bidId: string,
+    parecidas: string[],
+  ) {
+    if (!parecidas.length) return;
+    const r = await sql<{ lead_id: string }>`select lead_id from bid_leads
+       where lot_id is null and bid_id = any(${[bidId, ...parecidas]}::uuid[])`.execute(trx);
+    for (const { lead_id } of r.rows)
+      await this.notifyLead(
+        trx,
+        org,
+        lead_id,
+        entry,
+        "Pode ser repetida",
+        "Chegou outra publicação que parece a mesma compra. Compare e junte, se for.",
+      );
   }
 
   /**

@@ -1,3 +1,4 @@
+import { num } from "./chaves.js";
 import type { Aviso } from "./fonte.js";
 
 /**
@@ -63,4 +64,90 @@ export function certamesDiferentes(a: Aviso, b: Aviso): boolean {
     !pb.includes(pa) &&
     (a.unidade !== b.unidade || a.modalidade !== b.modalidade)
   );
+}
+
+/** Palavras que todo órgão tem no nome: sozinhas não dizem que é o mesmo ente. */
+const DE_ORGAO = new Set(
+  (
+    "estado estadual governo secretaria fundo departamento diretoria companhia fundacao " +
+    "instituto agencia superintendencia publico publica gestao unidade central geral " +
+    "bahia pernambuco paraiba sul rio grande janeiro espirito santo"
+  ).split(" "),
+);
+
+/** Parte das palavras do menor conjunto que aparece no outro, e quantas são. */
+function emComum(x: Set<string>, y: Set<string>) {
+  let comuns = 0;
+  for (const p of x) if (y.has(p)) comuns++;
+  return { comuns, parte: comuns / Math.min(x.size, y.size) || 0 };
+}
+
+const diaDe = (s: string | null) => (s ? Date.parse(s.slice(0, 10)) / 86_400_000 : null);
+
+/** Alguma data (proposta, abertura ou sessão) de um lado cai a até um dia de alguma do outro. */
+function datasProximas(a: Aviso, b: Aviso) {
+  const dias = (n: Aviso) =>
+    [n.encerramento, n.abertura, n.sessao].map(diaDe).filter((d): d is number => d !== null);
+  const dele = dias(b);
+  return dias(a).some((x) => dele.some((y) => Math.abs(x - y) <= 1));
+}
+
+function mesmoOrgao(a: Aviso, b: Aviso) {
+  if (a.cnpj && b.cnpj && a.cnpj.slice(0, 8) === b.cnpj.slice(0, 8)) return true;
+  const nome = (n: Aviso) => new Set([...palavras(n.orgao)].filter((p) => !DE_ORGAO.has(p)));
+  const r = emComum(nome(a), nome(b));
+  return r.parte >= 0.6;
+}
+
+/** Cada objeto traz um número que o outro não tem (área, quantidade, lote). */
+function medidasDiferentes(a: string, b: string) {
+  const numeros = (s: string) => new Set(s.match(/\d+(?:[.,]\d+)*/g) ?? []);
+  const [x, y] = [numeros(a), numeros(b)];
+  return [...x].some((n) => !y.has(n)) && [...y].some((n) => !x.has(n));
+}
+
+/** O processo de um lado é o começo do outro (pontuação e zeros à esquerda não contam). */
+function processoContido(a: Aviso, b: Aviso) {
+  const [x, y] = [soDigitos(a.processo ?? ""), soDigitos(b.processo ?? "")];
+  return Math.min(x.length, y.length) >= 10 && (x.startsWith(y) || y.startsWith(x));
+}
+
+function mesmoNumero(a: Aviso, b: Aviso) {
+  const n = num(a.numero, a.ano);
+  return !!n && n === num(b.numero, b.ano) && a.ano === b.ano;
+}
+
+/** Mesma quantidade de itens e a maioria deles com a descrição correspondente. */
+function mesmosItens(a: Aviso, b: Aviso) {
+  if (!a.itens.length || a.itens.length !== b.itens.length) return false;
+  const dele = b.itens.map((i) => palavras(i.descricao));
+  const achados = a.itens.filter((i) => {
+    const meu = palavras(i.descricao);
+    return dele.some((d) => emComum(meu, d).parte >= 0.7);
+  }).length;
+  return achados / a.itens.length >= 0.7;
+}
+
+/**
+ * A mesma compra publicada em DOIS sistemas com números de processo diferentes (L8F, P0F): o
+ * banco não vê chave em comum. Semelhança de objeto, valor, itens, órgão e datas retém o segundo
+ * lead como "pode ser repetida" para uma pessoa decidir. Nunca junta.
+ */
+export function pareceRepetida(a: Aviso, b: Aviso): boolean {
+  if (a.uf !== b.uf) return false;
+  // Quem republica copia o valor; zero é "não informado".
+  const [va, vb] = [a.orcamento.valor, b.orcamento.valor];
+  const valorIgual = !!va && !!vb && Math.abs(va - vb) <= 1;
+  const datas = datasProximas(a, b);
+  // Outro sistema corta ou emenda o processo e resume o objeto ("Aquisição de bens comuns").
+  if (valorIgual && datas && (processoContido(a, b) || mesmoNumero(a, b))) return true;
+  const objeto = emComum(palavras(a.objeto), palavras(b.objeto));
+  if (objeto.comuns < 3 || objeto.parte < 0.6) return false;
+  const itens = mesmosItens(a, b);
+  const orgao = mesmoOrgao(a, b);
+  if (valorIgual) return datas || orgao;
+  if (itens) return datas || orgao;
+  // Sem valor nem itens que confirmem: valores ou medidas diferentes são compras diferentes.
+  if ((va && vb) || medidasDiferentes(a.objeto, b.objeto)) return false;
+  return datas && orgao && objeto.parte >= 0.8;
 }

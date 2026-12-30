@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { getLeadBid, linkLeadToOpportunity, type LeadDto } from "../../api/leads.js";
 import { candidatosDoErro, vincularLicitacao } from "../../api/licitacoes.js";
@@ -81,6 +81,7 @@ function VincularOportunidade({ leadId, aoVincular }: { leadId: string; aoVincul
   const [lista, setLista] = useState<OpportunityListItemDto[]>([]);
   const [escolhida, setEscolhida] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const enviando = useRef(false);
 
   function abrir(novo: boolean) {
     setAberto(novo);
@@ -95,12 +96,16 @@ function VincularOportunidade({ leadId, aoVincular }: { leadId: string; aoVincul
 
   async function vincular() {
     if (!escolhida) return setErro("Escolha a oportunidade.");
+    if (enviando.current) return;
+    enviando.current = true;
     try {
       await linkLeadToOpportunity(leadId, escolhida);
       setAberto(false);
       aoVincular();
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível vincular.");
+    } finally {
+      enviando.current = false;
     }
   }
 
@@ -172,6 +177,14 @@ export function LicitacaoDoLeadSecao({ lead, aoMudar }: { lead: LeadDto; aoMudar
           {bid.orgao} · {identificacao(bid)}
           {bid.lote ? ` · Lote ${bid.lote}` : ""}
         </p>
+        {bid.repetida ? (
+          <p className="text-warning">
+            Pode ser repetida: há outra publicação que parece a mesma compra.{" "}
+            <Link to="/app/leads/licitacoes/pares" className="text-accent underline">
+              Comparar e juntar
+            </Link>
+          </p>
+        ) : null}
         {lead.convertedCompanyId ? null : (
           <p className="text-warning">
             Sem empresa vinculada. Escolha a do órgão ao converter, ou vincule a uma oportunidade.

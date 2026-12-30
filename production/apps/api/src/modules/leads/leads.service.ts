@@ -669,8 +669,15 @@ export class LeadsService {
             !fora.rows.some((f) => f.item === String(i.numero)),
         )
         .map((i) => ({ item: i.numero, descricao: i.descricao, valorEstimado: i.orcamento.valor }));
+      const duvida = await sql`select 1 from bid_doubts d
+          join bids x on x.id = d.bid_id and x.merged_into is null
+          join bids y on y.id = d.other_bid_id and y.merged_into is null
+         where d.state = 'pendente' and ${v.bidId}::uuid in (d.bid_id, d.other_bid_id) limit 1`.execute(
+        trx,
+      );
       return {
         bid: {
+          repetida: duvida.rows.length > 0,
           orgao: v.orgao,
           processo: v.processo,
           numero: v.numero,
@@ -698,13 +705,16 @@ export class LeadsService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
         .selectFrom("leads")
-        .select(["id", "status"])
+        .select(["id", "status", "converted_opportunity_id as vinculada"])
         .where("id", "=", id)
         .forUpdate();
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       const lead = await builder.executeTakeFirst();
       if (!lead) throw new NotFoundException("lead não encontrado");
+      // Segundo clique, ou outra pessoa na mesma oportunidade: o vínculo já é este.
+      if (lead.vinculada === opportunityId)
+        return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
       if (lead.status === "convertido") throw new BadRequestException("lead já convertido");
       const opp = await trx
         .selectFrom("opportunities")
