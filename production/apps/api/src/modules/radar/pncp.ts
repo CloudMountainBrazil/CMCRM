@@ -1,3 +1,4 @@
+import { chavesPncp } from "./chaves.js";
 import {
   FonteErro,
   type Aviso,
@@ -157,13 +158,28 @@ export class FontePncp implements Fonte {
     // O ano do certame vem do próprio número quando ele o traz ("0218/2026"): a mesma compra
     // republicada por outra plataforma sai no PNCP com `anoCompra` do ano seguinte.
     const anoDoNumero = /\/\s*(20\d\d)$/.exec(numero ?? "")?.[1];
+    const ano4 = anoDoNumero ? Number(anoDoNumero) : ano;
+    const processo = optional(x.processo);
+    // Municipal e federal ficam fora. Estatal do Estado sai no PNCP com esfera "N".
+    const chaves = !["M", "F"].includes(String(row(x.orgaoEntidade).esferaId))
+      ? chavesPncp({
+          uf,
+          cnpj,
+          processo,
+          numero,
+          ano: ano4,
+          controle,
+          linkOrigem: optional(x.linkSistemaOrigem),
+        })
+      : {};
     return {
+      ...chaves,
       referencia: controle,
       orgao: str(row(x.orgaoEntidade).razaoSocial, 500),
       cnpj,
-      processo: optional(x.processo),
+      processo,
       numero,
-      ano: anoDoNumero ? Number(anoDoNumero) : ano,
+      ano: ano4,
       objeto: str(x.objetoCompra),
       uf,
       modalidade: int(x.modalidadeId),

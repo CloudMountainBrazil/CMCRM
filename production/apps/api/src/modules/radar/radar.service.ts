@@ -4,6 +4,7 @@ import { registrarCertame, withTenant, type Database, type TenantContext } from 
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import type { Aviso, FonteId, Situacao } from "./fonte.js";
+import { FONTES_ESTADUAIS, NOMES } from "./estaduais/catalogo.js";
 import { assess, hash, type Aderencia, type Perfil } from "./qualification.js";
 
 type Tx = Transaction<Database>;
@@ -21,6 +22,8 @@ export interface Resultado {
 
 /** A fonte pode reenviar fora de ordem: publicação mais antiga não volta atrás. */
 function outdated(saved: Aviso, incoming: Aviso) {
+  // Nas estaduais a data é a do arquivo: a mesma data com outro conteúdo entra.
+  if (incoming.versao) return saved.atualizadoEm > incoming.atualizadoEm;
   if (saved.atualizadoEm !== incoming.atualizadoEm)
     return saved.atualizadoEm > incoming.atualizadoEm;
   return saved.situacao !== "divulgada" && incoming.situacao === "divulgada";
@@ -75,6 +78,15 @@ function headline(antes: Situacao | null, agora: Situacao): string {
   return "Atualização de licitação";
 }
 
+/** Origem, data e atribuição do dado estadual, no texto que a pessoa lê no lead. */
+function origemDoDado(source: Exclude<FonteId, "pncp">, n: Aviso) {
+  const dia = new Date(n.atualizadoEm).toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+  });
+  const { nome, atribuicao } = NOMES[source];
+  return `Origem: ${nome}; dados de ${dia}. ${atribuicao} Ainda não visto no PNCP.`;
+}
+
 @Injectable()
 export class RadarService {
   constructor(
@@ -87,6 +99,12 @@ export class RadarService {
       if (enabled && !(await eligible(trx, profile.ownerId)))
         throw new BadRequestException("Responsável sem permissão de venda.");
       const actor = c.actorUserId!;
+      const fontes = profile.fontes ?? [];
+      const fora = fontes.find((f) => !profile.ufs.includes(f.toUpperCase()));
+      if (fora)
+        throw new BadRequestException(
+          `Para ligar o portal ${fora.toUpperCase()}, inclua o estado nos estados atendidos.`,
+        );
       const r = await sql<{ revision: number }>`
         insert into radar_profiles (organization_id, profile, enabled, updated_by)
         select ${c.organizationId}::uuid, ${JSON.stringify(profile)}::jsonb, ${enabled}::boolean, ${actor}::uuid
@@ -108,6 +126,17 @@ export class RadarService {
           checkpoint = least(radar_tracks.checkpoint, (now() at time zone 'America/Sao_Paulo')::date - 1),
           scan_end = null, token = null, lease_until = null, next_run = now(), last_error = null,
           failures = 0`.execute(trx);
+      // Portal estadual desligado: sai da agenda e da fila. O que já foi guardado fica.
+      await sql`delete from radar_tracks where source <> 'pncp' and not (source = any(${fontes}::text[]))`.execute(
+        trx,
+      );
+      await sql`delete from radar_pending where source <> 'pncp' and not (source = any(${fontes}::text[]))`.execute(
+        trx,
+      );
+      await sql`insert into radar_tracks (organization_id, source, uf, modality)
+        select ${c.organizationId}::uuid, f, upper(f), 0 from unnest(${fontes}::text[]) f
+        on conflict (organization_id, source, uf, modality) do update set page = 1, token = null,
+          lease_until = null, next_run = now(), last_error = null, failures = 0`.execute(trx);
       return r.rows[0];
     });
   }
@@ -154,7 +183,25 @@ export class RadarService {
         }>`select count(*) as n from bid_doubts where state = 'pendente'`.execute(trx)
       ).rows[0]!.n;
       const dates = tracks.map((t) => t.dadosDe);
+      const lidos = (
+        await sql<{ source: string; dados: string | null }>`select
+             coalesce(notice->>'fonte', 'pncp') as source, max(notice->>'atualizadoEm') as dados
+             from radar_entries group by 1`.execute(trx)
+      ).rows;
+      const ligadas = (config?.profile as Perfil | undefined)?.fontes ?? [];
       return {
+        // Origem, atribuição e data dos dados de cada portal estadual.
+        portais: FONTES_ESTADUAIS.map((id) => {
+          const busca = tracks.find((t) => t.source === id);
+          return {
+            id,
+            ...NOMES[id],
+            ligado: ligadas.includes(id),
+            dadosDe: lidos.find((l) => l.source === id)?.dados ?? null,
+            ultimaLeitura: busca?.dadosDe ?? null,
+            erro: busca?.erro ?? null,
+          };
+        }),
         config: config ?? null,
         // A data mais antiga entre as buscas; nula enquanto alguma nunca terminou.
         dadosDe:
@@ -218,7 +265,12 @@ export class RadarService {
     if (saved && outdated(saved, n)) return null;
 
     // A entrada única do certame (L1): serializa por organização e ano até o fim da transação.
+    // A trava vem antes da procura, para duas fontes ao mesmo tempo verem uma a outra.
+    await sql`select bid_lock(${org}, ${n.ano})`.execute(trx);
+    const vistos = await this.emOutraFonte(trx, source, n);
     const certame = await registrarCertame(trx, org, {
+      // Só a chave exata com resultado único une sozinha.
+      mesmoQue: vistos.exatos.length === 1 ? vistos.exatos[0] : undefined,
       orgao: n.orgao,
       cnpjDoOrgao: n.cnpj,
       processo: n.processo,
@@ -229,6 +281,9 @@ export class RadarService {
       referencia: n.referencia,
     });
     const bidId = old?.bid_id ?? certame.bidId;
+    let novaDuvida = false;
+    for (const outro of new Set([...vistos.exatos, ...vistos.parciais]))
+      if (outro !== bidId) novaDuvida = (await this.duvidar(trx, org, bidId, outro)) || novaDuvida;
     const existing = await trx
       .selectFrom("bid_leads")
       .select("lead_id")
@@ -238,7 +293,7 @@ export class RadarService {
     // Qualquer dúvida não resolvida como "diferente" com um certame que já tem lead segura o novo.
     const held = !existing && (await this.doubtWithLead(trx, bidId));
 
-    const fingerprint = hash({ ...n, atualizadoEm: null });
+    const fingerprint = hash({ ...n, atualizadoEm: null, fonte: undefined });
     const changed = old?.fingerprint !== fingerprint;
     const evidence: Aderencia = assess(n, cfg.profile);
     const found = await ownerByCnpj(trx, n.cnpj);
@@ -249,14 +304,14 @@ export class RadarService {
       evidence.group = "revisao";
       evidence.reasons.push("Conferir titularidade da conta");
     }
-    if (held || (certame.temDuvida && !existing)) {
+    if (held || ((certame.temDuvida || novaDuvida) && !existing)) {
       if (evidence.eligible) evidence.group = "revisao";
       evidence.reasons.push("Pode ser a mesma licitação de outra já cadastrada: confira");
     }
     if (old?.decision === "recusar") evidence.group = "arquivo";
     if (existing) evidence.group = "lead";
     const version = old ? old.sequence + Number(changed) : 1;
-    const notice = JSON.stringify(n);
+    const notice = JSON.stringify({ ...n, fonte: source });
     const entry = (
       await sql<{ id: string }>`insert into radar_entries (organization_id, bid_id, control, notice,
           fingerprint, evidence, classification, owner_id, profile_revision)
@@ -301,6 +356,7 @@ export class RadarService {
       channelHandle: n.referencia,
       message: [
         n.objeto,
+        ...(source === "pncp" ? [] : [origemDoDado(source, n)]),
         n.orcamento.situacao === "informado"
           ? `Estimativa global: ${n.orcamento.valor!.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
           : `Orçamento ${n.orcamento.situacao === "zero" ? "informado como zero" : n.orcamento.situacao}`,
@@ -313,6 +369,36 @@ export class RadarService {
       .execute();
     await this.notifyLead(trx, org, lead.id, entry.id, "Novo lead de licitação");
     return { certameNovo: certame.novo, lead: "criado" };
+  }
+
+  /**
+   * Certames em que outra publicação tem a mesma chave. Publicação do PNCP procura só nas
+   * estaduais (entre si, o PNCP segue a identidade e as dúvidas do banco).
+   */
+  private async emOutraFonte(trx: Tx, source: FonteId, n: Aviso) {
+    const procurar = async (campo: "chaves" | "indicios", valores: string[], outra: boolean) => {
+      if (!valores.length) return [];
+      const r = await sql<{ bid_id: string }>`select distinct e.bid_id from radar_entries e
+          join bids b on b.id = e.bid_id and b.merged_into is null
+         where e.control <> ${n.referencia} and e.notice->${campo}::text ?| ${valores}::text[]
+           and (not ${outra}::boolean or coalesce(e.notice->>'fonte', 'pncp') <> ${source})
+           and (${source} <> 'pncp' or coalesce(e.notice->>'fonte', 'pncp') <> 'pncp')
+         order by 1`.execute(trx);
+      return r.rows.map((x) => x.bid_id);
+    };
+    return {
+      exatos: await procurar("chaves", n.chaves ?? [], false),
+      parciais: await procurar("indicios", n.indicios ?? [], true),
+    };
+  }
+
+  /** "Pode ser a mesma licitação": a pessoa decide. Decisão já tomada não volta a ser perguntada. */
+  private async duvidar(trx: Tx, org: string, a: string, b: string) {
+    const r = await sql`insert into bid_doubts (organization_id, bid_id, other_bid_id)
+      select ${org}::uuid, ${a}::uuid, ${b}::uuid where not exists (select 1 from bid_doubts d
+        where ${a}::uuid in (d.bid_id, d.other_bid_id) and ${b}::uuid in (d.bid_id, d.other_bid_id))
+      on conflict do nothing returning id`.execute(trx);
+    return r.rows.length > 0;
   }
 
   private async doubtWithLead(trx: Tx, bidId: string) {

@@ -14,6 +14,8 @@ export interface CertameInformado {
   fonte: FonteDoCertame;
   /** Identificador da publicação na própria fonte (controle do PNCP, id do documento...). */
   referencia: string;
+  /** Certame reconhecido por chave exata da fonte; a identidade completa continua valendo antes. */
+  mesmoQue?: string;
 }
 
 export interface CertameRegistrado {
@@ -47,7 +49,7 @@ export async function registrarCertame(
     const igual = await sql<{ id: string }>`
       select id from bid_exact(${organizationId}, ${c.orgao}, ${c.cnpjDoOrgao ?? null},
         ${c.processo ?? null}, ${c.numero ?? null}, ${c.ano}) as id limit 1`.execute(trx);
-    bidId = igual.rows[0]?.id;
+    bidId = igual.rows[0]?.id ?? c.mesmoQue;
     if (!bidId) {
       const criado = await trx
         .insertInto("bids")

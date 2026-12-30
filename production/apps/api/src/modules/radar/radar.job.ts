@@ -133,6 +133,8 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
         },
         this.sinal(),
       );
+      const inteira = sql<boolean>`${fonte.intervaloHoras !== undefined}::boolean`;
+      const hoje = sql`(now() at time zone 'America/Sao_Paulo')::date`;
       await withTenant(this.db, c, async (t) => {
         const current =
           await sql`select 1 from radar_tracks where token = ${token} for update`.execute(t);
@@ -148,13 +150,13 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
         }
         const more = sql<boolean>`${pagina.mais}::boolean`;
         await sql`update radar_tracks set token = null, lease_until = null, last_error = null, failures = 0,
-          checkpoint = case when ${more} then checkpoint else scan_end end,
+          checkpoint = case when ${more} then checkpoint when ${inteira} then ${hoje} else scan_end end,
           page = case when ${more} then page + 1 else 1 end,
           scan_end = case when ${more} then scan_end else null end,
-          last_success = case when ${more} or scan_end < (now() at time zone 'America/Sao_Paulo')::date
+          last_success = case when ${more} or (not ${inteira} and scan_end < ${hoje})
             then last_success else now() end,
-          next_run = case when ${more} or scan_end < (now() at time zone 'America/Sao_Paulo')::date then now()
-            else now() + interval '1 hour' end
+          next_run = case when ${more} or (not ${inteira} and scan_end < ${hoje}) then now()
+            else now() + make_interval(hours => ${fonte.intervaloHoras ?? 1}) end
           where token = ${token}`.execute(t);
       });
     } catch (err) {
@@ -186,7 +188,8 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
     }
     const r = await sql`update radar_entries set checked_at = now()
       where control = ${aviso.referencia} and profile_revision = ${cfg.revision}
-        and notice->>'atualizadoEm' = ${aviso.atualizadoEm} and notice->>'situacao' = ${aviso.situacao}
+        and notice->>${aviso.versao ? "versao" : "atualizadoEm"}::text = ${aviso.versao ?? aviso.atualizadoEm}
+        and notice->>'situacao' = ${aviso.situacao}
       returning id`.execute(t);
     return r.rows.length > 0;
   }
@@ -200,7 +203,7 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
       async (t) =>
         (
           await sql<Pendencia>`with ready as (select organization_id, source, reference from radar_pending
-               where next_run <= now() order by next_run, reference limit ${PENDENCIAS_POR_VEZ}
+               where next_run <= now() order by source <> 'pncp', next_run, reference limit ${PENDENCIAS_POR_VEZ}
                for update skip locked)
              update radar_pending x set next_run = now() + interval '10 minutes'
               from ready r where x.organization_id = r.organization_id and x.source = r.source

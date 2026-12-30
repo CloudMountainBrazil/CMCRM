@@ -8,6 +8,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -20,6 +21,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { FONTES_ESTADUAIS } from "./estaduais/catalogo.js";
 import { RadarService } from "./radar.service.js";
 
 const STATES =
@@ -59,6 +61,13 @@ export class RadarPerfilDto {
   @Min(1, { each: true })
   @Max(14, { each: true })
   modalities!: number[];
+
+  /** Portais estaduais ligados; o estado precisa estar em `ufs`. */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(FONTES_ESTADUAIS, { each: true })
+  fontes?: string[];
 
   @IsInt() @Min(1) @Max(720) minHours!: number;
   @IsBoolean() automatic!: boolean;
