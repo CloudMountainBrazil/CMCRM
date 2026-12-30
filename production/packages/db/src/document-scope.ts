@@ -1,6 +1,7 @@
 import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 import { isOwnRowsProfile, pelaCarteiraAtual } from "./carteira-atual.js";
+import { resolveMeetingRowCondition } from "./meeting-scope.js";
 
 export interface DocumentViewer {
   userId: string;
@@ -45,7 +46,11 @@ export async function resolveDocumentRowCondition(
   const autor = await recorteDeAutoria(trx, viewer);
   const carteira = autor && (await pelaCarteiraAtual(trx, viewer, "documents", autor));
   const rascunho = sql<boolean>`(documents.draft_state is null or documents.draft_state = 'criada' or documents.uploaded_by_user_id = ${viewer.userId})`;
-  return carteira ? sql<boolean>`(${rascunho} and ${carteira})` : rascunho;
+  if (!carteira) return rascunho;
+  // R4-3-005: arquivo de reunião exige também o acesso à reunião.
+  const reuniao = await resolveMeetingRowCondition(trx, viewer);
+  if (!reuniao) return sql<boolean>`(${rascunho} and ${carteira})`;
+  return sql<boolean>`(${rascunho} and ${carteira} and (documents.meeting_id is null or exists (select 1 from meetings where meetings.id = documents.meeting_id and (${reuniao}))))`;
 }
 
 /** Só se entrega o arquivo que o antivírus aprovou. Em análise, reprovado ou com erro: não. */

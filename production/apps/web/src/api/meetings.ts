@@ -12,6 +12,8 @@ export interface MeetingDto {
   scheduledAt: string;
   attendeeNames: string[];
   status: MeetingStatus;
+  /** R4-3-005: o que aconteceu com a reunião; `status` é o processamento da gravação. */
+  situation?: "agendada" | "realizada" | "nao_realizada" | "cancelada";
   companyId: string | null;
   companyName: string | null;
   opportunityId: string | null;

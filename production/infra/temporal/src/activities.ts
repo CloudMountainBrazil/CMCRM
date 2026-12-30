@@ -1412,6 +1412,15 @@ export async function embedDocumentChunksActivity(input: {
 }): Promise<EmbedDocumentChunksResult> {
   const db = getDb();
   const escopo = { organizationId: input.organizationId };
+  // R4-3-005: arquivo de reunião é lido aqui e não vai para a IA sem a pessoa pedir.
+  const vinculo = await withTenant(db, escopo, (trx) =>
+    trx
+      .selectFrom("documents")
+      .select("meeting_id")
+      .where("id", "=", input.documentId)
+      .executeTakeFirst(),
+  );
+  if (vinculo?.meeting_id) return { embeddedChunks: 0, totalCostUsd: 0 };
   // Sem `chunks` (o caminho atual), indexa o que está no banco e ainda não tem índice.
   const gravado = input.chunks
     ? []
@@ -1824,6 +1833,7 @@ export async function proposeOpportunityEnrichmentActivity(
         "opportunities.name as opportunityName",
       ])
       .where("documents.id", "=", input.documentId)
+      .where("documents.meeting_id", "is", null)
       .$call(whereOpportunityNotDeleted)
       .executeTakeFirst(),
   );

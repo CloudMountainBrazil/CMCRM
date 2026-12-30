@@ -161,3 +161,7 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 ## Oportunidade a partir de arquivo (30/12/2026, F07)
 
 Envio com `draft` → antivírus → leitura local → a IA propõe campos com o trecho de origem (`revisao`) ou o rascunho fica para preenchimento (`manual`) → a pessoa revisa → a confirmação cria a oportunidade e prende o arquivo na mesma transação. Rotas em `documents/opportunity-drafts`. Só o autor vê o rascunho não confirmado, inclusive quando outro usuário é administrador da organização.
+
+## Reunião: registrar, sugerir e confirmar (R4-3-005, 30/12/2026)
+
+`GET|PATCH /meetings/:id/record` (sem IA) · `POST /meetings/:id/files` (mesma fila dos documentos: antivírus, leitor local, sem indexar) · `POST /meetings/:id/actions/analyze` (síncrono, pelo CMSaaS, não cria nada) · `POST /meetings/:id/actions/confirm` (cria pela regra de `TasksService`). Todas passam por `MeetingsService.findById`, que aplica perfil e carteira. Reunião arquivada recusa escrita.

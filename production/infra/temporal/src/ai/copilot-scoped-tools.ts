@@ -250,6 +250,8 @@ export async function copilotSearchOpportunityDocuments(
       .where("opportunity_id", "in", opportunities.map((o) => o.id))
       .where(await resolveDocumentRowCondition(trx, viewer))
       .where("archived_at", "is", null)
+      // R4-3-005: arquivo de reunião segue o acesso da reunião e fica fora do copiloto.
+      .where("meeting_id", "is", null)
       .where("status", "<>", "infectado")
       .execute();
     if (docs.length === 0) return { note: "a oportunidade foi encontrada, mas não tem documento anexado", opportunities: opportunities.map((o) => ({ ...o, route: `/app/opportunities/${o.id}` })) };
@@ -342,7 +344,7 @@ export async function copilotSellerPerformance(db: Kysely<Database>, orgId: stri
 
     const [meetings, tasks, communications, users] = await Promise.all([
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — reunião/tarefa arquivada não conta no ranking de desempenho.
-      trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).where("archived_at", "is", null).execute(),
+      trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).where("archived_at", "is", null).where("situation", "not in", ["cancelada", "nao_realizada"]).execute(),
       trx.selectFrom("tasks").select(["assignee_user_id as assigneeUserId", "status", "completed_at as completedAt"]).where("archived_at", "is", null).execute(),
       trx.selectFrom("communications").select(["assignee_user_id as assigneeUserId", "created_at as createdAt"]).execute(),
       trx.selectFrom("users").select(["id", "name"]).execute(),

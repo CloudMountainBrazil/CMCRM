@@ -238,3 +238,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Mensagens da equipe (L11, 30/12/2026)
 
 `team_letters` guarda cada mensagem, cifrada, com `recipient` (conversa a dois) ou `group_id` (grupo), nunca os dois. `team_groups` tem nome e dono; `team_group_members` tem entrada (`joined_at`) e saída (`left_at`). Quem lê: os dois da conversa, ou o participante atual do grupo, só o que chegou depois da entrada. É o RLS que decide; o papel de administrador não tem policy. Ocultação e expurgo declaram `app.privacy_operation`.
+
+## Registro da reunião (migração `0260`, 30/12/2026)
+
+`meetings` ganha `situation` (`agendada`, `realizada`, `nao_realizada`, `cancelada`), `outcome`, `notes_text` e `suggestions`. `status` segue sendo o processamento da gravação. `documents.meeting_id` liga o arquivo à reunião, e quem não vê a reunião não vê o arquivo. `tasks.meeting_id` e `tasks.meeting_action_key` têm índice único por organização: a chave sai do trecho que sustenta a ação, não do título.

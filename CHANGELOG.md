@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — registro e ações da reunião (30/12/2026)
+
+- **Registro.** A ficha da reunião guarda situação, resultado e texto ou ata, e salva sem IA.
+- **Arquivo.** A ata anexada passa pelo antivírus e pelo leitor local. Ela não vai para a IA ao subir nem aparece na busca da IA.
+- **Ações.** **Sugerir ações com IA** mostra cada ação com o trecho que a sustenta. Responsável e prazo ficam para conferir, e só o que você escolher vira tarefa. Promessa do cliente e ação já cumprida não viram tarefa. Sem data no texto, o prazo fica vazio.
+- **Contagem.** Reunião cancelada ou não realizada deixa de contar como contato.
+- **Atualização.** Exige a migração `0260`.
+
 ## Não publicado — desempenho de tarefas (30/12/2026)
 
 - **Resposta ao cliente.** Em uma tarefa ligada a cliente, **Respondi ao cliente** registra quando ele recebeu a primeira resposta. Mudar status ou concluir a tarefa não conta.

@@ -333,3 +333,7 @@ Autenticação do par (`X-Pair-Key` + TLS) e `Idempotency-Key` igual ao `message
 Corpo: `schema_version` 1, `message_id` (UUID), `demand_ref`, `crm_opportunity_id`, `body` (1 a 4000), `actor` (`crm_user_id` ou `presales_user_id`, e `name`), `sent_at`. Recibo: `schema_version`, `message_id`, `receipt_id`, `received_at`; repetir devolve o mesmo. Erros: 404 demanda que não é deste par, 409 `message_conflict`, 422 versão ou campo inválido. Falha temporária é repetida; recusa definitiva vira “Falhou” com o motivo.
 
 Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os dois anunciarem a versão. O lado do CMPCP é construído a partir do contrato completo entregue ao dossiê da conferência; no CMCRM ele foi provado contra um CMPCP substituto (`infra/temporal/test/helpers/cmpcp-substituto.ts`), não contra o produto real.
+
+## Ações da reunião pela IA (30/12/2026, não publicado)
+
+`generate-json` com a tarefa `sistema:briefing-reuniao`, já cadastrada no CMSaaS, com teto e reserva de saldo antes da chamada. Vai o texto salvo, o dos arquivos lidos e a transcrição, até 300 mil caracteres. Item sem trecho encontrado no texto é descartado; o prazo é calculado aqui, a partir do trecho. CMSaaS fora do ar: o registro continua salvando. Testado só com substituto.

@@ -851,7 +851,9 @@ export class AnalyticsService {
         createdAt: o.createdAt,
         status: o.status,
       })),
-      meetings: allMeetings.map((m) => ({ userId: m.createdByUserId, at: m.scheduledAt })),
+      meetings: allMeetings
+        .filter((m) => m.situation !== "cancelada" && m.situation !== "nao_realizada")
+        .map((m) => ({ userId: m.createdByUserId, at: m.scheduledAt })),
       tasksCompleted: allTasks
         .filter((t) => t.status === "concluida")
         .map((t) => ({ userId: t.assigneeUserId, at: t.completedAt })),

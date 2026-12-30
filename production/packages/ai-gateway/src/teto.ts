@@ -209,6 +209,8 @@ const uma = (operation: OperacaoDeIa, taskType: string): PassoDaAcao => ({
 const ACOES: Record<string, PassoDaAcao[]> = {
   ficha: [uma("generate-json", "sistema:ficha-presales")],
   explicacao: [uma("generate-text", "sistema:explicacao-pontuacao-lead")],
+  // R4-3-005: mesma tarefa do CMSaaS que já resume reunião.
+  "acoes-reuniao": [uma("generate-json", "sistema:briefing-reuniao")],
   "teste-ia": [uma("generate-text", "analise-ia")],
   "cnpj-imagem": [uma("generate-json", "sistema:ocr-cnpj")],
   gravacao: [

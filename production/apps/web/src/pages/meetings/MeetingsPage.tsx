@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "./ui.js";
 import { listMeetings, updateMeeting, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
-import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+import { seloDaReuniao, formatMeetingDateLabel } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatCount } from "../../shared/number.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
@@ -95,8 +95,8 @@ export function MeetingsPage() {
       id: "status",
       header: "Status",
       cell: ({ row }) => (
-        <Badge variant={MEETING_STATUS_VARIANT[row.original.status]}>
-          {MEETING_STATUS_LABEL[row.original.status]}
+        <Badge variant={seloDaReuniao(row.original).variant}>
+          {seloDaReuniao(row.original).label}
         </Badge>
       ),
     },

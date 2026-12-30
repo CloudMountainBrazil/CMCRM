@@ -1476,6 +1476,9 @@ type InstanteGravado = string | Date | null;
  * precedente no fixture (doc 10 §3 Fase 4 pede vínculo também a pessoas).
  */
 export interface TasksTable {
+  /** 0260: reunião de onde a tarefa saiu e a chave que impede criá-la duas vezes. */
+  meeting_id: ColumnType<string | null, string | null | undefined, string | null>;
+  meeting_action_key: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<string>;
   organization_id: string;
   title: string;
@@ -1602,6 +1605,8 @@ export interface CommunicationMessageAttachmentsTable {
  * Temporal rodar o ClamAV (`clamavDockerScan`, `infra/temporal/src/documents-activities.ts`).
  */
 export interface DocumentsTable {
+  /** 0260: arquivo anexado à reunião; segue o acesso dela e não vai para a IA ao subir. */
+  meeting_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<string>;
   organization_id: string;
   lead_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -1683,6 +1688,11 @@ export interface MeetingsTable {
   record_kind: ColumnType<string, string | undefined, string>;
   /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** 0260: 'agendada' | 'realizada' | 'nao_realizada' | 'cancelada'. */
+  situation: ColumnType<string, string | undefined, string>;
+  outcome: ColumnType<string | null, string | null | undefined, string | null>;
+  notes_text: ColumnType<string | null, string | null | undefined, string | null>;
+  suggestions: ColumnType<unknown, string | null | undefined, string | null>;
 }
 
 /**

@@ -240,6 +240,9 @@ const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
   opportunities: ["origin_opportunity_id"],
   /** 0188: certame fundido em outro da mesma tabela. */
   bids: ["merged_into"],
+  /** 0260: tarefa e arquivo apontam para a reunião, que vem depois deles na ordem. */
+  documents: ["meeting_id"],
+  tasks: ["meeting_id"],
 };
 
 /**

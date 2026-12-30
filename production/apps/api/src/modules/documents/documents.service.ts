@@ -284,6 +284,8 @@ export class DocumentsService {
       leadId?: string;
       /** F07: arquivo que abre um rascunho privado de oportunidade, sem vínculo nenhum. */
       draft?: boolean;
+      /** R4-3-005: só `MeetingRecordService`, depois de conferir o acesso à reunião. */
+      meetingId?: string;
     },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
@@ -347,6 +349,7 @@ export class DocumentsService {
           company_id: input.companyId ?? null,
           opportunity_id: input.opportunityId ?? null,
           lead_id: input.leadId ?? null,
+          meeting_id: input.meetingId ?? null,
           file_name: input.fileName,
           storage_key: storageKey,
           declared_mime_type: input.declaredMimeType,
@@ -384,7 +387,13 @@ export class DocumentsService {
     tenantContext: TenantContext,
     viewer: ViewerScope,
     checksum: string,
-    target: { companyId?: string; opportunityId?: string; leadId?: string; draft?: boolean },
+    target: {
+      companyId?: string;
+      opportunityId?: string;
+      leadId?: string;
+      meetingId?: string;
+      draft?: boolean;
+    },
   ): Promise<string | undefined> {
     const key = [
       tenantContext.organizationId,
@@ -394,6 +403,7 @@ export class DocumentsService {
       target.opportunityId,
       target.leadId,
       target.draft ? "rascunho" : "",
+      target.meetingId,
     ].join(":");
     await sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
     const found = await trx
@@ -404,6 +414,7 @@ export class DocumentsService {
       .where(sql<boolean>`company_id is not distinct from ${target.companyId ?? null}`)
       .where(sql<boolean>`opportunity_id is not distinct from ${target.opportunityId ?? null}`)
       .where(sql<boolean>`lead_id is not distinct from ${target.leadId ?? null}`)
+      .where(sql<boolean>`meeting_id is not distinct from ${target.meetingId ?? null}`)
       .where("status", "in", ["processando", "processado"])
       .where("archived_at", "is", null)
       .where(

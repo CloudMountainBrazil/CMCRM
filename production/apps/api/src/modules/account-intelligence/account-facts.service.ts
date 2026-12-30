@@ -391,6 +391,7 @@ export class AccountFactsService {
         .where("company_id", "=", company.id)
         .where("scheduled_at", ">=", ninetyDaysAgo)
         .where("archived_at", "is", null)
+        .where("situation", "not in", ["cancelada", "nao_realizada"])
         .$if(scope.meetings !== null, (qb) => qb.where(scope.meetings!))
         .execute(),
       trx
@@ -1074,6 +1075,7 @@ export class AccountFactsService {
           .selectFrom("meetings")
           .select(sql<Date | null>`max(updated_at)`.as("v"))
           .whereRef("meetings.company_id", "=", "companies.id")
+          .where("meetings.situation", "not in", ["cancelada", "nao_realizada"])
           .as("meetingAt"),
         eb
           .selectFrom("documents")

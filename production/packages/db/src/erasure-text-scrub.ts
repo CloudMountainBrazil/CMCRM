@@ -114,7 +114,7 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ...places(
     "Reuniões (título, participantes, transcrição e resumo)",
     "meetings",
-    "title attendee_names transcript_text briefing_summary briefing_action_items",
+    "title attendee_names transcript_text briefing_summary briefing_action_items notes_text outcome suggestions",
   ),
   ...places(
     "Reuniões importadas (transcrição e resumo)",

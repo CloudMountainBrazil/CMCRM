@@ -39,6 +39,7 @@ const DETAIL_COLUMNS = [
   "meetings.scheduled_at as scheduledAt",
   "meetings.attendee_names as attendeeNames",
   "meetings.status",
+  "meetings.situation",
   "meetings.company_id as companyId",
   "company.name as companyName",
   "meetings.opportunity_id as opportunityId",

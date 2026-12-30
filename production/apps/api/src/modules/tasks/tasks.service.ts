@@ -380,6 +380,8 @@ export class TasksService {
     viewerEmail: string,
     dto: CreateTaskDto,
     aiContext?: CreateTaskAiContext,
+    /** R4-3-005: tarefa confirmada a partir da reunião; a chave impede a segunda. */
+    meeting?: { id: string; key: string },
   ) {
     const actorScope = await withTenant(this.db, tenantContext, (trx) =>
       this.resolveViewer(trx, viewerEmail),
@@ -406,7 +408,31 @@ export class TasksService {
         origin: dto.origin ?? "manual",
         created_by_user_id: actorScope.userId,
         client_request_id: dto.clientRequestId ?? null,
+        meeting_id: meeting?.id ?? null,
+        meeting_action_key: meeting?.key ?? null,
       };
+      if (meeting) {
+        const criada = await trx
+          .insertInto("tasks")
+          .values(values)
+          .onConflict((oc) =>
+            oc
+              .columns(["organization_id", "meeting_id", "meeting_action_key"])
+              .where("meeting_action_key", "is not", null)
+              .doNothing(),
+          )
+          .returning(["id"])
+          .executeTakeFirst();
+        if (criada) return this.detalhe(trx, tenantContext.organizationId, criada.id);
+        reaproveitada = true;
+        const antes = await trx
+          .selectFrom("tasks")
+          .select("id")
+          .where("meeting_id", "=", meeting.id)
+          .where("meeting_action_key", "=", meeting.key)
+          .executeTakeFirstOrThrow();
+        return this.detalhe(trx, tenantContext.organizationId, antes.id);
+      }
       // CRM-L5: com chave de idempotência, o índice único (organização + autor + chave) decide.
       // O pedido repetido não insere nada e devolve a tarefa que o primeiro criou.
       const inserted = dto.clientRequestId

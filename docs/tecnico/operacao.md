@@ -161,3 +161,7 @@ Dependências na imagem: python3 (Pillow, openpyxl, xlrd, defusedxml), poppler-u
 **Antes de publicar:** documentos que já estão em `processando` sem `dispatch_due_at` não entram nessa retomada.
 
 **Limite conhecido:** o processo do leitor roda com o mesmo usuário do worker. Ele não tem rede nem variáveis de ambiente, mas não há isolamento de sistema de arquivos.
+
+## Registro da reunião (migração `0260`, 30/12/2026)
+
+Aditiva: colunas em `meetings`, `documents` e `tasks`, um índice único e a troca do gatilho de auditoria de `meetings` para omitir `notes_text`, `outcome` e `suggestions`. Não exige variável nova. O `down` remove as colunas e o conteúdo delas; a trilha fica.

@@ -4895,3 +4895,10 @@ Escolhas do porte, que podem ser revistas pelo dono:
 - A ocultação do titular vale para o que o CMCRM guarda. A cópia que o CMPCP já recebeu não é alcançada por este contrato.
 
 Contrato das duas pontas: `docs/04-INTEGRACOES.md`, seção de mensagens.
+
+## 30/12/2026 — ações da reunião (R4-3-005)
+
+- O arquivo da reunião usa `documents`, para herdar antivírus, leitor, retenção, exportação e esquecimento. Não é indexado nem usado pelo copiloto, porque o copiloto não aplica o acesso da reunião.
+- Prazo só de data escrita e única no trecho. Expressão como "semana que vem" é mostrada e o campo fica vazio.
+- A mesma tarefa da CMSaaS que resume reunião atende a sugestão: criar outra exigiria cadastro na curadoria.
+- O rascunho não salvo fica só na memória da aba.
