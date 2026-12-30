@@ -29,16 +29,26 @@ function Th({ children, direita }: { children: string; direita?: boolean }) {
  * `confidence` do item NÃO é desenhada: é um número do motor do Pre-Sales para o time interno, e
  * esta tabela é a que o vendedor mostra ao cliente.
  */
+function notaDeImposto(incluso: boolean | null): string {
+  if (incluso === true)
+    return "Preços com impostos: o preço unitário e o total de cada linha já incluem os impostos.";
+  if (incluso === false)
+    return "Preços sem impostos: o preço unitário e o total de cada linha não incluem os impostos.";
+  return "Impostos não informados: o CMPCP não disse se os preços incluem impostos.";
+}
+
 export function ProposalItemsTable({
   items,
   currency,
   totalValue,
+  semPreco,
   legenda,
   impostoIncluso,
 }: {
   items: ProposalItemDto[];
   currency: string;
   totalValue: string;
+  semPreco?: boolean;
   legenda: string;
   /** `true` = preço unitário e total de linha já incluem imposto (envelope do Pre-Sales). */
   impostoIncluso?: boolean | null;
@@ -152,17 +162,18 @@ export function ProposalItemsTable({
               Total geral
             </td>
             <td className="h-9 px-2.5 text-right font-sans font-semibold text-text">
-              {formatarMoeda(Number(totalValue), currency)}
+              {semPreco ? "sem preço" : formatarMoeda(Number(totalValue), currency)}
             </td>
           </tr>
         </tfoot>
       </table>
-      {impostoIncluso === true ? (
+      {/* R2-07: três situações; `undefined` = não veio do CMPCP, e sem item não há preço a qualificar. */}
+      {impostoIncluso !== undefined && items.length > 0 ? (
         <p
           data-testid="proposta-preco-com-impostos"
           className="border-t border-border px-2.5 py-2 font-sans text-xs text-text-muted"
         >
-          Preços com impostos: o preço unitário e o total de cada linha já incluem os impostos.
+          {notaDeImposto(impostoIncluso)}
         </p>
       ) : null}
     </div>

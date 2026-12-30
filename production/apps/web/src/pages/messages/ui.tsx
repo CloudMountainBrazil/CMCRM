@@ -1,3 +1,4 @@
+import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 import { celula } from "../../shared/celula.js";
 import { useState, type ReactNode } from "react";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -136,9 +137,9 @@ export function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -179,7 +180,7 @@ export function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
@@ -192,7 +193,7 @@ export function DataTable<TData>({
                   key={row.id}
                   tabIndex={onRowClick ? 0 : undefined}
                   aria-label={onRowClick ? `Abrir detalhes da linha ${row.index + 1}` : undefined}
-                  className={`border-b border-border last:border-b-0 hover:bg-mist ${onRowClick ? "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2" : ""}`}
+                  className={`border-b border-border last:border-b-0 hover:bg-mist ${cartoes.linha} ${onRowClick ? "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2" : ""}`}
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   onKeyDown={
                     onRowClick
@@ -210,7 +211,8 @@ export function DataTable<TData>({
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloDoCartao(cell.column, "oportunidade")}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums" : ""}`}
                       >
                         {celula(cell)}
                       </td>

@@ -149,7 +149,10 @@ export function marcosDoNegocio(
             push(
               "proposta_enviada",
               `${rotulo} enviada ao cliente`,
-              dinheiro(depois.total_value, depois.currency),
+              // R2-07: proposta do CMPCP com total 0 pode ser "sem preço"; não anuncia zero.
+              str(depois.origin) === "presales" && Number(depois.total_value) === 0
+                ? null
+                : dinheiro(depois.total_value, depois.currency),
               ":status",
             );
           else if (status === "aceita")

@@ -144,6 +144,7 @@ export const ENTITY_TABLE_OPTIONS = [
   { value: "radar_entries", label: "Edital no Radar" },
   { value: "radar_versions", label: "Versão do edital no Radar" },
   { value: "radar_pdf_imports", label: "PDF importado do Radar" },
+  { value: "radar_pending", label: "Edital aguardando dados no Radar" },
   { value: "supplier_inbox", label: "Caixa de fornecedores" },
   { value: "supplier_events", label: "Mensagem de fornecedor" },
   { value: "document_reviews", label: "Revisão de documento" },

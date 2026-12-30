@@ -171,7 +171,9 @@ export function ProposalsPage() {
       meta: { align: "right" },
       cell: ({ row }) => (
         <span>
-          {formatCurrencyBRL(proposalTotalValueNumber(row.original), row.original.currency)}
+          {row.original.priceMissing
+            ? "sem preço"
+            : formatCurrencyBRL(proposalTotalValueNumber(row.original), row.original.currency)}
         </span>
       ),
     },

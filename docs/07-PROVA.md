@@ -1179,3 +1179,10 @@ Migrações do zero (197) e a partir da 0185 (0186 a 0260): mesmo catálogo, con
 - Postfix local e mensagens inventadas: legítima, remetente falso, outra caixa, vírus, repetida, ambígua, edital já coletado e API desligada no meio (ficou na fila e entrou uma vez). Outra organização (chave errada) provada no teste.
 - Telas em 1850 e 390 (dossiê `cmcrm-conferencia/evidencias/l10/`). Sem IA e sem CMPCP.
 - Não provado: DMARC real, servidor de e-mail de cliente, suíte inteira.
+## Lote listas (30/12/2026, ramo `lote-listas-3012`, não publicado)
+
+Testes de área, pilha descartável, dados fictícios. A suíte inteira não rodou.
+
+- **R4-3-001:** mesma base antes e depois, 1850 e 390 px. Linha de tabela de 36 para 28 ou 29 px; cartão de empresas em 390 de 338 para 168 px. Listas vazias na semente (aprovações, comunicações, mensagens, atividades, demandas) não foram vistas com dados.
+- **R2-07:** `r2-07-valor-da-proposta.spec.ts`, com o CMPCP substituído.
+- **R1-05:** sem código novo; `acesso-3012.spec.ts`, `acesso-3012-envios.spec.ts` e configurar, trocar e testar pela tela contra servidor de e-mail local.

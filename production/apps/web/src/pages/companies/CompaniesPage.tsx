@@ -815,6 +815,7 @@ export function CompaniesPage() {
   /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [mostrarNoCelular, setMostrarNoCelular] = useState(false);
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
   const [ownerFilter, setOwnerFilter] = useState(readOwnerFilterFromUrl);
   const [generation, setGeneration] = useState(0);
@@ -1379,53 +1380,57 @@ export function CompaniesPage() {
   return (
     <div className={PAGE_FRAME}>
       {carteira === null ? null : (
-        <SectionCard
-          title="Completude da carteira"
-          description="Quanto da base de empresas tem os campos que sustentam cobrança, enriquecimento e emissão."
-          density="compacta"
-        >
-          <KpiRow columns={4}>
-            <KpiCard
-              label="Empresas"
-              value={formatCount(carteira.total.value)}
-              caption={
-                avisoDeEscopoProprio(shellUser, "as empresas") ? "no seu acesso" : "na organização"
-              }
-              delta={deltaDeContagem(carteira.total)}
-              sparklinePoints={serieOuNada(carteira.total.sparkline)}
-            />
-            <KpiCard
-              label="Com CNPJ"
-              value={formatPercentFromPoints(carteira.withCnpj.percent)}
-              scale={escala(carteira.withCnpj.value, carteira.withCnpj.total)}
-              delta={deltaDeCompletude(carteira.withCnpj)}
-              sparklinePoints={serieOuNada(carteira.withCnpj.sparkline)}
-            />
-            <KpiCard
-              label="Com responsável"
-              value={formatPercentFromPoints(carteira.withOwner.percent)}
-              scale={escala(carteira.withOwner.value, carteira.withOwner.total)}
-              delta={deltaDeCompletude(carteira.withOwner)}
-              sparklinePoints={serieOuNada(carteira.withOwner.sparkline)}
-            />
-            <KpiCard
-              label="Enriquecidas"
-              value={formatPercentFromPoints(carteira.enriched.percent)}
-              scale={escala(carteira.enriched.value, carteira.enriched.total)}
-              delta={deltaDeCompletude(carteira.enriched)}
-              sparklinePoints={serieOuNada(carteira.enriched.sparkline)}
-            />
-          </KpiRow>
-          {/*
+        <div className={mostrarNoCelular ? undefined : "max-md:hidden"}>
+          <SectionCard
+            title="Completude da carteira"
+            description="Quanto da base de empresas tem os campos que sustentam cobrança, enriquecimento e emissão."
+            density="compacta"
+          >
+            <KpiRow columns={4}>
+              <KpiCard
+                label="Empresas"
+                value={formatCount(carteira.total.value)}
+                caption={
+                  avisoDeEscopoProprio(shellUser, "as empresas")
+                    ? "no seu acesso"
+                    : "na organização"
+                }
+                delta={deltaDeContagem(carteira.total)}
+                sparklinePoints={serieOuNada(carteira.total.sparkline)}
+              />
+              <KpiCard
+                label="Com CNPJ"
+                value={formatPercentFromPoints(carteira.withCnpj.percent)}
+                scale={escala(carteira.withCnpj.value, carteira.withCnpj.total)}
+                delta={deltaDeCompletude(carteira.withCnpj)}
+                sparklinePoints={serieOuNada(carteira.withCnpj.sparkline)}
+              />
+              <KpiCard
+                label="Com responsável"
+                value={formatPercentFromPoints(carteira.withOwner.percent)}
+                scale={escala(carteira.withOwner.value, carteira.withOwner.total)}
+                delta={deltaDeCompletude(carteira.withOwner)}
+                sparklinePoints={serieOuNada(carteira.withOwner.sparkline)}
+              />
+              <KpiCard
+                label="Enriquecidas"
+                value={formatPercentFromPoints(carteira.enriched.percent)}
+                scale={escala(carteira.enriched.value, carteira.enriched.total)}
+                delta={deltaDeCompletude(carteira.enriched)}
+                sparklinePoints={serieOuNada(carteira.enriched.sparkline)}
+              />
+            </KpiRow>
+            {/*
             A nota diz POR QUE não há variação — série ainda enchendo, ou perfil com recorte.
             Sem ela, um cartão sem a linha de variação e um cartão com variação zero pareceriam
             a mesma coisa, e a diferença entre "não mudou" e "ninguém mediu" é o assunto inteiro
             desta fase.
           */}
-          {carteira.note ? (
-            <p className="mt-3 font-sans type-aux text-text-muted">{carteira.note}</p>
-          ) : null}
-        </SectionCard>
+            {carteira.note ? (
+              <p className="mt-3 font-sans type-aux text-text-muted">{carteira.note}</p>
+            ) : null}
+          </SectionCard>
+        </div>
       )}
 
       <div className="barra-de-filtros flex flex-wrap items-center gap-2">
@@ -1440,138 +1445,150 @@ export function CompaniesPage() {
             className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
-        <Select
-          aria-label="Filtrar por segmento"
-          value={segmentFilter}
-          onValueChange={setSegmentFilter}
-          options={[
-            { value: ALL_FILTER, label: "Segmento: todos" },
-            ...segmentOptions.map((segment) => ({ value: segment, label: segment })),
-          ]}
-          className="w-44"
-        />
-        <Select
-          aria-label="Filtrar por responsável"
-          value={ownerFilter}
-          onValueChange={setOwnerFilter}
-          options={[
-            { value: ALL_FILTER, label: "Responsável: todos" },
-            { value: SEM_RESPONSAVEL_FILTER, label: "Sem responsável" },
-            ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name })),
-          ]}
-          className="w-44"
-        />
-        <Select
-          aria-label="Filtrar por situação cadastral"
-          value={registrationFilter}
-          onValueChange={setRegistrationFilter}
-          options={[
-            { value: ALL_FILTER, label: "Situação: todas" },
-            { value: "irregular", label: "Somente irregulares" },
-          ]}
-          className="w-44"
-        />
-        <Select
-          aria-label="Filtrar por enriquecimento"
-          value={enrichmentFilter}
-          onValueChange={setEnrichmentFilter}
-          options={[
-            { value: ALL_FILTER, label: "Enriquecimento: todos" },
-            { value: "enriquecida", label: "Já enriquecidas" },
-            { value: "nao-enriquecida", label: "Nunca enriquecidas" },
-          ]}
-          className="w-48"
-        />
-        <Select
-          aria-label="Filtrar por SOW"
-          value={sowFilter}
-          onValueChange={setSowFilter}
-          options={[
-            { value: ALL_FILTER, label: "SOW: todas" },
-            { value: "sem_estimativa", label: "Sem estimativa" },
-            { value: "faixa", label: "Faixa personalizada…" },
-          ]}
-          className="w-44"
-        />
-        {sowFilter === "faixa" ? (
-          <>
-            <InputNumero
-              aria-label="SOW mínimo"
-              placeholder="SOW mín. %"
-              value={sowMinInput}
-              onChange={(event) => setSowMinInput(event.target.value)}
-              className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-            />
-            <InputNumero
-              aria-label="SOW máximo"
-              placeholder="SOW máx. %"
-              value={sowMaxInput}
-              onChange={(event) => setSowMaxInput(event.target.value)}
-              className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-            />
-          </>
-        ) : null}
-        <Select
-          aria-label="Filtrar por poder de compra"
-          value={purchasingPowerFilter}
-          onValueChange={setPurchasingPowerFilter}
-          options={[
-            { value: ALL_FILTER, label: "Poder de compra: todos" },
-            { value: "sem_estimativa", label: "Sem estimativa" },
-            { value: "alto", label: "Alto" },
-            { value: "medio", label: "Médio" },
-            { value: "baixo", label: "Baixo" },
-          ]}
-          className="w-52"
-        />
-        <Select
-          aria-label="Ordenar lista"
-          value={sortOption}
-          onValueChange={setSortOption}
-          options={[
-            { value: ALL_FILTER, label: "Ordenar: padrão" },
-            { value: "sow:asc", label: "SOW: menor → maior" },
-            { value: "sow:desc", label: "SOW: maior → menor" },
-            { value: "poder_compra:asc", label: "Poder de compra: menor → maior" },
-            { value: "poder_compra:desc", label: "Poder de compra: maior → menor" },
-          ]}
-          className="w-56"
-        />
-        <Select
-          aria-label="Filtrar por campo personalizado"
-          value={customFieldFilterId}
-          onValueChange={(value) => {
-            setCustomFieldFilterId(value);
-            setCustomFieldFilterValue("");
-          }}
-          options={[
-            { value: NENHUM_CAMPO_PERSONALIZADO, label: "Campo personalizado: nenhum" },
-            ...(customFieldDefinitions ?? [])
-              .filter((definition) => definition.showInFilter)
-              .sort((a, b) => a.sortOrder - b.sortOrder)
-              .map((definition) => ({ value: definition.id, label: definition.label })),
-          ]}
-          className="w-52"
-        />
-        {customFieldFilterId !== NENHUM_CAMPO_PERSONALIZADO
-          ? (() => {
-              const definition = (customFieldDefinitions ?? []).find(
-                (candidate) => candidate.id === customFieldFilterId,
-              );
-              return definition ? (
-                <CustomFieldFilterValueInput
-                  definition={definition}
-                  value={customFieldFilterValue}
-                  onChange={setCustomFieldFilterValue}
-                />
-              ) : null;
-            })()
-          : null}
-        <ArchiveFilterToggle
-          checked={showArchived}
-          onChange={setShowArchived}
-          id="mostrar-arquivados-empresas"
-        />
+        {/* No celular os filtros e a completude ficam recolhidos: a lista começa na primeira tela. */}
+        <ActionButton
+          variant="secondary"
+          className="px-2.5 py-1 type-button-sm md:hidden"
+          aria-expanded={mostrarNoCelular}
+          onClick={() => setMostrarNoCelular((aberto) => !aberto)}
+        >
+          {mostrarNoCelular ? "Ocultar filtros e completude" : "Filtros e completude"}
+          {filtersActive ? " (filtro ativo)" : ""}
+        </ActionButton>
+        <div className={mostrarNoCelular ? "contents" : "contents max-md:hidden"}>
+          <Select
+            aria-label="Filtrar por segmento"
+            value={segmentFilter}
+            onValueChange={setSegmentFilter}
+            options={[
+              { value: ALL_FILTER, label: "Segmento: todos" },
+              ...segmentOptions.map((segment) => ({ value: segment, label: segment })),
+            ]}
+            className="w-44"
+          />
+          <Select
+            aria-label="Filtrar por responsável"
+            value={ownerFilter}
+            onValueChange={setOwnerFilter}
+            options={[
+              { value: ALL_FILTER, label: "Responsável: todos" },
+              { value: SEM_RESPONSAVEL_FILTER, label: "Sem responsável" },
+              ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name })),
+            ]}
+            className="w-44"
+          />
+          <Select
+            aria-label="Filtrar por situação cadastral"
+            value={registrationFilter}
+            onValueChange={setRegistrationFilter}
+            options={[
+              { value: ALL_FILTER, label: "Situação: todas" },
+              { value: "irregular", label: "Somente irregulares" },
+            ]}
+            className="w-44"
+          />
+          <Select
+            aria-label="Filtrar por enriquecimento"
+            value={enrichmentFilter}
+            onValueChange={setEnrichmentFilter}
+            options={[
+              { value: ALL_FILTER, label: "Enriquecimento: todos" },
+              { value: "enriquecida", label: "Já enriquecidas" },
+              { value: "nao-enriquecida", label: "Nunca enriquecidas" },
+            ]}
+            className="w-48"
+          />
+          <Select
+            aria-label="Filtrar por SOW"
+            value={sowFilter}
+            onValueChange={setSowFilter}
+            options={[
+              { value: ALL_FILTER, label: "SOW: todas" },
+              { value: "sem_estimativa", label: "Sem estimativa" },
+              { value: "faixa", label: "Faixa personalizada…" },
+            ]}
+            className="w-44"
+          />
+          {sowFilter === "faixa" ? (
+            <>
+              <InputNumero
+                aria-label="SOW mínimo"
+                placeholder="SOW mín. %"
+                value={sowMinInput}
+                onChange={(event) => setSowMinInput(event.target.value)}
+                className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              />
+              <InputNumero
+                aria-label="SOW máximo"
+                placeholder="SOW máx. %"
+                value={sowMaxInput}
+                onChange={(event) => setSowMaxInput(event.target.value)}
+                className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              />
+            </>
+          ) : null}
+          <Select
+            aria-label="Filtrar por poder de compra"
+            value={purchasingPowerFilter}
+            onValueChange={setPurchasingPowerFilter}
+            options={[
+              { value: ALL_FILTER, label: "Poder de compra: todos" },
+              { value: "sem_estimativa", label: "Sem estimativa" },
+              { value: "alto", label: "Alto" },
+              { value: "medio", label: "Médio" },
+              { value: "baixo", label: "Baixo" },
+            ]}
+            className="w-52"
+          />
+          <Select
+            aria-label="Ordenar lista"
+            value={sortOption}
+            onValueChange={setSortOption}
+            options={[
+              { value: ALL_FILTER, label: "Ordenar: padrão" },
+              { value: "sow:asc", label: "SOW: menor → maior" },
+              { value: "sow:desc", label: "SOW: maior → menor" },
+              { value: "poder_compra:asc", label: "Poder de compra: menor → maior" },
+              { value: "poder_compra:desc", label: "Poder de compra: maior → menor" },
+            ]}
+            className="w-56"
+          />
+          <Select
+            aria-label="Filtrar por campo personalizado"
+            value={customFieldFilterId}
+            onValueChange={(value) => {
+              setCustomFieldFilterId(value);
+              setCustomFieldFilterValue("");
+            }}
+            options={[
+              { value: NENHUM_CAMPO_PERSONALIZADO, label: "Campo personalizado: nenhum" },
+              ...(customFieldDefinitions ?? [])
+                .filter((definition) => definition.showInFilter)
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .map((definition) => ({ value: definition.id, label: definition.label })),
+            ]}
+            className="w-52"
+          />
+          {customFieldFilterId !== NENHUM_CAMPO_PERSONALIZADO
+            ? (() => {
+                const definition = (customFieldDefinitions ?? []).find(
+                  (candidate) => candidate.id === customFieldFilterId,
+                );
+                return definition ? (
+                  <CustomFieldFilterValueInput
+                    definition={definition}
+                    value={customFieldFilterValue}
+                    onChange={setCustomFieldFilterValue}
+                  />
+                ) : null;
+              })()
+            : null}
+          <ArchiveFilterToggle
+            checked={showArchived}
+            onChange={setShowArchived}
+            id="mostrar-arquivados-empresas"
+          />
+        </div>
         {filtersActive ? (
           <ActionButton
             variant="secondary"

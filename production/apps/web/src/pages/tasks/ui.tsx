@@ -411,12 +411,15 @@ function SearchIcon({ className }: { className?: string }) {
 const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Checkbox({ className, ...props }, ref) {
     return (
-      <input
-        ref={ref}
-        type="checkbox"
-        className={`h-4 w-4 cursor-pointer rounded border-border-strong accent-accent ${className ?? ""}`}
-        {...props}
-      />
+      // O alvo de toque é o rótulo (24px); a margem negativa não deixa a linha crescer.
+      <label className="-m-1 inline-flex h-6 w-6 cursor-pointer items-center justify-center">
+        <input
+          ref={ref}
+          type="checkbox"
+          className={`h-4 w-4 cursor-pointer rounded border-border-strong accent-accent ${className ?? ""}`}
+          {...props}
+        />
+      </label>
     );
   },
 );

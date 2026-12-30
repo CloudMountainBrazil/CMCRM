@@ -17,6 +17,10 @@ export interface ValueTrailEntryDto {
   previousValue: number | null;
   newValue: number;
   currency: string;
+  /** Só quando a mudança trocou a moeda: é a moeda de `previousValue`. */
+  previousCurrency?: string | null;
+  /** Só em linha de proposta do CMPCP. */
+  taxStatus?: "incluido" | "nao_incluido" | "nao_informado" | null;
   source: ValueTrailSource;
   stageName: string | null;
   changedByName: string | null;

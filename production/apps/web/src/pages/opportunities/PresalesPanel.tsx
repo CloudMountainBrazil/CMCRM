@@ -396,8 +396,10 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
     <AccountCard title="Proposta do CMPCP">
       <p className="font-sans text-xs text-text" data-testid="presales-resumo-da-proposta">
         Versão {versaoExibida(recente)} ·{" "}
-        {formatarDinheiro(Number(recente.totalValue), recente.currency)} ·{" "}
-        {rotuloDoStatusDaProposta(recente).toLowerCase()}
+        {recente.priceMissing
+          ? "sem preço"
+          : formatarDinheiro(Number(recente.totalValue), recente.currency)}{" "}
+        · {rotuloDoStatusDaProposta(recente).toLowerCase()}
         {versoes.length > 1 ? ` · ${versoes.length} versões no histórico` : ""}
       </p>
       <p className="font-sans type-aux text-text-soft">

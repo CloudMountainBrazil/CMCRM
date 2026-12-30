@@ -42,6 +42,22 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Nova oportunidade a partir de arquivo.** A IA preenche um rascunho; a oportunidade só é criada quando a pessoa confirma. O rascunho é visível só para quem enviou o arquivo.
 - **Documentos.** Botão **Baixar** nos arquivos aprovados.
 - Sem migração nova.
+## Não publicado — listas compactas (30/12/2026)
+
+- **Toque.** Nome do lead, o botão de informação da pontuação e a caixa de seleção de tarefa passam a ter área de toque de 24 px, sem mudar o desenho.
+- **Empresas no celular.** Filtros e completude ficam atrás do botão **Filtros e completude**; a lista começa na primeira tela.
+- **Mensagens no celular.** Cada conversa vira um cartão; status e data não são mais cortados.
+- **Linhas menores.** Tabelas, listas do Meu Dia e cartões do Kanban ocupam menos altura, no computador e no celular.
+- **Celular.** No cartão, o nome ocupa a linha e os campos curtos ficam lado a lado.
+- **Toque.** Botão de linha tem ao menos 24 px no computador e 32 px no celular.
+
+## Não publicado — valor da proposta do CMPCP (30/12/2026)
+
+- **Imposto.** A trilha de valor e os itens da proposta dizem se os impostos estão incluídos, não incluídos ou não informados.
+- **Moeda.** Proposta com o mesmo número em outra moeda passa a trocar a moeda da oportunidade e a deixar linha na trilha.
+- **Só técnica.** Não muda o valor e o resumo da oportunidade diz **somente técnica**, em vez de R$ 0,00.
+- **Só a proposta liberada muda o valor.** Aprovação interna e precificação em andamento não mexem mais nele. O que já estava gravado fica.
+- **Sem preço.** Proposta sem item e com total zero preserva o valor e aparece como **sem preço**.
 
 ## Não publicado — desempenho de tarefas (30/12/2026)
 

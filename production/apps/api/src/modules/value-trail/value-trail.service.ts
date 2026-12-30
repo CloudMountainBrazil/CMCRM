@@ -49,7 +49,13 @@ export interface MudancaDeValor {
   ocorridoEm?: string | null;
 }
 
+export type SituacaoDoImposto = "incluido" | "nao_incluido" | "nao_informado";
+
 export interface LinhaDaTrilha {
+  /** R2-07: só quando a mudança trocou a moeda; `previousValue` está nela. */
+  previousCurrency: string | null;
+  /** R2-07: só em linha de proposta. Os três casos são distintos; `null` = não é proposta. */
+  taxStatus: SituacaoDoImposto | null;
   id: string;
   previousValue: number | null;
   newValue: number;
@@ -187,6 +193,12 @@ export function agruparPares(
     .sort((a, b) => b.oportunidades - a.oportunidades || a.rotulo.localeCompare(b.rotulo));
 }
 
+function situacaoDoImposto(origem: string, incluido: boolean | null): SituacaoDoImposto | null {
+  if (origem !== "proposal") return null;
+  if (incluido === true) return "incluido";
+  return incluido === false ? "nao_incluido" : "nao_informado";
+}
+
 @Injectable()
 export class ValueTrailService {
   private readonly logger = new Logger(ValueTrailService.name);
@@ -226,7 +238,12 @@ export class ValueTrailService {
     // Comparação em centavos, e não em ponto flutuante: `numeric` do Postgres volta como texto e
     // `1234.5 !== 1234.50` seria uma mudança fantasma toda vez que alguém salvasse a oportunidade
     // sem tocar no valor — enchendo a trilha de linhas que não mediram nada.
-    if (anterior !== null && Math.round(anterior * 100) === Math.round(novo * 100)) return null;
+    // R2-07: o mesmo número em OUTRA moeda é outra quantia, e entra na trilha.
+    const moedaAnterior = (oportunidade.currency ?? "BRL").toUpperCase();
+    const moeda = (mudanca.moeda ?? moedaAnterior).toUpperCase();
+    const trocouMoeda = anterior !== null && moeda !== moedaAnterior;
+    if (!trocouMoeda && anterior !== null && Math.round(anterior * 100) === Math.round(novo * 100))
+      return null;
 
     const ocorridoEm = mudanca.ocorridoEm ?? new Date().toISOString();
 
@@ -255,13 +272,12 @@ export class ValueTrailService {
       new Date(ocorridoEm).getTime() <
         new Date(maisRecente.occurred_at as unknown as string).getTime();
 
-    const moeda = (mudanca.moeda ?? oportunidade.currency ?? "BRL").toUpperCase();
-
     // A nota diz, na própria linha, que este fato chegou tarde — sem isso alguém lendo a trilha
     // veria uma mudança que não bate com o valor corrente e concluiria que há defeito.
     const AVISO_RETROATIVO =
       "fato anterior ao último registrado; entrou na trilha e não substituiu o valor corrente";
     let nota: string | null = mudanca.nota ?? null;
+    if (trocouMoeda) nota = [nota, `moeda anterior ${moedaAnterior}`].filter(Boolean).join(" — ");
     if (retroativo) nota = nota ? `${nota} — ${AVISO_RETROATIVO}` : AVISO_RETROATIVO;
 
     // O NOME é o que o relatório lê, e ele precisa sobreviver ao usuário ser desativado ou
@@ -414,22 +430,24 @@ export class ValueTrailService {
     const linhas = await withTenant(this.db, tenantContext, async (trx) => {
       if (viewerEmail) await assertOpportunityVisible(trx, viewerEmail, opportunityId);
       return trx
-        .selectFrom("opportunity_value_trail")
+        .selectFrom("opportunity_value_trail as t")
+        .leftJoin("presales_proposal_provenance as p", "p.proposal_id", "t.proposal_id")
         .select([
-          "id",
-          "previous_value",
-          "new_value",
-          "currency",
-          "source",
-          "stage_name",
-          "changed_by_name",
-          "proposal_id",
-          "presales_demand_id",
-          "note",
-          "occurred_at",
+          "t.id",
+          "t.previous_value",
+          "t.new_value",
+          "t.currency",
+          "t.source",
+          "t.stage_name",
+          "t.changed_by_name",
+          "t.proposal_id",
+          "t.presales_demand_id",
+          "t.note",
+          "t.occurred_at",
+          "p.tax_included",
         ])
-        .where("opportunity_id", "=", opportunityId)
-        .orderBy("occurred_at", "desc")
+        .where("t.opportunity_id", "=", opportunityId)
+        .orderBy("t.occurred_at", "desc")
         .limit(Math.min(Math.max(limite, 1), 200))
         .execute();
     });
@@ -439,6 +457,8 @@ export class ValueTrailService {
       previousValue: l.previous_value === null ? null : Number(l.previous_value),
       newValue: Number(l.new_value),
       currency: l.currency,
+      previousCurrency: /moeda anterior ([A-Z]{3})/.exec(l.note ?? "")?.[1] ?? null,
+      taxStatus: situacaoDoImposto(l.source, l.tax_included),
       source: l.source as OrigemDoValor,
       stageName: l.stage_name,
       changedByName: l.changed_by_name,

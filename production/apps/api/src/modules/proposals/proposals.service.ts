@@ -71,6 +71,11 @@ const LIST_COLUMNS = [
   "proposals.created_at as createdAt",
   "proposals.updated_at as updatedAt",
   "proposals.archived_at as archivedAt",
+  // R2-07: proposta do CMPCP sem preço (mesma regra de `propostaSemPreco`); a tela diz "sem preço".
+  sql<boolean>`(proposals.origin = 'presales' and (
+    exists (select 1 from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.proposal_type = 'technical')
+    or (proposals.total_value = 0 and not exists (select 1 from proposal_items i where i.proposal_id = proposals.id))
+  ))`.as("priceMissing"),
   // CRM-DISC (migration 0152): o PreSales descartou este rascunho. Nulo = vigente.
   "proposals.presales_discarded_at as presalesDiscardedAt",
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(

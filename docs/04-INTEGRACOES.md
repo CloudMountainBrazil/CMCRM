@@ -342,3 +342,22 @@ Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os do
 PE e RS (Tribunais de Contas), PB, BA, RJ e ES, só por API ou dados abertos oficiais, sem credencial. Detalhe em `docs/tecnico/arquitetura.md`, "Fontes estaduais".
 
 Cada fonte separada por ano (PE, PB, RS, ES) é lida no ano corrente e no anterior. Os links do ES saem da página do conjunto em dados.es.gov.br, sem `/api/`.
+## CMPCP → CMCRM: valor da proposta liberada (R2-07, 30/12/2026, não publicado)
+
+Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). Provado com o CMPCP substituído: o teste monta o envelope e chama o serviço. O par real está pendente.
+
+**Quando o valor entra:** só com a proposta liberada (`status` `sent`, depois `accepted` ou `expired`). `approved` é aprovação interna: atualiza o andamento e não mexe no valor. `PUT /demands/{ref}/project` guarda `working_value` no retrato do projeto e responde `working_value_applied: false`. Valor gravado antes desta regra não é reescrito.
+
+| Campo | CMPCP manda hoje | CMCRM faz |
+|---|---|---|
+| `status` | `released` vai como `sent` | só `sent`, `accepted` e `expired` movem o valor |
+| `total_value`, `currency` | soma das linhas; moeda dos itens, senão a da demanda, senão BRL | grava na oportunidade, com trilha, quando há preço |
+| `total_value: 0` sem item | proposta sem linha | **sem preço**: valor e moeda ficam; a tela diz "sem preço" |
+| `tax_included` | `true`, `false` ou ausente quando não sabe | incluídos, não incluídos, não informados |
+| `proposal_type` | quando a proposta tem tipo | `technical` não move valor nem moeda |
+| custo e margem | não manda | se vierem, são descartados |
+
+**O que o CMPCP deve mandar para distinguir** (a versão atual continua aceita):
+1. Sem preço: omitir `total_value` (ou `null`) com `items: []`, ou em proposta `technical`. Omitir em proposta com itens que não seja `technical` é 422.
+2. Zero de verdade: `total_value: 0` com ao menos um item (com `line_total: 0`).
+3. Opcionais, ainda não gravados pelo CMCRM (são ignorados): `net_total_value` (total sem tributos) e `taxes.cbs`, `taxes.ibs` (valores na moeda da proposta).

@@ -37,6 +37,7 @@ import {
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { buildPresalesProposalSummary } from "../proposals/proposal-summary.js";
+import { propostaSemPreco } from "../proposals/proposal-price.js";
 import {
   descartarVersao,
   localizarVersaoDescartavel,
@@ -106,37 +107,26 @@ const ESCOPO_OPORTUNIDADE = "opportunity_create";
  *
  * Rascunho e revisão em curso ficam de fora: uma proposta em elaboração do outro lado não é
  * compromisso de preço nenhum, e deixá-la mexer no valor faria o pipeline do vendedor dançar a cada
- * salvamento lá. `expired` entra porque a proposta CHEGOU a valer aquele número; a validade ter
- * passado não desfaz o que foi oferecido.
+ * salvamento lá. `approved` é aprovação INTERNA: mostra andamento e não mexe no valor (R2-07). Só a
+ * proposta liberada (`sent` em diante) conta. `expired` entra porque a proposta CHEGOU a valer
+ * aquele número; a validade ter passado não desfaz o que foi oferecido.
  */
 /** CRM-FINAL3: estados do CRM em que a proposta já foi ao cliente e a versão não muda mais. */
 const ENVIADA_AO_CLIENTE: ReadonlySet<string> = new Set(["enviada", "aceita", "recusada"]);
 
 const VALOR_VALE: ReadonlySet<StatusDeProposta> = new Set<StatusDeProposta>([
-  "approved",
   "sent",
   "accepted",
   "expired",
 ]);
 
-/**
- * Os `proposal_type` que NÃO carregam preço (alerta do dono, 24/09/2026: "a oportunidade pode ter
- * vários tipos de proposta" — técnica e comercial separadas, ou uma técnico-comercial). A proposta
- * TÉCNICA continua avançando etapa, documento e procedência; só não é ela quem diz quanto vale.
- *
- * `proposal_type` chega como texto livre — `inbound-contract.ts` não valida contra enum nenhum —
- * e por isso esta é uma DENYLIST, não uma allowlist: o único tipo sem preço confirmado em produção
- * é `technical` (a proposta que chegou ao CRM em 24/09 com `total_value = 0.00`). `commercial`,
- * um eventual tipo técnico-comercial combinado e `proposal_type` ausente (proposta anterior a este
- * campo existir) continuam valendo por padrão — inventar aqui o literal exato que o PreSales usa
- * para o combinado arriscaria bloquear preço real por um nome que ninguém verificou no contrato.
- * VALOR_VALE decide SE o estado da proposta já é compromisso; isto decide O QUE ela diz sobre o
- * preço — as duas condições são aditivas, nunca uma no lugar da outra.
- */
-const TIPO_SEM_PRECO: ReadonlySet<string> = new Set(["technical"]);
-
-function tipoCarregaPreco(tipo: string | null | undefined): boolean {
-  return !tipo || !TIPO_SEM_PRECO.has(tipo);
+/** O número desta proposta pode valer como valor da oportunidade? (ver `propostaSemPreco`) */
+function carregaPreco(proposta: {
+  proposal_type?: string | null;
+  total_value: number;
+  items: readonly unknown[];
+}): boolean {
+  return !propostaSemPreco(proposta.proposal_type, proposta.total_value, proposta.items.length);
 }
 
 /**
@@ -630,8 +620,7 @@ export class PresalesInboundService {
             organizationId: demanda.organizationId,
             demandId: demanda.id,
             alvo: descarte.alvo,
-            valeComoValor: (status, tipo) =>
-              VALOR_VALE.has(status as StatusDeProposta) && tipoCarregaPreco(tipo),
+            valeComoValor: (status) => VALOR_VALE.has(status as StatusDeProposta),
           });
           propostaDescartada = true;
         }
@@ -854,6 +843,9 @@ export class PresalesInboundService {
         "presales_proposal_provenance.proposal_type as tipo",
         "proposals.currency as moeda",
         "proposals.total_value as total",
+        sql<number>`(select count(*)::int from proposal_items i where i.proposal_id = proposals.id)`.as(
+          "itens",
+        ),
       ])
       .where("presales_proposal_provenance.demand_id", "=", demanda.id);
     if (versaoPresales !== null) {
@@ -872,6 +864,7 @@ export class PresalesInboundService {
       moeda: linha.moeda,
       total: Number(linha.total),
       tipo: linha.tipo,
+      semPreco: propostaSemPreco(linha.tipo, Number(linha.total), Number(linha.itens)),
     });
   }
 
@@ -1009,39 +1002,16 @@ export class PresalesInboundService {
           .where("id", "=", demanda.id)
           .execute();
 
-        /*
-         * F4 do doc 16 (D21): o `working_value` deixa de ser só guardado e passa a SOBRESCREVER o
-         * valor da oportunidade, com origem `pricing` — distinta de `proposal`, porque uma
-         * precificação em curso e uma proposta assinada não são a mesma promessa e o KPI precisa
-         * saber a diferença.
-         *
-         * A F3 guardou este valor sem aplicar de propósito, e omitiu `value_trail_entry_id` pelo
-         * mesmo motivo: valor sobrescrito sem trilha é exatamente o que a D21 existe para impedir.
-         * Com a trilha de pé, os dois passam a valer — e o id volta ao chamador só quando o valor
-         * MUDOU, que é o que o contrato diz ("presente quando o valor mudou").
-         */
-        const trilhaId = estado.working_value
-          ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
-              opportunityId: demanda.opportunityId,
-              novoValor: estado.working_value.amount,
-              moeda: estado.working_value.currency,
-              origem: "pricing",
-              nome: estado.owner?.name ?? null,
-              demandId: demanda.id,
-              nota: "valor em trabalho do projeto no CMPCP",
-              ocorridoEm: estado.working_value.computed_at ?? null,
-            })
-          : null;
-
+        // R2-07: `working_value` é andamento da precificação, fica só no retrato do projeto
+        // (gravado acima). O valor da oportunidade muda apenas com a proposta liberada.
         const corpoResposta: Record<string, unknown> = {
           demand_ref: demanda.demandRef,
           presales_project_id: estado.presales_project_id,
           status: estado.status,
           technical_risks: estado.technical_risks.length,
           working_value_recorded: Boolean(estado.working_value),
-          working_value_applied: trilhaId !== null,
+          working_value_applied: false,
         };
-        if (trilhaId) corpoResposta.value_trail_entry_id = trilhaId;
         await concluirIdempotencia(
           trx,
           demanda.organizationId,
@@ -1273,7 +1243,7 @@ export class PresalesInboundService {
             ((estadoNovo && !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta)) ||
               valorMudou) &&
             VALOR_VALE.has(proposta.status) &&
-            tipoCarregaPreco(proposta.proposal_type);
+            carregaPreco(proposta);
           const trilhaDoEstado = valorPassaAValer
             ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
                 opportunityId: demanda.opportunityId,
@@ -1296,6 +1266,8 @@ export class PresalesInboundService {
                   STATUS_NO_CRM[proposta.status],
                   proposta.currency,
                   proposta.total_value,
+                  proposta.proposal_type,
+                  !carregaPreco(proposta),
                 ),
               })
               .where("id", "=", demanda.opportunityId)
@@ -1415,8 +1387,7 @@ export class PresalesInboundService {
         // origem `proposal`. Um rascunho não sobrescreve nada: uma proposta em elaboração do outro
         // lado não é um compromisso de preço, e deixar um rascunho mexer no pipeline do vendedor
         // faria o funil dançar a cada salvamento lá.
-        const valorVale =
-          VALOR_VALE.has(proposta.status) && tipoCarregaPreco(proposta.proposal_type);
+        const valorVale = VALOR_VALE.has(proposta.status) && carregaPreco(proposta);
         const trilhaId = valorVale
           ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
               opportunityId: demanda.opportunityId,
@@ -1440,6 +1411,8 @@ export class PresalesInboundService {
               STATUS_NO_CRM[proposta.status],
               proposta.currency,
               proposta.total_value,
+              proposta.proposal_type,
+              !carregaPreco(proposta),
             ),
           })
           .where("id", "=", demanda.opportunityId)
@@ -1456,6 +1429,7 @@ export class PresalesInboundService {
             moeda: proposta.currency,
             total: proposta.total_value,
             tipo: proposta.proposal_type,
+            semPreco: !carregaPreco(proposta),
           }),
         );
 

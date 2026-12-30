@@ -66,6 +66,8 @@ export interface ProposalListItemDto {
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  /** R2-07: proposta do CMPCP sem preço (só técnica, ou total zero sem item). */
+  priceMissing?: boolean;
   /** CRM-ENT: o PDF entregue pelo Pre-Sales, quando já foi recebido (baixa por `GET /proposals/:id/document`). */
   documentFilename?: string | null;
   documentSizeBytes?: string | null;

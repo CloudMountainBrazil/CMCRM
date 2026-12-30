@@ -616,6 +616,7 @@ function ApprovedBomSection({
             items={proposal.items}
             currency={proposal.currency}
             totalValue={proposal.totalValue}
+            semPreco={proposal.priceMissing}
             legenda={`Itens da proposta v${proposal.version}`}
             impostoIncluso={proposal.presales?.taxIncluded}
           />
