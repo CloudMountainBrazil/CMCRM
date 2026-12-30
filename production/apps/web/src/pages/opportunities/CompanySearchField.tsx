@@ -4,6 +4,8 @@ import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 export interface CompanySearchFieldProps {
   id?: string;
   placeholder?: string;
+  /** Texto já no campo ao abrir (empresa reconhecida no arquivo). */
+  initialName?: string;
   onSelect: (company: CompanyListItemDto) => void;
   /** O texto mudou à mão: a escolha anterior deixou de valer. */
   onDigitar?: (texto: string) => void;
@@ -25,8 +27,9 @@ export function CompanySearchField({
   placeholder,
   onSelect,
   onDigitar,
+  initialName,
 }: CompanySearchFieldProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialName ?? "");
   const [results, setResults] = useState<CompanyListItemDto[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);

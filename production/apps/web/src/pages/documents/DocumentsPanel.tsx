@@ -13,6 +13,7 @@ import {
   uploadDocumentWithProgress,
   type DocumentDto,
   type DocumentStatus,
+  downloadDocument,
 } from "../../api/documents.js";
 import {
   ArchiveConfirmDialog,
@@ -265,6 +266,25 @@ export function DocumentsPanel({
                   <Badge variant={STATUS_VARIANT[document.status]}>
                     {STATUS_LABEL[document.status]}
                   </Badge>
+                  {/* Só o que o antivírus aprovou; a API confere de novo ao entregar. */}
+                  {document.scanVerdict === "clean" && document.status !== "infectado" ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void downloadDocument(document.id).then(
+                          () => setErroDeDownload(null),
+                          (e: unknown) =>
+                            setErroDeDownload({
+                              id: document.id,
+                              message: e instanceof Error ? e.message : "Falha ao baixar.",
+                            }),
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                    >
+                      Baixar
+                    </button>
+                  ) : null}
                   {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
                   {document.archivedAt ? (
                     isOrgAdmin ? (
@@ -305,6 +325,9 @@ export function DocumentsPanel({
                 </span>
               ) : null}
               <ReadingNote document={document} />
+              {erroDeDownload?.id === document.id ? (
+                <InlineError message={erroDeDownload.message} className="type-aux" />
+              ) : null}
               {document.status === "infectado" ? (
                 <InlineError
                   message="O arquivo foi bloqueado: a verificação de segurança encontrou uma ameaça."
