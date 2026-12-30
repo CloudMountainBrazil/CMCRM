@@ -1,3 +1,4 @@
+import { textoDaIA } from "../../shared/textoDaIA.js";
 import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InputNumero } from "../../shared/Formulario.js";
 import { avisoDoNumero, lerNumero } from "../../shared/numero.js";
@@ -1085,7 +1086,12 @@ function CamposComerciais({
     ["Margem informada", margem.trim() === "" ? "não informada" : `${margem.trim()}%`],
     ["Probabilidade", comercial.probability === null ? semDado : `${comercial.probability}%`],
     ["Previsão", comercial.expectedCloseDate?.split("-").reverse().join("/") ?? semDado],
-    ["Riscos", comercial.risks.length === 0 ? "nenhum registrado" : comercial.risks.join("; ")],
+    [
+      "Riscos",
+      comercial.risks.length === 0
+        ? "nenhum registrado"
+        : comercial.risks.map(textoDaIA).join("; "),
+    ],
     ["Etapa", comercial.stage ?? semDado],
     ["Origem", comercial.origin ?? semDado],
   ];
