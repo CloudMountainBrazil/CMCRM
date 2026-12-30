@@ -47,7 +47,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       .then(setUsuarios)
       .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
     // Titular pode ser quem já saiu da empresa: a lista aqui é a completa.
-    listUsers()
+    listUsers({ includeInactive: true })
       .then(setTodos)
       .catch((err) => setError(mensagemDeCarregamento(err, "os usuários")));
   }, [open]);
