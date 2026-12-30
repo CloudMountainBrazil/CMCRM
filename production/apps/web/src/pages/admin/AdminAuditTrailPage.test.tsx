@@ -16,7 +16,7 @@ vi.mock("./AdminLayout.js", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-const { ENTITY_TABLE_LABEL, ACTION_LABEL, ACAO_GENERICA, rotuloDaAcao } =
+const { ENTITY_TABLE_LABEL, ACTION_LABEL, ACAO_GENERICA, ACTION_OPTIONS, rotuloDaAcao } =
   await import("./AdminAuditTrailPage.js");
 const { AdminAuditTrailPage } = await import("./AdminAuditTrailPage.js");
 
@@ -660,5 +660,18 @@ describe("Trilha de auditoria — gente primeiro e nome no lugar de identificado
     expect(listAuditLogMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ autor: "pessoas" }),
     );
+  });
+});
+
+describe("R11-08: retomada da ocultação e descarte da solicitação", () => {
+  it("têm nomes distintos na lista e no filtro", () => {
+    const pares = [
+      ["privacy.erasure_resumed", "Ocultação retomada"],
+      ["privacy.erasure_demand_discarded", "Solicitação de ocultação descartada"],
+    ] as const;
+    for (const [acao, nome] of pares) {
+      expect(rotuloDaAcao(acao)).toBe(nome);
+      expect(ACTION_OPTIONS).toContainEqual({ value: acao, label: nome });
+    }
   });
 });

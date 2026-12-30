@@ -107,7 +107,11 @@ export {
   PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
   type DemandaRetida,
 } from "./erasure-demands.js";
-export { contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export {
+  contarDemandasQueCitam,
+  contarMensagensDeNegocioQueCitam,
+  passaDoLimite,
+} from "./erasure-text-scrub.js";
 export {
   alcanceNoTexto,
   alcancePorNomes,
@@ -237,3 +241,9 @@ export type {
   SaldoRecusado,
   SaldoReservado,
 } from "./ai-reserva.js";
+export {
+  ChaveDeMensagensError,
+  cifrarTexto,
+  decifrarTexto,
+  cifrarMensagensAntigas,
+} from "./message-crypto.js";

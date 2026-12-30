@@ -294,7 +294,9 @@ export class PrivacyController {
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
     await this.registrar(tenantContext, "privacy.forget", "data_subject_requests", id);
-    return this.privacy.executeForgetRequest(tenantContext, id);
+    const feito = await this.privacy.executeForgetRequest(tenantContext, id);
+    await this.exportacoes.descartarAposEsquecimento(tenantContext);
+    return feito;
   }
 
   @Post("data-subject-requests/:id/reject")
@@ -328,7 +330,13 @@ export class PrivacyController {
       dto.subjectType === "pessoa" ? "people" : "leads",
       dto.subjectId,
     );
-    return this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId);
+    const feito = await this.privacy.anonymizeContact(
+      tenantContext,
+      dto.subjectType,
+      dto.subjectId,
+    );
+    await this.exportacoes.descartarAposEsquecimento(tenantContext);
+    return feito;
   }
 
   @Get("export")

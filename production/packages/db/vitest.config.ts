@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -9,6 +10,11 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
+    // R11-03: cifra das conversas. Chave sorteada a cada execução.
+    env: {
+      MESSAGE_ENCRYPTION_KEYS:
+        process.env.MESSAGE_ENCRYPTION_KEYS ?? `t1:${randomBytes(32).toString("base64")}`,
+    },
     include: ["test/**/*.spec.ts"],
     testTimeout: 60000,
     hookTimeout: 120000,

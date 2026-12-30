@@ -7,6 +7,7 @@ import {
   type Matcher,
   type SubjectIdentifiers,
 } from "./erasure-text-match.js";
+import { cifrarTexto, colunaCifrada, decifrarTexto } from "./message-crypto.js";
 
 export * from "./erasure-text-match.js";
 
@@ -328,7 +329,11 @@ async function selectBatch(
   limit: number,
   lock: boolean,
   fora: RawBuilder<unknown> = sql``,
+  cita?: (valor: unknown) => boolean,
 ): Promise<Row[]> {
+  if (colunaCifrada(table, column)) {
+    return selectCifradas(trx, organizationId, patterns, table, column, after, limit, lock, cita);
+  }
   const depois = after === null ? sql`` : sql`and t.id > ${after}`;
   const forUpdate = lock ? sql`for update of t` : sql``;
   let value: RawBuilder<unknown> = sql`t.${sql.ref(column)}`;
@@ -353,6 +358,48 @@ async function selectBatch(
   `.execute(trx);
   return res.rows;
 }
+
+/**
+ * Texto cifrado não se filtra em SQL: decifra por páginas, na ordem de id, e devolve até `limit`
+ * linhas que citam. Menos que `limit` = a tabela acabou, mesmo contrato de `selectBatch`.
+ */
+async function selectCifradas(
+  trx: Db,
+  organizationId: string,
+  patterns: string[],
+  table: string,
+  column: string,
+  after: string | null,
+  limit: number,
+  lock: boolean,
+  cita?: (valor: unknown) => boolean,
+): Promise<Row[]> {
+  const { coluna } = colunaCifrada(table, column)!;
+  const achadas: Row[] = [];
+  let depois = after;
+  const pagina = 500;
+  for (;;) {
+    const res = await sql<{ id: string; v: string; chave: string | null }>`
+      select t.id::text as id, t.${sql.ref(column)} as v, t.cifra_chave as chave
+      from ${sql.table(table)} t
+      where t.organization_id = ${organizationId} and t.${sql.ref(column)} is not null
+        ${depois === null ? sql`` : sql`and t.id > ${depois}`}
+      order by t.id limit ${pagina} ${lock ? sql`for update of t` : sql``}
+    `.execute(trx);
+    for (const r of res.rows) {
+      const texto = decifrarTexto(organizationId, coluna, r.v, r.chave);
+      if (patterns.length > 0 && cita!(texto)) achadas.push({ id: r.id, v: texto });
+      if (achadas.length >= limit) return achadas;
+    }
+    if (res.rows.length < pagina) return achadas;
+    depois = res.rows[res.rows.length - 1]!.id;
+  }
+}
+
+const citaPor = (matcher: Matcher) => (valor: unknown) => {
+  const r = matcher.apply(valor);
+  return r.hits + r.doubts > 0;
+};
 
 const exactly = (got: bigint | undefined, want: number, onde: string) => {
   // Menos linhas que o lido = alguém mexeu no meio: desfaz o lote e tenta de novo, não finge.
@@ -392,6 +439,8 @@ export async function scrubBatch(
     after,
     limit,
     lock,
+    sql``,
+    citaPor(matcher),
   );
   const next = rows.length < limit ? null : rows[rows.length - 1]!.id;
   let hits = 0;
@@ -432,6 +481,17 @@ export async function scrubBatch(
       select ${organizationId}, x.trail_id, x.new_note
       from jsonb_to_recordset(${novos}::jsonb) as x(trail_id uuid, new_note text)`.execute(trx);
     exactly(res.numAffectedRows, changed.length, step.table);
+    return { next, rows: changed.length, hits };
+  }
+  const cifrada = colunaCifrada(step.table, step.column);
+  if (cifrada) {
+    // O trecho sai do texto aberto e o resultado volta cifrado, com a chave ativa.
+    for (const c of changed) {
+      const { valor, chave } = cifrarTexto(organizationId, cifrada.coluna, c.novo as string);
+      const res = await sql`update ${t} set ${col} = ${valor}, cifra_chave = ${chave}
+        where id = ${c.id} and organization_id = ${organizationId}`.execute(trx);
+      exactly(res.numAffectedRows, 1, step.table);
+    }
     return { next, rows: changed.length, hits };
   }
   const direto = step.write === "envelope" ? changed.filter((c) => c.entregue) : changed;
@@ -487,6 +547,8 @@ export async function passaDoLimite(
         after,
         limite + 1,
         false,
+        sql``,
+        citaPor(matcher),
       );
       n += rows.length;
       if (n > limite) return true;
@@ -523,6 +585,28 @@ export async function contarDemandasQueCitam(
   return n;
 }
 
+/** R5-03: quantas mensagens de negócio citam o titular. Só a contagem sai: quem revisa decide. */
+export async function contarMensagensDeNegocioQueCitam(
+  trx: Db,
+  organizationId: string,
+  ids: SubjectIdentifiers,
+): Promise<number> {
+  const matcher = buildMatcher(ids);
+  if (matcher.sqlPatterns.length === 0) return 0;
+  const linhas = await selectCifradas(
+    trx,
+    organizationId,
+    matcher.sqlPatterns,
+    "opportunity_messages",
+    "body",
+    null,
+    Number.MAX_SAFE_INTEGER,
+    false,
+    citaPor(matcher),
+  );
+  return linhas.length;
+}
+
 /** Só lê: o que ainda cita o titular numa coluna, depois da troca. */
 export async function checkStep(
   trx: Db,
@@ -545,6 +629,8 @@ export async function checkStep(
       after,
       limit,
       false,
+      sql``,
+      citaPor(matcher),
     );
     for (const row of rows) {
       const r = matcher.apply(row.v);
@@ -710,6 +796,7 @@ export async function findSubjectMentions(
         1000,
         false,
         fora,
+        (v) => citaPor(matcher)(v) || (firstRe?.test(String(v)) ?? false),
       );
       for (const row of rows) {
         const r = matcher.apply(row.v);

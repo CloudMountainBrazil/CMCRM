@@ -208,3 +208,12 @@ Fonte e regras em `production/manuais/` (ver o README de lá). O build do web ro
 **Limite do CMSaaS.** O heartbeat não traz o teto nem a franquia; quem os aplica é o CMSaaS, recusando (402/403), e a reserva é cancelada.
 
 **Pendente.** Prova com o CMSaaS real (os testes substituem o `fetch`); conciliação automática de `incerta` (o CMSaaS não tem consulta por `Idempotency-Key`; há só `liquidarReservaDeIa`); confirmação dos custos máximos. Ordem das migrações: 0186 a 0192 precisam entrar antes de a 0193 chegar a um banco preservado.
+
+## Cifra das conversas das oportunidades (30/12/2026, migration 0200)
+
+- `packages/db/src/message-crypto.ts`: AES-256-GCM. `MESSAGE_ENCRYPTION_KEYS="v2:<base64>,v1:<base64>"` (a primeira cifra, todas decifram), diferente da chave dos tokens de integração. Chave derivada por organização (HKDF); organização, coluna e versão são dado autenticado.
+- `opportunity_messages.body` e `opportunity_message_threads.last_message_preview`, com a versão em `cifra_chave` (nula = gravado antes). Falha de chave: 503, sem texto; nada é apagado. Não é cifra ponta a ponta.
+- Decifram: a API de mensagens, a troca do esquecimento (recifra o que muda), o arquivo do titular e a exportação da organização (sai legível; o importador recifra com a chave do destino).
+- Texto anterior: `tsx packages/db/scripts/cifrar-mensagens.ts <organização>…` (idempotente; não roda sozinho).
+- Perder a chave torna o histórico cifrado ilegível: ela entra na guarda de segredos da instalação.
+- A base não tem busca nem paginação de mensagens, nem anexo cifrado em disco.

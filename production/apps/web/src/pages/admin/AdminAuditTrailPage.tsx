@@ -268,13 +268,18 @@ export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
 /** Fallback de `entry.entityTable` sem entrada em `ENTITY_TABLE_LABEL` — nunca a chave crua. */
 const GENERIC_ENTITY_TABLE_LABEL = "Registro do sistema";
 
-const ACTION_OPTIONS = [
+export const ACTION_OPTIONS = [
   { value: ALL_ACTIONS, label: "Todas as ações" },
   { value: "insert", label: "Criação" },
   { value: "update", label: "Edição" },
   { value: "delete", label: "Exclusão" },
   // CRM-F (G-04): as ações explícitas mais consultadas (o servidor aceita `action` livre).
   { value: "privacy.subject_purge", label: ACTION_LABEL["privacy.subject_purge"]! },
+  { value: "privacy.erasure_resumed", label: ACTION_LABEL["privacy.erasure_resumed"]! },
+  {
+    value: "privacy.erasure_demand_discarded",
+    label: ACTION_LABEL["privacy.erasure_demand_discarded"]!,
+  },
   { value: "privacy.export", label: ACTION_LABEL["privacy.export"]! },
   { value: "auth.local.login_failed", label: ACTION_LABEL["auth.local.login_failed"]! },
   {

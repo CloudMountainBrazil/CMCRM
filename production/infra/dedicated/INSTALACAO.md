@@ -145,6 +145,8 @@ FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage
 AUTH_JWT_SECRET=<GERAR COM: openssl rand -base64 48>
 SIGNED_URL_HMAC_SECRET=<GERAR SEGREDO NOVO>
 INTEGRATIONS_TOKEN_ENCRYPTION_KEY=<GERAR CHAVE NOVA>
+# Cifra das conversas: chave própria. echo "v1:$(openssl rand -base64 32)"
+MESSAGE_ENCRYPTION_KEYS=v1:<GERAR OUTRA CHAVE NOVA>
 # Achado desta instalação: sem estas duas, a API usa o default de código `127.0.0.1:7233`, que
 # está errado dentro da rede do compose — o `/api/health/readiness` (passo 8) passa a reportar
 # o Temporal indisponível mesmo com o container `temporal` de pé. Dentro da rede do compose o

@@ -1,3 +1,4 @@
+import { decifrarTexto } from "db";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import fastifyMultipart from "@fastify/multipart";
@@ -76,10 +77,12 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
   async function gravadas(): Promise<(string | null)[]> {
     const linhas = await getMigratorDb()
       .selectFrom("opportunity_messages")
-      .select("body")
+      .select(["body", "cifra_chave"])
       .where("opportunity_id", "=", opportunityId)
       .execute();
-    return linhas.map((l) => l.body);
+    return linhas.map((l) =>
+      decifrarTexto(org.id, "opportunity_messages.body", l.body, l.cifra_chave),
+    );
   }
 
   it("campo do multipart grava o texto uma vez", async () => {

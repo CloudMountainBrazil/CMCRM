@@ -212,3 +212,13 @@ Homônimo vale também para a eliminação de usuário (`countNamesakes`): com o
 ## Contador de chamadas de IA por execução (0185)
 
 `ai_execution_calls` deixa linha em `audit_log` (`insert`, `update` e `delete`) pelo `audit_log_capture_ext`, com `entity_id` sintético da chave (`organization_id`, `execution_id`). A tabela não guarda conteúdo nem dado pessoal.
+
+## Conferência por finalidade (R5-03, R5-04, R5-05, R11 — 30/12/2026)
+
+| O que o parecer cita | Situação nesta base |
+|---|---|
+| `document_reviews`, `radar_pdf_imports`, `radar_profiles`, `radar_entries`, `radar_versions`, `radar_tracks`, `supplier_inbox`, `supplier_events`, `team_letters` | Não existem (são do pacote ainda não integrado). Ao integrar: gatilho de auditoria registrando domínios, resumo do endereço, responsável e modo automático do Radar; entrada no arquivo do titular e no esquecimento; cifra e retenção de `team_letters`; conversa de colega desativado legível ao outro. |
+| `ai_execution_calls` | Auditada desde a 0185: organização, hora, contagem, sem conteúdo. Autor é o sistema (o contador é do worker). |
+| Conversas comerciais (`opportunity_messages`) | Trilha sem corpo, remetente e prévia (0154). Cifradas (0200), com retenção própria desligada. |
+| Exportação da organização | Inclui as conversas comerciais, legíveis. Após esquecimento pela tela de Retenção, o arquivo pronto é descartado. A eliminação de usuário (tela de Usuários) ainda não o descarta. |
+| Arquivo do titular | Pessoa, lead e usuário. Menção em conversa comercial: só a contagem, para revisão. |
