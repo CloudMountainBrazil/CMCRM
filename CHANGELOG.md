@@ -13,6 +13,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Imposto.** A trilha de valor e os itens da proposta dizem se os impostos estão incluídos, não incluídos ou não informados.
 - **Moeda.** Proposta com o mesmo número em outra moeda passa a trocar a moeda da oportunidade e a deixar linha na trilha.
 - **Só técnica.** Não muda o valor e o resumo da oportunidade diz **somente técnica**, em vez de R$ 0,00.
+- **Só a proposta liberada muda o valor.** Aprovação interna e precificação em andamento não mexem mais nele. O que já estava gravado fica.
+- **Sem preço.** Proposta sem item e com total zero preserva o valor e aparece como **sem preço**.
 
 ## Não publicado — desempenho de tarefas (30/12/2026)
 

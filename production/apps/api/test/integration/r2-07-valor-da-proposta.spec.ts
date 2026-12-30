@@ -156,10 +156,59 @@ describe("R2-07 — valor, moeda e imposto da proposta liberada", () => {
     expect(await linhas(c.opp)).toHaveLength(1);
   });
 
+  it("aprovação interna não move o valor; a liberação move", async () => {
+    const c = await cenario();
+    await entregar(c.ref, { status: "approved" });
+    let o = await oportunidade(c.opp);
+    expect(Number(o.value)).not.toBe(1000);
+    expect(o.latest_proposal_summary).toContain("Proposta v1");
+    expect(await linhas(c.opp)).toHaveLength(0);
+    await entregar(c.ref, { status: "sent" });
+    o = await oportunidade(c.opp);
+    expect(Number(o.value)).toBe(1000);
+    expect(await linhas(c.opp)).toHaveLength(1);
+  });
+
+  it("comercial sem item e total 0 é sem preço: preserva o valor", async () => {
+    const c = await cenario();
+    await entregar(c.ref, {});
+    await entregar(c.ref, { version: 2, total_value: 0 });
+    await entregar(c.ref, { version: 3, total_value: undefined, currency: "USD" });
+    const o = await oportunidade(c.opp);
+    expect(Number(o.value)).toBe(1000);
+    expect(o.currency).toBe("BRL");
+    expect(o.latest_proposal_summary).toContain("sem preço");
+    expect(o.latest_proposal_summary).not.toContain("0,00");
+    expect(await linhas(c.opp)).toHaveLength(1);
+  });
+
+  it("zero dito por proposta comercial com item é zero", async () => {
+    const c = await cenario();
+    await entregar(c.ref, {});
+    await entregar(c.ref, {
+      version: 2,
+      total_value: 0,
+      items: [{ description: "Cortesia", quantity: 1, unit_price: 0, line_total: 0 }],
+    });
+    expect(Number((await oportunidade(c.opp)).value)).toBe(0);
+  });
+
+  it("total ausente em comercial com item é recusado", async () => {
+    const c = await cenario();
+    const r = await service.registrarProposta(par, c.ref, `k-sem-total-${c.ref}`, {
+      presales_proposal_id: `prop-${c.ref}`,
+      version: 1,
+      status: "sent",
+      proposal_type: "commercial",
+      items: [{ description: "Item", quantity: 1, unit_price: 10, line_total: 10 }],
+    });
+    expect(r.status).toBe(422);
+  });
+
   it("custo e margem enviados por engano não são gravados em lugar nenhum", async () => {
     const c = await cenario();
     await entregar(c.ref, {
-      margin_percent: 37.77,
+      margin_percent: 87.77,
       cost_total: 631.19,
       items: [
         {
@@ -168,7 +217,7 @@ describe("R2-07 — valor, moeda e imposto da proposta liberada", () => {
           unit_price: 1000,
           line_total: 1000,
           unit_cost: 631.19,
-          margin_percent: 37.77,
+          margin_percent: 87.77,
         },
       ],
     });
@@ -188,6 +237,6 @@ describe("R2-07 — valor, moeda e imposto da proposta liberada", () => {
       await linhas(c.opp),
     ]);
     expect(tudo).not.toContain("631.19");
-    expect(tudo).not.toContain("37.77");
+    expect(tudo).not.toContain("87.77");
   });
 });

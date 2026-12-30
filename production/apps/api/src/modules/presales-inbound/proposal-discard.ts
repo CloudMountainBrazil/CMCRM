@@ -1,4 +1,5 @@
-import type { Transaction } from "kysely";
+import { propostaSemPreco } from "../proposals/proposal-price.js";
+import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 import {
   buildLatestProposalSummary,
@@ -75,14 +76,24 @@ interface Vigente {
   presalesStatus: string | null;
   presalesVersion: number | null;
   proposalType: string | null;
+  itens: number;
+  /** Já escreveu na trilha de valor (inclusive aprovação interna, antes do R2-07). */
+  decidiu: boolean;
 }
 
 function resumoDe(p: Vigente): string {
-  const formatar =
-    p.origin === "presales" ? buildPresalesProposalSummary : buildLatestProposalSummary;
+  if (p.origin !== "presales") {
+    return buildLatestProposalSummary(p.version, p.status, p.currency, p.total);
+  }
   // CRM-FINAL2 D1: o resumo da proposta do Pre-Sales diz a versão DO PRE-SALES.
-  const versao = p.origin === "presales" ? (p.presalesVersion ?? p.version) : p.version;
-  return formatar(versao, p.status, p.currency, p.total);
+  return buildPresalesProposalSummary(
+    p.presalesVersion ?? p.version,
+    p.status,
+    p.currency,
+    p.total,
+    p.proposalType,
+    propostaSemPreco(p.proposalType, p.total, p.itens),
+  );
 }
 
 /**
@@ -97,7 +108,7 @@ export async function descartarVersao(
     /** CRM-L10: nulo = descarte da proposta LOCAL (nasceu no CRM, sem demanda do Pre-Sales). */
     demandId: string | null;
     alvo: VersaoDescartavel;
-    valeComoValor: (presalesStatus: string, proposalType: string | null) => boolean;
+    valeComoValor: (presalesStatus: string) => boolean;
   },
 ): Promise<void> {
   const { alvo } = entrada;
@@ -124,6 +135,12 @@ export async function descartarVersao(
       "ppp.presales_status as presalesStatus",
       "ppp.presales_version as presalesVersion",
       "ppp.proposal_type as proposalType",
+      sql<number>`(select count(*)::int from proposal_items i where i.proposal_id = proposals.id)`.as(
+        "itens",
+      ),
+      sql<boolean>`exists (select 1 from opportunity_value_trail t where t.proposal_id = proposals.id)`.as(
+        "decidiu",
+      ),
     ])
     .where("proposals.opportunity_id", "=", alvo.opportunityId)
     .where("proposals.archived_at", "is", null)
@@ -163,7 +180,8 @@ export async function descartarVersao(
     (p) =>
       p.origin === "presales" &&
       p.presalesStatus !== null &&
-      entrada.valeComoValor(p.presalesStatus, p.proposalType),
+      !propostaSemPreco(p.proposalType, p.total, p.itens) &&
+      (p.decidiu || entrada.valeComoValor(p.presalesStatus)),
   );
   const anterior = valiam[0]?.id === alvo.proposalId ? valiam[1] : undefined;
   if (anterior) {

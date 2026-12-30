@@ -234,7 +234,9 @@ export function DocumentsPanel({
               </div>
               <span className="font-sans type-aux text-text-muted">
                 Proposta v{versaoExibida(proposta)} entregue pelo CMPCP ·{" "}
-                {formatarMoeda(Number(proposta.totalValue), proposta.currency)}
+                {proposta.priceMissing
+                  ? "sem preço"
+                  : formatarMoeda(Number(proposta.totalValue), proposta.currency)}
                 {proposta.documentSizeBytes ? ` · ${formatBytes(proposta.documentSizeBytes)}` : ""}
               </span>
               {erroDeDownload?.id === proposta.id ? (

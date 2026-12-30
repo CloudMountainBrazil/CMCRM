@@ -319,15 +319,18 @@ PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/te
 
 Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). Provado com o CMPCP substituído: o teste monta o envelope e chama o serviço. O par real está pendente.
 
+**Quando o valor entra:** só com a proposta liberada (`status` `sent`, depois `accepted` ou `expired`). `approved` é aprovação interna: atualiza o andamento e não mexe no valor. `PUT /demands/{ref}/project` guarda `working_value` no retrato do projeto e responde `working_value_applied: false`. Valor gravado antes desta regra não é reescrito.
+
 | Campo | CMPCP manda hoje | CMCRM faz |
 |---|---|---|
-| `status` | `released` vai como `sent` | `approved`, `sent` e `accepted` movem o valor |
-| `total_value`, `currency` | soma das linhas; moeda dos itens, senão a da demanda, senão BRL | grava na oportunidade, com trilha |
+| `status` | `released` vai como `sent` | só `sent`, `accepted` e `expired` movem o valor |
+| `total_value`, `currency` | soma das linhas; moeda dos itens, senão a da demanda, senão BRL | grava na oportunidade, com trilha, quando há preço |
+| `total_value: 0` sem item | proposta sem linha | **sem preço**: valor e moeda ficam; a tela diz "sem preço" |
 | `tax_included` | `true`, `false` ou ausente quando não sabe | incluídos, não incluídos, não informados |
 | `proposal_type` | quando a proposta tem tipo | `technical` não move valor nem moeda |
 | custo e margem | não manda | se vierem, são descartados |
 
-Falta no contrato das duas pontas:
-1. **Total líquido e detalhe de CBS e IBS.** O CMPCP não manda; os tributos por item são ICMS, IPI, PIS/COFINS, ISS e ST. São complementares e ficam para uma versão do contrato com nomes acordados (`net_total_value`, `taxes.cbs`, `taxes.ibs`).
-2. **Proposta comercial sem item.** O CMPCP manda `total_value: 0`, e o CMCRM grava zero por cima da estimativa. Proposta: o CMPCP omite o total, ou não envia a proposta, quando não há item.
-3. **Aprovação interna.** O CMCRM move o valor já em `approved`, antes da liberação (`sent`). É a regra em uso; o parecer fala em proposta liberada. Precisa de decisão do dono.
+**O que o CMPCP deve mandar para distinguir** (a versão atual continua aceita):
+1. Sem preço: omitir `total_value` (ou `null`) com `items: []`, ou em proposta `technical`. Omitir em proposta com itens que não seja `technical` é 422.
+2. Zero de verdade: `total_value: 0` com ao menos um item (com `line_total: 0`).
+3. Opcionais, ainda não gravados pelo CMCRM (são ignorados): `net_total_value` (total sem tributos) e `taxes.cbs`, `taxes.ibs` (valores na moeda da proposta).

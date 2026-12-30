@@ -1003,9 +1003,11 @@ export function corpoDaPropostaEntregue(entrada: {
   moeda: string;
   total: number;
   tipo?: string | null;
+  semPreco?: boolean;
 }): string {
   const versao = `Versão ${entrada.versao}`;
   if (entrada.tipo === "technical") return `${versao} · proposta técnica`;
+  if (entrada.semPreco) return `${versao} · sem preço`;
   if (!Number.isFinite(entrada.total) || entrada.total <= 0) return versao;
   let valor: string;
   try {
@@ -1314,7 +1316,9 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
     erros.push(`status deve ser um de: ${STATUS_DE_PROPOSTA.join(", ")}`);
   }
 
-  const total = numero(corpo.total_value, "total_value", erros);
+  // R2-07: `total_value` pode faltar (proposta sem preço); vale só sem item ou só técnica.
+  const semTotal = corpo.total_value === undefined || corpo.total_value === null;
+  const total = semTotal ? 0 : numero(corpo.total_value, "total_value", erros);
   if (total !== null && total < 0) erros.push("total_value não pode ser negativo");
 
   // CRM-FINAL3: moeda é código ISO 4217 de 3 letras (BRL, USD, EUR...). Ausente não é BRL: na
@@ -1366,6 +1370,9 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
    * vira parte da regra, em silêncio.
    */
   const tipo = textoOpcional(corpo.proposal_type, "proposal_type", erros);
+  if (semTotal && tipo !== "technical" && itens.length > 0) {
+    erros.push("total_value é obrigatório em proposta com itens que não seja technical");
+  }
   const validade = dataCivil(corpo.valid_until, "valid_until", erros);
   const pagamento = textoOpcional(corpo.payment_terms, "payment_terms", erros);
   const entrega = textoOpcional(corpo.delivery_terms, "delivery_terms", erros);

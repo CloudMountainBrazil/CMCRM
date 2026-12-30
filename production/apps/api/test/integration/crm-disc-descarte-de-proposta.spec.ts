@@ -6,6 +6,7 @@ import { DbModule } from "../../src/db/db.module.js";
 import { OpportunityProductsModule } from "../../src/modules/opportunity-products/opportunity-products.module.js";
 import { OpportunityProductsService } from "../../src/modules/opportunity-products/opportunity-products.service.js";
 import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
+import { ValueTrailService } from "../../src/modules/value-trail/value-trail.service.js";
 import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
 import { PresalesModule } from "../../src/modules/presales/presales.module.js";
 import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
@@ -40,6 +41,7 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
   let dono: SyntheticUser;
   let companyId: string;
   let inbound: PresalesInboundService;
+  let trilhaDeValor: ValueTrailService;
   let produtos: OpportunityProductsService;
   const db = () => getMigratorDb();
 
@@ -101,6 +103,31 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
     status: string,
     total: number,
   ) => inbound.registrarProposta(par, ref, chave(), proposta(id, version, status, total));
+
+  /**
+   * R2-07: `approved` não move mais o valor. O que o descarte ainda precisa desfazer é o que a regra
+   * ANTERIOR gravou em aprovação interna; aqui essa linha antiga é escrita à mão, como ela ficou.
+   */
+  const entregarComValorAntigo = async (
+    ref: string,
+    id: string,
+    version: number,
+    status: string,
+    total: number,
+  ) => {
+    const r = await entregar(ref, id, version, status, total);
+    const proposalId = (r.corpo as { crm_proposal_id: string }).crm_proposal_id;
+    const { opportunity_id: opportunityId } = await db()
+      .selectFrom("proposals")
+      .select("opportunity_id")
+      .where("id", "=", proposalId)
+      .executeTakeFirstOrThrow();
+    await trilhaDeValor.registrar(
+      { organizationId: org.id },
+      { opportunityId, novoValor: total, moeda: "BRL", origem: "proposal", proposalId },
+    );
+    return r;
+  };
 
   const estado = async (op: string) => {
     const o = await db()
@@ -176,6 +203,7 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
       ],
     }).compile();
     inbound = moduleRef.get(PresalesInboundService);
+    trilhaDeValor = new ValueTrailService((inbound as unknown as { db: never }).db);
     produtos = moduleRef.get(OpportunityProductsService);
   });
 
@@ -186,8 +214,12 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
 
   it("(a) descarte de versão entregue: marcada, fora do BOM/resumo/valor, trilha e itens intactos, sem sino", async () => {
     const op = await oportunidadeComDemanda("dem-disc-a");
-    expect((await entregar("dem-disc-a", "prop_a", 1, "approved", 1000)).status).toBe(201);
-    expect((await entregar("dem-disc-a", "prop_a", 2, "approved", 1500)).status).toBe(201);
+    expect((await entregarComValorAntigo("dem-disc-a", "prop_a", 1, "approved", 1000)).status).toBe(
+      201,
+    );
+    expect((await entregarComValorAntigo("dem-disc-a", "prop_a", 2, "approved", 1500)).status).toBe(
+      201,
+    );
 
     const antes = await estado(op);
     expect(antes.valor).toBe(1500);
@@ -243,7 +275,9 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
       [2, 1500],
       [3, 2000],
     ] as const) {
-      expect((await entregar("dem-disc-a3", "prop_a3", v, "approved", t)).status).toBe(201);
+      expect(
+        (await entregarComValorAntigo("dem-disc-a3", "prop_a3", v, "approved", t)).status,
+      ).toBe(201);
     }
     const rs = await Promise.all([
       inbound.registrarEvento(par, "dem-disc-a3", chave(), descarte("prop_a3", 3)),
@@ -258,8 +292,8 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
 
   it("(b) versão inexistente e repetição do mesmo descarte: 2xx e sem efeito", async () => {
     const op = await oportunidadeComDemanda("dem-disc-b");
-    await entregar("dem-disc-b", "prop_b", 1, "approved", 900);
-    await entregar("dem-disc-b", "prop_b", 2, "approved", 1200);
+    await entregarComValorAntigo("dem-disc-b", "prop_b", 1, "approved", 900);
+    await entregarComValorAntigo("dem-disc-b", "prop_b", 2, "approved", 1200);
 
     const inexistente = await inbound.registrarEvento(
       par,

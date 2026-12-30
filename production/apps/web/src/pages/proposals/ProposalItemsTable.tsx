@@ -41,12 +41,14 @@ export function ProposalItemsTable({
   items,
   currency,
   totalValue,
+  semPreco,
   legenda,
   impostoIncluso,
 }: {
   items: ProposalItemDto[];
   currency: string;
   totalValue: string;
+  semPreco?: boolean;
   legenda: string;
   /** `true` = preço unitário e total de linha já incluem imposto (envelope do Pre-Sales). */
   impostoIncluso?: boolean | null;
@@ -160,7 +162,7 @@ export function ProposalItemsTable({
               Total geral
             </td>
             <td className="h-9 px-2.5 text-right font-sans font-semibold text-text">
-              {formatarMoeda(Number(totalValue), currency)}
+              {semPreco ? "sem preço" : formatarMoeda(Number(totalValue), currency)}
             </td>
           </tr>
         </tfoot>

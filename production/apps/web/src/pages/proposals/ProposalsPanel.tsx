@@ -622,7 +622,9 @@ export function ProposalsPanel({
                 <span className="text-xs font-semibold text-text">
                   Proposta{" "}
                   <span className="type-eyebrow text-text-muted">v{versaoExibida(proposal)}</span> ·{" "}
-                  {formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
+                  {proposal.priceMissing
+                    ? "sem preço"
+                    : formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   {proposal.origin === "presales" ? <Badge variant="inactive">CMPCP</Badge> : null}
@@ -696,6 +698,7 @@ export function ProposalsPanel({
                             items={detailById[chaveDoDetalhe(proposal.id)]!.items}
                             currency={proposal.currency}
                             totalValue={proposal.totalValue}
+                            semPreco={proposal.priceMissing}
                             legenda={`Itens da proposta v${versaoExibida(proposal)}`}
                             impostoIncluso={
                               detailById[chaveDoDetalhe(proposal.id)]!.presales?.taxIncluded
