@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { avisoDeEscopoProprio } from "../../shell/escopoProprio.js";
@@ -849,12 +850,22 @@ function GerarBriefing({
   generating: boolean;
   onGenerate: () => void;
 }) {
+  const custo = useCustoDeIa(podeGerar ? "agente:assistente-comercial" : null);
   if (!podeGerar) return null;
   return (
-    <Button onClick={onGenerate} disabled={generating}>
-      {generating ? "Gerando…" : "Gerar briefing"}
-    </Button>
+    <div className="flex flex-col items-start gap-1">
+      <Button onClick={onGenerate} disabled={generating || custo.bloqueado}>
+        {generating ? "Gerando…" : "Gerar briefing"}
+      </Button>
+      <AvisoDeCustoDeIa custo={custo} />
+    </div>
   );
+}
+
+/** R2-09: o envio diário roda sozinho; o custo máximo aparece onde ele é ligado. */
+function CustoDoEnvioDiario() {
+  const custo = useCustoDeIa("agente:assistente-comercial");
+  return <AvisoDeCustoDeIa custo={custo}>Cada envio diário é uma ação de IA.</AvisoDeCustoDeIa>;
 }
 
 /** BLOCO 3 — briefing do dia. */
@@ -1481,6 +1492,7 @@ function PersonalizationPanel({
           />
           Receber digest proativo (o mesmo briefing, entregue de manhã sem precisar abrir o Meu Dia)
         </label>
+        <CustoDoEnvioDiario />
         {digestPrefs?.digestEnabled ? (
           <div className="ml-6 flex flex-wrap items-center gap-2">
             <span className="type-eyebrow text-text-muted">Canal:</span>

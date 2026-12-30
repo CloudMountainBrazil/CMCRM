@@ -34,6 +34,11 @@ vi.mock("../../api/account-intelligence.js", () => ({
   getAccountIntelligenceRun: getAccountIntelligenceRunMock,
 }));
 
+// O custo máximo é pedido ao montar o botão; aqui o CMSaaS o informa.
+vi.mock("../../api/ai.js", () => ({
+  getCustoDeIa: vi.fn(async () => ({ disponivel: true, mensagem: "Pode custar até US$ 0,01." })),
+}));
+
 vi.mock("../../api/account-objections.js", () => ({
   listAccountObjections: listAccountObjectionsMock,
   updateAccountObjectionStatus: updateAccountObjectionStatusMock,

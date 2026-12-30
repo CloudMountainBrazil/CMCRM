@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { forwardRef, useEffect, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -147,6 +148,12 @@ export interface EditCompanyDialogProps {
 }
 
 /** "Editar" real (Fase 2) — no protótipo (Gate D) este botão só abria um toast "fora do escopo deste protótipo". */
+/** R2-09: marcar dispara a análise sozinha; o custo máximo aparece junto da marca. */
+function CustoDaContaEstrategica() {
+  const custo = useCustoDeIa("agente:inteligencia-conta");
+  return <AvisoDeCustoDeIa custo={custo}>Vale para a análise da conta.</AvisoDeCustoDeIa>;
+}
+
 export function EditCompanyDialog({
   company,
   onUpdated,
@@ -370,6 +377,7 @@ export function EditCompanyDialog({
               </span>
             </span>
           </label>
+          <CustoDaContaEstrategica />
         </Secao>
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Salvar alterações" enviando={submitting} />

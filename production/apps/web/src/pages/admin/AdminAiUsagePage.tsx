@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Bot, ListChecks, User, Zap } from "lucide-react";
@@ -410,6 +411,7 @@ export function AdminAiUsagePage() {
           ) : undefined
         }
       >
+        <CustoDaAnaliseAutomatica />
         {ajustes.data ? (
           <p className="type-aux text-text" data-testid="limite-analise-automatica">
             {ajustes.data.autoAnalysisPerUserDaily === 0
@@ -470,6 +472,13 @@ export function AdminAiUsagePage() {
         }}
       />
     </AdminLayout>
+  );
+}
+
+function CustoDaAnaliseAutomatica() {
+  const custo = useCustoDeIa("agente:inteligencia-conta");
+  return (
+    <AvisoDeCustoDeIa custo={custo}>Cada análise automática é uma ação de IA.</AvisoDeCustoDeIa>
   );
 }
 

@@ -237,6 +237,11 @@ export function AiAnalysisPage() {
   }
 
   async function submit(text: string, options: { threadId?: string; title?: string } = {}) {
+    // Atalhos da galeria também passam por aqui: sem custo máximo, nada é pedido.
+    if (custo.bloqueado) {
+      setError(custo.aviso?.mensagem ?? null);
+      return;
+    }
     if (text.trim().length < 3) {
       setError("Descreva o que você quer analisar.");
       return;

@@ -1,4 +1,5 @@
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { dateOnlyToIsoBusinessNoon, isoToDateOnly } from "../tasks/format.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
@@ -586,9 +587,16 @@ function AskCard({
   onSubmit: (event: React.FormEvent) => void;
   answer: { text: string; evidence: string | null } | null;
 }) {
+  const custo = useCustoDeIa("agente:inteligencia-conta");
   return (
     <Card title="Perguntar sobre esta conta" origin="ia">
-      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={onSubmit}>
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(event) => {
+          if (custo.bloqueado) event.preventDefault();
+          else onSubmit(event);
+        }}
+      >
         <Input
           id="account-question"
           value={question}
@@ -596,10 +604,11 @@ function AskCard({
           placeholder="Ex.: qual foi o último assunto tratado com o decisor?"
           className="flex-1"
         />
-        <Button type="submit" disabled={asking || question.trim().length < 3}>
+        <Button type="submit" disabled={asking || question.trim().length < 3 || custo.bloqueado}>
           {asking ? "Consultando…" : "Perguntar"}
         </Button>
       </form>
+      <AvisoDeCustoDeIa custo={custo} />
       <p className="font-sans type-aux text-text-muted">
         O escopo é travado nesta conta: o agente só consegue ler dados desta empresa.
       </p>
@@ -826,6 +835,7 @@ function AnalysisHeader({
   running: boolean;
   onGenerate: () => void;
 }) {
+  const custo = useCustoDeIa("agente:inteligencia-conta");
   if (unavailable) {
     return (
       <SectionCard bodyClassName="flex flex-col gap-1">
@@ -847,11 +857,14 @@ function AnalysisHeader({
           <span className="font-sans type-aux text-warning">{cache.staleLabel}</span>
         ) : null}
       </div>
-      <ComEscrita>
-        <Button onClick={onGenerate} disabled={running}>
-          {generateButtonLabel(running, Boolean(generated))}
-        </Button>
-      </ComEscrita>
+      <div className="flex max-w-md flex-col items-start gap-1">
+        <ComEscrita>
+          <Button onClick={onGenerate} disabled={running || custo.bloqueado}>
+            {generateButtonLabel(running, Boolean(generated))}
+          </Button>
+        </ComEscrita>
+        <AvisoDeCustoDeIa custo={custo} />
+      </div>
     </SectionCard>
   );
 }
