@@ -19,7 +19,7 @@ import {
 import { decryptSecret, encryptSecret } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
-import { avisarResponsavel } from "./lembretes.js";
+import { avisarResponsavel, sincronizarLembretes } from "./lembretes.js";
 import { ehGestor, naCarteira, quemE, type Quem } from "./radar-scope.js";
 import { eligible } from "./radar.service.js";
 import {
@@ -462,6 +462,15 @@ export class SupplierService {
         })
         .where("id", "=", id)
         .execute();
+      // Suspensão, cancelamento ou prazo registrado muda os lembretes do certame e do lead.
+      if (approve) {
+        const certames = await sql<{
+          id: string;
+        }>`select ${d.bidId}::uuid as id where ${d.bidId}::uuid is not null
+          union select bid_id from bid_leads where lead_id = ${lead}`.execute(trx);
+        for (const { id: certame } of certames.rows)
+          await sincronizarLembretes(trx, c.organizationId, certame);
+      }
       return { state, leadId: approve ? lead : null };
     });
   }

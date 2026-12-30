@@ -11,11 +11,6 @@ export const DATAS_DO_EDITAL = {
 } as const;
 export type TipoDeData = keyof typeof DATAS_DO_EDITAL;
 
-const estadoPara = (n: Aviso) => {
-  if (n.situacao === "suspensa") return "suspenso";
-  return n.situacao === "divulgada" ? "ativo" : "cancelado";
-};
-
 export const dataLegivel = (v: string | Date) =>
   new Date(v).toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -46,22 +41,82 @@ export function mudancasDoEdital(antes: Aviso, agora: Aviso): string[] {
   return ditas;
 }
 
+type Datas = Partial<Record<"encerramento" | "abertura" | "sessao", string | null>>;
+export type Estado = "ativo" | "suspenso" | "cancelado";
+
 /**
- * Refaz os lembretes do certame a partir da versão recebida. Só recalcula o que deriva da fonte:
- * data ajustada à mão fica; suspensão interrompe, reabertura reativa, revogação cancela.
+ * Situação e datas do certame somando TODAS as origens (R3-9C-A05): revogação ou anulação em
+ * qualquer uma cancela; suspensão em qualquer publicação cala, e uma fonte que nunca soube dela
+ * não religa; só quem suspendeu reabre. Evento de portal aprovado por uma pessoa conta igual.
+ * As datas vêm do PNCP e, no que ele não traz, da publicação mais recente. `datas` é null quando
+ * o certame não tem publicação (só e-mail ou digitado).
  */
-export async function sincronizarLembretes(trx: Tx, org: string, bidId: string, n: Aviso) {
+export async function situacaoDoCertame(trx: Tx, bidId: string) {
+  const { rows } = await sql<{ notice: Aviso }>`select notice from radar_entries
+     where bid_id = ${bidId}
+     order by (coalesce(notice->>'fonte', 'pncp') <> 'pncp'), changed_at desc, control`.execute(
+    trx,
+  );
+  const avisos = rows.map((r) => r.notice);
+  const datas: Datas | null = avisos.length ? {} : null;
+  for (const { campo } of Object.values(DATAS_DO_EDITAL))
+    if (datas) datas[campo] = avisos.find((a) => a[campo])?.[campo] ?? null;
+
+  let estado: Estado = "ativo";
+  if (avisos.some((a) => a.situacao === "revogada" || a.situacao === "anulada"))
+    estado = "cancelado";
+  else if (avisos.some((a) => a.situacao === "suspensa")) estado = "suspenso";
+
+  // Último evento de situação ou prazo que uma pessoa registrou a partir do portal.
+  const evento = (
+    await sql<{ kind: string; deadline: string; em: Date; suspensoEm: Date | null }>`
+      with ev as (
+        select proposal->>'kind' as kind, proposal->>'deadline' as deadline, created_at as em
+          from supplier_events
+         where state = 'approved' and proposal->>'kind' in ('suspensao', 'cancelamento', 'prazo', 'convite')
+           and (bid_id = ${bidId} or lead_id in (select lead_id from bid_leads where bid_id = ${bidId})))
+      select kind, deadline, em, (select max(em) from ev where kind = 'suspensao') as "suspensoEm"
+        from ev order by em desc limit 1`.execute(trx)
+  ).rows[0];
+  if (evento?.kind === "cancelamento") estado = "cancelado";
+  else if (evento?.kind === "suspensao" && estado === "ativo") {
+    // Publicação posterior que reabre ou muda as datas levanta a suspensão do portal.
+    const depois = await sql`select 1 from radar_versions v
+        join radar_entries e on e.id = v.entry_id
+        join radar_versions a on a.entry_id = v.entry_id and a.sequence = v.sequence - 1
+       where e.bid_id = ${bidId} and v.created_at > ${evento.em} and v.notice->>'situacao' = 'divulgada'
+         and (a.notice->>'situacao' = 'suspensa'
+              or v.notice->>'encerramento' is distinct from a.notice->>'encerramento'
+              or v.notice->>'abertura' is distinct from a.notice->>'abertura') limit 1`.execute(
+      trx,
+    );
+    if (!depois.rows.length) estado = "suspenso";
+  } else if (evento?.suspensoEm && estado === "ativo" && datas) {
+    // Reaberto pelo portal: vale o prazo novo, e data anterior a ele não volta.
+    const novo = evento.deadline;
+    datas.encerramento = novo;
+    for (const campo of ["abertura", "sessao"] as const)
+      if (datas[campo] && Date.parse(datas[campo]!) < Date.parse(novo)) datas[campo] = null;
+  }
+  return { estado, datas };
+}
+
+/**
+ * Refaz os lembretes do certame a partir do que as origens dizem agora. Data ajustada à mão fica;
+ * suspensão interrompe, reabertura reativa, revogação cancela.
+ */
+export async function sincronizarLembretes(trx: Tx, org: string, bidId: string) {
   const salvos = await trx
     .selectFrom("bid_reminders")
     .selectAll()
     .where("bid_id", "=", bidId)
     .execute();
-  const estado = estadoPara(n);
+  const { estado, datas } = await situacaoDoCertame(trx, bidId);
   for (const [kind, { campo }] of Object.entries(DATAS_DO_EDITAL) as [
     TipoDeData,
     { campo: "encerramento" | "abertura" | "sessao" },
   ][]) {
-    const data = n[campo];
+    const data = datas?.[campo];
     const salvo = salvos.find((s) => s.kind === kind);
     if (!salvo) {
       if (data)
@@ -72,7 +127,7 @@ export async function sincronizarLembretes(trx: Tx, org: string, bidId: string, 
       continue;
     }
     const due = salvo.manual || !data ? salvo.due_at : new Date(data);
-    const state = !salvo.manual && !data ? "cancelado" : estado;
+    const state = !salvo.manual && datas && !data ? "cancelado" : estado;
     const mudouData = due.getTime() !== salvo.due_at.getTime();
     if (!mudouData && state === salvo.state) continue;
     await trx
@@ -87,7 +142,7 @@ export async function sincronizarLembretes(trx: Tx, org: string, bidId: string, 
       .execute();
   }
   // Suspenso ou revogado não apaga previsão: só o edital no ar pode deixá-la "a confirmar".
-  if (n.situacao === "divulgada") await sincronizarPrevisao(trx, org, bidId, true);
+  if (datas && estado === "ativo") await sincronizarPrevisao(trx, org, bidId, true);
 }
 
 /**

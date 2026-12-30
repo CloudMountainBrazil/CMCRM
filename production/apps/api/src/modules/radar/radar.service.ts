@@ -375,7 +375,7 @@ export class RadarService {
         trx,
       );
 
-    await sincronizarLembretes(trx, org, bidId, n);
+    await sincronizarLembretes(trx, org, bidId);
     await this.avisarRepetida(trx, org, entry.id, bidId, parecidas);
 
     const transition = saved && saved.situacao !== n.situacao;

@@ -17,6 +17,8 @@ import {
   DATAS_DO_EDITAL,
   mudancasDoEdital,
   sincronizarLembretes,
+  situacaoDoCertame,
+  type Estado,
   type TipoDeData,
 } from "./lembretes.js";
 import { ehGestor, naCarteira, quemE, type Quem } from "./radar-scope.js";
@@ -412,8 +414,7 @@ export class RadarTelaService {
         updated_by: quem.userId,
         updated_at: new Date().toISOString(),
         notified_days: null,
-        state: (l.notice.situacao === "suspensa" ? "suspenso" : due ? "ativo" : "cancelado") as
-          "suspenso" | "ativo" | "cancelado",
+        state: (due ? (await situacaoDoCertame(trx, l.bidId)).estado : "cancelado") as Estado,
         ...(due ? { due_at: due } : {}),
       };
       if (salvo)
@@ -429,7 +430,7 @@ export class RadarTelaService {
             due_at: due,
           })
           .execute();
-      await sincronizarLembretes(trx, c.organizationId, l.bidId, l.notice);
+      await sincronizarLembretes(trx, c.organizationId, l.bidId);
       return { ok: true };
     });
   }

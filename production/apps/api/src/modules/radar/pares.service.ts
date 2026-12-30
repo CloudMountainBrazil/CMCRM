@@ -8,7 +8,6 @@ import {
 import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import type { Aviso } from "./fonte.js";
 import { sincronizarLembretes } from "./lembretes.js";
 import { naCarteira, quemE, type Quem } from "./radar-scope.js";
 
@@ -288,7 +287,7 @@ export class ParesService {
       .set({ state: "cancelado" })
       .where("bid_id", "=", sai.bidId)
       .execute();
-    await this.refazerLembretes(trx, c.organizationId, fica.bidId);
+    await sincronizarLembretes(trx, c.organizationId, fica.bidId);
     await trx
       .insertInto("bid_merges")
       .values({
@@ -302,17 +301,6 @@ export class ParesService {
         merged_by: quem.userId,
       })
       .execute();
-  }
-
-  private async refazerLembretes(trx: Tx, org: string, bidId: string) {
-    const e = await trx
-      .selectFrom("radar_entries")
-      .select("notice")
-      .where("bid_id", "=", bidId)
-      .orderBy("changed_at", "desc")
-      .limit(1)
-      .executeTakeFirst();
-    if (e) await sincronizarLembretes(trx, org, bidId, e.notice as Aviso);
   }
 
   /** Desfaz pela junção (`bid_merges`) ou pela decisão "são diferentes" (a própria dúvida). */
@@ -395,8 +383,8 @@ export class ParesService {
           .set({ archived_at: null, status_reason: null })
           .where("id", "=", merge.from_lead_id)
           .execute();
-      await this.refazerLembretes(trx, c.organizationId, de);
-      await this.refazerLembretes(trx, c.organizationId, merge.into_bid_id);
+      await sincronizarLembretes(trx, c.organizationId, de);
+      await sincronizarLembretes(trx, c.organizationId, merge.into_bid_id);
       if (merge.doubt_id)
         await trx
           .updateTable("bid_doubts")

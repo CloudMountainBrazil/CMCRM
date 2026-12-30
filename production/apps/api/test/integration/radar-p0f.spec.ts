@@ -9,6 +9,7 @@ import { pareceRepetida } from "../../src/modules/radar/mesmo-certame.js";
 import { ParesService } from "../../src/modules/radar/pares.service.js";
 import type { Perfil } from "../../src/modules/radar/qualification.js";
 import { RadarService } from "../../src/modules/radar/radar.service.js";
+import { SupplierService } from "../../src/modules/radar/supplier.service.js";
 import {
   closeTestDbConnections,
   createSyntheticOrg,
@@ -221,5 +222,68 @@ describe("vincular à oportunidade que já existe (R3-9C-A07)", () => {
       [a, b].map((o) => leads.linkOpportunity(t.ctx, t.email, t.id, o)),
     );
     expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
+describe("suspensão cala os lembretes; só quem suspendeu reabre (R3-9C-A05)", () => {
+  const estados = async (org: string) =>
+    (
+      await sql<{ state: string; due: string }>`select state,
+          to_char(due_at at time zone 'UTC', 'YYYY-MM-DD') as due from bid_reminders
+        where organization_id = ${org} and kind = 'proposta'`.execute(getMigratorDb())
+    ).rows[0]!;
+  // Mesma chave exata: o portal do estado entra no certame do PNCP.
+  const doPncp = (extra: Partial<Aviso> = {}) => pub({ chaves: ["pb:ctrl:x"], ...extra });
+  const doEstado = (extra: Partial<Aviso> = {}) =>
+    pub({ referencia: "pb:1", chaves: ["pb:ctrl:x"], sistema: null, versao: "v", ...extra });
+  const depois = (n: number) => ({ atualizadoEm: `2026-12-3${n}T00:00:00.000Z` });
+
+  it("PNCP suspende: arquivo estadual atrasado não religa; reabertura traz o prazo novo", async () => {
+    const t = await cenario();
+    await t.entrar("pncp", doPncp());
+    await t.entrar("pncp", doPncp({ situacao: "suspensa", ...depois(0) }));
+    await t.entrar("pb", doEstado());
+    expect(await estados(t.org.id)).toMatchObject({ state: "suspenso" });
+    await t.entrar("pncp", doPncp({ encerramento: "2030-02-20T12:00:00.000Z", ...depois(1) }));
+    expect(await estados(t.org.id)).toEqual({ state: "ativo", due: "2030-02-20" });
+  });
+
+  it("portal do estado suspende: o PNCP sem a notícia não religa", async () => {
+    const t = await cenario();
+    await t.entrar("pncp", doPncp());
+    await t.entrar("pb", doEstado({ situacao: "suspensa" }));
+    await t.entrar("pncp", doPncp({ objeto: pub().objeto + " retificado", ...depois(0) }));
+    expect(await estados(t.org.id)).toMatchObject({ state: "suspenso" });
+  });
+
+  it("evento do portal aprovado suspende e, com prazo novo, reabre", async () => {
+    const t = await cenario();
+    await t.entrar("pncp", doPncp());
+    const fornecedores = new SupplierService(db, leads);
+    const bid = (
+      await sql<{ bid_id: string; lead_id: string }>`select bid_id, lead_id from bid_leads
+        where organization_id = ${t.org.id}`.execute(getMigratorDb())
+    ).rows[0]!;
+    const aprovar = async (kind: string, deadline: string) => {
+      const p = { kind, deadline, process: "OBR", lot: "1", title: "Aviso do portal" };
+      const { id } = await getMigratorDb()
+        .insertInto("supplier_events")
+        .values({
+          organization_id: t.org.id,
+          dedupe: randomUUID(),
+          fingerprint: randomUUID(),
+          proposal: JSON.stringify({ ...p, cnpj: "11111111000111", agency: "Órgão" }),
+          bid_id: bid.bid_id,
+          message_hash: randomUUID(),
+          owner_id: t.ctx.actorUserId,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await fornecedores.decide(t.ctx, id, true);
+    };
+    await aprovar("suspensao", "2030-01-19T12:00:00.000Z");
+    expect(await estados(t.org.id)).toMatchObject({ state: "suspenso" });
+    await aprovar("prazo", "2030-03-05T12:00:00.000Z");
+    expect(await estados(t.org.id)).toEqual({ state: "ativo", due: "2030-03-05" });
   });
 });
