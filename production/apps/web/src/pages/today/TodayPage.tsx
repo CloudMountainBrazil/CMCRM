@@ -1557,12 +1557,46 @@ function PersonalizarBlocosButton({
   );
 }
 
+/** R4-3-003: o foco deixa as pendências, o briefing e a agenda; a saída fica sempre à vista. */
+function AcoesDoMeuDia({
+  foco,
+  onFoco,
+  customizing,
+  onCustomizar,
+}: {
+  foco: boolean;
+  onFoco: () => void;
+  customizing: boolean;
+  onCustomizar: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button
+        variant="secondary"
+        className="min-h-10 shrink-0 whitespace-nowrap"
+        aria-pressed={foco}
+        onClick={onFoco}
+      >
+        {foco ? "Sair do foco" : "Modo foco"}
+      </Button>
+      {foco ? null : <PersonalizarBlocosButton customizing={customizing} onToggle={onCustomizar} />}
+    </div>
+  );
+}
+
+const BLOCOS_DO_FOCO = new Set<MyDayBlock>(["briefing", "agenda"]);
+
+function classeDaPagina(foco: boolean) {
+  return foco ? `${PAGE_FRAME} mx-auto w-full max-w-4xl` : PAGE_FRAME;
+}
+
 export function TodayPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<TodayOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
+  const [foco, setFoco] = useState(false);
   const { user: usuarioDaSessao } = useUsuarioDaSessao();
   const [briefingBusy, setBriefingBusy] = useState(false);
   const [digestPrefs, setDigestPrefs] = useState<DigestPreferencesDto | null>(null);
@@ -1572,9 +1606,14 @@ export function TodayPage() {
   usePageChrome({
     subtitle: formatMeuDiaSubtitle(data),
     actions: data ? (
-      <PersonalizarBlocosButton
+      <AcoesDoMeuDia
+        foco={foco}
+        onFoco={() => {
+          setCustomizing(false);
+          setFoco((atual) => !atual);
+        }}
         customizing={customizing}
-        onToggle={() => setCustomizing((current) => !current)}
+        onCustomizar={() => setCustomizing((current) => !current)}
       />
     ) : undefined,
   });
@@ -1621,7 +1660,8 @@ export function TodayPage() {
   }, [load]);
 
   const hidden = useMemo(() => new Set(data?.preferences.hiddenBlocks ?? []), [data]);
-  const isVisible = (block: MyDayBlock) => !hidden.has(block);
+  const isVisible = (block: MyDayBlock) =>
+    !hidden.has(block) && (!foco || BLOCOS_DO_FOCO.has(block));
 
   // Fase 7 do doc 14 — carrega sob demanda (só quando o painel de personalização abre), mesmo
   // espírito de "sem chamada extra até o usuário pedir" já aplicado ao briefing manual.
@@ -1772,7 +1812,7 @@ export function TodayPage() {
   });
 
   return (
-    <div className={PAGE_FRAME}>
+    <div className={classeDaPagina(foco)}>
       {/*
         A preferência de layout não é um bloco visível: quando ela falha, o Meu Dia cai no
         layout padrão e diz isso aqui em cima, em vez de fingir que o usuário nunca desligou

@@ -6,6 +6,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - **Resposta ao cliente.** Em uma tarefa ligada a cliente, **Respondi ao cliente** registra quando ele recebeu a primeira resposta. Mudar status ou concluir a tarefa não conta.
 - **Desempenho.** Em Tarefas, mostra o atraso histórico, o que segue em atraso e a mediana da primeira resposta em horas úteis (expediente e feriados da empresa), por responsável e por tarefa. Respeita a carteira de quem olha. Sem base, mostra **Sem base**, não zero.
+- **Modo foco.** O Meu Dia ganha **Modo foco**, que deixa as pendências, os aniversários, o briefing e a agenda, e **Sair do foco** para voltar. Vem desligado.
 - **Limites.** Conta para o responsável atual, e trocar o responsável reinicia a contagem. A confirmação não se desfaz pela tela. Tarefa atribuída antes desta versão fica fora do tempo de resposta.
 
 ## Não publicado — envio ao CMPCP sem repetição (30/12/2026)

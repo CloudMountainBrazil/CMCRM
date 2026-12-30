@@ -207,3 +207,7 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 1. Em **Tarefas**, quando o cliente receber sua primeira resposta, clique em **Respondi ao cliente** na linha da tarefa, confira a data e a hora e clique em **Confirmar resposta**. Ligar, escrever ao cliente ou reunir-se conta. Anotação interna não conta.
 2. Abra **Desempenho** e escolha o período. Quem vê a equipe também escolhe o responsável.
 3. **Atraso histórico** é a parte dos prazos vencidos que não foi cumprida no dia. **Em atraso agora** são as que continuam abertas. **1ª resposta ao cliente** é a mediana, em horas úteis, só das respondidas. **Sem resposta confirmada** fica à parte.
+
+## Modo foco no Meu Dia
+
+**Modo foco** deixa na tela as pendências, os aniversários, o briefing e a agenda. **Sair do foco** devolve os demais blocos. O modo não fica gravado: ao abrir o Meu Dia de novo, ele começa desligado.

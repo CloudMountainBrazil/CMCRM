@@ -259,6 +259,19 @@ describe("TodayPage", () => {
     getTodayOverviewMock.mockReset().mockResolvedValue(buildOverview());
   });
 
+  it("modo foco deixa pendências, briefing e agenda, e sai pelo mesmo botão", async () => {
+    renderWithPageChrome(<TodayPage />);
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Modo foco" }));
+    expect(screen.getByText("Central de pendências")).toBeInTheDocument();
+    expect(screen.getByText("Briefing do dia")).toBeInTheDocument();
+    expect(screen.getByText("Agenda e tarefas")).toBeInTheDocument();
+    expect(screen.queryByText("Painel comercial")).not.toBeInTheDocument();
+    expect(screen.queryByText("Equipe")).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Sair do foco" }));
+    expect(screen.getByText("Painel comercial")).toBeInTheDocument();
+  });
+
   it("renderiza os 7 blocos com dado real (central de pendências sempre visível + os 6 opcionais)", async () => {
     renderWithPageChrome(<TodayPage />);
 
