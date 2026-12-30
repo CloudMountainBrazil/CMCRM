@@ -1391,7 +1391,14 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 
 ## Mensagens da equipe (L11, 30/12/2026)
 
-1. Em 390 px o campo de envio fica abaixo da dobra: é preciso rolar.
-2. `e2e/tests/phase3-admin-integrations-and-tiers.spec.ts` ainda espera o menu sem **Mensagens** (e usa o cartão do WhatsApp, que não existe mais); o caso precisa ser reescrito.
+1. ~~Em 390 px o campo de envio fica abaixo da dobra.~~ Resolvido em 30/12/2026 (R10).
+2. `e2e/tests/phase3-admin-integrations-and-tiers.spec.ts` ainda espera o menu sem **Mensagens** (resolvido em 30/12/2026, R10: caso reescrito).
 3. As imagens e os roteiros do manual que mostram o menu sem pré-vendas precisam ser refeitos.
 4. A aba do CMPCP não foi vista com um par real.
+
+## Mensagens com o CMPCP (R10, 30/12/2026)
+
+- O lado do CMPCP não está construído: provado só contra substituto. Falta o par real.
+- A ocultação do titular não alcança a cópia já entregue ao CMPCP.
+- `e2e/tests/phase3-admin-integrations-and-tiers.spec.ts` cria várias organizações e a API aceita uma por instalação: cada teste só roda sobre banco vazio, e o de SLA entre duas organizações não roda.
+- As imagens do manual não mostram a aba Mensagens nova.

@@ -174,6 +174,17 @@ Em "O que mudou desde a última visita" aparecem as conversas, reuniões e docum
 
 Em **Comparação com contas similares**, quem não vê a organização inteira compara só com as contas que consulta e cujas oportunidades vê por completo. Com menos de três, a tela informa que a amostra é insuficiente.
 
+## Mensagens com o pré-vendas
+
+Na oportunidade, aba **Mensagens**: escolha a demanda, escreva e envie. Embaixo de cada mensagem aparece o que houve com ela:
+
+- **Pendente:** ainda não chegou ao CMPCP. O sistema continua tentando.
+- **Entregue** ou **Lida:** chegou; “Lida” traz o horário.
+- **Falhou:** não chegou. A tela mostra o motivo e o botão **Tentar de novo**.
+- **Não enviada:** registro antigo, de antes do envio ao CMPCP.
+
+Arquivo vai pela demanda, não pela mensagem. Sem ligação ativa com o CMPCP ou sem demanda aberta, a conversa fica só para leitura.
+
 ## Abas CMPCP e Mensagens na oportunidade
 
 As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor do CMPCP em **Outras integrações** libera só os menus, não estas abas. Se a ligação não está ativa e a oportunidade já tem demanda enviada, você continua lendo as demandas e a conversa, sem enviar nada. Sem ligação e sem demanda, as abas não aparecem.

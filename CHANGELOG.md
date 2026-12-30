@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — mensagens com o CMPCP (30/12/2026)
+
+- **Mensagem sobre a demanda.** Na aba Mensagens da oportunidade a pessoa escolhe a demanda e escreve. Cada mensagem mostra se está pendente, entregue, lida ou se falhou (com o motivo e “Tentar de novo”). Repetir o envio não duplica.
+- **Só com o par.** Sem a ligação ativa com o CMPCP, sem demanda aberta ou com um CMPCP que ainda não recebe mensagens, a conversa fica só para leitura e a tela diz por quê.
+- **Arquivo** segue pela demanda: a mensagem passou a ser só texto. Os anexos antigos continuam disponíveis.
+- **Recebimento.** A mensagem do CMPCP passa a exigir o formato novo, com demanda e autor identificados; o formato antigo é recusado (422). O CMPCP precisa da versão que cumpre o mesmo contrato.
+- **Retenção das conversas** sem prazo sugerido: o campo vem vazio e nada é apagado até o administrador definir e ativar.
+- **Telas.** Em celular o campo de envio aparece sem rolar; o envio ao CMPCP deixou de usar termos técnicos.
+- **Banco (migração 0250).** Demanda, estado de entrega e leitura na mensagem. **Instalação:** o `worker.env` passa a precisar de `MESSAGE_ENCRYPTION_KEYS`, igual ao do `api.env`.
+
 ## Não publicado — mensagens da equipe (30/12/2026)
 
 - **Mensagens.** Conversa entre usuários, a dois ou em grupo, com busca. Vale com ou sem o pré-vendas; com pareamento, a tela abre na aba **Pré-vendas · CMPCP**, como antes, e a conversa interna fica na aba **Equipe**.

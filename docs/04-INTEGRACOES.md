@@ -306,3 +306,18 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da org
 ## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
 
 `platform_presales_pair.demand_clear_supported` (0195) guarda o que o `pair/verify` anunciou. Só com ele o CMCRM envia `opportunity_clear`. Margem não é coluna do CRM e nunca é limpa. O recebedor ainda precisa implementar o contrato.
+
+## Mensagens entre CMCRM e CMPCP (R10, 30/12/2026)
+
+Autenticação do par (`X-Pair-Key` + TLS) e `Idempotency-Key` igual ao `message_id`. Cada lado anuncia `demand_messages_version: 1` no `pair/verify`; sem isso o outro não envia.
+
+| Sentido | Rota | Resposta |
+|---|---|---|
+| CMCRM → CMPCP | `POST /api/external/crm/v1/demands/{demand_ref}/messages` | 201 com recibo |
+| CMCRM → CMPCP | `POST /api/external/crm/v1/demands/{demand_ref}/messages/{message_id}/read` | 200 |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/demands/{demand_ref}/messages` | 201 com recibo |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/demands/{demand_ref}/messages/{message_id}/read` | 200 |
+
+Corpo: `schema_version` 1, `message_id` (UUID), `demand_ref`, `crm_opportunity_id`, `body` (1 a 4000), `actor` (`crm_user_id` ou `presales_user_id`, e `name`), `sent_at`. Recibo: `schema_version`, `message_id`, `receipt_id`, `received_at`; repetir devolve o mesmo. Erros: 404 demanda que não é deste par, 409 `message_conflict`, 422 versão ou campo inválido. Falha temporária é repetida; recusa definitiva vira “Falhou” com o motivo.
+
+Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os dois anunciarem a versão. O lado do CMPCP é construído a partir do contrato completo entregue ao dossiê da conferência; no CMCRM ele foi provado contra um CMPCP substituto (`infra/temporal/test/helpers/cmpcp-substituto.ts`), não contra o produto real.
