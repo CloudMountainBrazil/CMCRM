@@ -34,6 +34,28 @@ async function recorteDeAutoria(
   return meu;
 }
 
+async function comEditalDaCarteira(
+  trx: Transaction<Database>,
+  viewer: DocumentViewer,
+  autoria: RawBuilder<boolean>,
+): Promise<RawBuilder<boolean>> {
+  const donos = [viewer.userId];
+  if (viewer.profileSlug === "gestor-comercial") {
+    const equipe = await trx
+      .selectFrom("users")
+      .innerJoin("teams", "teams.id", "users.team_id")
+      .select("users.id")
+      .where("teams.manager_user_id", "=", viewer.userId)
+      .execute();
+    donos.push(...equipe.map((u) => u.id));
+  }
+  const edital = sql`exists (select 1 from radar_pdf_imports p where p.document_id = documents.id)`;
+  const dono = sql`coalesce(
+    (select o.owner_user_id from opportunities o where o.id = documents.opportunity_id),
+    (select l.owner_user_id from leads l where l.id = documents.lead_id)) in (${sql.join(donos)})`;
+  return sql<boolean>`case when ${edital} then coalesce(${dono}, false) else ${autoria} end`;
+}
+
 /**
  * Regra de linhas de Documentos: fonte única da API (serviço e agregações) e do worker (busca da
  * IA). Rascunho de oportunidade ainda não confirmado é só do autor, inclusive para administrador.
@@ -43,7 +65,9 @@ export async function resolveDocumentRowCondition(
   viewer: DocumentViewer,
 ): Promise<RawBuilder<boolean>> {
   const autor = await recorteDeAutoria(trx, viewer);
-  const carteira = autor && (await pelaCarteiraAtual(trx, viewer, "documents", autor));
+  const daCarteira = autor && (await pelaCarteiraAtual(trx, viewer, "documents", autor));
+  // PDF copiado do edital segue quem cuida hoje do lead ou da oportunidade, não quem clicou.
+  const carteira = daCarteira && (await comEditalDaCarteira(trx, viewer, daCarteira));
   const rascunho = sql<boolean>`(documents.draft_state is null or documents.draft_state = 'criada' or documents.uploaded_by_user_id = ${viewer.userId})`;
   return carteira ? sql<boolean>`(${rascunho} and ${carteira})` : rascunho;
 }

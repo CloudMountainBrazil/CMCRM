@@ -55,6 +55,9 @@ const TABELAS_AUDITADAS_L1 = [
   "radar_pdf_imports",
   "supplier_inbox",
   "supplier_events",
+  "bid_merges",
+  "bid_reminders",
+  "bid_lot_values",
   "document_reviews",
   "team_letters",
 ];

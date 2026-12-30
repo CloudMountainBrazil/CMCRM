@@ -1,5 +1,20 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsObject, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
+import { Type } from "class-transformer";
+import {
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+  MaxLength,
+  IsInt,
+  Min,
+  Max,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
+} from "class-validator";
 
 export const LEAD_ORIGINS = [
   "whatsapp",
@@ -12,6 +27,15 @@ export const LEAD_ORIGINS = [
   "integracao",
   "manual",
 ] as const;
+/** Dados que identificam a licitação de um lead criado à mão: entram na mesma porta das fontes. */
+export class LicitacaoDto {
+  @IsString() @MinLength(2) @MaxLength(300) orgao!: string;
+  @IsOptional() @IsString() @MaxLength(20) cnpj?: string;
+  @IsOptional() @IsString() @MaxLength(80) processo?: string;
+  @IsOptional() @IsString() @MaxLength(80) numero?: string;
+  @IsInt() @Min(1990) @Max(2200) ano!: number;
+}
+
 export const LEAD_STATUSES = [
   "novo",
   "em-qualificacao",
@@ -55,4 +79,17 @@ export class CreateLeadDto {
   @IsOptional()
   @IsObject()
   customFields?: Record<string, string | number | boolean | null>;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LicitacaoDto)
+  bid?: LicitacaoDto;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  distinctFrom?: string[];
 }

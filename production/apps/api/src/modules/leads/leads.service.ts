@@ -22,6 +22,7 @@ import {
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { vincularLeadAoCertame } from "./bid-link.js";
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
 import type { UpdateLeadDto } from "./dto/update-lead.dto.js";
@@ -356,7 +357,7 @@ export class LeadsService {
   async createInTransaction(
     trx: Transaction<Database>,
     tenantContext: TenantContext,
-    dto: CreateLeadDto,
+    dto: Omit<CreateLeadDto, "origin"> & { origin: CreateLeadDto["origin"] | "licitacao" },
     viewerEmail?: string,
   ) {
     if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
@@ -375,6 +376,19 @@ export class LeadsService {
       })
       .returning(["id"])
       .executeTakeFirstOrThrow();
+
+    // Lead à mão que é uma licitação: a recusa desfaz o lead junto (mesma transação).
+    if (dto.bid)
+      await vincularLeadAoCertame(
+        trx,
+        tenantContext.organizationId,
+        tenantContext.actorUserId ?? null,
+        inserted.id,
+        {
+          ...dto.bid,
+          distinctFrom: dto.distinctFrom,
+        },
+      );
 
     await setManyCustomFieldsOnCreate(
       trx,
@@ -481,7 +495,9 @@ export class LeadsService {
       let leadBuilder = trx
         .selectFrom("leads")
         .select(["id", "status", "owner_user_id as ownerUserId"])
-        .where("id", "=", id);
+        .where("id", "=", id)
+        // Dois cliques ao mesmo tempo passam um de cada vez.
+        .forUpdate();
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) leadBuilder = leadBuilder.where(scopeCondition);
       const lead = await leadBuilder.executeTakeFirst();
@@ -495,6 +511,8 @@ export class LeadsService {
       // omissão de UI.
       const ownerUserId = dto.ownerUserId ?? lead.ownerUserId ?? viewer.userId;
 
+      const lotes = await this.lotesDaConversao(trx, id, dto.lots);
+
       const opportunity = await this.opportunities.createInTransaction(
         trx,
         tenantContext,
@@ -502,11 +520,27 @@ export class LeadsService {
         {
           name: dto.opportunityName,
           companyId: dto.companyId,
-          value: dto.value,
+          // Com lotes, o valor é a soma deles: nada é contado duas vezes.
+          value: lotes ? lotes.total : dto.value,
           ownerUserId,
           origin: "lead-convertido",
         },
       );
+
+      if (lotes) {
+        await trx
+          .insertInto("bid_lot_values")
+          .values(
+            lotes.itens.map((l) => ({
+              organization_id: tenantContext.organizationId,
+              bid_id: lotes.bidId,
+              item: l.item,
+              opportunity_id: opportunity.id as string,
+              value: l.value,
+            })),
+          )
+          .execute();
+      }
 
       await trx
         .updateTable("leads")
@@ -526,6 +560,164 @@ export class LeadsService {
         .where("opportunity_id", "is", null)
         .execute();
 
+      return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
+    });
+  }
+
+  /** Lotes só de lead de licitação; lote separado pertence ao lead dele. */
+  private async lotesDaConversao(
+    trx: Transaction<Database>,
+    leadId: string,
+    lots?: { item: number; value: number }[],
+  ) {
+    const vinculo = await trx
+      .selectFrom("bid_leads")
+      .leftJoin("bid_lots", "bid_lots.id", "bid_leads.lot_id")
+      .select(["bid_leads.bid_id as bidId", "bid_lots.lot as lote"])
+      .where("bid_leads.lead_id", "=", leadId)
+      .executeTakeFirst();
+    if (!lots?.length) return null;
+    if (!vinculo) throw new BadRequestException("este lead não é de uma licitação");
+    if (new Set(lots.map((l) => l.item)).size !== lots.length)
+      throw new BadRequestException("lote repetido");
+    await sql`select 1 from bids where id = ${vinculo.bidId} for no key update`.execute(trx);
+    const separados = await trx
+      .selectFrom("bid_leads")
+      .innerJoin("bid_lots", "bid_lots.id", "bid_leads.lot_id")
+      .select("bid_lots.lot")
+      .where("bid_leads.bid_id", "=", vinculo.bidId)
+      .execute();
+    const alheio = lots.find((l) =>
+      vinculo.lote
+        ? String(l.item) !== vinculo.lote
+        : separados.some((s) => s.lot === String(l.item)),
+    );
+    if (alheio)
+      throw new BadRequestException(`o lote ${alheio.item} pertence a outro lead desta licitação`);
+    const ja = await trx
+      .selectFrom("bid_lot_values")
+      .select("item")
+      .where("bid_id", "=", vinculo.bidId)
+      .where(
+        "item",
+        "in",
+        lots.map((l) => l.item),
+      )
+      .executeTakeFirst();
+    if (ja)
+      throw new BadRequestException(`o lote ${ja.item} já está na previsão de outra oportunidade`);
+    const total = Math.round(lots.reduce((s, l) => s + l.value, 0) * 100) / 100;
+    return { bidId: vinculo.bidId, itens: lots, total };
+  }
+
+  /** Lotes da licitação que este lead pode levar para a oportunidade. */
+  async bidOfLead(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    await this.findById(tenantContext, viewerEmail, id);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const v = await trx
+        .selectFrom("bid_leads")
+        .innerJoin("bids", "bids.id", "bid_leads.bid_id")
+        .leftJoin("bid_lots", "bid_lots.id", "bid_leads.lot_id")
+        .select([
+          "bids.id as bidId",
+          "bids.agency_name as orgao",
+          "bids.process as processo",
+          "bids.number as numero",
+          "bids.year as ano",
+          "bid_lots.lot as lote",
+        ])
+        .where("bid_leads.lead_id", "=", id)
+        .executeTakeFirst();
+      if (!v) return { bid: null };
+      const entrada = await trx
+        .selectFrom("radar_entries")
+        .select(["id", "notice"])
+        .where("bid_id", "=", v.bidId)
+        .orderBy("changed_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      const fora = await sql<{ item: string }>`
+        select t.lot as item from bid_leads l join bid_lots t on t.id = l.lot_id where l.bid_id = ${v.bidId} and l.lead_id <> ${id}
+        union select item::text from bid_lot_values where bid_id = ${v.bidId}`.execute(trx);
+      const itens = (
+        (
+          entrada?.notice as
+            | {
+                itens?: {
+                  numero: number;
+                  descricao: string;
+                  orcamento: { valor: number | null };
+                }[];
+              }
+            | undefined
+        )?.itens ?? []
+      )
+        .filter(
+          (i) =>
+            (!v.lote || String(i.numero) === v.lote) &&
+            !fora.rows.some((f) => f.item === String(i.numero)),
+        )
+        .map((i) => ({ item: i.numero, descricao: i.descricao, valorEstimado: i.orcamento.valor }));
+      return {
+        bid: {
+          orgao: v.orgao,
+          processo: v.processo,
+          numero: v.numero,
+          ano: v.ano,
+          lote: v.lote,
+          entradaId: entrada?.id ?? null,
+          itens,
+        },
+      };
+    });
+  }
+
+  /**
+   * Vincular o lead a um negócio que já existe (R3-9C-A07): não cria outro, não muda valor nem
+   * titular. Os anexos acompanham, no mesmo commit.
+   */
+  async linkOpportunity(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    opportunityId: string,
+  ) {
+    await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("leads")
+        .select(["id", "status"])
+        .where("id", "=", id)
+        .forUpdate();
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const lead = await builder.executeTakeFirst();
+      if (!lead) throw new NotFoundException("lead não encontrado");
+      if (lead.status === "convertido") throw new BadRequestException("lead já convertido");
+      const opp = await trx
+        .selectFrom("opportunities")
+        .select(["company_id as companyId", "status"])
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null)
+        .executeTakeFirst();
+      if (!opp || opp.status !== "aberta")
+        throw new BadRequestException("escolha uma oportunidade em aberto");
+      await trx
+        .updateTable("leads")
+        .set({
+          status: "convertido",
+          converted_company_id: opp.companyId,
+          converted_opportunity_id: opportunityId,
+        })
+        .where("id", "=", id)
+        .execute();
+      await trx
+        .updateTable("documents")
+        .set({ company_id: opp.companyId, opportunity_id: opportunityId })
+        .where("lead_id", "=", id)
+        .where("opportunity_id", "is", null)
+        .execute();
       return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
     });
   }

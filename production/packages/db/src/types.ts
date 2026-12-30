@@ -3464,6 +3464,47 @@ export interface RadarEntriesTable {
   profile_revision: number;
   checked_at: Gravado;
   changed_at: Gravado;
+  acknowledged_sequence: Generated<number>;
+  acknowledged_by: Opcional<string>;
+  acknowledged_at: Momento;
+}
+
+export interface BidMergesTable {
+  id: Generated<string>;
+  organization_id: string;
+  doubt_id: Opcional<string>;
+  from_bid_id: Opcional<string>;
+  into_bid_id: string;
+  from_lead_id: Opcional<string>;
+  into_lead_id: Opcional<string>;
+  moved: Opcional<unknown>;
+  merged_by: string;
+  merged_at: Criado;
+  undone_by: Opcional<string>;
+  undone_at: Momento;
+}
+
+export interface BidRemindersTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  kind: "proposta" | "abertura" | "sessao";
+  due_at: ColumnType<Date, Date | string, Date | string>;
+  manual: Generated<boolean>;
+  state: Generated<"ativo" | "suspenso" | "cancelado">;
+  notified_days: Opcional<number>;
+  updated_by: Opcional<string>;
+  updated_at: Gravado;
+}
+
+export interface BidLotValuesTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  item: number;
+  opportunity_id: string;
+  value: ColumnType<string, string | number, string | number>;
+  created_at: Criado;
 }
 
 export interface RadarVersionsTable {
@@ -3544,6 +3585,9 @@ export interface Database {
   bid_lots: BidLotsTable;
   bid_leads: BidLeadsTable;
   bid_doubts: BidDoubtsTable;
+  bid_merges: BidMergesTable;
+  bid_reminders: BidRemindersTable;
+  bid_lot_values: BidLotValuesTable;
   radar_profiles: RadarProfilesTable;
   radar_tracks: RadarTracksTable;
   radar_pending: RadarPendingTable;

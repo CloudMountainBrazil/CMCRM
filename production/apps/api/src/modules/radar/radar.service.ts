@@ -4,6 +4,7 @@ import { registrarCertame, withTenant, type Database, type TenantContext } from 
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import type { Aviso, FonteId, Situacao } from "./fonte.js";
+import { avisarResponsavel, mudancasDoEdital, sincronizarLembretes } from "./lembretes.js";
 import { assess, hash, type Aderencia, type Perfil } from "./qualification.js";
 
 type Tx = Transaction<Database>;
@@ -275,11 +276,14 @@ export class RadarService {
         trx,
       );
 
+    await sincronizarLembretes(trx, org, bidId, n);
+
     const transition = saved && saved.situacao !== n.situacao;
     // Segunda publicação do mesmo certame não avisa de novo, salvo se trouxer outra situação.
     if (changed && (saved || (existing && n.situacao !== "divulgada"))) {
       const title = headline(saved?.situacao ?? null, n.situacao);
-      if (existing) await this.notifyLead(trx, org, existing.lead_id, entry.id, title);
+      const mudou = saved ? mudancasDoEdital(saved, n).join(". ") : "";
+      if (existing) await this.notifyLead(trx, org, existing.lead_id, entry.id, title, mudou);
       else if (transition)
         await notify(trx, org, owner, {
           title,
@@ -295,7 +299,7 @@ export class RadarService {
     if (!owner || evidence.group !== "lead" || old?.decision)
       return { certameNovo: certame.novo, lead: "nao" };
     const lead = await this.leads.createInTransaction(trx, c, {
-      origin: "integracao",
+      origin: "licitacao",
       ownerUserId: owner,
       contactName: n.orgao,
       channelHandle: n.referencia,
@@ -317,15 +321,22 @@ export class RadarService {
 
   private async doubtWithLead(trx: Tx, bidId: string) {
     const r = await sql`select 1 from bid_doubts d
-        join bid_leads l on l.bid_id = case when d.bid_id = ${bidId} then d.other_bid_id else d.bid_id end
-       where d.state <> 'diferente' and ${bidId}::uuid in (d.bid_id, d.other_bid_id) limit 1`.execute(
-      trx,
-    );
+        join bids o on o.id = case when d.bid_id = ${bidId} then d.other_bid_id else d.bid_id end
+        join bid_leads l on l.bid_id = o.id
+       where d.state <> 'diferente' and ${bidId}::uuid in (d.bid_id, d.other_bid_id)
+         and o.merged_into is null limit 1`.execute(trx);
     return r.rows.length > 0;
   }
 
   /** O destinatário é quem cuida hoje do lead ou da oportunidade aberta. */
-  private async notifyLead(trx: Tx, org: string, lead: string, entry: string, title: string) {
+  private async notifyLead(
+    trx: Tx,
+    org: string,
+    lead: string,
+    entry: string,
+    title: string,
+    mudou = "",
+  ) {
     const target = (
       await sql<{ owner: string | null; opportunity: string | null }>`
         select case when l.converted_opportunity_id is null then l.owner_user_id else o.owner_user_id end as owner,
@@ -335,9 +346,9 @@ export class RadarService {
          where l.id = ${lead} and l.archived_at is null and l.anonymized_at is null`.execute(trx)
     ).rows[0];
     if (!target) return;
-    await notify(trx, org, target.owner, {
+    await avisarResponsavel(trx, org, target.owner, {
       title,
-      body: "Confira o objeto, os itens, a situação e os prazos.",
+      body: mudou || "Confira o objeto, os itens, a situação e os prazos.",
       route: target.opportunity ? "/app/opportunities/" + target.opportunity : "/app/leads/" + lead,
       sourceTable: "radar_entries",
       sourceId: entry,

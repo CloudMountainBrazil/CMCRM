@@ -410,6 +410,10 @@ export const EXPORTED_TABLES = [
   "radar_pdf_imports",
   "supplier_inbox",
   "supplier_events",
+  // L9 (0270): dependem do certame, do lead e da oportunidade.
+  "bid_merges",
+  "bid_reminders",
+  "bid_lot_values",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
