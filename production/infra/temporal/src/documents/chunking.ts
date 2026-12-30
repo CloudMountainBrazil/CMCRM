@@ -1,4 +1,4 @@
-import type { ExtractedDocument } from "./pdf.js";
+import type { ExtractedDocument } from "./text-extraction.js";
 
 // Porta literal de `o spike de documentos e reuniões do Gate E/src/documents/chunking.ts`
 // (ADR 0010 §4.5) — lógica pura, sem rede. Preserva página e offset originais do PDF para
