@@ -19,6 +19,7 @@ import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { tarefaForaDeArquivado } from "../permissions/fora-de-arquivado.js";
+import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -180,6 +181,11 @@ export class TasksService {
    * atribuídas a ele mesmo. `pre-vendas`: só as próprias (responsável OU quem criou).
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    const autor = await this.recorteDeAutoria(trx, viewer);
+    return autor && pelaCarteiraAtual(trx, viewer, "tasks", autor);
+  }
+
+  private async recorteDeAutoria(trx: Transaction<Database>, viewer: ViewerScope) {
     const kind = this.classifyScopeKind(viewer);
     if (kind === "organizacao") return null;
     if (kind === "equipe") {
@@ -573,8 +579,11 @@ export class TasksService {
       // Folga de dois dias cobre qualquer fuso; quem decide o recorte é `situacaoDoPrazo`.
       const horizonte = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
+      // R5-02: tarefa da conta que passou a outra carteira sai também do dia de quem a tinha.
+      const carteira = await this.resolveScopeCondition(trx, viewer);
       const base = () =>
         this.selectDetail(trx)
+          .$if(carteira !== null, (qb) => qb.where(carteira!))
           .where("tasks.assignee_user_id", "=", viewer.userId)
           .where("tasks.status", "in", OPEN_STATUSES)
           // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some de Meu Dia.

@@ -230,3 +230,7 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 ## Mensagem da oportunidade (R11-07)
 
 `POST /api/opportunity-messaging/opportunities/:opportunityId/messages` recebe o texto no **corpo**: campo `body` do multipart (com o anexo opcional no campo `file`) ou JSON `{"body": "..."}`. Qualquer parâmetro no endereço é recusado com 400, sem ecoar o conteúdo e sem gravar. Campo de texto acima de 1 MB no multipart: 413. No `proxy` e no nginx da imagem `web`, essa rota registra no `error_log` só a partir de `crit`; estado e horário ficam no registro de acesso do `proxy`.
+
+## Carteira atual (R5-02)
+
+Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria de cada módulo e, por cima dela, `permissions/carteira-atual.ts`: a troca de responsável registrada na trilha (empresa, oportunidade ou pessoa), posterior ao registro, tira-o de quem perdeu o vínculo (salvo quem ainda tem negócio na empresa) e o entrega ao responsável atual. Vale para executivo, visualizador e gestor (pela equipe), em lista, acesso direto, escrita, download, fila do dia e números da conta.

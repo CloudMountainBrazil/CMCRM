@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — conta transferida muda de mãos por inteiro (30/12/2026)
+
+- **Vendedor, visualizador e gestor.** Trocado o responsável pela empresa, oportunidade ou pessoa, quem a perdeu deixa de ver e alterar tarefas, atividades, reuniões, conversas e documentos anteriores à troca; o novo responsável passa a vê-los. Antes, ficavam só com quem os criou.
+- **O que não muda.** Quem ainda tem negócio na empresa mantém o que fez; o que foi delegado depois da troca continua com quem recebeu; sem troca de responsável, o recorte é o de antes.
+- **Avisos.** O sino deixa de atualizar o nome de uma oportunidade para quem já não a alcança.
+
 ## Não publicado — o texto da mensagem sai do endereço (30/12/2026)
 
 - **Mensagens.** O texto vai no corpo do pedido (multipart ou JSON), nunca em `?body=`. Antes, um envio recusado por tamanho ou com a API fora deixava o texto no registro de erros do nginx.

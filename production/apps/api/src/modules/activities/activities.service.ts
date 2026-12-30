@@ -16,6 +16,7 @@ import type { CreateActivityDto } from "./dto/create-activity.dto.js";
 import type { UpdateActivityDto } from "./dto/update-activity.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
 
 interface ViewerScope {
   userId: string;
@@ -93,6 +94,11 @@ export class ActivitiesService {
    * que o doc não descreve para este módulo.
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    const autor = await this.recorteDeAutoria(trx, viewer);
+    return autor && pelaCarteiraAtual(trx, viewer, "activities", autor);
+  }
+
+  private async recorteDeAutoria(trx: Transaction<Database>, viewer: ViewerScope) {
     // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
     // predicado de dono do fim da função (`isOwnRowsProfile`).
     if (viewer.role === "org_admin") {

@@ -1,12 +1,9 @@
 import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
+import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
 
-/**
- * Regra de linhas de Documentos: fonte única para o serviço do módulo e para quem lê a mesma tabela
- * em agregação (Inteligência da conta). `null` = perfil vê a organização.
- */
-export async function resolveDocumentRowCondition(
+async function recorteDeAutoria(
   trx: Transaction<Database>,
   viewer: {
     userId: string;
@@ -37,4 +34,21 @@ export async function resolveDocumentRowCondition(
   // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
   if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`documents.uploaded_by_user_id = ${viewer.userId}`;
+}
+
+/**
+ * Regra de linhas de Documentos: fonte única para o serviço do módulo e para quem lê a mesma tabela
+ * em agregação (Inteligência da conta). `null` = perfil vê a organização.
+ */
+export async function resolveDocumentRowCondition(
+  trx: Transaction<Database>,
+  viewer: {
+    userId: string;
+    role: string;
+    profileSlug: string | null;
+    dataScope: string;
+  },
+) {
+  const autor = await recorteDeAutoria(trx, viewer);
+  return autor && pelaCarteiraAtual(trx, viewer, "documents", autor);
 }

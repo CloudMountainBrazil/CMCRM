@@ -3,6 +3,10 @@ import type { Kysely, Transaction } from "kysely";
 import { avisarTrocasParadas, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { tituloComNomeAtual } from "./titulo-atual.js";
+import {
+  resolveOpportunityScopeCondition,
+  resolveOpportunityViewer,
+} from "../permissions/opportunity-scope.js";
 import { avisoForaDeArquivado } from "../permissions/fora-de-arquivado.js";
 
 const ROTA_DE_OPORTUNIDADE =
@@ -120,16 +124,19 @@ export class NotificationsService {
         if (achou?.[1]) idsDeOportunidade.add(achou[1].toLowerCase());
       }
       if (idsDeOportunidade.size === 0) return avisos;
-      const nomes = new Map(
-        (
-          await trx
-            .selectFrom("opportunities")
-            .select(["id", "name"])
-            .where("id", "in", [...idsDeOportunidade])
-            .where("deleted_at", "is", null)
-            .execute()
-        ).map((o) => [o.id.toLowerCase(), o.name]),
+      // R5-02: o nome ATUAL só para quem ainda alcança a oportunidade; senão fica o gravado.
+      const recorte = await resolveOpportunityScopeCondition(
+        trx,
+        await resolveOpportunityViewer(trx, viewerEmail),
       );
+      const alcancadas = await trx
+        .selectFrom("opportunities")
+        .select(["id", "name"])
+        .where("id", "in", [...idsDeOportunidade])
+        .where("deleted_at", "is", null)
+        .$if(recorte !== null, (qb) => qb.where(recorte!))
+        .execute();
+      const nomes = new Map(alcancadas.map((o) => [o.id.toLowerCase(), o.name]));
       return avisos.map((aviso) => {
         const id = ROTA_DE_OPORTUNIDADE.exec(aviso.route)?.[1]?.toLowerCase();
         const nome = id ? nomes.get(id) : undefined;
