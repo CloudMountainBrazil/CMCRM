@@ -1402,3 +1402,9 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - A ocultação do titular não alcança a cópia já entregue ao CMPCP.
 - `e2e/tests/phase3-admin-integrations-and-tiers.spec.ts` cria várias organizações e a API aceita uma por instalação: cada teste só roda sobre banco vazio, e o de SLA entre duas organizações não roda.
 - As imagens do manual não mostram a aba Mensagens nova.
+
+## Aviso de esquecimento (R10 §13, 30/12/2026)
+
+- Provado com as funções e rotas reais do CMPCP (`mensagens-3012`, 15232235) nos dois sentidos, em pilha descartável. A validação da chave (CMSaaS) e o login de pessoas do CMPCP foram substituídos; falta o par real.
+- O cliente do worker para o CMPCP (`presales/port-client.ts`) não tem tempo limite próprio: um CMPCP que aceita a conexão e não responde segura a chamada até o limite da atividade, e o motivo não é gravado naquela tentativa. Vale para todas as chamadas, não só para o aviso.
+- O manual de administração ainda não tem a imagem do pedido vindo do pré-vendas.

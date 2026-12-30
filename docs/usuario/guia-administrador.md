@@ -171,3 +171,15 @@ A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conte
 ## Caixas de e-mail pessoais
 
 A senha que estava gravada das caixas pessoais é apagada na atualização. Na Trilha de auditoria, “Senhas de caixa pessoal apagadas” mostra quantas foram. O servidor de envio da organização continua como está.
+
+## Esquecimento pedido pelo pré-vendas
+
+Quando o pré-vendas elimina uma pessoa, você recebe um aviso no sino. Em **Dados e retenção**, **Pedidos de titular**, o pedido mostra a data, quantas mensagens ela mandou e em quais negócios. Escolha:
+
+- **Trocar o nome:** o autor das mensagens passa a ser "Usuário removido".
+- **Trocar o nome e retirar o texto:** troca o autor e retira o texto dessas mensagens.
+- **Manter, com motivo:** nada muda, e o motivo fica registrado.
+
+Nada muda antes de você decidir, e a decisão não se desfaz. O nome escrito dentro do texto de uma mensagem pode continuar.
+
+Na mesma tela aparecem os avisos que o pré-vendas ainda não recebeu, das contas eliminadas aqui. O envio se repete sozinho.

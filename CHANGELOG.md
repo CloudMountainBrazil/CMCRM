@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — aviso de esquecimento entre CMCRM e CMPCP (30/12/2026)
+
+- **Pedido vindo do CMPCP.** Quando o pré-vendas elimina uma pessoa, o administrador é avisado e vê, em **Dados e retenção**, **Pedidos de titular**, a origem, a data, quantas mensagens e em quais negócios. Ele decide: trocar o nome, trocar o nome e retirar o texto, ou manter com motivo. Nada muda antes da decisão. O nome escrito dentro do texto pode continuar.
+- **Aviso enviado.** Eliminar um usuário aqui avisa o CMPCP, só com o identificador e o instante. Se o outro lado estiver fora do ar ou numa versão antiga, o aviso fica pendente, à vista na mesma tela, e sai sozinho depois.
+- **Auditoria.** Recebimento e decisão ficam na trilha, que não é apagada.
+- **Banco (migração 0290).** Só acréscimos: a tabela dos avisos e a marca de mensagem tratada por privacidade.
+
 ## Não publicado — mensagens com o CMPCP (30/12/2026)
 
 - **Mensagem sobre a demanda.** Na aba Mensagens da oportunidade a pessoa escolhe a demanda e escreve. Cada mensagem mostra se está pendente, entregue, lida ou se falhou (com o motivo e “Tentar de novo”). Repetir o envio não duplica.

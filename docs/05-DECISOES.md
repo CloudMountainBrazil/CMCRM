@@ -4883,3 +4883,7 @@ Escolhas do porte, que podem ser revistas pelo dono:
 - A ocultação do titular vale para o que o CMCRM guarda. A cópia que o CMPCP já recebeu não é alcançada por este contrato.
 
 Contrato das duas pontas: `docs/04-INTEGRACOES.md`, seção de mensagens.
+
+## Esquecimento entre as pontas (30/12/2026)
+
+Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsável**. Ela registra o pedido e avisa quem cuida de privacidade, que decide caso a caso. Nada é apagado nem trocado sozinho.

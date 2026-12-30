@@ -260,6 +260,8 @@ O pedido fica **Concluído** e o nome do titular vira **[removido]**.
 
 Para concluir um pedido de acesso ou portabilidade, em **Pedidos de titular** clique em **Atender**: clique em **1. Preparar o arquivo**, baixe e confira o conteúdo, entregue, preencha **Entregue por** e **Resposta dada ao titular** e clique em **Registrar entrega e concluir**. O prazo é de 15 dias.
 
+Quando o pré-vendas elimina uma pessoa, o pedido aparece em **Pedidos de titular** com a data, a quantidade de mensagens e os negócios. Escolha **Trocar o nome**, **Trocar o nome e retirar o texto** ou **Manter, com motivo**. Nada muda antes disso, e o nome escrito dentro do texto pode continuar.
+
 ### E o prazo de guarda {#pt-retencao}
 
 Na aba **Retenção**, cada tipo de dado tem um prazo. Nenhum vem ligado.

@@ -321,3 +321,15 @@ Autenticação do par (`X-Pair-Key` + TLS) e `Idempotency-Key` igual ao `message
 Corpo: `schema_version` 1, `message_id` (UUID), `demand_ref`, `crm_opportunity_id`, `body` (1 a 4000), `actor` (`crm_user_id` ou `presales_user_id`, e `name`), `sent_at`. Recibo: `schema_version`, `message_id`, `receipt_id`, `received_at`; repetir devolve o mesmo. Erros: 404 demanda que não é deste par, 409 `message_conflict`, 422 versão ou campo inválido. Falha temporária é repetida; recusa definitiva vira “Falhou” com o motivo.
 
 Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os dois anunciarem a versão. O lado do CMPCP é construído a partir do contrato completo entregue ao dossiê da conferência; no CMCRM ele foi provado contra um CMPCP substituto (`infra/temporal/test/helpers/cmpcp-substituto.ts`), não contra o produto real.
+
+### Aviso de esquecimento (R10, seção 13)
+
+| Direção | Rota | Corpo |
+|---|---|---|
+| CMCRM → CMPCP | `POST /api/external/crm/v1/erasures` | `schema_version`, `user_id`, `erased_at` |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/erasures` | o mesmo |
+
+- `X-Pair-Key` e `Idempotency-Key: erasure:{user_id}`. Campo a mais dá 422. Recibo 201 com `receipt_id`; repetir devolve o original.
+- Cada lado anuncia `erasure_notice_version: 1` no `pair/verify`. Sem o anúncio, a origem não envia e pergunta de novo.
+- O aviso é gravado na transação da eliminação, só se houver par, e nunca vira falha definitiva: `pairErasureNoticeWorkflow` repete com espera de até 15 min e o heartbeat retoma o que sobrou.
+- No CMCRM o pedido recebido vale um por empresa (as que o par já exerceu; sem nenhuma, todas), avisa os administradores e espera decisão. Sem retroativo e sem aviso de volta.

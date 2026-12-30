@@ -260,3 +260,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - Vínculo pessoa-empresa: `partnerQualification`, `partnerQualificationSource` e `partnerQualificationAt` (0211). `GET /stakeholders/candidates` usa o mesmo recorte de dono da confirmação.
 - Sócio sem dono só passa ao responsável da conta quando foi criado pela consulta e tem um único vínculo, na nova consulta ou quando a conta ganha responsável.
 
+## Aviso de esquecimento entre as pontas (R10 §13, migração 0290)
+
+- `POST /api/external/presales/v1/erasures` (chave do par): `schema_version` 1, `user_id` (identificador, sem nome nem e-mail) e `erased_at`. 201 com recibo; 400 sem `Idempotency-Key`; 422 em qualquer outro formato.
+- `GET /api/privacy/pair-erasures` (administrador): `requests` (vindos do CMPCP, com `messageCount` e `opportunities`) e `undelivered` (avisos daqui sem recibo, com o motivo).
+- `POST /api/privacy/pair-erasures/:id/decision` (administrador): `decision` = `swap_name`, `swap_name_remove_text` ou `keep` (exige `reason`). Uma vez só; a segunda é 409.
+- Depois da decisão, a repetição de uma mensagem tratada compara só o id do autor e não restaura nome nem texto.
