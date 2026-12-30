@@ -7,11 +7,12 @@ export interface RetentionPolicyDto {
   dataType: string;
   label: string;
   description: string;
-  defaultDays: number;
+  /** `null`: sem sugestão (conversas). O campo fica vazio. */
+  defaultDays: number | null;
   hasStoredFiles: boolean;
   /** false = a organização nunca salvou política para este tipo; o que se vê é o padrão sugerido. */
   configured: boolean;
-  retentionDays: number;
+  retentionDays: number | null;
   enabled: boolean;
   updatedAt: string | null;
 }

@@ -1,6 +1,4 @@
-import { apiDownload, apiGet, apiUploadWithProgress, ApiError } from "./client.js";
-import { getActiveUser } from "../auth/sessao.js";
-import { API_BASE_URL } from "./base-url.js";
+import { apiDownload, apiGet, apiPost } from "./client.js";
 
 /**
  * F5 — mensageria interna Comercial↔PreSales, thread por oportunidade (`OpportunityMessaging`
@@ -35,7 +33,19 @@ export interface OpportunityMessageDto {
   senderDisplayName: string;
   body: string | null;
   createdAt: string;
+  demandId: string | null;
+  demandRef: string | null;
+  demandSequence: number | null;
+  deliveryStatus: "pendente" | "entregue" | "falhou" | "nao_enviada" | null;
+  deliveryError: string | null;
+  readAt: string | null;
   attachments: OpportunityMessageAttachmentDto[];
+}
+
+export interface EnvioAoCmpcpDto {
+  disponivel: boolean;
+  motivo: string | null;
+  demandas: Array<{ id: string; demandRef: string; sequence: number; titulo: string | null }>;
 }
 
 export interface OpportunityMessageThreadDto {
@@ -45,6 +55,7 @@ export interface OpportunityMessageThreadDto {
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   awaitingComercialResponse: boolean;
+  envio: EnvioAoCmpcpDto;
   messages: OpportunityMessageDto[];
 }
 
@@ -73,41 +84,28 @@ export function listOpportunityMessageThreads(): Promise<OpportunityMessageThrea
 }
 
 /**
- * O texto vai no CORPO multipart (campo `body`), nunca no endereço: a linha do pedido é repetida
- * no registro de erros dos intermediários (R11-07). O arquivo é OPCIONAL (0 ou 1) — o backend
- * recusa com 400 só quando nem texto nem arquivo vierem; esta função não duplica essa validação,
- * deixa a mensagem real do servidor subir como `ApiError`.
- *
- * `onProgress` é opcional: com arquivo e callback, o envio usa `apiUploadWithProgress` (XHR, único
- * jeito de medir progresso de upload). Sem isso, `fetch` direto.
+ * O texto vai no CORPO, nunca no endereço: a linha do pedido é repetida no registro de erros dos
+ * intermediários (R11-07). `messageId` nasce na tela e se mantém na repetição: a mensagem não sai
+ * em dobro. Só texto: arquivo segue pela demanda.
  */
-export async function sendOpportunityMessage(
+export function sendOpportunityMessage(
   opportunityId: string,
-  payload: { body?: string; file?: File },
-  onProgress?: (percent: number) => void,
+  payload: { body: string; demandId: string; messageId: string },
 ): Promise<OpportunityMessageDto> {
-  const path = `/opportunity-messaging/opportunities/${opportunityId}/messages`;
-  const campos: Record<string, string> = payload.body ? { body: payload.body } : {};
+  return apiPost(`/opportunity-messaging/opportunities/${opportunityId}/messages`, payload);
+}
 
-  if (payload.file && onProgress) {
-    return apiUploadWithProgress<OpportunityMessageDto>(path, payload.file, onProgress, campos);
-  }
+export function retryOpportunityMessage(
+  opportunityId: string,
+  messageId: string,
+): Promise<OpportunityMessageDto> {
+  return apiPost(
+    `/opportunity-messaging/opportunities/${opportunityId}/messages/${messageId}/retry`,
+  );
+}
 
-  const user = await getActiveUser();
-  const headers = new Headers();
-  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
-  const form = new FormData();
-  for (const [nome, valor] of Object.entries(campos)) form.set(nome, valor);
-  if (payload.file) form.set("file", payload.file);
-  const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message)
-      ? body.message.join("; ")
-      : (body.message ?? `upload -> ${response.status}`);
-    throw new ApiError(response.status, message);
-  }
-  return response.json() as Promise<OpportunityMessageDto>;
+export function markOpportunityMessagesRead(opportunityId: string): Promise<{ lidas: number }> {
+  return apiPost(`/opportunity-messaging/opportunities/${opportunityId}/read`);
 }
 
 /** Mesmo formato de `downloadCommunicationAttachment` (`communications.ts`) — binário real,

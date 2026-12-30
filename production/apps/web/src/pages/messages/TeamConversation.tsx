@@ -44,7 +44,10 @@ function Composer({ target, onSent }: { target: TeamTarget; onSent: () => void }
           {error}
         </p>
       )}
-      <form onSubmit={(event) => void send(event)} className="flex items-end gap-2">
+      <form
+        onSubmit={(event) => void send(event)}
+        className="sticky bottom-0 z-10 -mx-1 flex items-end gap-2 bg-surface px-1 py-2 md:static"
+      >
         <textarea
           className={`${control} min-w-0 flex-1 resize-y py-2`}
           aria-label="Mensagem para a equipe"

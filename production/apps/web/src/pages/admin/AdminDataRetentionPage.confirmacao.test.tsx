@@ -73,6 +73,26 @@ describe("expurgo e esquecimento pedem confirmação", () => {
     expect(upsertRetentionPolicy).not.toHaveBeenCalled();
   });
 
+  it("conversa sem prazo definido: campo vazio, desligada e nada ativa sem número", async () => {
+    politicas.mockResolvedValueOnce([
+      {
+        dataType: "team_letters",
+        label: "Mensagens da equipe",
+        retentionDays: null,
+        enabled: false,
+      },
+    ]);
+    const { upsertRetentionPolicy } = await import("../../api/privacy.js");
+    const user = userEvent.setup();
+    render(<AdminDataRetentionPage />);
+    const prazo = await screen.findByLabelText("Prazo de retenção de Mensagens da equipe");
+    expect(prazo).toHaveValue("");
+    expect(screen.getByText("Desligada")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ativar" }));
+    expect(await screen.findByText(/Informe o prazo de Mensagens da equipe/)).toBeVisible();
+    expect(upsertRetentionPolicy).not.toHaveBeenCalled();
+  });
+
   it("o expurgo mostra a prévia e só executa com a senha", async () => {
     api.getConfirmacao.mockResolvedValue({ modo: "senha", confirmada: false });
     api.previaDoExpurgo.mockResolvedValue({

@@ -123,7 +123,7 @@ export function TeamHistory({
           const el = event.currentTarget;
           atEnd.current = el.scrollHeight - el.clientHeight - el.scrollTop < 40;
         }}
-        className="flex h-[42dvh] min-h-48 flex-col gap-2 overflow-auto rounded-xl border border-border p-3 md:h-[52dvh]"
+        className="flex h-[30dvh] min-h-40 flex-col gap-2 overflow-auto rounded-xl border border-border p-3 md:h-[52dvh]"
         role="log"
         aria-label="Histórico da conversa"
       >

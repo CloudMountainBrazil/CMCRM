@@ -1,10 +1,13 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { ApiError } from "../../api/client.js";
 import {
   downloadOpportunityMessageAttachment,
   getOpportunityMessages,
+  markOpportunityMessagesRead,
+  retryOpportunityMessage,
   sendOpportunityMessage,
+  type EnvioAoCmpcpDto,
   type OpportunityMessageAttachmentDto,
   type OpportunityMessageAttachmentStatus,
   type OpportunityMessageDto,
@@ -16,10 +19,9 @@ import { formatFileSize } from "../../shared/number.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { useOpportunityMessagingLiveUpdates } from "./useOpportunityMessagingLiveUpdates.js";
-import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 
 /**
- * F5 — a aba "Mensagens" da Oportunidade 360: mensageria interna Comercial↔PreSales, casca
+ * F5/R10 — a aba "Mensagens" da Oportunidade 360: mensagem técnica Comercial↔PreSales, casca
  * visual reaproveitada de `CommunicationsQueueView`/`communications-shared.tsx` (bolha de
  * mensagem, anexo com rótulo de scan, canal de push), mas SEM os tipos de contato externo
  * (`CommunicationDto`/`CommunicationMessageDto` têm `contactPhone` obrigatório, que não faz
@@ -164,18 +166,61 @@ function messageBubbleClassName(senderSide: OpportunityMessageSenderSide): strin
     : "self-start bg-neutral-100 text-text";
 }
 
-function MessageBubble({ message }: { message: OpportunityMessageDto }) {
+/** R10: pendente, entregue, falhou e lida são estados diferentes; gravar aqui não é entregar. */
+function estadoDaMensagem(message: OpportunityMessageDto): string | null {
+  switch (message.deliveryStatus) {
+    case "pendente":
+      return "Pendente: ainda não chegou ao CMPCP";
+    case "entregue":
+      return message.readAt
+        ? `Lida no CMPCP em ${formatTimestamp(message.readAt)}`
+        : "Entregue ao CMPCP";
+    case "falhou":
+      return "Falhou: não chegou ao CMPCP";
+    case "nao_enviada":
+      return "Não enviada ao CMPCP (registro antigo)";
+    default:
+      return null;
+  }
+}
+
+function MessageBubble({
+  message,
+  onRetry,
+}: {
+  message: OpportunityMessageDto;
+  onRetry?: (messageId: string) => void;
+}) {
+  const estado = estadoDaMensagem(message);
   return (
     <div
       data-testid="opportunity-message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-xs ${messageBubbleClassName(message.senderSide)}`}
+      className={`max-w-[88%] shrink-0 rounded-lg px-3 py-2 font-sans text-xs md:max-w-[70%] ${messageBubbleClassName(message.senderSide)}`}
     >
       <span className="mb-0.5 block font-sans text-xs font-semibold">
         {message.senderDisplayName}
+        {message.demandSequence ? (
+          <span className="font-normal"> · demanda #{message.demandSequence}</span>
+        ) : null}
       </span>
-      {message.body ? <p className="whitespace-pre-wrap break-words">{message.body}</p> : null}
+      {message.body ? (
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>
+      ) : null}
       <MessageAttachmentsList messageId={message.id} attachments={message.attachments} />
-      <span className="mt-1 block font-sans type-aux">{formatTimestamp(message.createdAt)}</span>
+      <span className="mt-1 block font-sans type-aux">
+        {formatTimestamp(message.createdAt)}
+        {estado ? ` · ${estado}` : ""}
+      </span>
+      {message.deliveryStatus === "falhou" ? (
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          {message.deliveryError ? <span>{message.deliveryError}</span> : null}
+          {onRetry ? (
+            <Button variant="secondary" onClick={() => onRetry(message.id)}>
+              Tentar de novo
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -183,9 +228,11 @@ function MessageBubble({ message }: { message: OpportunityMessageDto }) {
 function MessageList({
   messages,
   loading,
+  onRetry,
 }: {
   messages: OpportunityMessageDto[];
   loading: boolean;
+  onRetry?: (messageId: string) => void;
 }) {
   if (loading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
@@ -201,56 +248,90 @@ function MessageList({
   return (
     <>
       {messages.map((message) => (
-        <MessageBubble key={message.id} message={message} />
+        <MessageBubble key={message.id} message={message} onRetry={onRetry} />
       ))}
     </>
   );
 }
 
-/** Composer de envio — texto opcional + anexo opcional, ao menos um dos dois (mesma regra do
- * backend: 400 quando nenhum vier). `fileInputKey` remonta o `<input type="file">` depois de um
- * envio bem-sucedido — jeito mais simples de limpar um input de arquivo não-controlado sem ler
- * `ref.current` durante o render. */
+function rotuloDaDemanda(d: EnvioAoCmpcpDto["demandas"][number]): string {
+  return `#${d.sequence} · ${d.titulo ?? d.demandRef}`;
+}
+
+/** A pessoa escolhe a demanda (nunca a mais recente sozinha) e escreve. */
 function MessageComposer({
+  envio,
+  demandId,
   draft,
-  hasFile,
-  fileInputKey,
   sending,
+  onDemandChange,
   onDraftChange,
-  onFileChange,
   onSend,
 }: {
+  envio: EnvioAoCmpcpDto;
+  demandId: string;
   draft: string;
-  hasFile: boolean;
-  fileInputKey: number;
   sending: boolean;
+  onDemandChange: (value: string) => void;
   onDraftChange: (value: string) => void;
-  onFileChange: (file: File | null) => void;
   onSend: () => void;
 }) {
-  const canSend = !sending && (draft.trim().length > 0 || hasFile);
+  const canSend = !sending && demandId !== "" && draft.trim().length > 0;
   return (
-    <div className="flex flex-shrink-0 flex-col gap-2 border-t border-border p-3">
-      <textarea
-        value={draft}
-        onChange={(event) => onDraftChange(event.target.value)}
-        placeholder="Escreva uma mensagem para o CMPCP…"
-        disabled={sending}
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <BotaoArquivo
-          key={fileInputKey}
-
+    <div className="sticky bottom-0 z-10 flex flex-shrink-0 flex-col gap-2 border-t border-border bg-surface p-3 md:static">
+      <label className="flex flex-col gap-1 font-sans type-aux text-text-soft">
+        Demanda desta mensagem
+        <select
+          value={demandId}
+          onChange={(event) => onDemandChange(event.target.value)}
           disabled={sending}
-          onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+          className="min-h-11 w-full rounded-md border border-border-strong bg-surface px-2 text-xs text-text"
+        >
+          {envio.demandas.length > 1 ? <option value="">Escolha a demanda</option> : null}
+          {envio.demandas.map((d) => (
+            <option key={d.id} value={d.id}>
+              {rotuloDaDemanda(d)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-end gap-2">
+        <textarea
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          aria-label="Mensagem para o CMPCP"
+          placeholder="Escreva uma mensagem para o CMPCP…"
+          rows={2}
+          maxLength={4000}
+          disabled={sending}
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
         />
-        <Button variant="primary" disabled={!canSend} onClick={onSend}>
+        <Button variant="primary" className="min-h-11" disabled={!canSend} onClick={onSend}>
           {sending ? "Enviando…" : "Enviar"}
         </Button>
       </div>
     </div>
   );
+}
+
+/** Por que não há campo de envio: sem ligação com o CMPCP, ou perfil que só lê. */
+function AvisoSemEnvio({
+  envio,
+  somenteLeitura,
+  podeEscrever,
+}: {
+  envio: EnvioAoCmpcpDto | undefined;
+  somenteLeitura: boolean;
+  podeEscrever: boolean;
+}) {
+  let texto: string | null = null;
+  if (somenteLeitura || (envio && !envio.disponivel)) {
+    texto = `${envio?.motivo ?? "Sem integração com o CMPCP."} A conversa fica só para leitura; para falar com a equipe, use Mensagens › Equipe.`;
+  } else if (envio?.disponivel && !podeEscrever) {
+    texto = "Seu perfil permite ler, não enviar.";
+  }
+  if (!texto) return null;
+  return <p className="border-t border-border p-3 font-sans type-aux text-text-soft">{texto}</p>;
 }
 
 async function loadThread(
@@ -275,35 +356,68 @@ export function OpportunityMessagingPanel({
   useOpportunityMessagingLiveUpdates(opportunityId, threadQuery.refetch, threadQuery.refetch);
 
   const [draft, setDraft] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
+  const [escolhida, setEscolhida] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  // O mesmo pedido repetido usa o mesmo identificador: a mensagem não sai em dobro.
+  const pendente = useRef<{ chave: string; messageId: string } | null>(null);
   // CRM-AUD2: enviar mensagem ao Pré-vendas exige `business.write` — quem só lê vê a conversa.
   const podeEscrever = usePodeEscrever();
 
+  const envio = threadQuery.data?.envio;
+  const demandId = envio?.demandas.some((d) => d.id === escolhida)
+    ? escolhida
+    : envio?.demandas.length === 1
+      ? envio.demandas[0]!.id
+      : "";
+  const naoLidas = (threadQuery.data?.messages ?? []).filter(
+    (m) => m.senderSide === "presales" && !m.readAt,
+  ).length;
+
+  useEffect(() => {
+    if (!opportunityId || !podeEscrever || naoLidas === 0) return;
+    // Falhar ao marcar não atrapalha a leitura: a próxima abertura tenta de novo.
+    markOpportunityMessagesRead(opportunityId).catch(() => undefined);
+  }, [opportunityId, podeEscrever, naoLidas]);
+
   if (!opportunityId) return null;
 
-  async function handleSend() {
-    if (!opportunityId) return;
-    if (!draft.trim() && !file) return;
+  async function agir(acao: () => Promise<unknown>, depois?: () => void) {
     setSending(true);
     setSendError(null);
     try {
-      await sendOpportunityMessage(opportunityId, {
-        body: draft.trim() || undefined,
-        file: file ?? undefined,
-      });
-      setDraft("");
-      setFile(null);
-      setFileInputKey((current) => current + 1);
-      threadQuery.refetch();
+      await acao();
+      depois?.();
     } catch (err) {
-      setSendError(err instanceof ApiError ? err.message : "Não foi possível enviar a mensagem.");
+      setSendError(
+        err instanceof ApiError && err.status < 500
+          ? err.message
+          : "Envio sem confirmação. Tente novamente para conferir.",
+      );
     } finally {
       setSending(false);
+      threadQuery.refetch();
     }
   }
+
+  function handleSend() {
+    const body = draft.trim();
+    if (!opportunityId || !body || !demandId || sending) return;
+    const chave = `${demandId}\n${body}`;
+    if (pendente.current?.chave !== chave) {
+      pendente.current = { chave, messageId: crypto.randomUUID() };
+    }
+    const { messageId } = pendente.current;
+    void agir(
+      () => sendOpportunityMessage(opportunityId, { body, demandId, messageId }),
+      () => {
+        pendente.current = null;
+        setDraft("");
+      },
+    );
+  }
+
+  const podeEnviar = podeEscrever && !somenteLeitura && envio?.disponivel === true;
 
   const messages = threadQuery.data?.messages ?? [];
 
@@ -326,24 +440,28 @@ export function OpportunityMessagingPanel({
         tabIndex={0}
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
       >
-        <MessageList messages={messages} loading={threadQuery.loading} />
+        <MessageList
+          messages={messages}
+          loading={threadQuery.loading}
+          onRetry={
+            podeEnviar
+              ? (id) => void agir(() => retryOpportunityMessage(opportunityId, id))
+              : undefined
+          }
+        />
       </div>
 
-      {somenteLeitura ? (
-        <p className="border-t border-border p-3 font-sans type-aux text-text-soft">
-          Sem integração com o CMPCP: a conversa fica só para leitura.
-        </p>
-      ) : null}
+      <AvisoSemEnvio envio={envio} somenteLeitura={somenteLeitura} podeEscrever={podeEscrever} />
 
-      {podeEscrever && !somenteLeitura ? (
+      {podeEnviar ? (
         <MessageComposer
+          envio={envio}
+          demandId={demandId}
           draft={draft}
-          hasFile={file !== null}
-          fileInputKey={fileInputKey}
           sending={sending}
+          onDemandChange={setEscolhida}
           onDraftChange={setDraft}
-          onFileChange={setFile}
-          onSend={() => void handleSend()}
+          onSend={handleSend}
         />
       ) : null}
     </div>
