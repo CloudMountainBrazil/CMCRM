@@ -102,6 +102,12 @@ function auditedTablesFromMigrations(): Set<string> {
 }
 
 describe("ENTITY_TABLE_LABEL x triggers de auditoria reais (CMCRM-009, reteste R3)", () => {
+  it("o filtro de tabelas não repete nenhuma tabela (junção de ramos)", async () => {
+    const { ENTITY_TABLE_OPTIONS } = await import("./AdminAuditTrailPage.js");
+    const valores = ENTITY_TABLE_OPTIONS.map((o) => o.value);
+    expect(valores.filter((v, i) => valores.indexOf(v) !== i)).toEqual([]);
+  });
+
   it("toda tabela que algum trigger audit_log_capture* grava tem rótulo pt-BR", () => {
     const audited = auditedTablesFromMigrations();
     // A varredura precisa achar pelo menos as tabelas do trigger genérico original — se isso

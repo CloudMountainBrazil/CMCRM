@@ -128,13 +128,11 @@ const AUTOR_OPTIONS = [
  * nova ficar sem entrada aqui. Chave sem rótulo nunca aparece crua: cai em
  * `GENERIC_ENTITY_TABLE_LABEL` abaixo.
  */
-const ENTITY_TABLE_OPTIONS = [
+export const ENTITY_TABLE_OPTIONS = [
   { value: ALL_TABLES, label: "Todas as tabelas" },
   { value: "companies", label: "Empresas" },
   { value: "tenant_exports", label: "Exportação dos dados" },
   { value: "ai_execution_calls", label: "Chamadas de IA por execução" },
-  { value: "opportunity_win_dates", label: "Data efetiva da venda" },
-  { value: "ai_budget_reservations", label: "Reservas de saldo de IA" },
   { value: "bids", label: "Licitação (certame)" },
   { value: "bid_origins", label: "Origem da licitação" },
   { value: "bid_lots", label: "Lote da licitação" },
