@@ -25,3 +25,33 @@ export const MEETING_STATUS_VARIANT: Record<MeetingStatus, BadgeVariant> = {
 export function formatMeetingDateLabel(scheduledAt: string): string {
   return formatEventDateTime(scheduledAt);
 }
+
+export const SITUACAO = {
+  agendada: "Agendada",
+  realizada: "Realizada",
+  nao_realizada: "Não realizada",
+  cancelada: "Cancelada",
+} as const;
+
+/** Enquanto não há gravação em andamento, o selo mostra a situação registrada pela pessoa. */
+export function seloDaReuniao(meeting: {
+  status: MeetingStatus;
+  situation?: keyof typeof SITUACAO;
+}): { variant: BadgeVariant; label: string } {
+  const situacao = meeting.situation ?? "agendada";
+  if (meeting.status !== "agendada" && situacao === "agendada") {
+    return {
+      variant: MEETING_STATUS_VARIANT[meeting.status],
+      label: MEETING_STATUS_LABEL[meeting.status],
+    };
+  }
+  const variant = (
+    {
+      agendada: "inactive",
+      realizada: "success",
+      nao_realizada: "warning",
+      cancelada: "danger",
+    } as const
+  )[situacao];
+  return { variant, label: SITUACAO[situacao] };
+}

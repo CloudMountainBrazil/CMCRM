@@ -13,10 +13,11 @@ import {
   type MeetingDto,
   type MeetingReadaiComparisonDto,
 } from "../../api/meetings.js";
-import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+import { seloDaReuniao, formatMeetingDateLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 import { EditarReuniaoDialog } from "./EditarReuniaoDialog.js";
+import { RegistroDaReuniao } from "./RegistroDaReuniao.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -123,133 +124,141 @@ export function MeetingDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
-            {MEETING_STATUS_LABEL[meeting.status]}
-          </Badge>
+          <Badge variant={seloDaReuniao(meeting).variant}>{seloDaReuniao(meeting).label}</Badge>
           {!meeting.archivedAt ? (
             <EditarReuniaoDialog meeting={meeting} onSaved={setMeeting} />
           ) : null}
         </div>
       </div>
 
-      <SectionCard title="Participantes">
-        <p className="font-sans type-aux text-text">
-          {meeting.attendeeNames.length > 0
-            ? meeting.attendeeNames.join(", ")
-            : "Nenhum participante informado."}
-        </p>
-      </SectionCard>
-
-      {podeEscrever && !meeting.recordingStorageKey ? (
-        <SectionCard title="Gravação">
-          <AvisoDeCustoDeIa custo={custo}>
-            Envie a gravação da reunião para gerar a transcrição e o resumo.
-          </AvisoDeCustoDeIa>
-          <BotaoArquivo
-            inputRef={inputRef}
-
-            /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
-            aria-label="Arquivo de gravação da reunião"
-            accept="audio/*"
-            disabled={uploading || custo.bloqueado}
-            onChange={() => void handleFileChange()}
-          />
-          {uploading ? (
-            <p className="mt-1 font-sans type-aux text-text-muted">Enviando a gravação…</p>
-          ) : null}
-        </SectionCard>
-      ) : null}
-
-      {error ? <InlineError message={error} /> : null}
-
-      {meeting.status === "processando" ? (
-        <SectionCard>
-          <p className="font-sans type-aux text-text-soft">
-            Gerando a transcrição e o resumo. Você pode fechar esta página; o processamento
-            continua.
-          </p>
-        </SectionCard>
-      ) : null}
-
-      {meeting.status === "falha" ? (
-        <InlineError
-          message={textoDeFalha(meeting.processingError)}
-          variant="banner"
-          className="type-aux"
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <RegistroDaReuniao
+          key={meeting.id}
+          meetingId={meeting.id}
+          podeEditar={podeEscrever && !meeting.archivedAt}
+          onSalvo={() => setGeneration((g) => g + 1)}
         />
-      ) : null}
-
-      {meeting.status === "processada" ? (
-        <div className="flex flex-col gap-3">
-          <SectionCard title="Resumo da reunião">
+        <div className="flex min-w-0 flex-col gap-4">
+          <SectionCard title="Participantes">
             <p className="font-sans type-aux text-text">
-              {textoDaIA(meeting.briefingSummary ?? "")}
+              {meeting.attendeeNames.length > 0
+                ? meeting.attendeeNames.join(", ")
+                : "Nenhum participante informado."}
             </p>
-            {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
-              <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
-                {meeting.briefingActionItems.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            ) : null}
           </SectionCard>
 
-          {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
-          {comparison ? (
-            <div className="rounded-lg border border-accent bg-mist px-3.5 py-3 shadow-sm">
-              <h4 className="type-eyebrow text-text-muted">Dupla análise — CMCRM × Read.ai</h4>
-              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <SectionCard title="Gerado por IA · CMCRM">
-                  <p className="font-sans type-aux text-text">
-                    {comparison.cmcrm.summary ?? "Sem resumo do CMCRM."}
-                  </p>
-                  {comparison.cmcrm.actionItems.length > 0 ? (
-                    <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
-                      {comparison.cmcrm.actionItems.map((item, index) => (
-                        <li key={index}>{item}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </SectionCard>
-                <SectionCard title="Gerado por IA · Read.ai">
-                  <p className="font-sans type-aux text-text">
-                    {comparison.readai.summary ?? "Sem resumo do Read.ai."}
-                  </p>
-                  {comparison.readai.actionItems.length > 0 ? (
-                    <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
-                      {comparison.readai.actionItems.map((item, index) => (
-                        <li key={index}>{item}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {comparison.readai.topics.length > 0 ? (
-                    <p className="mt-2 font-sans type-aux text-text-muted">
-                      Tópicos: {comparison.readai.topics.join(", ")}
-                    </p>
-                  ) : null}
-                </SectionCard>
-              </div>
-              <p className="mt-2 font-sans type-aux text-text-muted">
-                Recebido do Read.ai em{" "}
-                <span className="font-mono">
-                  {formatEventTimestamp(comparison.readai.receivedAt)}
-                </span>
-              </p>
-            </div>
+          {podeEscrever && !meeting.recordingStorageKey ? (
+            <SectionCard title="Gravação">
+              <AvisoDeCustoDeIa custo={custo}>
+                Envie a gravação da reunião para gerar a transcrição e o resumo.
+              </AvisoDeCustoDeIa>
+              <BotaoArquivo
+                inputRef={inputRef}
+
+                /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
+                aria-label="Arquivo de gravação da reunião"
+                accept="audio/*"
+                disabled={uploading || custo.bloqueado}
+                onChange={() => void handleFileChange()}
+              />
+              {uploading ? (
+                <p className="mt-1 font-sans type-aux text-text-muted">Enviando a gravação…</p>
+              ) : null}
+            </SectionCard>
           ) : null}
 
-          {meeting.transcriptText ? (
-            <details className="rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-              <summary className="cursor-pointer type-eyebrow text-text-muted">
-                Transcrição completa
-              </summary>
-              <p className="mt-2 whitespace-pre-wrap font-sans type-aux text-text">
-                {meeting.transcriptText}
+          {error ? <InlineError message={error} /> : null}
+
+          {meeting.status === "processando" ? (
+            <SectionCard>
+              <p className="font-sans type-aux text-text-soft">
+                Gerando a transcrição e o resumo. Você pode fechar esta página; o processamento
+                continua.
               </p>
-            </details>
+            </SectionCard>
+          ) : null}
+
+          {meeting.status === "falha" ? (
+            <InlineError
+              message={textoDeFalha(meeting.processingError)}
+              variant="banner"
+              className="type-aux"
+            />
+          ) : null}
+
+          {meeting.status === "processada" ? (
+            <div className="flex flex-col gap-3">
+              <SectionCard title="Resumo da gravação">
+                <p className="font-sans type-aux text-text">
+                  {textoDaIA(meeting.briefingSummary ?? "")}
+                </p>
+                {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
+                  <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
+                    {meeting.briefingActionItems.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </SectionCard>
+
+              {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
+              {comparison ? (
+                <div className="rounded-lg border border-accent bg-mist px-3.5 py-3 shadow-sm">
+                  <h4 className="type-eyebrow text-text-muted">Dupla análise — CMCRM × Read.ai</h4>
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                    <SectionCard title="Gerado por IA · CMCRM">
+                      <p className="font-sans type-aux text-text">
+                        {comparison.cmcrm.summary ?? "Sem resumo do CMCRM."}
+                      </p>
+                      {comparison.cmcrm.actionItems.length > 0 ? (
+                        <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
+                          {comparison.cmcrm.actionItems.map((item, index) => (
+                            <li key={index}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </SectionCard>
+                    <SectionCard title="Gerado por IA · Read.ai">
+                      <p className="font-sans type-aux text-text">
+                        {comparison.readai.summary ?? "Sem resumo do Read.ai."}
+                      </p>
+                      {comparison.readai.actionItems.length > 0 ? (
+                        <ul className="mt-2 list-disc pl-4 font-sans type-aux text-text">
+                          {comparison.readai.actionItems.map((item, index) => (
+                            <li key={index}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {comparison.readai.topics.length > 0 ? (
+                        <p className="mt-2 font-sans type-aux text-text-muted">
+                          Tópicos: {comparison.readai.topics.join(", ")}
+                        </p>
+                      ) : null}
+                    </SectionCard>
+                  </div>
+                  <p className="mt-2 font-sans type-aux text-text-muted">
+                    Recebido do Read.ai em{" "}
+                    <span className="font-mono">
+                      {formatEventTimestamp(comparison.readai.receivedAt)}
+                    </span>
+                  </p>
+                </div>
+              ) : null}
+
+              {meeting.transcriptText ? (
+                <details className="rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+                  <summary className="cursor-pointer type-eyebrow text-text-muted">
+                    Transcrição completa
+                  </summary>
+                  <p className="mt-2 whitespace-pre-wrap font-sans type-aux text-text">
+                    {meeting.transcriptText}
+                  </p>
+                </details>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
