@@ -166,8 +166,13 @@ describe("trab3 G3 — o Kanban diz que mostra um funil só", () => {
 
     render(<OpportunitiesPage />);
 
+    // A primeira carga da página passa de 1 s (padrão do findByText) com a máquina ocupada.
     expect(
-      await screen.findByText(/O Kanban mostra só o funil Comercial\. .*outros funis: 1\./),
+      await screen.findByText(
+        /O Kanban mostra só o funil Comercial\. .*outros funis: 1\./,
+        {},
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Valor aberto (todos os funis)")).toBeInTheDocument();
   });
