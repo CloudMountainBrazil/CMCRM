@@ -3393,6 +3393,7 @@ export interface RadarProfilesTable {
 
 export interface RadarTracksTable {
   organization_id: string;
+  source: Generated<string>;
   uf: string;
   modality: number;
   checkpoint: Momento;
@@ -3404,6 +3405,20 @@ export interface RadarTracksTable {
   failures: Generated<number>;
   last_error: Opcional<string>;
   next_run: Gravado;
+}
+
+export interface RadarPendingTable {
+  id: Generated<string>;
+  organization_id: string;
+  source: string;
+  reference: string;
+  raw: Json;
+  partial: Opcional<string>;
+  attempts: Generated<number>;
+  last_error: Opcional<string>;
+  alerted_at: Momento;
+  next_run: Gravado;
+  created_at: Criado;
 }
 
 export interface RadarEntriesTable {
@@ -3505,6 +3520,7 @@ export interface Database {
   bid_doubts: BidDoubtsTable;
   radar_profiles: RadarProfilesTable;
   radar_tracks: RadarTracksTable;
+  radar_pending: RadarPendingTable;
   radar_entries: RadarEntriesTable;
   radar_versions: RadarVersionsTable;
   radar_pdf_imports: RadarPdfImportsTable;

@@ -400,6 +400,7 @@ export const EXPORTED_TABLES = [
   "bid_doubts",
   "radar_profiles",
   "radar_tracks",
+  "radar_pending",
   "radar_entries",
   "radar_versions",
   "radar_pdf_imports",
