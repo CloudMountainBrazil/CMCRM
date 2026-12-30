@@ -249,7 +249,7 @@ export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   ),
   ...foraDaTroca(
     "credencial, sessão ou protocolo de identidade: fora da troca de texto",
-    "iam_account_link iam_applied_operation iam_availability_evidence iam_contingency_code iam_contingency_credential iam_contingency_event iam_ended_sid iam_event_outbox iam_handover_parked iam_integration iam_jwks_cache iam_link_state iam_login_tx iam_logout_outbox iam_machine_jti iam_machine_key iam_refusal_ledger iam_temporary_access integration_calendar_connections integration_connections integration_custom_email_connections integration_settings integration_watches password_history user_sessions",
+    "account_access_links iam_account_link iam_applied_operation iam_availability_evidence iam_contingency_code iam_contingency_credential iam_contingency_event iam_ended_sid iam_event_outbox iam_handover_parked iam_integration iam_jwks_cache iam_link_state iam_login_tx iam_logout_outbox iam_machine_jti iam_machine_key iam_refusal_ledger iam_temporary_access integration_calendar_connections integration_connections integration_custom_email_connections integration_settings integration_watches password_history user_sessions",
   ),
   ...foraDaTroca(
     "configuração ou catálogo da empresa: não é varrida",

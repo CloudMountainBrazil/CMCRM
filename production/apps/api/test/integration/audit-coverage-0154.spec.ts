@@ -40,6 +40,8 @@ const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catal
 const TABELAS_AUDITADAS_EXPORTACAO = ["tenant_exports"];
 /** 0185 — contador de chamadas de IA por execução. */
 const TABELAS_AUDITADAS_IA = ["ai_execution_calls", "ai_budget_reservations"];
+/** 0210 — data efetiva confirmada da venda. */
+const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -130,6 +132,7 @@ describe("0154: cobertura das 55 tabelas", () => {
         ...TABELAS_AUDITADAS_EXPORTACAO,
         ...TABELAS_AUDITADAS_VERTICAL,
         ...TABELAS_AUDITADAS_IA,
+        ...TABELAS_AUDITADAS_VENDA,
       ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
