@@ -123,6 +123,7 @@ import {
   type Atribuicao,
 } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
+import { extractDraft, locateEvidence } from "./documents/opportunity-draft.js";
 import {
   purgeSubjectAuditTrail,
   runRetentionSweep,
@@ -1688,6 +1689,91 @@ export async function persistDocumentResultActivity(
       .where("id", "=", input.documentId)
       .execute();
   });
+}
+
+/**
+ * F07: preenche o rascunho de oportunidade do arquivo enviado. A IA só sugere; nada é criado antes
+ * de a pessoa confirmar. IA desligada, sem saldo ou fora do ar deixa o rascunho para preenchimento
+ * manual. Devolve a nota a mostrar; documento que não é rascunho devolve `null` sem chamar a IA.
+ */
+export async function proposeOpportunityDraftActivity(input: {
+  organizationId: string;
+  documentId: string;
+  idempotencyKey?: string;
+}): Promise<{ note: string | null }> {
+  const db = getDb();
+  const escopo = { organizationId: input.organizationId };
+  const lido = await withTenant(db, escopo, async (trx) => {
+    const doc = await trx
+      .selectFrom("documents")
+      .select("id")
+      .where("id", "=", input.documentId)
+      .where("draft_state", "=", "analisando")
+      .where("archived_at", "is", null)
+      .executeTakeFirst();
+    if (!doc) return null;
+    const chunks = await trx
+      .selectFrom("document_chunks")
+      .select(["page", "text"])
+      .where("document_id", "=", input.documentId)
+      .orderBy("chunk_index", "asc")
+      .execute();
+    const verticais = await trx.selectFrom("verticals").select(["id", "name"]).where("is_active", "=", true).orderBy("sort_order").execute();
+    const subs = await trx.selectFrom("subverticals").select(["vertical_id", "name"]).where("is_active", "=", true).orderBy("sort_order").execute();
+    return {
+      chunks,
+      catalogo: verticais.map((v) => ({
+        name: v.name,
+        subverticals: subs.filter((s) => s.vertical_id === v.id).map((s) => s.name),
+      })),
+    };
+  });
+  if (!lido) return { note: null };
+
+  const gravar = async (fields: string | null, note: string | null) => {
+    await withTenant(db, escopo, (trx) =>
+      trx
+        .updateTable("documents")
+        .set({ draft_fields: fields, draft_state: fields ? "revisao" : "manual" })
+        .where("id", "=", input.documentId)
+        .where("draft_state", "=", "analisando")
+        .execute(),
+    );
+    return { note };
+  };
+  const texto = lido.chunks.map((c) => c.text).join("\n\n");
+  if (!texto.trim()) return gravar(null, "Sem texto legível: a IA não sugeriu campos.");
+
+  try {
+    await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
+    const result = await comConflitoDefinitivo(async () =>
+      extractDraft(
+        await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+        texto,
+        lido.catalogo,
+      ),
+    );
+    await recordSystemAiRun(db, input.organizationId, {
+      task: "enriquecimento-edital",
+      targetType: "document",
+      targetId: input.documentId,
+      provider: ENRICHMENT_PROVIDER,
+      model: ENRICHMENT_MODEL,
+      tokensInput: result.usage.tokensInput,
+      tokensOutput: result.usage.tokensOutput,
+      costUsd: result.usage.costUsd,
+      summary: { source: "rascunho-de-oportunidade", fields: Object.keys(result.fields) },
+    });
+    if (Object.keys(result.fields).length === 0)
+      return gravar(null, "Nenhum campo com evidência suficiente: a IA não sugeriu valores.");
+    return gravar(
+      JSON.stringify({ ...result.fields, evidence: result.evidence, locations: locateEvidence(result.evidence, lido.chunks) }),
+      result.truncated ? "Análise parcial: só os primeiros 150 mil caracteres foram lidos pela IA." : null,
+    );
+  } catch (err) {
+    console.warn("rascunho: a IA não concluiu", input.documentId, (err as Error).name);
+    return gravar(null, "A IA não analisou o arquivo e não sugeriu valores.");
+  }
 }
 
 export interface ProposeOpportunityEnrichmentInput {

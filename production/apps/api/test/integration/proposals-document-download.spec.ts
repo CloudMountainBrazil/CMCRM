@@ -26,6 +26,8 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+import { clamdFalso } from "../helpers/clamd-falso.js";
+import type { Server } from "node:net";
 
 /**
  * Ordem do dono (23/09/2026): o CMCRM recebe, valida (sha256) e ARMAZENA o PDF da proposta
@@ -80,6 +82,8 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
   let opportunityIdDaProposta: string;
   let documentSha256: string;
   const DOCUMENT_SIZE_BYTES = 57333;
+  let antivirus: Server;
+  let resposta = "stream: OK";
 
   beforeAll(async () => {
     org = await createSyntheticOrg("fase-proposals-download");
@@ -150,11 +154,13 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
       } as never)
       .execute();
 
+    antivirus = await clamdFalso(() => resposta);
     adminApp = await bootAppAs(admin, org);
   });
 
   afterAll(async () => {
     await adminApp.close();
+    antivirus.close();
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
     rmSync(storageRoot, { recursive: true, force: true });
@@ -173,6 +179,19 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
     const corpo = res.body as Buffer;
     expect(corpo).toHaveLength(DOCUMENT_SIZE_BYTES);
     expect(createHash("sha256").update(corpo).digest("hex")).toBe(documentSha256);
+  });
+
+  it("reprovado pelo antivírus ou sem resposta dele, o PDF do CMPCP não sai", async () => {
+    const baixar = () =>
+      request(adminApp.getHttpServer())
+        .get(`/proposals/${proposalId}/document`)
+        .set("Authorization", "Bearer fake-token");
+    resposta = "stream: Eicar-Test-Signature FOUND";
+    expect((await baixar()).status).toBe(403);
+    resposta = "stream: falha interna ERROR";
+    expect((await baixar()).status).toBe(503);
+    resposta = "stream: OK";
+    expect((await baixar()).status).toBe(200);
   });
 
   it("CRM-ENT: a lista da oportunidade traz o arquivo à vista (nome e tamanho), para o botão do cartão e a aba Documentos", async () => {

@@ -342,7 +342,7 @@ const {
 // Ordem do dono, 23/09/2026 — enriquecimento da Oportunidade a partir do edital. Grupo próprio
 // (mesmo timeout da chamada de IA de reunião acima) porque é uma chamada de raciocínio, mais
 // lenta que scan/extração/embedding.
-const { proposeOpportunityEnrichmentActivity } = proxyActivities<typeof activities>({
+const { proposeOpportunityEnrichmentActivity, proposeOpportunityDraftActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
@@ -431,6 +431,16 @@ export async function documentProcessingWorkflow(
         documentId: input.documentId,
         error: realActivityErrorMessage(err),
       });
+    }
+
+    // F07: antes de marcar como processado, para a tela nunca ver o arquivo pronto sem o rascunho.
+    if (patched("l7-rascunho-3012")) {
+      const draft = await proposeOpportunityDraftActivity({
+        organizationId: input.organizationId,
+        documentId: input.documentId,
+        idempotencyKey: uuid4(),
+      });
+      note = [note, draft.note].filter(Boolean).join(" ") || undefined;
     }
 
     await persistDocumentResultActivity({

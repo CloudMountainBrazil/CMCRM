@@ -95,4 +95,17 @@ describe("documents: entrega repetida e retomada do envio", () => {
     await dispatcher.recover();
     expect(iniciados.filter((id) => id === doc.id)).toHaveLength(1);
   });
+
+  it("documento que já estava em processando na instalação é retomado sozinho", async () => {
+    const doc = await enviar(ana, "edital da versão anterior");
+    // Linha anterior à migração 0187: sem data de despacho.
+    await getMigratorDb()
+      .updateTable("documents")
+      .set({ dispatch_due_at: null, created_at: new Date(Date.now() - 600_000).toISOString() })
+      .where("id", "=", doc.id)
+      .execute();
+    iniciados.length = 0;
+    await dispatcher.recover();
+    expect(iniciados).toEqual([doc.id]);
+  });
 });

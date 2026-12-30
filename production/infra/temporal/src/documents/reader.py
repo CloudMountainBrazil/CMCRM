@@ -132,9 +132,38 @@ def quarter_turn(image):
 def ocr(image, mode):
     encoded = io.BytesIO()
     image.save(encoded, format="PPM")
-    raw = output(["tesseract", "stdin", "stdout", "-l", "por+eng", "--psm", mode, "--dpi", "300"],
-                 encoded.getvalue(), 60)
-    return raw.decode("utf-8", "replace").strip()
+    raw = output(["tesseract", "stdin", "stdout", "-l", "por+eng", "--psm", mode, "--dpi", "300",
+                  "-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=1"], encoded.getvalue(), 60)
+    text, words = split_ocr(raw.decode("utf-8", "replace"))
+    return text, doubtful(words)
+
+
+TSV_ROW = re.compile(r"[1-5](\t-?\d+){9}\t(-?[\d.]+)\t(.*)")
+
+
+def split_ocr(raw):
+    """A saída traz a tabela de palavras (com a confiança de cada uma) e depois o texto."""
+    lines = raw.split("\n")
+    words, start = [], 1
+    while start < len(lines):
+        row = TSV_ROW.fullmatch(lines[start].rstrip("\r"))
+        if not row:
+            break
+        if row.group(3).strip():
+            words.append((float(row.group(2)), row.group(3).strip()))
+        start += 1
+    return "\n".join(lines[start:]).strip(), words
+
+
+def doubtful(words):
+    """Média baixa, muitas palavras incertas ou um número incerto: a leitura pede conferência."""
+    total = sum(len(word) for _, word in words)
+    if not total:
+        return False
+    mean = sum(conf * len(word) for conf, word in words) / total
+    unsure = sum(len(word) for conf, word in words if conf < 60) / total
+    number = any(conf < 60 and any(c.isdigit() for c in word) for conf, word in words)
+    return mean < 85 or unsure > 0.05 or number
 
 
 def recognize(image):
@@ -155,7 +184,12 @@ def recognize(image):
     angle = skew(image)
     if angle:
         image = image.rotate(angle, resample=Image.BICUBIC, expand=True, fillcolor=255)
-    return ocr(image, "3") or ocr(image, "6")
+    text, doubt = ocr(image, "3")
+    if not text:
+        text, doubt = ocr(image, "6")
+    if doubt:
+        FLAGS.add("low_confidence")
+    return text
 
 
 def open_picture(raw):
