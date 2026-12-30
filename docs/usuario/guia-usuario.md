@@ -211,3 +211,18 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 ## Modo foco no Meu Dia
 
 **Modo foco** deixa na tela as pendências, os aniversários, o briefing e a agenda. **Sair do foco** devolve os demais blocos. O modo não fica gravado: ao abrir o Meu Dia de novo, ele começa desligado.
+
+## Licitações
+
+Em **Leads**, o botão **Licitações** abre a lista da sua carteira.
+
+1. Em **Para decidir**, abra a licitação e escolha **Criar lead** ou **Recusar**.
+2. Quando o edital muda, a ficha mostra o que mudou. **Marcar como visto** tira o aviso.
+3. Em **Datas e lembretes**, você pode ajustar uma data à mão e depois voltar à da fonte.
+4. **Guardar cópia em PDF** traz o arquivo do edital para o lead.
+5. Na conversão, informe o valor de cada lote que vai disputar. A oportunidade vale a soma.
+6. Se a oportunidade já existe, use **Vincular a uma oportunidade** na ficha do lead.
+
+Para um lead de licitação criado à mão, marque **Este lead é de uma licitação** e informe órgão, número e ano. Se já houver lead dela, a tela recusa e diz de quem é. Em **Pares parecidos** você compara dois registros e decide se são a mesma licitação; a decisão pode ser desfeita.
+
+O gestor pode **Separar lote** para outro responsável, com justificativa.

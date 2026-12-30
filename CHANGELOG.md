@@ -2,6 +2,17 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — licitações dentro de Leads (30/12/2026)
+
+- **Tela de licitações.** Em Leads, **Licitações** lista o que espera decisão, o que já tem lead, o que mudou, o que está no radar e o arquivado, com a fonte e a data do dado. A ficha mostra lotes, datas, arquivos e o que mudou no edital.
+- **Um lead por licitação.** Cadastrar à mão, ou informar a licitação num lead que já existe, leva ao mesmo registro do Radar. Havendo lead igual ou parecido, a tela recusa o segundo e diz de quem é.
+- **Pares parecidos.** Os dois lados, o que coincide e o que difere; juntar, manter separadas e desfazer, com trilha.
+- **Lotes.** Só o gestor separa um lote, com justificativa. Na conversão o valor é informado por lote e a oportunidade vale a soma.
+- **Lembretes** pelas datas do edital, com data ajustável à mão; suspensão, retificação e reabertura mudam o lembrete e avisam quem cuida hoje.
+- **Origem.** O lead criado pelo Radar passa a ter origem **Licitação**, também os antigos.
+- **Arquivos.** **Guardar cópia em PDF** traz o arquivo do edital para o lead.
+- Migração 0270.
+
 ## Não publicado — oportunidade a partir de arquivo e proteção dos anexos (30/12/2026)
 
 - **Segurança: busca da IA.** A busca por empresa e oportunidade só lê arquivo que quem perguntou pode abrir. Antes, o trecho de um arquivo fora da carteira podia aparecer na resposta.

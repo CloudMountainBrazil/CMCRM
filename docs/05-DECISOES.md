@@ -4882,3 +4882,10 @@ A busca da IA usa o mesmo recorte de `documents` que a tela; sem usuário identi
 ## 30/12/2026 — consultas da IA por empresa (L9)
 
 Toda consulta por empresa ou por oportunidade usa o recorte das telas de quem pediu a execução, inclusive a carteira atual. Sem pessoa identificada (gatilho ou agendamento sem solicitante), nada é lido, salvo a conversa que disparou o gatilho.
+
+## Licitações em Leads (L9, 30/12/2026)
+
+- Um lead por licitação, com os lotes dentro; só o gestor separa, com justificativa; a previsão não soma o mesmo lote duas vezes (decisão do dono).
+- O número de controle do PNCP é apelido, nunca identidade.
+- Quem vê e é avisado é o responsável de hoje (oportunidade, lead, dono da empresa do órgão, responsável do radar, nessa ordem), ou quem cuida de um lote separado.
+- O PDF copiado acompanha o responsável atual do lead ou da oportunidade.

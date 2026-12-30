@@ -161,3 +161,11 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 ## Oportunidade a partir de arquivo (30/12/2026, F07)
 
 Envio com `draft` → antivírus → leitura local → a IA propõe campos com o trecho de origem (`revisao`) ou o rascunho fica para preenchimento (`manual`) → a pessoa revisa → a confirmação cria a oportunidade e prende o arquivo na mesma transação. Rotas em `documents/opportunity-drafts`. Só o autor vê o rascunho não confirmado, inclusive quando outro usuário é administrador da organização.
+
+## Licitação: da coleta à oportunidade (L9, 30/12/2026)
+
+1. A fonte entrega o edital; o certame é registrado pela identidade (órgão, processo, número, ano). Semelhança parcial abre um par para a pessoa decidir.
+2. Cadastro à mão e "Informar a licitação" passam pela mesma porta (`bid-link.ts`).
+3. Aceitar cria um lead de origem `licitacao`. Os lotes ficam dentro dele; o gestor separa com justificativa e o valor do lote sai da oportunidade de origem na mesma transação.
+4. Mudança de data ou situação recalcula os lembretes, salvo data ajustada à mão.
+5. A conversão grava oportunidade e valor por lote num só commit; vincular a oportunidade existente não cria valor novo.

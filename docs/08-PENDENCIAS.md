@@ -1402,3 +1402,10 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - Gravação de reunião: a anotação anterior estava errada. O fluxo só transcreve com veredito `clean` desde a fase 6; agora há teste (`gravacao-so-apos-antivirus`). Não há rota de download dela.
 - O esquecimento reescreve o texto e descarta o índice; conferir se sobra vetor antigo em `embeddings` (a busca vetorial e a exportação não o leem).
 - `aud15-erasure-lugares`: `team_letters.envelope` e `bid_leads.separation_reason` sem tratamento (vêm das partes novas do L1; não reconferido na base neste lote).
+
+## L9 (30/12/2026)
+
+- A data prevista de fechamento não é preenchida a partir do edital (parte do R3-9C-A05): a conversão segue sem data automática.
+- Prova de não duplicar com editais reais das seis fontes estaduais: depende do L8E.
+- Entrada por caixa de fornecedor (L10) ainda não passa pelo certame.
+- Suíte inteira não rodada; fica para a rodada única do conjunto.

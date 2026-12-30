@@ -1153,3 +1153,10 @@ Temporal 1.28.1 e ClamAV 1.4.5 reais, IA desligada: worker morto durante o OCR d
 ## L7 — 30/12/2026 (só ambiente isolado)
 
 Testes das áreas alteradas e tipos de API, web e worker. Tela real percorrida a 1850 e 390, sem estouro lateral. A leitura do arquivo foi real; a IA foi substituta (o texto diz `[IA SUBSTITUTA]`) e o veredito do antivírus foi gravado pelo roteiro, sem ClamAV naquela pilha. ClamAV, Temporal e CMSaaS de ponta a ponta no fluxo novo: não exercitados. Suíte inteira: não rodada.
+
+## L9 — licitações em Leads (30/12/2026, só ambiente isolado)
+
+- `apps/api/test/integration/radar-tela-l9.spec.ts`: 14/14. Área da API (radar, certame, auditoria, apagamento, exportação, documentos, leads): 216 testes; uma suíte falhou só no `afterAll` de 30 s de `tenant-export-roundtrip.spec.ts`, com a máquina carregada.
+- Web (leads, Meu Dia, oportunidades, auditoria, shared, api): 443/443; `tsc -b` e lint sem erro.
+- Telas vistas em 1850 e 390, sem rolagem lateral, com os editais reais do PNCP das fixtures. Sem IA.
+- Não provado: os casos de "um lead por licitação" não foram rodados antes da correção; a prova com editais reais das seis fontes estaduais depende do L8E; caixa de fornecedor (L10) fora.
