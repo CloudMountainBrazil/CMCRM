@@ -1,4 +1,4 @@
-import type { Aviso } from "../fonte.js";
+import { FonteErro, type Aviso } from "../fonte.js";
 import {
   data,
   decimalBr,
@@ -11,15 +11,10 @@ import { buscarHttps, Cliente, csv } from "./leitura.js";
 
 /** Espírito Santo: CSVs do SIGA em dados.es.gov.br (CC BY). Sem edital: vem do PNCP. */
 const PAGINA = "https://dados.es.gov.br/dataset/portal-da-transparencia-compras-publicas";
-const RECURSOS = "https://dados.es.gov.br/dataset/ea970c7f-c524-45b0-a346-74ef5b1af218/resource/";
-/** Os endereços são por ano: o de 2027 precisa ser descoberto na página. */
-const ANO = 2026;
-const ARQUIVOS = {
-  licitacoes: `81ef2c9b-75e7-41e5-b92f-bdc1bde0fbfa/download/licitacoes-${ANO}.csv`,
-  editais: `0ed878b2-b7fe-4410-b817-10f3730e2166/download/editais-${ANO}.csv`,
-  lotes: `171dec0b-cf67-4846-a88c-79a52cb87ff8/download/lotes-${ANO}.csv`,
-  itens: `0e0fa8a2-f613-4308-bffa-cecc96f2e344/download/itenslotes-${ANO}.csv`,
-};
+/** Cada ano tem o seu endereço, com identificador próprio: vêm dos links da página oficial. */
+const LINK =
+  /https:\/\/dados\.es\.gov\.br\/dataset\/[0-9a-f-]+\/resource\/[0-9a-f-]+\/download\/(licitacoes|editais|lotes|itenslotes)-(20\d\d)\.csv/g;
+type Nome = "licitacoes" | "editais" | "lotes" | "itenslotes";
 const MAX_ITENS = 500;
 
 export class FonteEs extends FonteEstadual {
@@ -38,11 +33,12 @@ export class FonteEs extends FonteEstadual {
   }
 
   private async arquivo<K extends string>(
-    nome: keyof typeof ARQUIVOS,
+    endereco: string | undefined,
     colunas: readonly K[],
     signal: AbortSignal,
   ) {
-    const r = await this.http.pedir(RECURSOS + ARQUIVOS[nome], signal);
+    if (!endereco) return { linhas: [] as Record<K, string>[], modificado: Number.NaN };
+    const r = await this.http.pedir(endereco, signal);
     const modificado = Date.parse(r.headers.get("last-modified") ?? "");
     const linhas: Record<K, string>[] = [];
     const corpo = new Uint8Array(await r.arrayBuffer());
@@ -51,8 +47,21 @@ export class FonteEs extends FonteEstadual {
   }
 
   protected async carregar(signal: AbortSignal): Promise<Aviso[]> {
+    const pagina = (await this.http.bytes(PAGINA, signal)).toString("utf8");
+    const enderecos = new Map<string, string>();
+    for (const m of pagina.matchAll(LINK)) enderecos.set(`${m[1]}-${m[2]}`, m[0]);
+    // Página sem nenhum link conhecido mudou de forma: não é "ano sem arquivo".
+    if (!enderecos.size) throw new FonteErro("ES_SCHEMA");
+    return this.porAno((ano) => this.doAno((n) => enderecos.get(`${n}-${ano}`), signal));
+  }
+
+  private async doAno(
+    endereco: (nome: Nome) => string | undefined,
+    signal: AbortSignal,
+  ): Promise<Aviso[] | null> {
+    if (!endereco("licitacoes")) return null;
     const licitacoes = await this.arquivo(
-      "licitacoes",
+      endereco("licitacoes"),
       [
         "IdLicitacao",
         "NomeOrgao",
@@ -67,7 +76,11 @@ export class FonteEs extends FonteEstadual {
     );
     const editais = new Map(
       (
-        await this.arquivo("editais", ["numero", "codigoLicitacao", "dataPublicacao"], signal)
+        await this.arquivo(
+          endereco("editais"),
+          ["numero", "codigoLicitacao", "dataPublicacao"],
+          signal,
+        )
       ).linhas.map((e) => [e.codigoLicitacao, e]),
     );
     const vivas = licitacoes.linhas.flatMap((l) => {
@@ -86,7 +99,7 @@ export class FonteEs extends FonteEstadual {
     if (ids.size)
       for (const x of (
         await this.arquivo(
-          "lotes",
+          endereco("lotes"),
           ["IdLicitacao", "Repeticao", "CodigoLote", "ValorPrevisto"],
           signal,
         )
@@ -105,7 +118,7 @@ export class FonteEs extends FonteEstadual {
     if (lotes.size)
       for (const i of (
         await this.arquivo(
-          "itens",
+          endereco("itenslotes"),
           ["CodigoLote", "DescricaoItemCompra", "ValorPrevistoTotal"],
           signal,
         )

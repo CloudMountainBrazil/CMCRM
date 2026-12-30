@@ -174,6 +174,8 @@ export class FontePncp implements Fonte {
       : {};
     return {
       ...chaves,
+      unidade: optional(row(x.unidadeOrgao).codigoUnidade),
+      sistema: optional(x.usuarioNome),
       referencia: controle,
       orgao: str(row(x.orgaoEntidade).razaoSocial, 500),
       cnpj,

@@ -31,6 +31,8 @@ export abstract class FonteEstadual implements Fonte {
   /** Arquivo diário: lê uma vez por dia. */
   readonly intervaloHoras = 24;
   private cache: { ate: number; avisos: Promise<Aviso[]> } | null = null;
+  /** Ano corrente cujo arquivo a fonte ainda não publicou. */
+  private semArquivo: number | null = null;
   protected readonly agora: () => Date;
 
   constructor(opcoes: OpcoesEstadual = {}) {
@@ -44,10 +46,36 @@ export abstract class FonteEstadual implements Fonte {
     return aviso;
   }
 
+  /**
+   * Fonte separada por ano: lê o corrente e o anterior (processo do ano que passou segue aberto na
+   * virada). `ler` devolve null quando o ano não foi publicado; sem nenhum dos dois, é erro e a
+   * última carga fica.
+   */
+  protected async porAno(ler: (ano: number) => Promise<Aviso[] | null>): Promise<Aviso[]> {
+    const sigla = this.id.toUpperCase();
+    // Ano no horário de Brasília.
+    const atual = new Date(this.agora().getTime() - 3 * 3_600_000).getUTCFullYear();
+    const tentar = async (ano: number) => {
+      try {
+        return await ler(ano);
+      } catch (err) {
+        if (err instanceof FonteErro && err.codigo === `${sigla}_HTTP_404`) return null;
+        throw err;
+      }
+    };
+    const novo = await tentar(atual);
+    const velho = await tentar(atual - 1);
+    if (!novo && !velho) throw new FonteErro(`${sigla}_SEM_ARQUIVO_${atual}`);
+    this.semArquivo = novo ? null : atual;
+    const porReferencia = new Map<string, Aviso>();
+    for (const a of [...(velho ?? []), ...(novo ?? [])]) porReferencia.set(a.referencia, a);
+    return [...porReferencia.values()];
+  }
+
   async ler(p: Pedido, sinal: AbortSignal) {
     if (!this.cache || (p.pagina === 1 && this.cache.ate < Date.now())) {
       // A carga de um arquivo grande passa do prazo de uma passagem: segue sozinha e a próxima colhe.
-      const avisos = this.carregar(AbortSignal.timeout(1_200_000));
+      const avisos = this.carregar(AbortSignal.timeout(3_000_000));
       const cache = { ate: Number.POSITIVE_INFINITY, avisos };
       this.cache = cache;
       avisos.then(
@@ -73,6 +101,7 @@ export abstract class FonteEstadual implements Fonte {
         .slice(inicio, inicio + POR_PAGINA)
         .map((a) => ({ referencia: a.referencia, bruto: a as unknown })),
       mais: validos.length > inicio + POR_PAGINA,
+      aviso: this.semArquivo ? `${sigla}_SEM_ARQUIVO_${this.semArquivo}` : undefined,
     };
   }
 

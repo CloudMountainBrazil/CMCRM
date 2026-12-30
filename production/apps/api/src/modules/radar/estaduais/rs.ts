@@ -13,6 +13,7 @@ const MODALIDADES: Record<string, string> = {
 };
 /** A Central de Licitações não vem no arquivo de órgãos (FONTES-NATIVAS, RS). */
 const SEM_CADASTRO: Record<string, string> = { "88370": "87958658000199" };
+const MAX_ITENS = 500;
 const CHAVE = ["CD_ORGAO", "NR_LICITACAO", "ANO_LICITACAO", "CD_TIPO_MODALIDADE"] as const;
 const chave = (l: Record<(typeof CHAVE)[number], string>) => CHAVE.map((c) => l[c]).join("-");
 
@@ -45,8 +46,14 @@ export class FonteRs extends FonteEstadual {
     }))
       if (o.ESFERA === "ESTADUAL") orgaos.set(o.CD_ORGAO, o.CNPJ ? o.CNPJ.padStart(14, "0") : "");
     for (const [codigo, cnpj] of Object.entries(SEM_CADASTRO)) orgaos.set(codigo, cnpj);
+    return this.porAno((ano) => this.doAno(ano, orgaos, signal));
+  }
 
-    const ano = this.agora().getUTCFullYear();
+  private async doAno(
+    ano: number,
+    orgaos: Map<string, string>,
+    signal: AbortSignal,
+  ): Promise<Aviso[]> {
     const zip = await abrirZip(
       this.http,
       `${BASE}licitacon/licitacao/ano/${ano}.csv.zip`,
@@ -111,6 +118,26 @@ export class FonteRs extends FonteEstadual {
         editais.set(k, [...(editais.get(k) ?? []), d.ARQUIVO_URL_DOWNLOAD].slice(-20));
       }
 
+    const itens = new Map<string, Aviso["itens"]>();
+    if (escolhidas.size)
+      for await (const i of this.linhas(
+        zip,
+        "item.csv",
+        [...CHAVE, "DS_ITEM", "VL_TOTAL_ESTIMADO"],
+        signal,
+      )) {
+        const k = chave(i);
+        if (!escolhidas.has(k) || !i.DS_ITEM) continue;
+        const lista = itens.get(k) ?? [];
+        if (lista.length < MAX_ITENS)
+          lista.push({
+            numero: lista.length + 1,
+            descricao: i.DS_ITEM,
+            orcamento: orcamento(Number(i.VL_TOTAL_ESTIMADO || "x")),
+          });
+        itens.set(k, lista);
+      }
+
     const dadosDe = zip.modificadoEm ?? this.agora().toISOString();
     return recentes.map((l) =>
       this.aviso({
@@ -134,6 +161,7 @@ export class FonteRs extends FonteEstadual {
           url,
           data: dadosDe,
         })),
+        itens: itens.get(chave(l)),
         link: l.LINK_LICITACON_CIDADAO || "https://dados.tce.rs.gov.br/",
       }),
     );

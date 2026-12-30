@@ -51,8 +51,13 @@ export interface Aviso {
   /** Chaves exatas e indícios para reconhecer o mesmo certame noutra fonte (`chaves.ts`). */
   chaves?: string[];
   indicios?: string[];
-  /** Preenchida pelo motor ao guardar. */
+  /** PNCP: unidade compradora e sistema que publicou (separam compras de um mesmo processo). */
+  unidade?: string | null;
+  sistema?: string | null;
+  /** Preenchidas pelo motor ao guardar. */
   fonte?: FonteId;
+  atribuicao?: string;
+  licenca?: string;
 }
 
 export interface Pedido {
@@ -74,7 +79,10 @@ export interface Fonte {
   /** Fonte que entrega o arquivo inteiro: de quantas em quantas horas reler (sem janela de datas). */
   readonly intervaloHoras?: number;
   /** Lê o que é novo ou mudou na janela, uma página por vez. */
-  ler(pedido: Pedido, sinal: AbortSignal): Promise<{ lidas: Lida[]; mais: boolean }>;
+  ler(
+    pedido: Pedido,
+    sinal: AbortSignal,
+  ): Promise<{ lidas: Lida[]; mais: boolean; aviso?: string }>;
   /** Normaliza sem rede: cabeçalho do edital, ainda sem itens e arquivos. */
   normalizar(bruto: unknown): Aviso;
   /**

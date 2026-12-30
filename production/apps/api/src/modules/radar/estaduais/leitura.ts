@@ -225,6 +225,11 @@ export async function* csv<K extends string>(
           aspas = false;
           fechou = true;
         } else campo += ch;
+      } else if (fechou && ch !== '"' && ch !== sep && ch !== "\r" && ch !== "\n") {
+        // Aspas soltas no meio do texto (arquivo de itens da Bahia): o campo não tinha acabado.
+        campo += '"' + ch;
+        aspas = true;
+        fechou = false;
       } else if (ch === '"' && (fechou || campo === "")) {
         if (fechou) campo += '"';
         aspas = true;

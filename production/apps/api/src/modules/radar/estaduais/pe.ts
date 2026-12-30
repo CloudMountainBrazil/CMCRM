@@ -43,11 +43,17 @@ export class FontePe extends FonteEstadual {
         .map((u) => [texto(u.ID_UNIDADE_GESTORA), texto(u.CNPJ).replace(/\D/g, "")]),
     );
     if (!unidades.size) throw new FonteErro("PE_SCHEMA");
-    const linhas = await this.consultar(
-      `LicitacaoUG!json?ANOMODALIDADE=${this.agora().getUTCFullYear()}`,
-      signal,
-    );
-    if (linhas.length && !("CODIGOPL" in linhas[0]! && "NUMEROPROCESSO" in linhas[0]!))
+    return this.porAno((ano) => this.doAno(ano, unidades, signal));
+  }
+
+  private async doAno(
+    ano: number,
+    unidades: Map<string, string>,
+    signal: AbortSignal,
+  ): Promise<Aviso[] | null> {
+    const linhas = await this.consultar(`LicitacaoUG!json?ANOMODALIDADE=${ano}`, signal);
+    if (!linhas.length) return null;
+    if (!("CODIGOPL" in linhas[0]! && "NUMEROPROCESSO" in linhas[0]!))
       throw new FonteErro("PE_COLUNAS");
     const dadosDe = linhas.reduce((m, l) => {
       const d = data(texto(l.DATAEMISSAOEDITAL))?.instante;
