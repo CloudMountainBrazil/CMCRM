@@ -1122,6 +1122,20 @@ export async function presalesMessageWorkflow(input: PresalesMessageInput): Prom
   return entregarMensagemPresalesActivity(input);
 }
 
+const { entregarAvisoDeEsquecimentoActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  // Sem teto: o aviso nunca vira falha definitiva; a espera cresce até 15 minutos.
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "15 minutes" },
+});
+
+/** R10, seção 13: o aviso de uma eliminação a caminho do CMPCP. */
+export async function pairErasureNoticeWorkflow(input: {
+  organizationId: string;
+  userId: string;
+}): Promise<string> {
+  return entregarAvisoDeEsquecimentoActivity(input);
+}
+
 /** Verificação sob demanda do par, disparada pela tela (o botão "verificar agora"). */
 export async function presalesPairVerifyWorkflow(): Promise<{
   ok: boolean;

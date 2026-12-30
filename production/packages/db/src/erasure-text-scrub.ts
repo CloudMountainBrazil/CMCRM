@@ -255,6 +255,10 @@ const foraDaTroca = (motivo: string, tabelas: string): Record<string, string> =>
 
 export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   ...foraDaTroca(
+    "aviso de esquecimento entre as pontas (0290): identificadores e a decisão, prova do atendimento",
+    "pair_erasure_notices",
+  ),
+  ...foraDaTroca(
     "tratada por outro passo do esquecimento ou pela ocultação da trilha",
     "audit_log data_subject_requests users erasure_demand_envelopes erasure_text_jobs erasure_value_trail_scrub",
   ),

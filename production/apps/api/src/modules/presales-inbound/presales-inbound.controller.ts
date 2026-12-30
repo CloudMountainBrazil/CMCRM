@@ -106,6 +106,7 @@ export class PresalesInboundController {
         environment: par.sides.cmcrm.environment,
         product: "cmcrm",
         demand_messages_version: 1,
+        erasure_notice_version: 1,
         // Fora do contrato mínimo, e útil: é o que permite ao PreSales marcar o par cruzado (D03)
         // sem uma segunda chamada ao CMSaaS.
         cross_environment: par.crossEnvironment,
@@ -249,6 +250,20 @@ export class PresalesInboundController {
     const par = await this.autenticar(request, reply);
     if (!par) return;
     const resposta = await this.inbound.registrarLeitura(par, demandRef, messageId, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  /** R10, seção 13: o CMPCP esqueceu uma pessoa. Só registra e avisa; alguém decide. */
+  @Post("erasures")
+  async receberEsquecimento(
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.registrarEsquecimento(par, idempotencyKey, corpo);
     reply.status(resposta.status).type("application/json").send(resposta.corpo);
   }
 

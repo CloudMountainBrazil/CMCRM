@@ -101,6 +101,8 @@ export interface PairVerifyResposta {
   queue_enabled?: boolean;
   demand_clear_supported?: boolean;
   demand_messages_version?: number;
+  /** R10, seção 13: o CMPCP recebe o aviso de esquecimento. */
+  erasure_notice_version?: number;
 }
 
 export interface DemandState {
@@ -250,6 +252,16 @@ export function enviarMensagem(
     "POST",
     `/demands/${encodeURIComponent(demandRef)}/messages`,
     { corpo, idempotencyKey: messageId },
+  );
+}
+
+/** R10, seção 13: só identificador e instante. */
+export function enviarEsquecimento(pairKey: string, idempotencyKey: string, corpo: unknown) {
+  return chamar<{ user_id?: string; receipt_id?: string } & ErroDaPorta>(
+    pairKey,
+    "POST",
+    "/erasures",
+    { corpo, idempotencyKey },
   );
 }
 

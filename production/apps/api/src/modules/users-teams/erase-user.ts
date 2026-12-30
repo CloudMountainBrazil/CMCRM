@@ -176,12 +176,42 @@ export async function eraseUserAccount(
   // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
   await clearLocalDeactivation(trx, organizationId, userId);
 
+  await avisarEsquecimentoAoCmpcp(trx, organizationId, userId, now);
+
   return {
     ...row,
     accountLinkId: vinculo?.account_link_id ?? null,
     externalId: vinculo?.external_id ?? null,
     textoJobId,
   };
+}
+
+/**
+ * R10, seção 13: o aviso ao CMPCP entra na MESMA transação da eliminação, só se houver par. Leva só
+ * identificador e instante; repetir a eliminação (reaplicação) não cria outro.
+ */
+async function avisarEsquecimentoAoCmpcp(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+  erasedAt: string,
+): Promise<void> {
+  const par = await trx
+    .selectFrom("platform_presales_pair")
+    .select("id")
+    .where("pair_key_encrypted", "is not", null)
+    .executeTakeFirst();
+  if (!par) return;
+  await trx
+    .insertInto("pair_erasure_notices")
+    .values({
+      organization_id: organizationId,
+      origin: "cmcrm",
+      user_id: userId,
+      erased_at: erasedAt,
+    })
+    .onConflict((oc) => oc.columns(["organization_id", "origin", "user_id"]).doNothing())
+    .execute();
 }
 
 /** Grava um evento de P07 NA TRANSAÇÃO do efeito. `payload` só leva ids e códigos curtos. */

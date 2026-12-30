@@ -439,6 +439,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "rascunho de revisão privado do autor (0189), sem decisão comercial; fica no banco da instalação",
   team_letters:
     "correspondência privada da equipe (0192), cifrada com a chave da instalação; só os participantes leem (R11-06)",
+  pair_erasure_notices:
+    "avisos de esquecimento trocados com o CMPCP desta instalação (0290): fila e decisões ficam no banco dela",
   team_groups:
     "grupos de conversa privada da equipe (0240): acompanham a correspondência, que não viaja",
   team_group_members:
