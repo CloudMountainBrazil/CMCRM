@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — base do Radar, da licitação sem lead repetido e das mensagens da equipe (30/12/2026)
+
+- **Banco (migrações 0186 a 0192).** Estrutura das partes novas; nenhuma tela ou rota nova ainda.
+- **Licitação.** A identidade é órgão, processo, número e ano, por organização. A mesma licitação vinda de fontes diferentes fica num registro só, com um lead. Quando a semelhança é parcial, o banco não deixa criar o segundo lead até alguém decidir.
+- **Conversão de lead.** A oportunidade e a mudança do lead são gravadas juntas: falha no meio não deixa oportunidade solta.
+- **Esquecimento, exportação e trilha.** Alcançam as tabelas novas; as mensagens da equipe e as revisões privadas ficam fora da exportação da organização.
+
 ## Não publicado — data na tarefa e cartões de agenda (30/12/2026)
 
 - A tarefa e o alerta “Revisar fechamento atrasado” mostram a data como dia/mês/ano.
