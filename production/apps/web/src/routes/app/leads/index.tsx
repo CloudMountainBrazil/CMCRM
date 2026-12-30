@@ -10,6 +10,42 @@ const LazyLeadsPage = lazyRouteComponent(
   "LeadsPage",
 );
 
+export const bidsListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/licitacoes",
+  component: lazyRouteComponent(
+    () => import("../../../pages/licitacoes/LicitacoesPage.js"),
+    "LicitacoesPage",
+  ),
+});
+
+export const bidPairsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/licitacoes/pares",
+  component: lazyRouteComponent(
+    () => import("../../../pages/licitacoes/ParesPage.js"),
+    "ParesPage",
+  ),
+});
+
+export const bidDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/licitacoes/$entradaId",
+  component: lazyRouteComponent(
+    () => import("../../../pages/licitacoes/LicitacaoPage.js"),
+    "LicitacaoPage",
+  ),
+});
+
+export const supplierQueueRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/fornecedores",
+  component: lazyRouteComponent(
+    () => import("../../../pages/licitacoes/FornecedoresPage.js"),
+    "FornecedoresPage",
+  ),
+});
+
 export const leadsListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/leads",

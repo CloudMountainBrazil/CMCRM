@@ -294,3 +294,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - `GET /tasks/metrics/performance?from=&to=&assigneeUserId=`: datas `AAAA-MM-DD` no fuso da organização, padrão 90 dias, máximo dois anos. Mesmo recorte de `GET /tasks`. Devolve `atraso` (`base`, `noPrazo`, `comAtraso`, `emAtraso`, `percentual`), `resposta` (`respondidas`, `pendentes`, `medianaMinutosUteis`), `porResponsavel` e `detalhes` (até 500). `percentual` e mediana são nulos sem base.
 - Base de atraso: tarefas não canceladas nem arquivadas, com prazo no período e já vencido. Base de resposta: ligadas a empresa, oportunidade ou pessoa e atribuídas no período.
 - `POST /tasks/:id/client-response` `{respondedAt?}`: grava `tasks.first_response_at` (coluna da 0189; a trilha registra o autor). Vale a primeira. 400 sem cliente, sem atribuição registrada, no futuro ou antes da atribuição; 404 fora da carteira.
+
+## Licitações (L9)
+
+Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assinatura HMAC-SHA256 do conector em `x-cm-signature` sobre `org.carimbo.corpo`, carimbo em `x-cm-timestamp`, janela de 5 min; corpo até 3 MiB; ver `caixa-de-fornecedores.md`), `GET|POST /supplier-events/inbox` e `POST /supplier-events/inbox/key` (administrador), `GET /supplier-events`, `POST /supplier-events/:id/{decision,assign}`. O detalhe da licitação traz `previsao` e `fuso`.
+
+`GET /licitacoes?group=decidir|lead|radar|arquivo|mudancas|todas&q=&page=`, `GET /licitacoes/:id`, `GET /licitacoes/pares`; `POST /licitacoes/:id/{decisao,ciencia,data,separar,pdf}`, `POST /licitacoes/pares/:id/{decisao,desfazer}`, `POST /licitacoes/vincular`; `GET /leads/:id/licitacao`, `POST /leads/:id/vincular-oportunidade`. `POST /leads` aceita `bid` e `distinctFrom`; a conversão aceita `lots`. Recusas 409 usam códigos `BID_*`, com `candidates` quando há lead parecido ou igual. O recorte é o da carteira de quem pede; fora dela, 404.

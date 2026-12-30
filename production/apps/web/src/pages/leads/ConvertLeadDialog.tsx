@@ -3,7 +3,14 @@ import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client.js";
-import { convertLead, type ConvertLeadResult, type LeadDto } from "../../api/leads.js";
+import {
+  convertLead,
+  getLeadBid,
+  type ConvertLeadResult,
+  type LeadDto,
+  type LicitacaoDoLead,
+} from "../../api/leads.js";
+import { LotesDaConversao, lotesPreenchidos } from "../licitacoes/LotesDaConversao.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
@@ -43,6 +50,17 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   // converte) é aplicado no backend quando o campo fica vazio, não aqui.
   const [ownerUserId, setOwnerUserId] = useState(lead.ownerUserId ?? "");
   const [users, setUsers] = useState<UserDto[]>([]);
+  const [bid, setBid] = useState<LicitacaoDoLead | null>(null);
+  const [lotValues, setLotValues] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    // Sem a licitação a conversão segue com o valor único.
+    if (open)
+      void getLeadBid(lead.id).then(
+        (r) => setBid(r.bid),
+        () => setBid(null),
+      );
+  }, [open, lead.id]);
 
   useEffect(() => {
     void listUsers({ eligibleOwner: true }).then(setUsers);
@@ -56,6 +74,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       setCompanyName(null);
       setOpportunityName(lead.contactName ? `Oportunidade — ${lead.contactName}` : "");
       setValue("");
+      setLotValues({});
       setOwnerUserId(lead.ownerUserId ?? "");
     }
   }
@@ -73,6 +92,11 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       setError("Valor inválido. Use o formato 1.234,56.");
       return;
     }
+    const lots = lotesPreenchidos(lotValues);
+    if (lots === null) {
+      setError("Valor de lote inválido. Use o formato 1.234,56.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -81,6 +105,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
         companyId,
         opportunityName: opportunityName.trim(),
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+        lots: lots.length ? lots : undefined,
         ownerUserId: ownerUserId || undefined,
       });
       onConverted(result);
@@ -172,6 +197,9 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
             />
           </Campo>
         </Grade>
+        {bid?.itens.length ? (
+          <LotesDaConversao itens={bid.itens} valores={lotValues} aoMudar={setLotValues} />
+        ) : null}
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Converter" rotuloEnviando="Convertendo…" enviando={submitting} />
       </form>

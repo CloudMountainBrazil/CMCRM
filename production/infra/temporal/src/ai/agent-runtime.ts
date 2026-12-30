@@ -9,6 +9,7 @@ import {
   copilotListMeetings,
   copilotListOpportunities,
   copilotListTasks,
+  recortesDoPedido,
   resolveCopilotViewer,
   copilotSearchHelp,
   copilotSellerPerformance,
@@ -1338,8 +1339,11 @@ async function executeReadToolListMyOpportunities(db: Kysely<Database>, input: R
   );
 }
 
-async function executeReadToolListRecentCommunications(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+const SEM_PESSOA = { note: "esta execução não tem um usuário identificado: registros da carteira não são lidos" };
+
+async function executeReadToolListRecentCommunications(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
+  if (!actorId) return SEM_PESSOA;
   return withTenant(db, { organizationId }, async (trx) => {
     let companyId: string | null = null;
     if (input.targetType === "company") companyId = input.targetId;
@@ -1348,11 +1352,12 @@ async function executeReadToolListRecentCommunications(db: Kysely<Database>, inp
       companyId = lead?.convertedCompanyId ?? null;
     }
     if (!companyId) return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
-    return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(5).execute();
+    const { conversas } = await recortesDoPedido(trx, actorId);
+    return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).$if(conversas !== null, (qb) => qb.where(conversas!)).orderBy("last_message_at", "desc").limit(5).execute();
   });
 }
 
-async function executeReadToolListOpportunityActivities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+async function executeReadToolListOpportunityActivities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   // Fase 2 (doc 14 §2 item 12) — **catálogos duplicados sincronizados**. Esta tool era
   // anunciada por `apps/api/src/modules/ai-agents/agent-catalog.ts` (e portanto exibida na
@@ -1362,13 +1367,16 @@ async function executeReadToolListOpportunityActivities(db: Kysely<Database>, in
   // implementada de verdade — é informação legítima para avaliar risco. O teste
   // `agent-catalog-parity.spec.ts` passa a impedir que os dois catálogos divirjam de novo.
   if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+  if (!actorId) return SEM_PESSOA;
   return withTenant(db, { organizationId }, async (trx) => {
+    const recorte = (await recortesDoPedido(trx, actorId)).atividades;
     const activities = await trx
       .selectFrom("activities")
       .select(["id", "kind", "subject", "notes", "occurred_at as occurredAt"])
       .where("opportunity_id", "=", input.targetId as string)
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista atividade arquivada sem pedido explícito.
       .where("archived_at", "is", null)
+      .$if(recorte !== null, (qb) => qb.where(recorte!))
       .orderBy("occurred_at", "desc")
       .limit(20)
       .execute();
@@ -1383,24 +1391,27 @@ async function executeReadToolListOpportunityActivities(db: Kysely<Database>, in
   });
 }
 
-async function executeReadToolListRecentMeetings(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+async function executeReadToolListRecentMeetings(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
   // Fase 7 do doc 14 — achado real registrado no plano: `briefing_action_items` nunca entrava
   // aqui, então o agente que deveria transformar os itens de ação reais em tarefas NUNCA
   // conseguia vê-los (causa raiz de "action items nunca viraram nada"). `company_id` também
   // passa a sair, para `sync_meeting_to_crm` poder gravar contato/objeção na empresa certa.
-  return withTenant(db, { organizationId }, (trx) =>
-    trx
+  if (!actorId) return SEM_PESSOA;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const recorte = (await recortesDoPedido(trx, actorId)).reunioes;
+    return trx
       .selectFrom("meetings")
       .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
       .where("opportunity_id", "=", input.targetId as string)
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
       .where("archived_at", "is", null)
+      .$if(recorte !== null, (qb) => qb.where(recorte!))
       .orderBy("scheduled_at", "desc")
       .limit(5)
-      .execute(),
-  );
+      .execute();
+  });
 }
 
 async function executeReadToolListOpportunityStageOptions(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
@@ -1632,6 +1643,9 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
     }
     if (!companyId) return { note: "esta execução não tem uma empresa real como alvo — nada real para ler" };
 
+    if (!actorId) return SEM_PESSOA;
+    const recortes = await recortesDoPedido(trx, actorId);
+
     if (toolName === "list_company_meetings") {
       const rows = await trx
         .selectFrom("meetings")
@@ -1639,6 +1653,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .where("company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
         .where("archived_at", "is", null)
+        .$if(recortes.reunioes !== null, (qb) => qb.where(recortes.reunioes!))
         .orderBy("scheduled_at", "desc")
         .limit(10)
         .execute();
@@ -1657,6 +1672,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .where("tasks.company_id", "=", companyId)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
         .where("tasks.archived_at", "is", null)
+        .$if(recortes.tarefas !== null, (qb) => qb.where(recortes.tarefas!))
         .orderBy("tasks.due_at", "asc")
         .limit(20)
         .execute();
@@ -1675,6 +1691,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista proposta arquivada sem pedido explícito.
         .where("proposals.archived_at", "is", null)
         .$call(whereOpportunityNotDeleted)
+        .$if(recortes.oportunidades !== null, (qb) => qb.where(recortes.oportunidades!))
         .orderBy("proposals.created_at", "desc")
         .limit(10)
         .execute();
@@ -1693,8 +1710,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
 
     // search_company_documents — busca LEXICAL declarada (ver descrição da tool).
     // R5-02: só entra trecho de arquivo que quem pediu a execução pode abrir; sem pessoa, nenhum.
-    if (!actorId) return { note: "esta execução não tem um usuário identificado: documentos não são lidos" };
-    const recorte = await resolveDocumentRowCondition(trx, await resolveCopilotViewer(trx, actorId));
+    const recorte = await resolveDocumentRowCondition(trx, recortes.viewer);
     const term = typeof args.query === "string" ? args.query.trim() : "";
     let query = trx
       .selectFrom("document_chunks")
@@ -1721,9 +1737,11 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
   });
 }
 
-export async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+export async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
+  if (!actorId) return SEM_PESSOA;
   return withTenant(db, { organizationId }, async (trx) => {
+    const recorte = (await recortesDoPedido(trx, actorId)).oportunidades;
     const rows = await trx
       .selectFrom("opportunities")
       .innerJoin("companies", "companies.id", "opportunities.company_id")
@@ -1741,6 +1759,7 @@ export async function executeReadToolQueryTopAccounts(db: Kysely<Database>, inpu
       // CMPEX F7 (A1): aditivo fora de contagem e valor de ganhos; entra só na receita líquida.
       .where("opportunities.kind", "=", "standard")
       .$call(whereOpportunityNotDeleted)
+      .$if(recorte !== null, (qb) => qb.where(recorte!))
       .groupBy(["companies.id", "companies.name"])
       .orderBy("openValue", "desc")
       .limit(15)
@@ -1756,23 +1775,26 @@ export async function executeReadToolQueryTopAccounts(db: Kysely<Database>, inpu
   });
 }
 
-async function executeReadToolListCompanyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+async function executeReadToolListCompanyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
-  return withTenant(db, { organizationId }, (trx) =>
-    trx
+  if (!actorId) return SEM_PESSOA;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const recorte = (await recortesDoPedido(trx, actorId)).oportunidades;
+    return trx
       .selectFrom("opportunities")
       .leftJoin("stages", "stages.id", "opportunities.stage_id")
       .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
       .where("opportunities.company_id", "=", input.targetId as string)
       .$call(whereOpportunityNotDeleted)
+      .$if(recorte !== null, (qb) => qb.where(recorte!))
       .orderBy("opportunities.created_at", "desc")
       .limit(10)
-      .execute(),
-  );
+      .execute();
+  });
 }
 
-async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   // doc 12 §3 Fase 13 — o modelo precisa do corpo REAL e completo (não só o preview de 140
   // caracteres de `list_recent_communications`) para conseguir ler uma assinatura real no
@@ -1780,6 +1802,9 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
   // de um e-mail anormalmente grande — nunca trunca no meio de um corpo normal.
   const MAX_BODY_CHARS = 12_000;
   return withTenant(db, { organizationId }, async (trx) => {
+    // Sem pessoa (gatilho automático) só se lê a própria conversa que disparou a execução.
+    if (!actorId && !input.communicationId) return SEM_PESSOA;
+    const recorte = actorId ? (await recortesDoPedido(trx, actorId)).conversas : null;
     const communicationColumns = ["id", "contact_email as contactEmail", "contact_name as contactName", "contact_phone as contactPhone", "channel"] as const;
     let communication: { id: string; contactEmail: string | null; contactName: string | null; contactPhone: string | null; channel: string } | undefined;
 
@@ -1791,7 +1816,7 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
     // chegado — o próprio descarte silencioso que motivou a correção. `withTenant` já garante
     // o escopo por organização; não precisa (e não deve) também exigir empresa.
     if (input.communicationId) {
-      communication = await trx.selectFrom("communications").select(communicationColumns).where("id", "=", input.communicationId).executeTakeFirst();
+      communication = await trx.selectFrom("communications").select(communicationColumns).where("id", "=", input.communicationId).$if(recorte !== null, (qb) => qb.where(recorte!)).executeTakeFirst();
       if (!communication) return { note: "a comunicação real informada pelo gatilho não foi encontrada" };
     } else {
       // Sem `communicationId` (execução manual pela tela, ou `ai_run` anterior à Fase 1 do doc
@@ -1808,6 +1833,7 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
         .selectFrom("communications")
         .select(communicationColumns)
         .where("company_id", "=", companyId)
+        .$if(recorte !== null, (qb) => qb.where(recorte!))
         .orderBy("last_message_at", "desc")
         .limit(1)
         .executeTakeFirst();

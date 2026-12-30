@@ -410,6 +410,12 @@ export const EXPORTED_TABLES = [
   "radar_pdf_imports",
   "supplier_inbox",
   "supplier_events",
+  // L9 (0270): dependem do certame, do lead e da oportunidade.
+  "bid_merges",
+  "bid_reminders",
+  "bid_lot_values",
+  "bid_forecasts",
+  "supplier_isolated",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -627,6 +633,8 @@ export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
   bid_lots: ["lot_key"],
   radar_profiles: ["token", "lease_until", "last_error"],
   radar_tracks: ["token", "lease_until", "last_error"],
+  // L10: a chave do conector não viaja; quem reimporta gera outra.
+  supplier_inbox: ["connector_key_encrypted", "connector_key_at"],
   /**
    * Achado da revisão de segurança da Fase 1: `organizations` é exportada com `select *` e
    * carregava a chave de API do provedor de LLM do cliente (`ai_byo_api_key_ciphertext`), cifrada
@@ -667,6 +675,7 @@ export const AUDIT_LOG_SENSITIVE_KEYS = [
   // AUD5 (migration 0138): os triggers novos já tiram estas colunas na origem; aqui é a defesa em
   // profundidade do export.
   "password_encrypted",
+  "connector_key_encrypted",
   "oauth_state",
 ] as const;
 

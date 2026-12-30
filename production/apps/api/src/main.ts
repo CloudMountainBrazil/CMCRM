@@ -13,6 +13,7 @@ import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { LIMITE_DO_ENVELOPE } from "./modules/radar/supplier-inlet.js";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import * as Sentry from "@sentry/node";
@@ -117,6 +118,14 @@ async function bootstrap() {
     },
   );
   app.useLogger(app.get(Logger));
+
+  // L10: o envelope da caixa de fornecedores leva os anexos para o antivírus. Antes das rotas.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onRoute", (rota) => {
+      if (rota.url.includes("/supplier-events/inbound/")) rota.bodyLimit = LIMITE_DO_ENVELOPE;
+    });
 
   /*
    * F4 do doc 16: `PUT /api/external/presales/v1/demands/{ref}/proposals/{version}/document` recebe

@@ -10,6 +10,7 @@ import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
+import { enviarLembretes } from "./lembretes.js";
 import { scheduledOrganizations } from "../shared/scheduled-organizations.js";
 import { FONTES, FonteErro, type Aviso, type Fonte, type FonteId } from "./fonte.js";
 import { notify, RadarService, type Config, type Resultado } from "./radar.service.js";
@@ -80,6 +81,8 @@ export class RadarJob implements OnApplicationBootstrap, OnModuleDestroy {
   /** Uma passagem de uma organização: descobre uma página e completa os editais devidos. */
   async run(organizationId: string): Promise<Resultado[]> {
     const c = { organizationId };
+    // Os lembretes das datas valem mesmo com a coleta desligada.
+    await withTenant(this.db, c, (t) => enviarLembretes(t, organizationId));
     const cfg = await withTenant(this.db, c, async (t) => {
       const r = await t
         .selectFrom("radar_profiles")

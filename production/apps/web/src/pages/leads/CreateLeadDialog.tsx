@@ -9,6 +9,15 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "../../api/client.js";
 import { createLead, type LeadDto, type LeadOrigin } from "../../api/leads.js";
+import { candidatosDoErro } from "../../api/licitacoes.js";
+import {
+  CamposDaLicitacao,
+  CandidatosDaLicitacao,
+  faltaNaIdentidade,
+  identidadeParaEnvio,
+  identidadeVazia,
+  type Identidade,
+} from "../licitacoes/Identidade.js";
 import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
@@ -30,12 +39,14 @@ export const LEAD_ORIGIN_LABEL: Record<LeadOrigin, string> = {
   importacao: "Importação",
   api: "API",
   integracao: "Integração",
+  licitacao: "Licitação",
   manual: "Manual",
 };
 
-const ORIGIN_OPTIONS: { value: LeadOrigin; label: string }[] = Object.entries(
-  LEAD_ORIGIN_LABEL,
-).map(([value, label]) => ({ value: value as LeadOrigin, label }));
+const ORIGIN_OPTIONS: { value: LeadOrigin; label: string }[] = Object.entries(LEAD_ORIGIN_LABEL)
+  // "Licitação" é a origem do lead que o Radar cria; à mão, a licitação entra pelos campos próprios.
+  .filter(([value]) => value !== "licitacao")
+  .map(([value, label]) => ({ value: value as LeadOrigin, label }));
 
 const createLeadSchema = z.object({
   contactName: z.string().optional(),
@@ -71,6 +82,9 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
   const [customFieldValues, setCustomFieldValues] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
+  /** `null` = o lead não é de licitação. */
+  const [bid, setBid] = useState<Identidade | null>(null);
+  const [recusa, setRecusa] = useState<ReturnType<typeof candidatosDoErro>>(null);
   const {
     register,
     handleSubmit,
@@ -88,15 +102,22 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
     if (!next) {
       reset();
       setError(null);
+      setRecusa(null);
+      setBid(null);
       setCustomFieldValues({});
     }
   }
 
-  async function onSubmit(values: CreateLeadFormValues) {
+  async function onSubmit(values: CreateLeadFormValues, distinctFrom?: string[]) {
+    const falta = bid ? faltaNaIdentidade(bid) : null;
+    setError(falta);
+    setRecusa(null);
+    if (falta) return;
     setSubmitting(true);
-    setError(null);
     try {
       const lead = await createLead({
+        bid: bid ? identidadeParaEnvio(bid) : undefined,
+        distinctFrom,
         contactName: values.contactName || undefined,
         origin: values.origin as LeadOrigin,
         channelHandle: values.channelHandle,
@@ -106,6 +127,7 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
       onCreated(lead);
       handleOpenChange(false);
     } catch (err) {
+      setRecusa(candidatosDoErro(err));
       setError(err instanceof ApiError ? err.message : "Não foi possível criar o lead.");
     } finally {
       setSubmitting(false);
@@ -134,7 +156,7 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit((v) => onSubmit(v))}>
         <Grade>
           <Campo label="Nome do contato (opcional)" htmlFor="lead-contact-name" largura="metade">
             <Input id="lead-contact-name" {...register("contactName")} />
@@ -176,6 +198,18 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
           <Campo label="Mensagem (opcional)" htmlFor="lead-message" largura="inteiro">
             <Input id="lead-message" {...register("message")} />
           </Campo>
+          <label
+            className="flex items-center gap-2 font-sans text-xs text-text"
+            data-largura="inteiro"
+          >
+            <input
+              type="checkbox"
+              checked={bid !== null}
+              onChange={(event) => setBid(event.target.checked ? identidadeVazia() : null)}
+            />
+            Este lead é de uma licitação
+          </label>
+          {bid ? <CamposDaLicitacao valor={bid} aoMudar={setBid} /> : null}
           <CustomFieldsCreateFields
             entityType="lead"
             values={customFieldValues}
@@ -185,6 +219,20 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
           />
         </Grade>
         {error ? <InlineError message={error} /> : null}
+        {recusa ? (
+          <CandidatosDaLicitacao
+            codigo={recusa.code}
+            candidatos={recusa.candidates}
+            saoOutras={() =>
+              void handleSubmit((v) =>
+                onSubmit(
+                  v,
+                  recusa.candidates.map((c) => c.bidId),
+                ),
+              )()
+            }
+          />
+        ) : null}
         <Acoes rotulo="Criar lead" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
     </FormDialog>

@@ -14,6 +14,34 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Ações.** **Sugerir ações com IA** mostra cada ação com o trecho que a sustenta. Responsável e prazo ficam para conferir, e só o que você escolher vira tarefa. Promessa do cliente e ação já cumprida não viram tarefa. Sem data no texto, o prazo fica vazio.
 - **Contagem.** Reunião cancelada ou não realizada deixa de contar como contato.
 - **Atualização.** Exige a migração `0260`.
+## Não publicado — caixa de fornecedores e datas da licitação (30/12/2026)
+
+- **Caixa de fornecedores.** O administrador cadastra um endereço exclusivo, os portais autorizados e gera a chave do servidor de e-mail. A equipe vê só os dados comerciais, o prazo, a fonte e a ação; nunca a caixa, o cabeçalho, o corpo ou o anexo.
+- **Distribuição.** O evento vai ao dono da oportunidade e, na falta, ao do lead ou da conta. O ambíguo vai à triagem do gestor. A entrega repetida não duplica, e a licitação que já tem lead não ganha outro.
+- **Isolados.** Remetente não autenticado, portal não autorizado, outra caixa, anexo com vírus e mensagem fora do formato não entram; o administrador vê o motivo e a data.
+- **Previsão de fechamento** segue a sessão confirmada do edital. A data digitada pelo vendedor não é mais alterada.
+- **Licitações** têm título próprio, número e processo em destaque e aviso do prazo que vence em até 7 dias. As datas aparecem no horário de Brasília, com a origem de cada uma.
+
+## Não publicado — licitações dentro de Leads (30/12/2026)
+
+- **Tela de licitações.** Em Leads, **Licitações** lista o que espera decisão, o que já tem lead, o que mudou, o que está no radar e o arquivado, com a fonte e a data do dado. A ficha mostra lotes, datas, arquivos e o que mudou no edital.
+- **Um lead por licitação.** Cadastrar à mão, ou informar a licitação num lead que já existe, leva ao mesmo registro do Radar. Havendo lead igual ou parecido, a tela recusa o segundo e diz de quem é.
+- **Pares parecidos.** Os dois lados, o que coincide e o que difere; juntar, manter separadas e desfazer, com trilha.
+- **Lotes.** Só o gestor separa um lote, com justificativa. Na conversão o valor é informado por lote e a oportunidade vale a soma.
+- **Lembretes** pelas datas do edital, com data ajustável à mão; suspensão, retificação e reabertura mudam o lembrete e avisam quem cuida hoje.
+- **Origem.** O lead criado pelo Radar passa a ter origem **Licitação**, também os antigos.
+- **Arquivos.** **Guardar cópia em PDF** traz o arquivo do edital para o lead.
+- Migração 0270.
+
+## Não publicado — oportunidade a partir de arquivo e proteção dos anexos (30/12/2026)
+
+- **Segurança: busca da IA.** A busca por empresa e oportunidade só lê arquivo que quem perguntou pode abrir. Antes, o trecho de um arquivo fora da carteira podia aparecer na resposta.
+- **Segurança: antivírus.** O arquivo só sai depois de aprovado. Em análise, reprovado ou com erro não se baixa nem vai ao CMPCP. A proposta recebida do CMPCP é verificada no momento do download. Documento antigo sem veredito registrado deixa de ser baixado.
+- **Documento parado na instalação.** O que estava em processamento antes da atualização é retomado sozinho.
+- **Foto ruim.** A tela avisa que a leitura saiu com baixa confiança e pede conferência; a busca da IA repete o aviso.
+- **Nova oportunidade a partir de arquivo.** A IA preenche um rascunho; a oportunidade só é criada quando a pessoa confirma. O rascunho é visível só para quem enviou o arquivo.
+- **Documentos.** Botão **Baixar** nos arquivos aprovados.
+- Sem migração nova.
 
 ## Não publicado — desempenho de tarefas (30/12/2026)
 

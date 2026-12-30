@@ -157,6 +157,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       typeof codigo === "string" &&
       (codigo.startsWith("LICENSE_") ||
         codigo.startsWith("VERTICAL_") ||
+        // Licitação: a tela precisa do motivo e dos certames parecidos para a pessoa decidir.
+        codigo.startsWith("BID_") ||
         codigo === CODIGO_TROCA_DE_SENHA)
         ? codigo
         : undefined;
@@ -166,6 +168,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ...(codigoDeLicenca ? { code: codigoDeLicenca } : {}),
       ...(status === HttpStatus.CONFLICT && typeof existingCompanyId === "string"
         ? { existingCompanyId }
+        : {}),
+      ...(status === HttpStatus.CONFLICT && codigoDeLicenca?.startsWith("BID_")
+        ? { candidates: (exceptionResponse as { candidates?: unknown }).candidates }
         : {}),
     });
   }

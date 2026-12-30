@@ -20,7 +20,7 @@ import {
 } from "../helpers/test-db.js";
 
 /**
- * CRM-AUDIT48b — as 55 tabelas de tenant sem auditoria (migration 0154) passam a gravar em
+ * CRM-AUDIT48b — as 57 tabelas de tenant sem auditoria (migration 0154) passam a gravar em
  * `audit_log`: (a) uma amostra por tipo gera linha com ator; (b) coluna sensível fica fora de
  * `changes`; (c) escrita fora de tenant (login/backchannel, role `cmcrm_iam_admin`) não quebra;
  * (d) purga LGPD/retenção (`cmcrm_retention`, sem INSERT em audit_log) roda com os gatilhos ligados;
@@ -55,6 +55,13 @@ const TABELAS_AUDITADAS_L1 = [
   "radar_pdf_imports",
   "supplier_inbox",
   "supplier_events",
+  "bid_merges",
+  "bid_reminders",
+  "bid_lot_values",
+  // 0280 — previsão derivada do edital.
+  "bid_forecasts",
+  // 0281 — o que a caixa de fornecedores isolou.
+  "supplier_isolated",
   "document_reviews",
   "team_letters",
   // 0240 — grupos das mensagens da equipe.
@@ -140,7 +147,7 @@ afterAll(async () => {
 });
 
 describe("0154: cobertura das 55 tabelas", () => {
-  it("a lista cobre exatamente as 55 tabelas de tenant e cada uma tem o gatilho de auditoria", async () => {
+  it("a lista cobre exatamente as 56 tabelas de tenant e cada uma tem o gatilho de auditoria", async () => {
     expect(TABELAS_AUDITADAS).toHaveLength(55);
     expect(new Set(TABELAS_AUDITADAS.map((t) => t.tabela)).size).toBe(55);
     const r = await sql<{ tabela: string }>`

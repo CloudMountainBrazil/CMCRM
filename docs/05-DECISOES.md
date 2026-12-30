@@ -4906,3 +4906,20 @@ Contrato das duas pontas: `docs/04-INTEGRACOES.md`, seção de mensagens.
 ## 30/12/2026 — arquivo só sai pela API (substitui a URL assinada)
 
 A URL assinada era `file://` com o caminho interno do servidor: o navegador não abria e o caminho vazava. O armazenamento em disco é o único que existe, então o download passou a ter um caminho só, `GET /documents/:id/content`, que confere acesso, antivírus e conteúdo a cada clique. As rotas `download-url` (documentos e reunião) e a variável `SIGNED_URL_HMAC_SECRET` saíram. Armazenamento novo precisa entregar os bytes por essa mesma rota.
+## 30/12/2026 — consultas da IA por empresa (L9)
+
+Toda consulta por empresa ou por oportunidade usa o recorte das telas de quem pediu a execução, inclusive a carteira atual. Sem pessoa identificada (gatilho ou agendamento sem solicitante), nada é lido, salvo a conversa que disparou o gatilho.
+
+## Licitações em Leads (L9, 30/12/2026)
+
+- Um lead por licitação, com os lotes dentro; só o gestor separa, com justificativa; a previsão não soma o mesmo lote duas vezes (decisão do dono).
+- O número de controle do PNCP é apelido, nunca identidade.
+- Quem vê e é avisado é o responsável de hoje (oportunidade, lead, dono da empresa do órgão, responsável do radar, nessa ordem), ou quem cuida de um lote separado.
+- O PDF copiado acompanha o responsável atual do lead ou da oportunidade.
+
+## L10 e R3-9C-A05 (30/12/2026)
+
+- Distribuição automática; o lead e a tarefa do evento de portal nascem no clique do responsável.
+- Entrada só por entrega do servidor de e-mail; o CMCRM não lê caixa.
+- Corpo, cabeçalho e anexo não são gravados. O original é retido pelo servidor de e-mail.
+- A previsão comercial deriva só da sessão confirmada; diferença entre a data da oportunidade e a última derivada vale como edição do vendedor, para sempre.

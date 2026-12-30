@@ -3486,6 +3486,47 @@ export interface RadarEntriesTable {
   profile_revision: number;
   checked_at: Gravado;
   changed_at: Gravado;
+  acknowledged_sequence: Generated<number>;
+  acknowledged_by: Opcional<string>;
+  acknowledged_at: Momento;
+}
+
+export interface BidMergesTable {
+  id: Generated<string>;
+  organization_id: string;
+  doubt_id: Opcional<string>;
+  from_bid_id: Opcional<string>;
+  into_bid_id: string;
+  from_lead_id: Opcional<string>;
+  into_lead_id: Opcional<string>;
+  moved: Opcional<unknown>;
+  merged_by: string;
+  merged_at: Criado;
+  undone_by: Opcional<string>;
+  undone_at: Momento;
+}
+
+export interface BidRemindersTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  kind: "proposta" | "abertura" | "sessao";
+  due_at: ColumnType<Date, Date | string, Date | string>;
+  manual: Generated<boolean>;
+  state: Generated<"ativo" | "suspenso" | "cancelado">;
+  notified_days: Opcional<number>;
+  updated_by: Opcional<string>;
+  updated_at: Gravado;
+}
+
+export interface BidLotValuesTable {
+  id: Generated<string>;
+  organization_id: string;
+  bid_id: string;
+  item: number;
+  opportunity_id: string;
+  value: ColumnType<string, string | number, string | number>;
+  created_at: Criado;
 }
 
 export interface RadarVersionsTable {
@@ -3509,6 +3550,15 @@ export interface RadarPdfImportsTable {
   created_at: Criado;
 }
 
+export interface BidForecastsTable {
+  opportunity_id: string;
+  organization_id: string;
+  bid_id: string;
+  derived: Opcional<string>;
+  manual: Generated<boolean>;
+  updated_at: Gravado;
+}
+
 export interface SupplierInboxTable {
   organization_id: string;
   address: string;
@@ -3516,9 +3566,21 @@ export interface SupplierInboxTable {
   enabled: Generated<boolean>;
   updated_by: string;
   updated_at: Gravado;
+  connector_key_encrypted: Opcional<string>;
+  connector_key_at: Momento;
+}
+
+export interface SupplierIsolatedTable {
+  id: Generated<string>;
+  organization_id: string;
+  message_hash: string;
+  reason: string;
+  domain: Generated<string>;
+  created_at: Criado;
 }
 
 export interface SupplierEventsTable {
+  assigned_by: Opcional<string>;
   id: Generated<string>;
   organization_id: string;
   dedupe: string;
@@ -3585,6 +3647,10 @@ export interface Database {
   bid_lots: BidLotsTable;
   bid_leads: BidLeadsTable;
   bid_doubts: BidDoubtsTable;
+  bid_merges: BidMergesTable;
+  bid_reminders: BidRemindersTable;
+  bid_lot_values: BidLotValuesTable;
+  bid_forecasts: BidForecastsTable;
   radar_profiles: RadarProfilesTable;
   radar_tracks: RadarTracksTable;
   radar_pending: RadarPendingTable;
@@ -3593,6 +3659,7 @@ export interface Database {
   radar_pdf_imports: RadarPdfImportsTable;
   supplier_inbox: SupplierInboxTable;
   supplier_events: SupplierEventsTable;
+  supplier_isolated: SupplierIsolatedTable;
   document_reviews: DocumentReviewsTable;
   team_letters: TeamLettersTable;
   team_groups: TeamGroupsTable;

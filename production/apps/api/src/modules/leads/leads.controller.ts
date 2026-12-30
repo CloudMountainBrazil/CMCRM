@@ -21,7 +21,7 @@ import { AuditEventService } from "../audit/audit-event.service.js";
 import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
 import { buildCsv } from "../shared/csv-export.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
-import { ConvertLeadDto } from "./dto/convert-lead.dto.js";
+import { ConvertLeadDto, LinkOpportunityDto } from "./dto/convert-lead.dto.js";
 import { CreateLeadDto } from "./dto/create-lead.dto.js";
 import { UpdateLeadDto } from "./dto/update-lead.dto.js";
 import { LeadsService } from "./leads.service.js";
@@ -140,6 +140,31 @@ export class LeadsController {
     @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.leads.findById(tenantContext, viewerEmail, id);
+  }
+
+  @Get(":id/licitacao")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Licitação do lead e os lotes que ele pode converter" })
+  bidOfLead(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.leads.bidOfLead(tenantContext, viewerEmail, id);
+  }
+
+  @Post(":id/vincular-oportunidade")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Vincula o lead a uma oportunidade que já existe" })
+  linkOpportunity(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: LinkOpportunityDto,
+  ) {
+    return this.leads.linkOpportunity(tenantContext, viewerEmail, id, dto.opportunityId);
   }
 
   @Post()

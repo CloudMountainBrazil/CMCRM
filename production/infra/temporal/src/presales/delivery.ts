@@ -6,6 +6,7 @@ import {
   resolvePairKey,
   registrarVerificacao,
   impressaoDaChaveDoPar,
+  arquivoLiberado,
   type Database,
   arquivoLiberado,
 } from "db";

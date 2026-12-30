@@ -1,5 +1,28 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from "class-validator";
+import { Type } from "class-transformer";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
+
+export class LoteDto {
+  @IsInt() @Min(1) item!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(1e15) value!: number;
+}
+
+export class LinkOpportunityDto {
+  @IsUUID()
+  opportunityId!: string;
+}
 
 /**
  * Conversão real Lead→Opportunity (doc 05 §10, Roteiro C — hoje disparada de dentro de
@@ -28,4 +51,13 @@ export class ConvertLeadDto {
   @IsOptional()
   @IsUUID()
   ownerUserId?: string;
+
+  /** Lead de licitação: o valor comercial de cada lote disputado. Substitui `value`. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @ValidateNested({ each: true })
+  @Type(() => LoteDto)
+  lots?: LoteDto[];
 }

@@ -165,3 +165,14 @@ Envio com `draft` → antivírus → leitura local → a IA propõe campos com o
 ## Reunião: registrar, sugerir e confirmar (R4-3-005, 30/12/2026)
 
 `GET|PATCH /meetings/:id/record` (sem IA) · `POST /meetings/:id/files` (mesma fila dos documentos: antivírus, leitor local, sem indexar) · `POST /meetings/:id/actions/analyze` (síncrono, pelo CMSaaS, não cria nada) · `POST /meetings/:id/actions/confirm` (cria pela regra de `TasksService`). Todas passam por `MeetingsService.findById`, que aplica perfil e carteira. Reunião arquivada recusa escrita.
+## Licitação: da coleta à oportunidade (L9, 30/12/2026)
+
+1. A fonte entrega o edital; o certame é registrado pela identidade (órgão, processo, número, ano). Semelhança parcial abre um par para a pessoa decidir.
+2. Cadastro à mão e "Informar a licitação" passam pela mesma porta (`bid-link.ts`).
+3. Aceitar cria um lead de origem `licitacao`. Os lotes ficam dentro dele; o gestor separa com justificativa e o valor do lote sai da oportunidade de origem na mesma transação.
+4. Mudança de data ou situação recalcula os lembretes, salvo data ajustada à mão.
+5. A conversão grava oportunidade e valor por lote num só commit; vincular a oportunidade existente não cria valor novo.
+
+## Caixa de fornecedores (L10, 30/12/2026)
+
+Portal → servidor de e-mail (autentica o remetente) → `supplier-pipe.mjs` (assina) → API: assinatura → caixa e domínio → antivírus → campos → `registrarCertame` → distribuição (oportunidade, lead, triagem, conta) → aviso. Tudo numa transação; o servidor de e-mail guarda a mensagem até a confirmação. O responsável registra (lead e tarefa) ou descarta. Instalação: `tecnico/caixa-de-fornecedores.md`.

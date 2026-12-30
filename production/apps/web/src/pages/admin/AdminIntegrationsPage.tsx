@@ -35,6 +35,7 @@ import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
 import { PresalesIntegrationTab } from "../integrations/PresalesIntegrationTab.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { SupplierInbox } from "./SupplierInbox.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
@@ -253,6 +254,7 @@ export function AdminIntegrationsPage() {
           {banner.text}
         </div>
       ) : null}
+      {isOrgAdmin ? <SupplierInbox /> : null}
       {/*
         Fase 3 do doc 14 (escopo 2, decisão D04): a tela passou a ser dividida em
         E-mail / Calendário / Outras integrações. Antes era um grid único misturando conexão de
