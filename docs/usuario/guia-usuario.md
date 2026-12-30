@@ -44,6 +44,16 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 
 Se o CNPJ indicar uma empresa-mãe e o grupo não puder ser montado com a sua carteira, a empresa é cadastrada mesmo assim e a janela avisa: **Empresa cadastrada sem grupo econômico.** Use **Abrir empresa** para ir à ficha.
 
+## Foto, redes e aniversário
+
+No cadastro de pessoa, empresa ou grupo você pode pôr uma foto (JPG, PNG ou WebP, até 10 MB). Na edição, a foto muda na hora, sem esperar o **Salvar**. Só quem pode ver o cadastro vê a foto.
+
+Na pessoa, o nascimento é opcional: dia e mês bastam. Marque o lembrete para ver o aniversário no **Meu Dia**, nos 7 dias anteriores; desmarque para cancelar. LinkedIn e outras redes são links que você digita. O sistema não busca nada fora nem manda mensagem à pessoa.
+
+## Funil por etapa
+
+No **Meu Dia**, no **Pipeline** e nos **Relatórios**, o funil mostra cada etapa por **Valor** ou **Quantidade**. Cada moeda é vista em separado, e a etapa maior ocupa a barra inteira; o tamanho compara as etapas entre si e não é taxa de conversão. Clique na etapa para abrir a lista daqueles negócios. No Meu Dia entram só os seus negócios abertos.
+
 ## Conduzir uma oportunidade
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.

@@ -140,7 +140,7 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
         trend: "positivo",
         sparkline: [1, 2, 3],
         currency: "BRL",
-        funnel: [{ key: "novo-lead", label: "Novo lead", count: 3, value: 400_000 }],
+        funnel: [{ stageId: "s1", key: "novo-lead", label: "Novo lead", count: 3, value: 400_000 }],
       },
       avgResponseTimeHours: { value: 2.5, deltaPct: -8, trend: "positivo", sparkline: [3, 2, 2] },
       aiRecommendationApprovalRate: {

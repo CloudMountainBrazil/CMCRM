@@ -15,6 +15,10 @@ import {
 } from "../../shared/CustomFieldsSection.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
+import { CampoDeFoto } from "../../shared/FotoDoCadastro.js";
+import { useFotoNaCriacao } from "../../shared/useFotoNaCriacao.js";
+import { CamposPessoais } from "./CamposPessoais.js";
+import { CAMPOS_PESSOAIS_VAZIOS, lerCamposPessoais } from "./camposPessoais.js";
 
 const createPersonSchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -56,6 +60,8 @@ function CreatePersonDialogInterno({
   const [customFieldValues, setCustomFieldValues] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
+  const foto = useFotoNaCriacao();
+  const [pessoais, setPessoais] = useState(CAMPOS_PESSOAIS_VAZIOS);
   const {
     register,
     handleSubmit,
@@ -74,6 +80,8 @@ function CreatePersonDialogInterno({
       setCustomFieldValues({});
       setEmpresaEscolhida(null);
       setTextoDaEmpresa("");
+      setPessoais(CAMPOS_PESSOAIS_VAZIOS);
+      foto.limpar();
     }
   }
 
@@ -83,9 +91,15 @@ function CreatePersonDialogInterno({
       setError("Escolha a empresa na lista ou apague o campo.");
       return;
     }
+    const extras = lerCamposPessoais(pessoais);
+    if (extras.erro !== null) {
+      setError(extras.erro);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
+      await foto.conferir();
       const person = await createPerson({
         name: values.name,
         title: values.title || undefined,
@@ -94,9 +108,14 @@ function CreatePersonDialogInterno({
         phones: values.phone ? [values.phone] : undefined,
         companyId: companyId ?? empresaEscolhida ?? undefined,
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
+        ...(extras.birth ? { birth: extras.birth, birthdayReminder: extras.birthdayReminder } : {}),
+        ...(extras.linkedinUrl ? { linkedinUrl: extras.linkedinUrl } : {}),
+        ...(extras.socialLinks.length > 0 ? { socialLinks: extras.socialLinks } : {}),
       });
       onCreated(person);
-      handleOpenChange(false);
+      const semFoto = await foto.enviar("person", person.id);
+      if (semFoto) setError(semFoto);
+      else handleOpenChange(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar a pessoa.");
     } finally {
@@ -176,6 +195,10 @@ function CreatePersonDialogInterno({
           <Campo label="Departamento (opcional)" htmlFor="person-department" largura="metade">
             <Input id="person-department" {...register("department")} />
           </Campo>
+          <div className="col-span-full flex min-w-0 flex-col gap-3">
+            <CampoDeFoto onEscolher={foto.setArquivo} />
+            <CamposPessoais value={pessoais} onChange={setPessoais} />
+          </div>
           <CustomFieldsCreateFields
             entityType="person"
             values={customFieldValues}
@@ -185,7 +208,9 @@ function CreatePersonDialogInterno({
           />
         </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Acoes rotulo="Criar pessoa" rotuloEnviando="Criando…" enviando={submitting} />
+        {foto.criadoSemFoto ? null : (
+          <Acoes rotulo="Criar pessoa" rotuloEnviando="Criando…" enviando={submitting} />
+        )}
       </form>
     </FormDialog>
   );

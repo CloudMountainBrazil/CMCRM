@@ -187,6 +187,45 @@ function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode 
 
 const ALL_FILTER = "todos";
 
+/** R4-3-010: o recorte que o funil manda pela URL; a lista mostra a mesma seleção da barra. */
+function readRecorteDaUrl() {
+  const p = new URLSearchParams(window.location.search);
+  const etapa = p.get("etapa");
+  if (!etapa) return null;
+  return {
+    etapa,
+    moeda: p.get("moeda"),
+    situacao: p.get("situacao"),
+    tipo: p.get("tipo"),
+  };
+}
+
+function noRecorte(
+  o: OpportunityListItemDto,
+  recorte: ReturnType<typeof readRecorteDaUrl>,
+): boolean {
+  if (!recorte) return true;
+  return (
+    o.stageId === recorte.etapa &&
+    (!recorte.moeda || o.currency.toUpperCase() === recorte.moeda) &&
+    (!recorte.situacao || o.status === recorte.situacao) &&
+    (!recorte.tipo || o.dealType === recorte.tipo)
+  );
+}
+
+/** Tira o recorte da URL para que recarregar não o traga de volta. */
+function limparRecorteDaUrl() {
+  const url = new URL(window.location.href);
+  for (const chave of ["etapa", "moeda", "situacao", "tipo", "responsavel"]) {
+    url.searchParams.delete(chave);
+  }
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function readResponsavelDaUrl() {
+  return new URLSearchParams(window.location.search).get("responsavel") ?? ALL_FILTER;
+}
+
 function readQueryFromUrl(): string {
   return new URLSearchParams(window.location.search).get("q") ?? "";
 }
@@ -385,7 +424,8 @@ export function OpportunitiesPage() {
   /** Fase 8 do doc 19: uma leitura que falhou não pode virar funil vazio */
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
-  const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
+  const [ownerFilter, setOwnerFilter] = useState(readResponsavelDaUrl);
+  const [recorte, setRecorte] = useState(readRecorteDaUrl);
   /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
   const customFieldDefinitions = useCustomFieldDefinitions("opportunity");
   const [customFieldFilterId, setCustomFieldFilterId] = useState("");
@@ -525,15 +565,22 @@ export function OpportunitiesPage() {
   );
 
   const filteredOpportunities = opportunities.filter(
-    (opportunity) => ownerFilter === ALL_FILTER || opportunity.ownerUserId === ownerFilter,
+    (opportunity) =>
+      (ownerFilter === ALL_FILTER || opportunity.ownerUserId === ownerFilter) &&
+      noRecorte(opportunity, recorte),
   );
 
   const filtersActive =
-    ownerFilter !== ALL_FILTER || customFieldFilterId !== "" || verticalFilter.verticalId !== "";
+    ownerFilter !== ALL_FILTER ||
+    recorte !== null ||
+    customFieldFilterId !== "" ||
+    verticalFilter.verticalId !== "";
 
   function clearFilters() {
     setSearchQuery("");
     setOwnerFilter(ALL_FILTER);
+    setRecorte(null);
+    limparRecorteDaUrl();
     setCustomFieldFilterId("");
     setCustomFieldFilterValue("");
     setVerticalFilter(SEM_FILTRO_DE_VERTICAL);
@@ -1100,6 +1147,13 @@ export function OpportunitiesPage() {
                 value={verticalFilter}
                 onChange={setVerticalFilter}
               />
+              {recorte ? (
+                <span role="status" className="type-aux text-text-soft">
+                  Do funil: etapa {stageById(recorte.etapa)?.name ?? "selecionada"}
+                  {recorte.moeda ? `, em ${recorte.moeda}` : ""}
+                  {recorte.situacao === "aberta" ? ", só abertas" : ""}
+                </span>
+              ) : null}
               {filtersActive ? (
                 <button
                   type="button"

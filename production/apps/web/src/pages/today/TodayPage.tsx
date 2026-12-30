@@ -1,3 +1,5 @@
+import { Aniversarios } from "./Aniversarios.js";
+import { FunilPorEtapa } from "../../shared/FunilPorEtapa.js";
 import { useContext } from "react";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
@@ -41,7 +43,6 @@ import {
   KpiRow,
   MeterTile,
   PAGE_FRAME,
-  PipelineFunnelChart,
   SectionCard,
   SkeletonStack,
 } from "./ui.js";
@@ -634,6 +635,26 @@ function PendingOpportunityMessagesList({
   );
 }
 
+/** O clique na etapa abre a lista dos mesmos negócios: abertos e do mesmo responsável. */
+function FunilDaCarteira({
+  owned,
+  navigate,
+}: {
+  owned: TodayOverviewDto["commercial"]["pipelineOwned"];
+  navigate: NavigateFn;
+}) {
+  return (
+    <FunilPorEtapa
+      stages={owned.funnel}
+      filtro={{
+        situacao: "aberta",
+        ...(owned.ownerUserId ? { responsavel: owned.ownerUserId } : {}),
+      }}
+      onAbrir={(parametros) => void navigate({ to: "/app/opportunities", search: parametros })}
+    />
+  );
+}
+
 /** BLOCO 2 — painel comercial. */
 function CommercialPanelSection({
   commercial,
@@ -764,19 +785,7 @@ function CommercialPanelSection({
         bodyClassName="flex flex-1 min-w-0 flex-col gap-2"
       >
         {funnelTotal > 0 ? (
-          // O funil cabe em ~400–590px (ver `computeTodayGridSpans`, em `ui.tsx`); a
-          // rolagem por dentro fica so como rede — nenhuma largura minima forca mais do
-          // que isso.
-          <div className="overflow-x-auto">
-            <PipelineFunnelChart
-              stages={commercial.pipelineOwned.funnel.map((stage) => ({
-                key: stage.key,
-                label: stage.label,
-                value: stage.value,
-              }))}
-              formatValue={(value) => formatCurrencyBRL(value)}
-            />
-          </div>
+          <FunilDaCarteira owned={commercial.pipelineOwned} navigate={navigate} />
         ) : null}
         {funnelTotal === 0 && canAssertEmpty(blockErrors, "painel_comercial") ? (
           <CompactEmptyState
@@ -1723,7 +1732,7 @@ export function TodayPage() {
 
   const { pending, commercial, focus, personalTargets, agenda, team, role, briefing, blockErrors } =
     data;
-  const funnelTotal = commercial.pipelineOwned.funnel.reduce((sum, stage) => sum + stage.value, 0);
+  const funnelTotal = commercial.pipelineOwned.funnel.reduce((sum, stage) => sum + stage.count, 0);
   const hasRealOrigins = commercial.originDistribution.some(
     (slice) => slice.key !== "sem_origem" && slice.value > 0,
   );
@@ -1765,6 +1774,10 @@ export function TodayPage() {
         />
       ) : null}
       {error ? <InlineError className="lg:col-span-12" message={error} variant="banner" /> : null}
+
+      <div className="empty:hidden lg:col-span-12">
+        <Aniversarios onAbrir={(personId) => void navigate({ to: `/app/people/${personId}` })} />
+      </div>
 
       {customizing ? (
         <PersonalizationPanel

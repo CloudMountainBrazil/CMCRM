@@ -1,3 +1,4 @@
+import { FunilPorEtapa } from "../../shared/FunilPorEtapa.js";
 import { semDataIso } from "../../shared/datetime.js";
 import { useContext as useCasca } from "react";
 import { ShellDataContext } from "../../shell/ShellDataContext.js";
@@ -31,7 +32,6 @@ import {
   Field,
   Input,
   LineChart,
-  PipelineFunnelChart,
   PAGE_FRAME,
   SectionCard,
   Select,
@@ -507,13 +507,18 @@ function ReportsPageConteudo() {
         empresas cadastradas.
       </p>
       {overview.funnel.length > 0 ? (
-        <SectionCard title="Funil de conversão">
+        <SectionCard title="Funil por etapa">
           {overview.funnelPipelineName ? (
             <p className="font-sans type-aux text-text-muted">
               Só o funil {overview.funnelPipelineName}. Os totais acima somam todos os funis.
             </p>
           ) : null}
-          <PipelineFunnelChart stages={overview.funnel} />
+          <FunilPorEtapa
+            stages={overview.funnel}
+            onAbrir={(parametros) =>
+              void navigate({ to: "/app/opportunities", search: parametros })
+            }
+          />
         </SectionCard>
       ) : null}
       {overview.distributionByVertical ? (

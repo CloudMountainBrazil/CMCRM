@@ -693,6 +693,11 @@ export class PrivacyService {
         birth_date: null,
         photo_url: null,
         linkedin_url: null,
+        // 0219: nascimento sem ano, lembrete e redes.
+        birth_day: null,
+        birth_month: null,
+        birthday_reminder: false,
+        social_links: [],
         notes: null,
         assistant_name: null,
         assistant_phone: null,
@@ -705,6 +710,9 @@ export class PrivacyService {
       })
       .where("id", "=", personId)
       .execute();
+
+    // R4-3-006: a foto sai do banco, original e miniatura.
+    await trx.deleteFrom("record_photos").where("person_id", "=", personId).execute();
 
     // O mesmo texto livre no vínculo com a empresa (`company_people`).
     await trx

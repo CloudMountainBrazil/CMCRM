@@ -18,6 +18,8 @@ const LazyUnassignedOpportunitiesPage = lazyRouteComponent(
 export const opportunitiesListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/opportunities",
+  // A lista lê o recorte da própria URL (funil: etapa, moeda, responsável); o roteador só repassa.
+  validateSearch: (search: Record<string, unknown>) => search as Record<string, string | undefined>,
   component: LazyOpportunitiesPage,
 });
 

@@ -166,6 +166,16 @@ export class PeopleController {
       .send(csv);
   }
 
+  @Get("birthday-reminders")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Aniversários dos próximos 7 dias nos contatos sob minha responsabilidade",
+  })
+  birthdayReminders(@TenantCtx() tenantContext: TenantContext) {
+    return this.people.birthdayReminders(tenantContext);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

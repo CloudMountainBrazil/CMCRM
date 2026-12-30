@@ -631,6 +631,9 @@ function StageForm({
           placeholder="Ex.: Validação técnica"
         />
       </Field>
+      <p className="col-span-full type-aux text-text-muted">
+        Etapa que já teve negócio não muda de tipo, para não recalcular vendas passadas.
+      </p>
       <Field label="Tipo" htmlFor="stage-type" largura="curto">
         <Select
           id="stage-type"

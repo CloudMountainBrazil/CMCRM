@@ -48,6 +48,8 @@ export const EXPORTED_TABLES = [
   "audit_log",
   "economic_groups",
   "economic_group_key_people",
+  // 0218: foto de pessoa, empresa e grupo (todos acima).
+  "record_photos",
   "calendar_events",
   "sales_targets",
   "report_definitions",

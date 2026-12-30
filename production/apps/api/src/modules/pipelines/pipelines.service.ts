@@ -222,6 +222,7 @@ export class PipelinesService {
   async updateStage(tenantContext: TenantContext, stageId: string, dto: UpdateStageDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const stage = await this.requireStage(trx, stageId);
+      if (dto.type !== undefined) await this.assertStageTypeChange(trx, stageId, dto.type);
       if (dto.name !== undefined) {
         await this.assertStageNameFree(trx, stage.pipelineId, dto.name, stageId);
       }
@@ -412,6 +413,33 @@ export class PipelinesService {
       .executeTakeFirst();
     if (!row) throw new NotFoundException("etapa não encontrada");
     return row;
+  }
+
+  /**
+   * R4-9E: metas e relatórios leem o histórico pelo tipo da etapa. Trocar o tipo de uma etapa já
+   * usada reescreveria vendas passadas (e deixaria negócio "ganho" parado em etapa aberta).
+   */
+  private async assertStageTypeChange(
+    trx: Transaction<Database>,
+    stageId: string,
+    type: string,
+  ): Promise<void> {
+    const atual = await trx
+      .selectFrom("stages")
+      .select("type")
+      .where("id", "=", stageId)
+      .executeTakeFirstOrThrow();
+    if (atual.type === type) return;
+    const { rows } = await sql<{ usada: boolean }>`
+      select exists (select 1 from opportunities where stage_id = ${stageId})
+          or exists (select 1 from opportunity_stage_history
+                      where to_stage_id = ${stageId} or from_stage_id = ${stageId}) as usada
+    `.execute(trx);
+    if (rows[0]?.usada) {
+      throw new ConflictException(
+        "esta etapa já tem histórico de negócios e não muda de tipo, para não recalcular vendas passadas. Crie uma etapa nova e mova os negócios",
+      );
+    }
   }
 
   private async uniqueStageKey(

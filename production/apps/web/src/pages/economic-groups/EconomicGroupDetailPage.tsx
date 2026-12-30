@@ -1,3 +1,4 @@
+import { FotoDoCadastro } from "../../shared/FotoDoCadastro.js";
 import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
@@ -228,7 +229,8 @@ export function EconomicGroupDetailPage() {
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-        <div className="min-w-0">
+        <FotoDoCadastro tipo="economic-group" id={group.id} nome={group.name} />
+        <div className="min-w-0 flex-1">
           <div className="type-eyebrow text-text-muted">Grupo econômico</div>
           <h2 className="type-page-title text-text">{group.name}</h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft">

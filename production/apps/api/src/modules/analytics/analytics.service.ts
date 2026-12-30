@@ -1000,6 +1000,16 @@ export class AnalyticsService {
       return true;
     });
     const open = scoped.filter((o) => o.status === "aberta");
+    // R4-3-010: funil das abertas de UM funil (o escolhido ou o padrão).
+    const funnelPipeline = filters?.pipelineId
+      ? allPipelines.find((p) => p.id === filters.pipelineId)
+      : (allPipelines.find((p) => p.isDefault) ?? allPipelines[0]);
+    const funnel = funnelPipeline
+      ? buildPipelineFunnel(
+          open,
+          funnelPipeline.stages.filter((stage) => stage.type === "aberta"),
+        )
+      : [];
 
     const stageAnalytics = computeStageAnalytics(
       transitions as unknown as StageTransitionLike[],
@@ -1184,6 +1194,8 @@ export class AnalyticsService {
     };
 
     return {
+      funnel,
+      funnelPipelineName: funnelPipeline?.name ?? null,
       truncated,
       truncationNote: truncated
         ? `A visão considera as ${OPPORTUNITY_LIST_LIMIT} oportunidades mais recentes do seu escopo. Com mais que isso, use os filtros de pipeline e tipo de negócio para reduzir o recorte.`

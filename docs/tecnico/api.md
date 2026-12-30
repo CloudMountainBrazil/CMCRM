@@ -260,3 +260,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - Vínculo pessoa-empresa: `partnerQualification`, `partnerQualificationSource` e `partnerQualificationAt` (0211). `GET /stakeholders/candidates` usa o mesmo recorte de dono da confirmação.
 - Sócio sem dono só passa ao responsável da conta quando foi criado pela consulta e tem um único vínculo, na nova consulta ou quando a conta ganha responsável.
 
+## Funil por etapa, foto e aniversário (30/12/2026)
+
+- `GET /record-photos/:tipo/:id?tamanho=thumb|full` (`tipo`: `person`, `company`, `economic-group`): JPEG, ou 204 sem foto; `Cache-Control: private, no-store`. O acesso é o do cadastro. `POST` grava e `DELETE` remove; `POST /record-photos/check` só confere o arquivo. Aceita JPEG, PNG e WebP até 10 MB; arquivo recusado mantém a foto anterior.
+- `POST`/`PATCH /people`: `birth` (`{day, month, year?}`), `birthdayReminder`, `socialLinks` (até 8 URLs). LinkedIn é só um link: não há integração.
+- `GET /people/birthday-reminders`: aniversários dos próximos 7 dias das pessoas sob responsabilidade de quem chama.
+- O funil do Meu Dia e o de `pipelineManagement` contam por etapa (`stageId`), separados por moeda.

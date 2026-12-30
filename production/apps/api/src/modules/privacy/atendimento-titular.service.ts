@@ -56,9 +56,16 @@ function escapar(valor: string): string {
     .replaceAll('"', "&quot;");
 }
 
+/** A foto sai como imagem; todo o resto, como texto. */
+function valorNaPagina(valor: string): string {
+  return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(valor)
+    ? `<img alt="Foto" style="max-width:320px" src="${valor}">`
+    : escapar(valor);
+}
+
 function ficha(registro: SecaoDoTitular["registros"][number]): string {
   const linhas = registro.map(
-    (p) => "<dt>" + escapar(p.campo) + "</dt><dd>" + escapar(p.valor) + "</dd>",
+    (p) => "<dt>" + escapar(p.campo) + "</dt><dd>" + valorNaPagina(p.valor) + "</dd>",
   );
   return "<dl>" + linhas.join("") + "</dl>";
 }
@@ -268,7 +275,11 @@ export class AtendimentoTitularService {
         department: "Departamento",
         birth_date: "Nascimento",
         linkedin_url: "Perfil profissional",
-        photo_url: "Foto",
+        photo_url: "Foto (endereço externo)",
+        birth_day: "Dia do aniversário",
+        birth_month: "Mês do aniversário",
+        birthday_reminder: "Lembrete de aniversário",
+        social_links: "Outras redes",
         language: "Idioma",
         timezone: "Fuso horário",
         preferred_channel: "Canal preferido",
@@ -281,6 +292,7 @@ export class AtendimentoTitularService {
         enrichment_source: "Origem de dados complementares",
         notes: "Observações",
       }),
+      secao("Foto", await this.foto(trx, id), { imagem: "Imagem (JPEG)" }),
       secao("Empresas", empresas, {
         name: "Empresa",
         title: "Cargo",
@@ -302,6 +314,16 @@ export class AtendimentoTitularService {
       }),
       await this.campos(trx, "person", id),
     ];
+  }
+
+  /** A foto guardada vai junto, como endereço `data:` que o navegador abre. */
+  private async foto(trx: Transaction<Database>, personId: string) {
+    const foto = await trx
+      .selectFrom("record_photos")
+      .select("image")
+      .where("person_id", "=", personId)
+      .executeTakeFirst();
+    return foto ? [{ imagem: `data:image/jpeg;base64,${foto.image}` }] : [];
   }
 
   private async lead(

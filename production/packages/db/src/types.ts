@@ -814,6 +814,11 @@ export interface PeopleTable {
   joined_company_at: ColumnType<Date | null, string | undefined | null, string | null>;
   linkedin_url: string | null;
   photo_url: string | null;
+  /** 0219: nascimento sem ano; com ano, `birth_date` também é gravado. */
+  birth_day: ColumnType<number | null, number | null | undefined, number | null>;
+  birth_month: ColumnType<number | null, number | null | undefined, number | null>;
+  birthday_reminder: ColumnType<boolean, boolean | undefined, boolean>;
+  social_links: ColumnType<string[], string[] | undefined, string[]>;
   language: string | null;
   timezone: string | null;
   /** 'email' | 'telefone' | 'whatsapp' | 'linkedin' | 'presencial'. */
@@ -1126,6 +1131,21 @@ export interface OpportunityStageHistoryTable {
   /** CRM-G3b (0148): desfecho desfeito numa reabertura; nulo em movimentação comum. */
   reopened_from_status: "ganha" | "perdida" | null;
   reopened_from_outcome_reason: string | null;
+}
+
+/** Foto de cadastro (0218), recodificada; dono: módulo `record-photos`. */
+export interface RecordPhotosTable {
+  id: Generated<string>;
+  organization_id: string;
+  person_id: ColumnType<string | null, string | undefined, string | null>;
+  company_id: ColumnType<string | null, string | undefined, string | null>;
+  economic_group_id: ColumnType<string | null, string | undefined, string | null>;
+  image: string;
+  thumb: string;
+  sha256: string;
+  size_bytes: number;
+  updated_by_user_id: string | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
 }
 
 /** Data efetiva confirmada da venda (0210), só acréscimo; dono: módulo `opportunities`. */
@@ -3315,6 +3335,7 @@ export interface Database {
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;
   opportunity_win_dates: OpportunityWinDatesTable;
+  record_photos: RecordPhotosTable;
   cmpex_opportunity_revisions: CmpexOpportunityRevisionsTable;
   cmpex_outbox: CmpexOutboxTable;
   opportunity_cmpex_projects: OpportunityCmpexProjectsTable;

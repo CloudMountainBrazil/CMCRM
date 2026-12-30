@@ -1,3 +1,4 @@
+import type { PipelineFunnelStageDto } from "./analytics.js";
 import { apiGet, apiPost, apiPut } from "./client.js";
 
 export interface TodayTrendMetric {
@@ -9,19 +10,13 @@ export interface TodayTrendMetric {
   sparkline: number[];
 }
 
-export interface PipelineFunnelStageDto {
-  key: string;
-  label: string;
-  count: number;
-  value: number;
-}
-
 export interface TodayMetricsDto {
   /** Funil de conversão (doc 12 §3 Fase 9) escopado às oportunidades do dono, não da org inteira. */
   pipelineOwned: TodayTrendMetric & {
     currency: "BRL";
     valueByCurrency?: Record<string, number>;
     funnel: PipelineFunnelStageDto[];
+    ownerUserId?: string | null;
   };
   avgResponseTimeHours: TodayTrendMetric;
   aiRecommendationApprovalRate: TodayTrendMetric;
@@ -266,3 +261,5 @@ export function saveDigestPreferences(
 ): Promise<{ digestEnabled: boolean; digestChannel: DigestChannel | null }> {
   return apiPut("/today/digest-preferences", { digestEnabled, digestChannel });
 }
+
+export type { PipelineFunnelStageDto };

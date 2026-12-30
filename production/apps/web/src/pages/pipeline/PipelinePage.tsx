@@ -1,3 +1,4 @@
+import { FunilPorEtapa } from "../../shared/FunilPorEtapa.js";
 import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA, textoDeFalha } from "../../shared/textoDaIA.js";
 import { useContext as useCasca } from "react";
@@ -513,6 +514,24 @@ function PipelinePageConteudo() {
           </div>
         )}
       </SectionCard>
+
+      {data.funnel && data.funnel.length > 0 ? (
+        <SectionCard title="Funil por etapa">
+          <p className="mb-2 font-sans type-aux text-text-muted">
+            Negócios abertos do funil {data.funnelPipelineName}.
+          </p>
+          <FunilPorEtapa
+            stages={data.funnel}
+            filtro={{
+              situacao: "aberta",
+              ...(dealTypeFilter === "todos" ? {} : { tipo: dealTypeFilter }),
+            }}
+            onAbrir={(parametros) =>
+              void navigate({ to: "/app/opportunities", search: parametros })
+            }
+          />
+        </SectionCard>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
         <SectionCard title="Comparação entre pipelines">
