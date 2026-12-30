@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — listas compactas (30/12/2026)
+
+- **Linhas menores.** Tabelas, listas do Meu Dia e cartões do Kanban ocupam menos altura, no computador e no celular.
+- **Celular.** No cartão, o nome ocupa a linha e os campos curtos ficam lado a lado.
+- **Toque.** Botão de linha tem ao menos 24 px no computador e 32 px no celular.
+
 ## Não publicado — valor da proposta do CMPCP (30/12/2026)
 
 - **Imposto.** A trilha de valor e os itens da proposta dizem se os impostos estão incluídos, não incluídos ou não informados.

@@ -11,7 +11,8 @@ const coluna = (id: string, header: unknown) => ({ id, columnDef: { header } });
 describe("lista em cartões", () => {
   it("rotula as colunas secundárias, não o nome nem as ações", () => {
     expect(rotuloDoCartao(coluna("grupo", "Grupo"), "empresa")).toBe("Grupo: ");
-    expect(rotuloDoCartao(coluna("empresa", "Empresa"), "empresa")).toBeUndefined();
+    // a principal sai vazia: sem texto antes, e marcada para ocupar a linha do cartão
+    expect(rotuloDoCartao(coluna("empresa", "Empresa"), "empresa")).toBe("");
     expect(rotuloDoCartao(coluna("acaoArquivar", "Arquivamento"), "empresa")).toBeUndefined();
     expect(rotuloDoCartao(coluna("acoes", ""), "empresa")).toBeUndefined();
     expect(
