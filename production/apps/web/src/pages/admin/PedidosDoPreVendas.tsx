@@ -153,12 +153,18 @@ function Decidir({ pedido, onDecidido }: { pedido: PedidoDoPreVendasDto; onDecid
   );
 }
 
+/** A página lê uma vez: o cabeçalho conta os pendentes e a aba mostra os pedidos. */
+export function usePedidosDoPreVendas() {
+  return useAsyncData(listarPedidosDoPreVendas, []);
+}
+type PedidosDoPreVendasEstado = ReturnType<typeof usePedidosDoPreVendas>;
+
 /**
  * R10, seção 13: o que o pré-vendas pediu para esquecer e o que daqui ainda não chegou lá. Só
  * aparece quando há o que mostrar. Nada é trocado sem a decisão de uma pessoa.
  */
-export function PedidosDoPreVendas() {
-  const { data, error, refetch } = useAsyncData(listarPedidosDoPreVendas, []);
+export function PedidosDoPreVendas({ estado }: { estado: PedidosDoPreVendasEstado }) {
+  const { data, error, refetch } = estado;
   if (error) {
     const oQue = "os pedidos vindos do pré-vendas";
     return <InlineError message={mensagemDeCarregamento(error, oQue)} onRetry={refetch} />;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PedidosDoPreVendas } from "./PedidosDoPreVendas.js";
+import { PedidosDoPreVendas, usePedidosDoPreVendas } from "./PedidosDoPreVendas.js";
 
 const api = vi.hoisted(() => ({
   listarPedidosDoPreVendas: vi.fn().mockResolvedValue({
@@ -26,10 +26,14 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../../api/privacy.js", () => api);
 
+function Tela() {
+  return <PedidosDoPreVendas estado={usePedidosDoPreVendas()} />;
+}
+
 describe("pedido de esquecimento vindo do pré-vendas", () => {
   it("mostra origem, quantas e onde, avisa do texto e só troca depois de confirmar", async () => {
     const user = userEvent.setup();
-    render(<PedidosDoPreVendas />);
+    render(<Tela />);
     expect(await screen.findByText(/Origem: CMPCP/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Negócio Fictício" })).toBeInTheDocument();
     expect(
@@ -50,7 +54,7 @@ describe("pedido de esquecimento vindo do pré-vendas", () => {
 
   it("manter só vale com motivo escrito", async () => {
     const user = userEvent.setup();
-    render(<PedidosDoPreVendas />);
+    render(<Tela />);
     await user.click(await screen.findByRole("button", { name: "Manter, com motivo" }));
     const registrar = screen.getByRole("button", { name: "Registrar e manter" });
     expect(registrar).toBeDisabled();
