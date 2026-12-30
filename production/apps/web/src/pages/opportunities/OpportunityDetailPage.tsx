@@ -65,6 +65,7 @@ import {
   type OpportunityTimelineItemDto,
   getOpportunity,
   moveOpportunityStage,
+  type MoveOpportunityStagePayload,
   opportunityOriginLabel,
   OPPORTUNITY_ORIGIN_LABEL,
   OPPORTUNITY_ORIGINS,
@@ -94,7 +95,8 @@ import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
-  dateInputValueToIso,
+  ehGanhoNovo,
+  dadosDaData,
   formatCloseDate,
   formatCurrencyBRL,
   initialCloseDateValue,
@@ -105,6 +107,7 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { CampoJustificativa, ClosedBanner, formatDiaDaVenda } from "./DataDaVenda.js";
 import { CampoMotivoDaPerda } from "./CampoMotivoDaPerda.js";
 import { lerPrevia } from "./previa.js";
 import { nomeNoCatalogo } from "../../shared/vertical.js";
@@ -298,6 +301,7 @@ interface PendingAdvance {
   nextAction: string;
   expectedCloseDate: string;
   outcomeReason: string;
+  justification?: string;
 }
 
 /** CMCRM-026: "Editar" não existia em lugar nenhum (nem no Kanban) — campos mínimos, sem
@@ -437,7 +441,7 @@ async function loadAuditTrail(
   }
 }
 
-type AdvancePayload = { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string };
+type AdvancePayload = Omit<MoveOpportunityStagePayload, "stageId">;
 
 /**
  * Fase 2.5 (doc 18 §2.5 item 1): monta o payload de avanço a partir dos campos do formulário
@@ -448,6 +452,7 @@ type AdvancePayload = { nextAction?: string; expectedCloseDate?: string; outcome
 function buildAdvancePayload(
   stage: PipelineStageDto,
   pendingAdvance: PendingAdvance,
+  status: string,
 ): AdvancePayload | null {
   const payload: AdvancePayload = {};
   if (stage.requiresNextAction) {
@@ -458,11 +463,14 @@ function buildAdvancePayload(
   // etapas que o pipeline já marcava com `requiresExpectedCloseDate` — o backend
   // (`moveStage`) recusa sem ela; aqui é o mesmo campo pedido ANTES do 400, não um
   // segundo round-trip.
-  if (pedeData(stage)) {
-    const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
-    if (!iso) return null;
-    payload.expectedCloseDate = iso;
-  }
+  const data = dadosDaData(
+    stage,
+    status,
+    pendingAdvance.expectedCloseDate,
+    pendingAdvance.justification,
+  );
+  if (!data) return null;
+  Object.assign(payload, data);
   if (stage.type === "perdida") {
     if (!pendingAdvance.outcomeReason.trim()) return null;
     payload.outcomeReason = pendingAdvance.outcomeReason.trim();
@@ -481,7 +489,11 @@ function PendingAdvanceFields({
   onChangeNextAction,
   onChangeCloseDate,
   onChangeOutcomeReason,
+  onChangeJustification,
+  statusAtual,
 }: {
+  onChangeJustification: (value: string) => void;
+  statusAtual: string;
   pendingAdvance: PendingAdvance;
   stage: PipelineStageDto | undefined;
   onChangeNextAction: (value: string) => void;
@@ -503,19 +515,28 @@ function PendingAdvanceFields({
       ) : null}
       {pedeData(stage) ? (
         <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">{rotuloDaData(stage)}</span>
+          <span className="type-eyebrow text-text-soft">{rotuloDaData(stage, statusAtual)}</span>
           <Input
             type="date"
             value={pendingAdvance.expectedCloseDate}
             onChange={(event) => onChangeCloseDate(event.target.value)}
             error={stage.type !== "aberta" && pendingAdvance.expectedCloseDate.trim().length === 0}
           />
-          {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate) ? (
+          {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate, statusAtual) ? (
             <span role="status" className="font-sans type-aux text-warning">
-              {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate)}
+              {avisoDeDataFutura(stage, pendingAdvance.expectedCloseDate, statusAtual)}
             </span>
           ) : null}
         </label>
+      ) : null}
+      {ehGanhoNovo(stage, statusAtual) ? (
+        <CampoJustificativa
+          id="avanco-justificativa"
+          data={pendingAdvance.expectedCloseDate}
+          value={pendingAdvance.justification ?? ""}
+          mostrarErro
+          onChange={onChangeJustification}
+        />
       ) : null}
       {stage.type === "perdida" ? (
         <CampoMotivoDaPerda
@@ -536,9 +557,15 @@ function PendingAdvanceBlock({
   onChangeNextAction,
   onChangeCloseDate,
   onChangeOutcomeReason,
+  onChangeJustification,
+  statusAtual,
+  erro,
   onCancel,
   onSubmit,
 }: {
+  onChangeJustification: (value: string) => void;
+  statusAtual: string;
+  erro: string | null;
   pendingAdvance: PendingAdvance;
   stages: PipelineStageDto[];
   onChangeNextAction: (value: string) => void;
@@ -583,7 +610,10 @@ function PendingAdvanceBlock({
       }
     >
       <div className="formulario flex flex-col gap-3">
+        {erro ? <InlineError message={erro} variant="banner" /> : null}
         <PendingAdvanceFields
+          statusAtual={statusAtual}
+          onChangeJustification={onChangeJustification}
           pendingAdvance={pendingAdvance}
           stage={stage}
           onChangeNextAction={onChangeNextAction}
@@ -946,25 +976,6 @@ function OpportunityHeader({
 }
 
 /** Banner de "oportunidade fechada" — extraído de `OpportunityDetailPage`. */
-function ClosedBanner({
-  closedBadge,
-  opportunity,
-}: {
-  closedBadge: NonNullable<ReturnType<typeof outcomeBadge>>;
-  opportunity: OpportunityListItemDto;
-}) {
-  return (
-    <div
-      className={`rounded-lg border px-3.5 py-2.5 font-sans type-aux ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
-    >
-      Oportunidade fechada como {closedBadge.label} —{" "}
-      {opportunity.outcomeReason ??
-        formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
-      .
-    </div>
-  );
-}
-
 /** 0174: vertical e subvertical; o texto antigo só aparece enquanto não ligado ao cadastro. */
 function VerticalRows({ opportunity }: { opportunity: OpportunityListItemDto }) {
   if (!opportunity.verticalName) {
@@ -1040,7 +1051,11 @@ function OverviewTab({
       <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
         {isClosed ? (
           <ListRow
-            name={formatCloseDate(opportunity.expectedCloseDate)}
+            name={
+              opportunity.status === "ganha"
+                ? `Venda em ${formatDiaDaVenda(opportunity.saleClosedAt)}`
+                : formatCloseDate(opportunity.expectedCloseDate)
+            }
             meta={opportunity.outcomeReason ?? undefined}
           />
         ) : opportunity.nextAction ? (
@@ -1780,10 +1795,7 @@ export function OpportunityDetailPage() {
   const winStage = findOutcomeStage(stages, opportunity, "ganha");
   const loseStage = findOutcomeStage(stages, opportunity, "perdida");
 
-  async function attemptAdvance(
-    stageId: string,
-    extra: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string },
-  ): Promise<boolean> {
+  async function attemptAdvance(stageId: string, extra: AdvancePayload): Promise<boolean> {
     if (!opportunity) return false;
     try {
       const updated = await moveOpportunityStage(opportunity.id, { stageId, ...extra });
@@ -1848,7 +1860,7 @@ export function OpportunityDetailPage() {
     if (!pendingAdvance) return;
     const stage = stages.find((candidate) => candidate.id === pendingAdvance.targetStageId);
     if (!stage) return;
-    const payload = buildAdvancePayload(stage, pendingAdvance);
+    const payload = buildAdvancePayload(stage, pendingAdvance, opportunity?.status ?? "");
     if (!payload) return;
     const success = await attemptAdvance(stage.id, payload);
     if (success) setPendingAdvance(null);
@@ -1948,9 +1960,16 @@ export function OpportunityDetailPage() {
         }}
       />
 
-      {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
+      {advanceError && !pendingAdvance ? (
+        <InlineError message={advanceError} variant="banner" />
+      ) : null}
 
-      {closedBadge ? <ClosedBanner closedBadge={closedBadge} opportunity={opportunity} /> : null}
+      <ClosedBanner
+        rotulo={closedBadge?.label}
+        opportunity={opportunity}
+        podeCorrigir={podeEscreverAqui}
+        onCorrigida={setOpportunity}
+      />
 
       {confirmingDelete ? (
         <DeleteOpportunityBlock
@@ -1991,6 +2010,11 @@ export function OpportunityDetailPage() {
         <PendingAdvanceBlock
           pendingAdvance={pendingAdvance}
           stages={stages}
+          statusAtual={opportunity.status}
+          erro={advanceError}
+          onChangeJustification={(justification) =>
+            setPendingAdvance({ ...pendingAdvance, justification })
+          }
           onChangeNextAction={(value) =>
             setPendingAdvance({ ...pendingAdvance, nextAction: value })
           }

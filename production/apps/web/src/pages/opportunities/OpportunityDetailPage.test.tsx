@@ -179,6 +179,7 @@ vi.mock("../../shell/useSession.js", async (importOriginal) => {
   };
 });
 
+const { todayDateInputValue } = await import("./format.js");
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
 const { guardarPrevia } = await import("./previa.js");
 
@@ -636,22 +637,24 @@ describe("OpportunityDetailPage", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Ganhar" })).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Ganhar" }));
-    await waitFor(() => expect(screen.getByText("Data de fechamento")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Data em que a venda foi fechada")).toBeInTheDocument(),
+    );
 
     // CRM-NEG D1: o campo já abre com a data de hoje; sem data (apagada) não move.
-    const dateInput = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
+    const dateInput = screen.getByLabelText("Data em que a venda foi fechada") as HTMLInputElement;
     expect(dateInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     await user.clear(dateInput);
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
 
-    await user.type(dateInput, "2026-12-01");
+    await user.type(dateInput, todayDateInputValue());
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() =>
       expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", {
         stageId: "stage-ganha",
-        expectedCloseDate: "2026-12-01T00:00:00.000Z",
+        effectiveCloseDate: todayDateInputValue(),
       }),
     );
   });
@@ -663,12 +666,12 @@ describe("OpportunityDetailPage", () => {
         stageName: "Ganha",
         status: "ganha",
         stageType: "ganha",
-        expectedCloseDate: "2026-12-01T00:00:00.000Z",
+        saleClosedAt: "2026-12-01T12:00:00.000Z",
       }),
     );
     listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
     render(<OpportunityDetailPage />);
-    expect(await screen.findByText("01/12/2026")).toBeInTheDocument();
+    expect(await screen.findByText("Venda em 01/12/2026")).toBeInTheDocument();
   });
 
   it("CMPCP item 3: ?ganhar=1 abre o diálogo de ganho sem mover a etapa; só o Confirmar move", async () => {
@@ -680,7 +683,9 @@ describe("OpportunityDetailPage", () => {
     );
     render(<OpportunityDetailPage />);
     // o diálogo abre sozinho, sem clicar em "Ganhar"
-    await waitFor(() => expect(screen.getByText("Data de fechamento")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Data em que a venda foi fechada")).toBeInTheDocument(),
+    );
     // NADA de ganho automático: nenhuma mudança de etapa até o vendedor confirmar
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
@@ -731,7 +736,7 @@ describe("OpportunityDetailPage", () => {
     render(<OpportunityDetailPage />);
     expect((await screen.findAllByText(/Expansão Empresa Azul/)).length).toBeGreaterThan(0);
     // oportunidade já ganha: pedido ignorado, sem diálogo e sem mover
-    expect(screen.queryByText("Data de fechamento")).not.toBeInTheDocument();
+    expect(screen.queryByText("Data em que a venda foi fechada")).not.toBeInTheDocument();
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
   });
 

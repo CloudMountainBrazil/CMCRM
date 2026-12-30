@@ -1251,7 +1251,9 @@ export class EnrichmentService {
       if (partner.kind !== "pessoa-fisica" || !partner.name) continue;
       await this.people.upsertEnrichedContact(tenantContext, companyId, {
         name: partner.name,
-        title: partner.qualification,
+        // R4-8.2: qualificação societária nunca é cargo.
+        title: null,
+        partnerQualification: partner.qualification,
         emails: [],
         phones: [],
         source: "brasilapi",

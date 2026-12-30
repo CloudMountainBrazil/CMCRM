@@ -73,6 +73,8 @@ export interface OpportunityListItemDto {
   value: string;
   currency: string;
   expectedCloseDate: string | null;
+  /** Quando a venda ganha conta nas metas e relatórios. */
+  saleClosedAt?: string | null;
   probability: number | null;
   nextAction: string | null;
   nextActionDate: string | null;
@@ -134,6 +136,9 @@ export interface MoveOpportunityStagePayload {
   nextAction?: string;
   expectedCloseDate?: string;
   outcomeReason?: string;
+  /** Data em que a venda foi fechada (AAAA-MM-DD), só ao ganhar. */
+  effectiveCloseDate?: string;
+  justification?: string;
 }
 
 /**
@@ -216,6 +221,13 @@ export function moveOpportunityStage(
   payload: MoveOpportunityStagePayload,
 ): Promise<OpportunityDetailDto> {
   return apiPatch(`/opportunities/${id}/stage`, payload);
+}
+
+export function correctSaleDate(
+  id: string,
+  payload: { effectiveCloseDate: string; justification?: string },
+): Promise<OpportunityDetailDto> {
+  return apiPatch(`/opportunities/${id}/sale-date`, payload);
 }
 
 /**

@@ -8,6 +8,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Tarefa.** A data de conclusão vem do relógio do banco, não muda se a tarefa for concluída de novo e é apagada ao reabrir.
 - **Resumo do dia.** A virada é a meia-noite do fuso da organização, na tela, na geração agendada e no envio por e-mail. O resumo que termina depois da virada não se perde.
 
+## Não publicado — data da venda, cargo e sócio (30/12/2026)
+
+- **Meta, painel, relatórios, Meu Dia, IA e exportação.** A venda ganha conta na data em que foi fechada, confirmada no ganho, e não no dia do lançamento. Sem data confirmada, vale o registro, como antes.
+- **Mês anterior.** Pede justificativa e avisa o gestor. Data futura é recusada. A correção recalcula os dois períodos e fica na trilha (migração 0210).
+- **Cargo.** A qualificação societária aparece em campo próprio, com fonte e data, e não vira cargo. A consulta automática não refaz o cargo que uma pessoa escreveu ou apagou (migração 0211).
+- **Sócio.** Entra com o responsável da conta. A lista de candidatos mostra só quem pode ser confirmado.
+
 ## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
 
 - Anexos: em tela estreita o nome do arquivo aparece inteiro, quebrando a linha.

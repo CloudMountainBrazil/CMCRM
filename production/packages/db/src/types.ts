@@ -837,6 +837,8 @@ export interface PeopleTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** 0211: quando uma pessoa escreveu ou apagou o cargo; a consulta automática não o refaz. */
+  title_reviewed_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
 /** Vínculo N:N Empresa↔Pessoa (`PersonCompanyLink` do protótipo) — dono: módulo `people`. */
@@ -849,6 +851,10 @@ export interface CompanyPeopleTable {
   is_current: ColumnType<boolean, boolean | undefined, boolean>;
   /** 'funcionario' | 'consultor' | 'terceiro'. */
   link_type: ColumnType<string, string | undefined, string>;
+  /** 0211: qualificação do quadro societário, com fonte e data; nunca é o cargo. */
+  partner_qualification: ColumnType<string | null, string | null | undefined, string | null>;
+  partner_qualification_source: ColumnType<string | null, string | null | undefined, string | null>;
+  partner_qualification_at: ColumnType<Date | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -1120,6 +1126,19 @@ export interface OpportunityStageHistoryTable {
   /** CRM-G3b (0148): desfecho desfeito numa reabertura; nulo em movimentação comum. */
   reopened_from_status: "ganha" | "perdida" | null;
   reopened_from_outcome_reason: string | null;
+}
+
+/** Data efetiva confirmada da venda (0210), só acréscimo; dono: módulo `opportunities`. */
+export interface OpportunityWinDatesTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  history_id: string;
+  effective_date: ColumnType<Date, string, never>;
+  previous_date: ColumnType<Date | null, string | null, never>;
+  justification: string | null;
+  recorded_by_user_id: string | null;
+  recorded_at: ColumnType<Date, string | undefined, never>;
 }
 
 /** Dono: módulo `leads` (doc 10 §2 item 3). */
@@ -3316,6 +3335,7 @@ export interface Database {
   stages: StagesTable;
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;
+  opportunity_win_dates: OpportunityWinDatesTable;
   cmpex_opportunity_revisions: CmpexOpportunityRevisionsTable;
   cmpex_outbox: CmpexOutboxTable;
   opportunity_cmpex_projects: OpportunityCmpexProjectsTable;

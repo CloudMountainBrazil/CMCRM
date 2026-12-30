@@ -250,3 +250,13 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 - `POST /leads/:id/convert` grava a empresa e a oportunidade nos anexos do lead; o arquivo, o veredito do antivírus e o `lead_id` ficam.
 - Carteira: antes da conversão, trocar o dono do lead move o anexo junto; depois, valem os vínculos de empresa e oportunidade.
 - Copiloto (worker): tarefa, reunião e conversa passam pela mesma `pelaCarteiraAtual` da API, agora em `packages/db`.
+
+## Data da venda, cargo e sócio (30/12/2026)
+
+- `PATCH /opportunities/:id/stage` aceita, ao ganhar, `effectiveCloseDate` (`AAAA-MM-DD`) e `justification`. `expectedCloseDate` continua sendo a previsão.
+- `PATCH /opportunities/:id/sale-date` corrige a data de uma venda ganha (mesma permissão de mover etapa). Recusa data futura, data anterior à reabertura e mês anterior sem justificativa.
+- A oportunidade devolve `saleClosedAt`. Metas, painel e relatórios usam `closingDates()` (`packages/db`): data efetiva do último ganho ou, sem ela, o registro. A data confirmada entra como meio-dia UTC, o mesmo dia em qualquer fuso do Brasil.
+- `opportunity_win_dates` (0210) só recebe acréscimo; a trilha guarda as datas e o autor, e a justificativa fica na própria linha.
+- Vínculo pessoa-empresa: `partnerQualification`, `partnerQualificationSource` e `partnerQualificationAt` (0211). `GET /stakeholders/candidates` usa o mesmo recorte de dono da confirmação.
+- Sócio sem dono só passa ao responsável da conta quando foi criado pela consulta e tem um único vínculo, na nova consulta ou quando a conta ganha responsável.
+

@@ -31,8 +31,11 @@ export async function removerSociosCandidatosNaoUsados(
       sql<boolean>`coalesce(array_length(p.emails, 1), 0) = 0
         and coalesce(array_length(p.phones, 1), 0) = 0
         and p.notes is null and p.influence is null and p.decision_role is null
-        and p.relationship_strength is null and p.stance is null and p.owner_user_id is null
+        and p.relationship_strength is null and p.stance is null
+        and (p.owner_user_id is null or p.owner_user_id =
+             (select c.owner_user_id from companies c where c.id = ${companyId}))
         and p.reports_to_person_id is null and p.last_interaction_at is null
+        and p.title_reviewed_at is null
         and not exists (select 1 from opportunity_stakeholders s
                          where s.person_id = p.id or s.reports_to_person_id = p.id)
         and not exists (select 1 from activities a where a.person_id = p.id)
@@ -53,4 +56,28 @@ export async function removerSociosCandidatosNaoUsados(
     .execute();
   await trx.deleteFrom("people").where("id", "in", ids).execute();
   return ids.length;
+}
+
+/**
+ * R4-8.1/R4-9G (parecer de 30/12/2026): o sócio criado pela consulta acompanha o responsável ativo
+ * da conta. Só age na relação inequívoca: sem dono, criado como sócio pela consulta e vinculado a
+ * UMA empresa. Quem já tem dono, ou está em várias contas, não muda. Sem titular ativo, nada muda
+ * (vale a fila da conta). O UPDATE passa pelo gatilho de auditoria de `people`.
+ */
+export async function sociosAcompanhamAConta(
+  trx: Transaction<Database>,
+  companyId: string,
+): Promise<number> {
+  const r = await sql`
+    update people p set owner_user_id = c.owner_user_id
+    from companies c
+    join users u on u.id = c.owner_user_id and u.status = 'ativo'
+    where c.id = ${companyId}
+      and p.owner_user_id is null and p.anonymized_at is null
+      and p.enrichment_source = 'brasilapi'
+      and exists (select 1 from company_people cp
+                   where cp.person_id = p.id and cp.company_id = c.id and cp.link_type = 'socio')
+      and (select count(*) from company_people o where o.person_id = p.id) = 1
+  `.execute(trx);
+  return Number(r.numAffectedRows ?? 0);
 }

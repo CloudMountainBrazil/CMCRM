@@ -1,3 +1,4 @@
+import { QualificacaoSocietaria } from "../../shared/QualificacaoSocietaria.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
@@ -330,6 +331,11 @@ function CandidateRow({
           {candidate.personTitle ?? "—"}
           {candidate.companyDepartment ? ` · ${candidate.companyDepartment}` : ""}
         </span>
+        <QualificacaoSocietaria
+          qualificacao={candidate.partnerQualification}
+          fonte={candidate.partnerQualificationSource}
+          em={candidate.partnerQualificationAt}
+        />
         {hasSuggestion ? (
           <span className="font-sans type-aux text-text-muted">
             Sugestão herdada do cadastro da empresa:{" "}

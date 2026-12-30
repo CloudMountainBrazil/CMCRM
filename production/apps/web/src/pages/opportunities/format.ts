@@ -49,13 +49,55 @@ export function pedeData(stage: { type: string; requiresExpectedCloseDate?: bool
   return Boolean(stage.requiresExpectedCloseDate) || stage.type !== "aberta";
 }
 
-export function rotuloDaData(stage: { type: string }): string {
+/** Ganho que está acontecendo agora (não é troca entre etapas ganhas): pede a data da venda. */
+export function ehGanhoNovo(stage: { type: string }, statusAtual?: string): boolean {
+  return stage.type === "ganha" && statusAtual !== "ganha";
+}
+
+/** Data de mês anterior ao atual: o servidor exige justificativa e avisa o gestor. */
+export function pedeJustificativa(dia: string): boolean {
+  return dia !== "" && dia.slice(0, 7) < todayDateInputValue().slice(0, 7);
+}
+
+/** A data da venda está pronta para enviar? Não pode ser futura e, se antiga, vem justificada. */
+export function dataDaVendaValida(dia: string, justificativa: string): boolean {
+  if (dia === "" || dia > todayDateInputValue()) return false;
+  return !pedeJustificativa(dia) || justificativa.trim().length >= 5;
+}
+
+/**
+ * O que a data do diálogo vira no pedido: data da venda no ganho novo, previsão ou fechamento nas
+ * demais etapas. `null` = falta preencher.
+ */
+export function dadosDaData(
+  stage: { type: string; requiresExpectedCloseDate?: boolean },
+  statusAtual: string | undefined,
+  dia: string,
+  justificativa = "",
+): { expectedCloseDate?: string; effectiveCloseDate?: string; justification?: string } | null {
+  if (ehGanhoNovo(stage, statusAtual)) {
+    if (!dataDaVendaValida(dia, justificativa)) return null;
+    const texto = justificativa.trim();
+    return { effectiveCloseDate: dia, ...(texto ? { justification: texto } : {}) };
+  }
+  if (!pedeData(stage)) return {};
+  const iso = dateInputValueToIso(dia);
+  return iso ? { expectedCloseDate: iso } : null;
+}
+
+export function rotuloDaData(stage: { type: string }, statusAtual?: string): string {
+  if (ehGanhoNovo(stage, statusAtual)) return "Data em que a venda foi fechada";
   return stage.type === "aberta" ? "Previsão de fechamento" : "Data de fechamento";
 }
 
 /** Aviso, sem bloquear, para ganho ou perda com data depois de hoje. */
-export function avisoDeDataFutura(stage: { type: string }, valor: string): string | null {
+export function avisoDeDataFutura(
+  stage: { type: string },
+  valor: string,
+  statusAtual?: string,
+): string | null {
   if (stage.type === "aberta" || valor <= todayDateInputValue()) return null;
+  if (ehGanhoNovo(stage, statusAtual)) return "A data da venda não pode ser no futuro.";
   return "Atenção: esta data está no futuro. Confira antes de salvar.";
 }
 

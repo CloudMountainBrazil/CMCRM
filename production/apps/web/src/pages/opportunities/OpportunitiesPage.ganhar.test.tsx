@@ -143,33 +143,39 @@ describe("OpportunitiesPage — CRM-NEG D1 (ganhar pede a data de fechamento)", 
 
   it("sem data: abre o formulário com hoje como padrão e grava com a data informada", async () => {
     await abrirDialogoDeGanho(null);
-    const campo = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
+    const campo = screen.getByLabelText("Data em que a venda foi fechada") as HTMLInputElement;
     expect(campo.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    fireEvent.change(campo, { target: { value: "2026-12-15" } });
+    fireEvent.change(campo, { target: { value: "2020-12-15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
+    expect(moveStageMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Justificativa"), {
+      target: { value: "Contrato antigo" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
     await waitFor(() => expect(moveStageMock).toHaveBeenCalledTimes(1));
     expect(moveStageMock).toHaveBeenCalledWith("opp-1", {
       stageId: "stage-2",
-      expectedCloseDate: "2026-12-15T00:00:00.000Z",
+      effectiveCloseDate: "2020-12-15",
+      justification: "Contrato antigo",
     });
   });
 
   it("com previsão futura gravada: sugere hoje, nunca a previsão", async () => {
     await abrirDialogoDeGanho("2099-01-31T00:00:00.000Z");
-    const campo = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
+    const campo = screen.getByLabelText("Data em que a venda foi fechada") as HTMLInputElement;
     expect(campo.value).toBe(todayDateInputValue());
     expect(screen.queryByText(/está no futuro/)).toBeNull();
     expect(moveStageMock).not.toHaveBeenCalled();
   });
 
-  it("data futura digitada: avisa, sem bloquear", async () => {
+  it("data futura da venda: avisa e não grava", async () => {
     await abrirDialogoDeGanho(null);
-    fireEvent.change(screen.getByLabelText("Data de fechamento"), {
+    fireEvent.change(screen.getByLabelText("Data em que a venda foi fechada"), {
       target: { value: "2099-01-31" },
     });
-    expect(screen.getByText(/está no futuro/)).toBeTruthy();
+    expect(screen.getByText(/não pode ser no futuro/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
-    await waitFor(() => expect(moveStageMock).toHaveBeenCalledTimes(1));
+    expect(moveStageMock).not.toHaveBeenCalled();
   });
 
   it("perder também pede a data, sugerindo hoje", async () => {

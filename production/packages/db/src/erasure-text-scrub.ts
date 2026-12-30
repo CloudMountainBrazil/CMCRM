@@ -209,6 +209,7 @@ export const OTHER_PLACES: readonly TextPlace[] = [
     "reopened_from_outcome_reason",
     "aviso",
   ),
+  ...places("Justificativa da data da venda", "opportunity_win_dates", "justification", "aviso"),
   ...places("Outro cadastro de pessoa", "people", "name assistant_name", "aviso"),
   ...places("Outro lead", "leads", "contact_name", "aviso"),
   ...places("Outra conversa (nome do contato)", "communications", "contact_name", "aviso"),

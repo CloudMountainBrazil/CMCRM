@@ -54,6 +54,7 @@ import {
 import {
   listOpportunities,
   moveOpportunityStage,
+  type MoveOpportunityStagePayload,
   type OpportunityListItemDto,
 } from "../../api/opportunities.js";
 import {
@@ -73,7 +74,7 @@ import { OpportunityQuickView } from "./OpportunityQuickView.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
-  dateInputValueToIso,
+  dadosDaData,
   formatCloseDate,
   formatCurrencyBRL,
   initialCloseDateValue,
@@ -81,8 +82,8 @@ import {
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
-  pedeData,
 } from "./format.js";
+import { formatDiaDaVenda } from "./DataDaVenda.js";
 import { MudancaDeEtapaDialog } from "./MudancaDeEtapaDialog.js";
 import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
 import { cartoes } from "../../shared/cartoes.js";
@@ -133,6 +134,7 @@ interface PendingValidation {
   nextAction: string;
   expectedCloseDate: string;
   outcomeReason: string;
+  justification?: string;
 }
 
 /*
@@ -550,7 +552,7 @@ export function OpportunitiesPage() {
   async function attemptMove(
     opportunityId: string,
     stageId: string,
-    extra: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string },
+    extra: Omit<MoveOpportunityStagePayload, "stageId">,
   ): Promise<boolean> {
     try {
       const updated = await moveOpportunityStage(opportunityId, { stageId, ...extra });
@@ -652,16 +654,19 @@ export function OpportunitiesPage() {
     const stage = stageById(pendingValidation.targetStageId);
     if (!stage) return;
     setTentouSalvar(true);
-    const payload: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string } = {};
+    const payload: Omit<MoveOpportunityStagePayload, "stageId"> = {};
     if (stage.requiresNextAction) {
       if (!pendingValidation.nextAction.trim()) return;
       payload.nextAction = pendingValidation.nextAction.trim();
     }
-    if (pedeData(stage)) {
-      const iso = dateInputValueToIso(pendingValidation.expectedCloseDate);
-      if (!iso) return;
-      payload.expectedCloseDate = iso;
-    }
+    const data = dadosDaData(
+      stage,
+      opportunities.find((o) => o.id === pendingValidation.opportunityId)?.status,
+      pendingValidation.expectedCloseDate,
+      pendingValidation.justification,
+    );
+    if (!data) return;
+    Object.assign(payload, data);
     if (stage.type === "perdida") {
       if (!pendingValidation.outcomeReason.trim()) return;
       payload.outcomeReason = pendingValidation.outcomeReason.trim();
@@ -817,7 +822,9 @@ export function OpportunitiesPage() {
       accessorFn: (row) => row.opportunity.expectedCloseDate ?? "",
       cell: ({ row }) => (
         <span className="text-text-muted">
-          {formatCloseDate(row.original.opportunity.expectedCloseDate)}
+          {row.original.opportunity.status === "ganha"
+            ? formatDiaDaVenda(row.original.opportunity.saleClosedAt)
+            : formatCloseDate(row.original.opportunity.expectedCloseDate)}
         </span>
       ),
     },
@@ -1287,6 +1294,7 @@ export function OpportunitiesPage() {
             opportunities.find((o) => o.id === pendingValidation.opportunityId)?.name ?? ""
           }
           etapa={targetStage}
+          statusAtual={opportunities.find((o) => o.id === pendingValidation.opportunityId)?.status}
           dados={pendingValidation}
           erro={moveError}
           enviando={enviandoMudanca}
