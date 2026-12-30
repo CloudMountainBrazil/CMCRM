@@ -5,6 +5,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Não publicado — contador de chamadas de IA entra na trilha (30/12/2026)
 
 - **Para quem opera.** A migração 0185 passa a registrar na trilha de auditoria a criação e cada soma do contador de chamadas de IA por execução.
+- **Trilha de auditoria.** "Ocultação retomada", "Solicitação de ocultação descartada" e "Chamadas de IA por execução" aparecem com nome em português.
+- **Esquecimento.** O contador de chamadas de IA fica declarado como registro técnico, fora da troca de texto.
 
 ## Não publicado — o aviso do esquecimento e da exportação diz quantas conversas ficam (26/12/2026)
 

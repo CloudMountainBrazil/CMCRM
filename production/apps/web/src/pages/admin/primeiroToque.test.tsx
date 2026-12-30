@@ -51,6 +51,10 @@ vi.mock("../../api/privacy.js", () => ({
   previaDoPrazo: api.previaDoPrazo,
   rejectDataSubjectRequest: api.rejectDataSubjectRequest,
   runRetentionSweep: vi.fn(),
+  listarTrocasDeTexto: vi.fn().mockResolvedValue([]),
+  listarDemandasRetidas: vi.fn().mockResolvedValue([]),
+  continuarTrocaDeTexto: vi.fn(),
+  descartarDemandaRetida: vi.fn(),
   executeDataSubjectRequest: vi.fn(),
   downloadTenantExport: vi.fn(),
   listRetentionPolicies: vi.fn().mockResolvedValue([
