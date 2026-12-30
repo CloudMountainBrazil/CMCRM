@@ -34,6 +34,16 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Falhas.** Portal fora do ar ou limitando pedidos: o CRM espera, mantém o que já tem e informa de quando são os dados.
 - **Banco (migração 0230).**
 
+## Não publicado — leitura de arquivo na própria máquina (30/12/2026)
+
+- **Formatos.** PDF, Word (.docx e .doc), Excel (.xlsx e .xls), texto e imagem (PNG, JPEG, WebP), com reconhecimento de texto em português e inglês. Nada é enviado para fora para ler.
+- **Recusa com motivo.** Senha, macro, arquivo danificado, compactação abusiva ou acima do limite: o documento fica em falha, com o motivo na tela.
+- **IA desligada ou sem saldo.** O documento é lido e fica pronto; só a indexação pela IA deixa de ser feita.
+- **Queda e reenvio.** A leitura continua depois de queda, e o mesmo arquivo enviado duas vezes pela mesma pessoa, no mesmo lugar, vira um documento só.
+- **Esquecimento e exportação.** Passam a alcançar o texto lido dos arquivos.
+- **Gravação.** O WAV enviado pelo Safari é aceito.
+- **Banco (migração 0226)** e imagem do worker com o leitor.
+
 ## Não publicado — base do Radar, da licitação sem lead repetido e das mensagens da equipe (30/12/2026)
 
 - **Banco (migrações 0186 a 0192).** Estrutura das partes novas; nenhuma tela ou rota nova ainda.

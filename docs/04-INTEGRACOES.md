@@ -310,3 +310,7 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM pede o teto (`/quote
 ## CMCRM → CMPCP: envio sem repetição (30/12/2026, não publicado)
 
 Um pedido por confirmação e conferência de arquivo, antivírus e chave do par na hora de despachar. Contrato em `tecnico/api.md`, seção "Envio ao CMPCP sem repetição". Provado só com o CMPCP substituído; o par real está pendente.
+
+## Leitura local de arquivos (L6, 30/12/2026)
+
+PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/tecnico/operacao.md`). A IA só recebe o texto na indexação e no enriquecimento, como antes; com IA desligada ou sem saldo, o documento fica pronto sem índice. Como mais formatos passam a ter texto, com a IA ligada há mais indexação do que antes.

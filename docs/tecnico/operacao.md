@@ -137,3 +137,27 @@ A tabela `ai_execution_calls` guarda `execution_id` (`workflowId/runId`) e `call
 ## Radar (coleta no PNCP)
 
 Saída HTTPS da API para `pncp.gov.br`, um pedido por segundo. `GET /radar/profile` mostra `dadosDe` (nulo enquanto alguma busca não alcançou o dia de hoje) e o código do último erro (`PNCP_HTTP_429`, `PNCP_FORA_DO_AR`, `PNCP_PAGE`, `PNCP_SCHEMA`). Nada precisa ser apagado para retomar. O portal é lento: cerca de 10 s por edital medidos em 30/12/2026.
+
+## Leitor local de arquivos (L6, 30/12/2026)
+
+`infra/temporal/src/documents/reader.py`, chamado pelo worker depois do antivírus, num processo sem rede (seccomp), com 768 MiB e teto de CPU; duas leituras por worker. O tipo vem do conteúdo.
+
+| Limite | Valor |
+|---|---|
+| Arquivo | o limite de envio da organização (100 MiB no leitor) |
+| PDF | 300 páginas lidas; acima disso, leitura parcial |
+| Imagem | 32 megapixels |
+| Planilha | 100 abas, 100 mil células (20 mil linhas com 4 colunas passam; 26 mil são recusadas) |
+| ZIP (docx/xlsx) | 2.048 entradas, 64 MiB abertos, razão 250 |
+| Texto | 2 milhões de caracteres |
+| Tempo | 240 s por arquivo |
+
+Dependências na imagem: python3 (Pillow, openpyxl, xlrd, defusedxml), poppler-utils, tesseract (por, eng, osd), antiword, libseccomp2. O build roda `reader.py --check`.
+
+**Texto em imagem, medido em arquivos gerados (não em fotos de câmera real):** 100% das palavras em digitalização, foto inclinada até 40°, deitada, de cabeça para baixo e baixa resolução; 95% com desfoque leve; 90% em foto torta com sombra e ruído. Falha em: sombra pesada (77%), reflexo sobre o texto (74%), ruído forte (49%), desfoque forte (31%). Manuscrito não foi testado.
+
+**Retomada:** o texto é gravado numa transação só; a API repede a cada 30 s o documento em `processando` cujo prazo venceu (`documents.dispatch_due_at`).
+
+**Antes de publicar:** documentos que já estão em `processando` sem `dispatch_due_at` não entram nessa retomada.
+
+**Limite conhecido:** o processo do leitor roda com o mesmo usuário do worker. Ele não tem rede nem variáveis de ambiente, mas não há isolamento de sistema de arquivos.

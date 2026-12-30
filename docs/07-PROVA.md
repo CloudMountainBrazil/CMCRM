@@ -1145,3 +1145,7 @@ O navegador de teste roda num contêiner: no próprio `.110`, o Chromium derruba
 - Inventário do web: 177 funções de gravação com tela, todas ligadas a um processo; 109 processos, 109 com seção.
 - `node build-manual.mjs`: 4 páginas, sem link ou âncora quebrados. `manual.test.ts`: 14 aprovados (no .110).
 - Não conferido em navegador; sem captura nova, sem publicação.
+
+## L6 — leitor local e retomada (30/12/2026, só ambiente isolado)
+
+Temporal 1.28.1 e ClamAV 1.4.5 reais, IA desligada: worker morto durante o OCR de um PDF de 14 páginas e religado; terminou `processado` com 11 trechos, 11 índices distintos. EICAR ficou `infectado`; PDF com senha, `falha` com o motivo. Testes: `infra/temporal/test/leitor-de-arquivo.spec.ts` e `documento-retomada.spec.ts`, `apps/api/test/integration/documents-entrega-repetida.spec.ts`. A suíte inteira não rodou.

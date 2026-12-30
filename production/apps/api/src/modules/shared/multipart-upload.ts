@@ -88,6 +88,7 @@ const PROFILES: Record<UploadProfile, ProfileDef> = {
       "audio/mp4": [".m4a", ".mp4"],
       "audio/wav": [".wav"],
       "audio/x-wav": [".wav"],
+      "audio/vnd.wave": [".wav"],
       "audio/webm": [".webm"],
       "audio/ogg": [".ogg"],
       "video/mp4": [".mp4"],
@@ -105,6 +106,24 @@ const PROFILES: Record<UploadProfile, ProfileDef> = {
     },
   },
 };
+
+/**
+ * O WebKit envia `.wav` como `audio/vnd.wave`. Normaliza só a gravação em WAV, e só quando o
+ * conteúdo tem mesmo o cabeçalho. O antivírus continua obrigatório.
+ */
+function recordingMime(profile: UploadProfile, mime: string, buffer: Buffer): string {
+  if (profile !== "gravacao" || !["audio/wav", "audio/x-wav", "audio/vnd.wave"].includes(mime)) {
+    return mime;
+  }
+  const container = buffer.toString("latin1", 0, 4);
+  if (
+    !["RIFF", "RF64", "BW64"].includes(container) ||
+    buffer.toString("latin1", 8, 12) !== "WAVE"
+  ) {
+    throw new BadRequestException("o conteúdo enviado não é um WAV válido");
+  }
+  return "audio/wav";
+}
 
 /** Extensões aceitas de um perfil — serve o `accept` do input no frontend. */
 export function acceptedExtensions(profile: UploadProfile): string[] {
@@ -236,7 +255,7 @@ export async function readUploads(
 
     uploads.push({
       fileName: part.filename,
-      declaredMimeType: part.mimetype,
+      declaredMimeType: recordingMime(options.profile, part.mimetype, buffer),
       data: buffer,
     });
   }
@@ -300,7 +319,11 @@ export async function readFieldsAndUpload<TField extends string>(
           `desta organização é ${(limitBytes / 1024 / 1024).toFixed(0)}MB`,
       );
     }
-    upload = { fileName: part.filename, declaredMimeType: part.mimetype, data: buffer };
+    upload = {
+      fileName: part.filename,
+      declaredMimeType: recordingMime(profile, part.mimetype, buffer),
+      data: buffer,
+    };
   }
 
   return { fields, upload };

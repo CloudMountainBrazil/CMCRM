@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   BadRequestException,
   ForbiddenException,
@@ -7,7 +7,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
@@ -19,6 +19,7 @@ import { DocumentsTemporalClientService } from "./documents-temporal-client.serv
 import type { UpdateDocumentDto } from "./dto/update-document.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { resolveDocumentRowCondition } from "./document-scope.js";
+import { dispatchDocument, dispatchLease } from "./document-dispatch.js";
 
 interface ViewerScope {
   userId: string;
@@ -295,15 +296,21 @@ export class DocumentsService {
     }
 
     const storageKey = buildStorageKey("documents", documentId);
-    const meta = await putObject(getStorageRoot(), {
-      organizationId: tenantContext.organizationId,
-      key: storageKey,
-      data: input.data,
-      declaredMimeType: input.declaredMimeType,
-    });
+    const checksum = createHash("sha256").update(input.data).digest("hex");
 
-    const created = await withTenant(this.db, tenantContext, async (trx) => {
+    const { document, isNew } = await withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
+      const existingId = await this.findSameDelivery(trx, tenantContext, viewer, checksum, input);
+      if (existingId) {
+        const existing = await this.selectDetail(trx, existingId).executeTakeFirstOrThrow();
+        return { document: existing, isNew: false };
+      }
+      const meta = await putObject(getStorageRoot(), {
+        organizationId: tenantContext.organizationId,
+        key: storageKey,
+        data: input.data,
+        declaredMimeType: input.declaredMimeType,
+      });
       await trx
         .insertInto("documents")
         .values({
@@ -319,19 +326,59 @@ export class DocumentsService {
           size_bytes: meta.sizeBytes,
           checksum_sha256: meta.checksumSha256,
           status: "processando",
+          dispatch_due_at: dispatchLease(),
           uploaded_by_user_id: viewer.userId,
         })
         .execute();
-      return this.selectDetail(trx, documentId).executeTakeFirstOrThrow();
+      const inserted = await this.selectDetail(trx, documentId).executeTakeFirstOrThrow();
+      return { document: inserted, isNew: true };
     });
 
-    await this.temporal.startProcessing({
-      organizationId: tenantContext.organizationId,
-      documentId,
-      storageKey,
-    });
+    if (isNew) {
+      await dispatchDocument(this.temporal, {
+        organizationId: tenantContext.organizationId,
+        documentId,
+        storageKey,
+      });
+    }
 
-    return created;
+    return document;
+  }
+
+  /**
+   * A mesma entrega repetida (clique duplo, reenvio depois de queda) devolve o documento que já
+   * existe: mesmo conteúdo, mesmo autor e mesmo vínculo. A trava vale até o fim da transação, para
+   * duas entregas simultâneas não passarem juntas. Documento que falhou pode ser enviado de novo.
+   */
+  private async findSameDelivery(
+    trx: Transaction<Database>,
+    tenantContext: TenantContext,
+    viewer: ViewerScope,
+    checksum: string,
+    target: { companyId?: string; opportunityId?: string; leadId?: string },
+  ): Promise<string | undefined> {
+    const key = [
+      tenantContext.organizationId,
+      viewer.userId,
+      checksum,
+      target.companyId,
+      target.opportunityId,
+      target.leadId,
+    ].join(":");
+    await sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
+    const found = await trx
+      .selectFrom("documents")
+      .select("id")
+      .where("checksum_sha256", "=", checksum)
+      .where("uploaded_by_user_id", "=", viewer.userId)
+      .where(sql<boolean>`company_id is not distinct from ${target.companyId ?? null}`)
+      .where(sql<boolean>`opportunity_id is not distinct from ${target.opportunityId ?? null}`)
+      .where(sql<boolean>`lead_id is not distinct from ${target.leadId ?? null}`)
+      .where("status", "in", ["processando", "processado"])
+      .where("archived_at", "is", null)
+      .where("draft_state", "is", null)
+      .executeTakeFirst();
+    return found?.id;
   }
 
   /** URL assinada com expiração (doc 06 §12.3) — nunca uma URL pública permanente. */

@@ -88,6 +88,18 @@ const DOCUMENT_EXTENSIONS = [
   ".zip",
 ] as const;
 
+/** Aviso do leitor sobre um arquivo já pronto (leitura parcial, texto reconhecido em imagem). */
+function ReadingNote({ document }: { document: { status: string; errorMessage: string | null } }) {
+  if (document.status !== "processado" || !document.errorMessage) return null;
+  return <span className="font-sans type-aux text-text-muted">{document.errorMessage}</span>;
+}
+
+/** Com o antivírus limpo, o motivo é o do leitor e a pessoa consegue agir. */
+function failureMessage(document: { scanVerdict: string | null; errorMessage: string | null }) {
+  if (document.scanVerdict === "clean" && document.errorMessage) return document.errorMessage;
+  return "Não foi possível preparar o documento. Envie o arquivo de novo; se repetir, fale com o suporte.";
+}
+
 export function DocumentsPanel({
   companyId,
   opportunityId,
@@ -293,6 +305,7 @@ export function DocumentsPanel({
                   Documento pronto para o Copiloto · {document.numPages ?? 0} página(s) lida(s)
                 </span>
               ) : null}
+              <ReadingNote document={document} />
               {document.status === "infectado" ? (
                 <InlineError
                   message="O arquivo foi bloqueado: a verificação de segurança encontrou uma ameaça."
@@ -300,10 +313,7 @@ export function DocumentsPanel({
                 />
               ) : null}
               {document.status === "falha" ? (
-                <InlineError
-                  message="Não foi possível preparar o documento. Envie o arquivo de novo; se repetir, fale com o suporte."
-                  className="type-aux"
-                />
+                <InlineError message={failureMessage(document)} className="type-aux" />
               ) : null}
             </div>
           ))}

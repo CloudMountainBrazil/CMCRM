@@ -11,6 +11,8 @@ FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e8
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends --only-upgrade login passwd \
+ && apt-get install -y --no-install-recommends python3 python3-pil python3-openpyxl python3-xlrd python3-defusedxml \
+    libseccomp2 poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-osd antiword \
  && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
@@ -141,6 +143,9 @@ RUN mkdir -p /workspace/data /var/lib/cmcrm/erasure-ledger \
  && chown -R node:node /workspace/production/infra/temporal /workspace/.corepack-cache /workspace/data /var/lib/cmcrm \
  && chmod 700 /var/lib/cmcrm/erasure-ledger
 USER node
+
+# Leitor local de arquivos: prova, no usuário de execução, que a imagem traz tudo de que ele precisa.
+RUN python3 -I -B src/documents/reader.py --check
 
 # Sem HEALTHCHECK (achado LOW, DS-0026): confirmado em src/worker.ts que este worker não
 # expõe porta HTTP/métricas alguma (grep real, sem resultado) — não há endpoint real para

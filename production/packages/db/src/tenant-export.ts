@@ -36,6 +36,8 @@ export const EXPORTED_TABLES = [
   "communication_messages",
   "communication_message_attachments",
   "documents",
+  // Texto lido dos arquivos (o índice da IA fica de fora, em EXCLUDED_COLUMNS).
+  "document_chunks",
   "meetings",
   "products",
   "proposals",
@@ -422,8 +424,6 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   colocar segredo de acesso a caixa de e-mail dentro dele transformaria o recurso de
  *   portabilidade num vazamento de credencial. Reconectar integração é passo manual do
  *   restore, e está documentado no manifesto.
- * - `document_chunks`: embeddings derivados do conteúdo dos documentos, reproduzíveis pelo
- *   reprocessamento. São o maior volume do banco e não acrescentam informação nenhuma.
  * - `job_runs`, `platform_installation_status`: dados da INSTALAÇÃO, não do tenant (nem têm
  *   `organization_id`).
  */
@@ -466,7 +466,6 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    * motivo das outras (ciphertext cifrado com a chave GLOBAL da instalação, fora do perímetro).
    */
   integration_settings: "contém segredo cifrado de integração",
-  document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
   job_runs: "dado da instalação, não do tenant",
   platform_installation_status: "dado da instalação, não do tenant",
   /**
@@ -591,6 +590,7 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
  * Ficam fora do arquivo para o importador não precisar conhecer exceção nenhuma.
  */
 export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
+  document_chunks: ["embedding"],
   people: ["search_vector"],
   /**
    * CRM-CADEIA (migration 0158) — a cadeia de hashes da trilha (`chain_seq`, `prev_hash`, `row_hash`,

@@ -195,3 +195,9 @@ A lista mostra as ações sobre registros que você pode consultar. Só essas po
 ## Prazos e tarefas concluídas
 
 O fechamento previsto só aparece como vencido depois que o dia termina no fuso da sua organização. Concluir de novo uma tarefa já concluída mantém a primeira data; reabrir apaga a data.
+
+## Arquivos anexados
+
+O CRM lê PDF, Word, Excel, texto e imagem (foto ou digitalização) na própria instalação. Quando o texto vem de imagem, o documento avisa: confira valores, datas e CNPJ no original. Foto com sombra forte, reflexo ou fora de foco pode ser lida pela metade.
+
+Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o documento mostra o motivo. Envie uma cópia sem senha, em versão menor ou legível. Enviar de novo o mesmo arquivo no mesmo lugar não cria uma cópia.

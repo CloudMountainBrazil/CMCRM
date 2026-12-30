@@ -232,7 +232,7 @@ export const OTHER_PLACES: readonly TextPlace[] = [
     "aviso",
   ),
   ...places("Histórico de prazos", "sla_events", "detail", "aviso"),
-  ...places("Texto extraído de arquivos anexados", "document_chunks", "text", "aviso"),
+  ...places("Texto extraído de arquivos anexados", "document_chunks", "text"),
   ...places("Nome de arquivo anexado", "documents", "file_name", "aviso"),
   ...places("Nome de arquivo anexado", "communication_message_attachments", "file_name", "aviso"),
   ...places("Nome de arquivo anexado", "opportunity_message_attachments", "file_name", "aviso"),
