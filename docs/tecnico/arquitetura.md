@@ -217,3 +217,8 @@ Fonte e regras em `production/manuais/` (ver o README de lá). O build do web ro
 - Texto anterior: `tsx packages/db/scripts/cifrar-mensagens.ts <organização>…` (idempotente; não roda sozinho).
 - Perder a chave torna o histórico cifrado ilegível: ela entra na guarda de segredos da instalação.
 - A base não tem busca nem paginação de mensagens, nem anexo cifrado em disco.
+
+## E-mail e convite (30/12/2026)
+
+- Entrada e histórico de senha procuram por `lower(email)`, coberto pelo índice `users_email_lower_key` (0133).
+- `convite-pendente` vira `ativo` em `AuthService.definirSenha` quando a própria pessoa cria a senha (link de convite ou primeira troca) e, como antes, no primeiro `GET /session`. Os dois só atualizam quem ainda está `convite-pendente`.

@@ -410,7 +410,8 @@ export class AuthService {
           "password_changed_at",
           "must_change_password",
         ])
-        .where("email", "=", email)
+        // O índice único users_email_lower_key (0133) também cobre os cadastros antigos.
+        .where(sql`lower(email)`, "=", email.trim().toLowerCase())
         .where("status", "!=", "removido")
         .execute(),
     );
@@ -1094,6 +1095,7 @@ export class AuthService {
     await this.definirSenha(tenantContext, usuario, senhaNova, {
       exigirTrocaDepois: false,
       manterSessao: sessaoAtual,
+      aceitarConvite: usuario.must_change_password && usuario.status === "convite-pendente",
     });
   }
 
@@ -1110,7 +1112,7 @@ export class AuthService {
     tenantContext: Pick<TenantContext, "organizationId" | "actorUserId">,
     usuario: { id: string; organization_id: string },
     senhaNova: string,
-    opcoes: { exigirTrocaDepois: boolean; manterSessao?: string } = {
+    opcoes: { exigirTrocaDepois: boolean; manterSessao?: string; aceitarConvite?: boolean } = {
       exigirTrocaDepois: false,
     },
   ): Promise<void> {
@@ -1158,6 +1160,20 @@ export class AuthService {
           .where("id", "=", usuario.id)
           .execute();
         await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
+        // A própria pessoa criando a primeira senha aceita o convite já aqui, antes do GET
+        // /session. Redefinição pelo administrador e conta desativada não ativam nada.
+        if (
+          opcoes.aceitarConvite &&
+          !opcoes.exigirTrocaDepois &&
+          tenantContext.actorUserId === usuario.id
+        ) {
+          await trx
+            .updateTable("users")
+            .set({ status: "ativo" })
+            .where("id", "=", usuario.id)
+            .where("status", "=", "convite-pendente")
+            .execute();
+        }
       },
     );
 
@@ -1312,7 +1328,7 @@ export class AuthService {
       const usuario = await trx
         .selectFrom("users")
         .select(["id", "organization_id"])
-        .where("email", "=", email)
+        .where(sql`lower(email)`, "=", email.trim().toLowerCase())
         .executeTakeFirst();
       if (!usuario) return;
       await this.registrarNoHistorico(trx, usuario, passwordHash, politica.historico_de_reuso);

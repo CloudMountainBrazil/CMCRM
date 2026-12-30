@@ -100,8 +100,22 @@ export class IdentityController {
       // que já carrega o usuário para a sessão, e importar UsersTeamsModule aqui criaria um
       // ciclo (users-teams já importa identity, para JwtAuthGuard). Idempotente.
       if (user && user.status === "convite-pendente") {
-        await trx.updateTable("users").set({ status: "ativo" }).where("id", "=", user.id).execute();
-        user.status = "ativo";
+        // Não reativa quem foi desativado entre a leitura e este update.
+        const ativado = await trx
+          .updateTable("users")
+          .set({ status: "ativo" })
+          .where("id", "=", user.id)
+          .where("status", "=", "convite-pendente")
+          .returning("status")
+          .executeTakeFirst();
+        const atual =
+          ativado ??
+          (await trx
+            .selectFrom("users")
+            .select("status")
+            .where("id", "=", user.id)
+            .executeTakeFirstOrThrow());
+        user.status = atual.status;
       }
 
       // Prova explícita do critério de validação da Fase 0: "uma query trivial (SELECT 1)

@@ -155,7 +155,7 @@ export class UsersTeamsService {
       .insertInto("users")
       .values({
         organization_id: params.organizationId,
-        email: params.email,
+        email: params.email.trim().toLowerCase(),
         name: params.name,
         role: "org_admin",
         status: "ativo",
@@ -377,6 +377,8 @@ export class UsersTeamsService {
    * continua sendo — ver a pendência de recuperação de senha registrada no doc 22.
    */
   async inviteUser(tenantContext: TenantContext, dto: InviteUserDto) {
+    // A trava, a conferência de unicidade e a entrada usam a mesma identidade.
+    const email = dto.email.trim().toLowerCase();
     // Fase 1 do doc 14: perfis passaram a ser da organização (migration 0036) — a busca por
     // slug agora é escopada por tenant, não mais um catálogo global.
     const profile = await this.permissionProfiles.findBySlug(
@@ -414,9 +416,9 @@ export class UsersTeamsService {
       row = await withTenant(this.db, tenantContext, async (trx) => {
         // SEC-1, achado 6: a mesma trava de R02/R03 e a consulta na MESMA transação do INSERT —
         // consultar antes, em outra, deixava duas criações do mesmo e-mail se cruzarem.
-        await lockEmail(trx, dto.email);
+        await lockEmail(trx, email);
         if (
-          await this.auth.emailEmUsoNaInstalacao(trx, dto.email, {
+          await this.auth.emailEmUsoNaInstalacao(trx, email, {
             apenasForaDaOrganizacao: tenantContext.organizationId,
           })
         ) {
@@ -427,7 +429,7 @@ export class UsersTeamsService {
             .insertInto("users")
             .values({
               organization_id: tenantContext.organizationId,
-              email: dto.email,
+              email: email,
               name: dto.name,
               role: "member",
               status: "convite-pendente",

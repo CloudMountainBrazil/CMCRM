@@ -291,7 +291,7 @@ export class RecuperacaoService {
         { organizationId, actorUserId: link.userId },
         { id: link.userId, organization_id: organizationId },
         senhaNova,
-        { exigirTrocaDepois: false },
+        { exigirTrocaDepois: false, aceitarConvite: link.purpose === "convite" },
       );
     } catch (erro) {
       if (erro instanceof BadRequestException) {

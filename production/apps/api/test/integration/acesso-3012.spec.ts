@@ -386,4 +386,70 @@ describe("R1-05, R1-06 e R1-02: envio da organização, links de acesso e fim da
       expect(smtp.mensagens).toEqual([]);
     });
   });
+
+  describe("F03: e-mail sem diferença de maiúsculas e convite que ativa", () => {
+    const situacao = async (id: string) =>
+      (
+        await getMigratorDb()
+          .selectFrom("users")
+          .select("status")
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow()
+      ).status;
+
+    beforeAll(async () => {
+      await limparContadoresDeLimite();
+    });
+
+    it("cadastro antigo com maiúsculas entra digitando em minúsculas", async () => {
+      const user = await createSyntheticUser(org, "Cadastro.Antigo@Acesso.test", "member");
+      await auth.definirSenha(
+        { organizationId: org.id },
+        { id: user.id, organization_id: org.id },
+        SENHA,
+      );
+      const entrada = await entrar("cadastro.antigo@acesso.test", SENHA).expect(200);
+      const sessao = await http().get("/session").set(como(entrada.body.accessToken)).expect(200);
+      expect(sessao.body.user?.id).toBe(user.id);
+    });
+
+    it("a primeira troca da senha provisória já ativa o convite", async () => {
+      const user = await conta("convite-pendente");
+      await getMigratorDb()
+        .updateTable("users")
+        .set({ must_change_password: true })
+        .where("id", "=", user.id)
+        .execute();
+      await auth.trocarPropriaSenha(
+        { organizationId: org.id, actorUserId: user.id },
+        user.id,
+        SENHA,
+        NOVA,
+      );
+      expect(await situacao(user.id)).toBe("ativo");
+    });
+
+    it("senha criada pelo link de convite já ativa a conta", async () => {
+      const pendente = await conta("convite-pendente");
+      await http().post(`/users/${pendente.id}/enviar-convite`).set(como(tokenAdmin)).expect(200);
+      await redefinir(linkPara(pendente.email)).expect(204);
+      expect(await situacao(pendente.id)).toBe("ativo");
+    });
+
+    it("o convite grava o e-mail em minúsculas", async () => {
+      const resposta = await http().post("/users/invite").set(como(tokenAdmin)).send({
+        name: "Pessoa Nova",
+        email: "Pessoa.Nova@Acesso.test",
+        permissionProfileSlug: "executivo-comercial",
+      });
+      expect(resposta.status, JSON.stringify(resposta.body)).toBe(201);
+      const gravado = await getMigratorDb()
+        .selectFrom("users")
+        .select("email")
+        .where("organization_id", "=", org.id)
+        .where("name", "=", "Pessoa Nova")
+        .executeTakeFirstOrThrow();
+      expect(gravado.email).toBe("pessoa.nova@acesso.test");
+    });
+  });
 });
