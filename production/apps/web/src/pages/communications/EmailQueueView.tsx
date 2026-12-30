@@ -7,15 +7,12 @@ import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
   updateCommunicationStatus,
-  createCommunication,
   listCommunicationMessages,
   sendCommunicationMessage,
   type CommunicationDto,
   type CommunicationMessageDto,
   type CommunicationStatus,
-  type SendMessagePayload,
 } from "../../api/communications.js";
-import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
 import {
@@ -25,38 +22,15 @@ import {
   STATUS_VARIANT,
   formatTimestamp,
 } from "./communications-shared.js";
-import { RichTextEditor } from "./RichTextEditor.js";
 import { EmailMessageHeader } from "./EmailMessageHeader.js";
 import { splitQuotedHtml, splitQuotedText } from "./email-quote.js";
 
 type Folder = "inbox" | "sent" | "all";
-type ComposerMode = "reply" | "forward" | "note" | "new";
-
 const FOLDER_LABEL: Record<Folder, string> = {
   inbox: "Caixa de entrada",
   sent: "Enviados",
   all: "Todos",
 };
-
-function parseEmailList(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-}
-
-function htmlToPlainTextFallback(html: string): string {
-  return (
-    html
-      // Classe negada delimitada por `>` é O(n) (sem sobreposição/ambiguidade de backtracking);
-      // sonarjs marca por heurística estática genérica, não por análise real desta regex.
-      // eslint-disable-next-line sonarjs/super-linear-regex
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-  );
-}
 
 /** Filtro client-side pela direção da mensagem mais recente — não é sincronização real de pastas IMAP. */
 function filterByFolder(emails: CommunicationDto[], folder: Folder): CommunicationDto[] {
@@ -294,45 +268,15 @@ function MessageHistory({
 
 /** Painel de composição — responder/encaminhar (destinatário+cc/bcc+assunto+rich text) ou nota interna (textarea simples). */
 function ComposerPanel({
-  composerMode,
-  composerSeq,
-  initialBodyHtml,
-  to,
-  onToChange,
-  ccBccVisible,
-  onShowCcBcc,
-  cc,
-  onCcChange,
-  bcc,
-  onBccChange,
-  subject,
-  onSubjectChange,
-  onBodyHtmlChange,
   noteBody,
   onNoteBodyChange,
   sending,
-  sendDisabled,
   onClose,
   onSend,
 }: {
-  composerMode: ComposerMode;
-  composerSeq: number;
-  initialBodyHtml: string;
-  to: string;
-  onToChange: (value: string) => void;
-  ccBccVisible: boolean;
-  onShowCcBcc: () => void;
-  cc: string;
-  onCcChange: (value: string) => void;
-  bcc: string;
-  onBccChange: (value: string) => void;
-  subject: string;
-  onSubjectChange: (value: string) => void;
-  onBodyHtmlChange: (html: string) => void;
   noteBody: string;
   onNoteBodyChange: (value: string) => void;
   sending: boolean;
-  sendDisabled: boolean;
   onClose: () => void;
   onSend: () => void;
 }) {
@@ -342,15 +286,7 @@ function ComposerPanel({
       data-testid="email-compose-panel"
     >
       <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-        <h3 className="type-card-title text-text">
-          {composerMode === "note"
-            ? "Nota interna"
-            : composerMode === "forward"
-              ? "Encaminhar"
-              : composerMode === "new"
-                ? "Novo e-mail"
-                : "Responder"}
-        </h3>
+        <h3 className="type-card-title text-text">Nota interna</h3>
         <button
           type="button"
           onClick={onClose}
@@ -371,78 +307,14 @@ function ComposerPanel({
         </button>
       </div>
 
-      <div
-        role="region"
-        aria-label="Histórico da conversa"
-        tabIndex={0}
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
-      >
-        {composerMode !== "note" ? (
-          <>
-            <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Para</span>
-              <Input
-                value={to}
-                onChange={(event) => onToChange(event.target.value)}
-                placeholder="destinatario@exemplo.com"
-                className="flex-1"
-              />
-              {!ccBccVisible ? (
-                <button
-                  type="button"
-                  onClick={onShowCcBcc}
-                  className="flex-shrink-0 font-sans text-xs text-accent"
-                >
-                  Cc/Cco
-                </button>
-              ) : null}
-            </div>
-            {ccBccVisible ? (
-              <>
-                <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Cc</span>
-                  <Input
-                    value={cc}
-                    onChange={(event) => onCcChange(event.target.value)}
-                    placeholder="cc@exemplo.com"
-                    className="flex-1"
-                  />
-                </div>
-                <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Cco</span>
-                  <Input
-                    value={bcc}
-                    onChange={(event) => onBccChange(event.target.value)}
-                    placeholder="cco@exemplo.com"
-                    className="flex-1"
-                  />
-                </div>
-              </>
-            ) : null}
-            <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Assunto</span>
-              <Input
-                value={subject}
-                onChange={(event) => onSubjectChange(event.target.value)}
-                placeholder="Assunto desta conversa"
-                className="flex-1"
-              />
-            </div>
-            <RichTextEditor
-              key={composerSeq}
-              initialHtml={initialBodyHtml}
-              onChangeHtml={onBodyHtmlChange}
-              ariaLabel="Corpo do e-mail"
-            />
-          </>
-        ) : (
-          <textarea
-            value={noteBody}
-            onChange={(event) => onNoteBodyChange(event.target.value)}
-            placeholder="Escreva uma nota interna…"
-            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
-          />
-        )}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+        <textarea
+          value={noteBody}
+          onChange={(event) => onNoteBodyChange(event.target.value)}
+          aria-label="Nota interna"
+          placeholder="Escreva uma nota interna…"
+          className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
+        />
       </div>
 
       <div className="flex flex-shrink-0 justify-end gap-2 border-t border-border p-3">
@@ -451,36 +323,13 @@ function ComposerPanel({
         </Button>
         <Button
           variant="primary"
-          disabled={sendDisabled}
+          disabled={sending || !noteBody.trim()}
           onClick={onSend}
           data-testid="email-send-button"
         >
-          {sending ? "Enviando…" : composerMode === "note" ? "Adicionar nota" : "Enviar"}
+          {sending ? "Gravando…" : "Adicionar nota"}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/**
- * Sem thread selecionada — só o aviso, exceto CMCRM-030 (QA F4, 10/11/2026): "+ Novo
- * e-mail" abre o compositor mesmo assim, único modo que não exige `selected`. Extraído de
- * `ReaderPane` para não empurrar a complexidade cognitiva dela além do limite do lint.
- */
-function EmptyReaderPane({
-  composerOpen,
-  composerProps,
-}: {
-  composerOpen: boolean;
-  composerProps: Parameters<typeof ComposerPanel>[0];
-}) {
-  const showNewEmailComposer = composerOpen && composerProps.composerMode === "new";
-  return (
-    <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-      <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
-        Selecione um e-mail.
-      </div>
-      {showNewEmailComposer ? <ComposerPanel {...composerProps} /> : null}
     </div>
   );
 }
@@ -512,13 +361,13 @@ function ReaderPane({
   onExpand: (messageId: string) => void;
   feedback: string | null;
   composerOpen: boolean;
-  onOpenComposer: (mode: ComposerMode) => void;
+  onOpenComposer: () => void;
   onClaim: () => void;
   onStatus: () => void;
   onVoltarParaLista: () => void;
   composerProps: Parameters<typeof ComposerPanel>[0];
   /**
-   * CMCRM-020 (QA F2, U-CRMA-18/20): Assumir/Responder/Encaminhar/Nota interna chamam
+   * CMCRM-020 (QA F2, U-CRMA-18/20): Assumir e Nota interna chamam
    * `PATCH /:id/claim` e `POST /:id/messages`, as duas rotas que `BusinessWriteGuard` já
    * recusa sem `business.write` — até aqui os botões ficavam ativos para Visualizador, que só
    * descobria a recusa depois do clique. D-VISUALIZADOR (dono, 08/11/2026): a caixa
@@ -528,7 +377,13 @@ function ReaderPane({
   podeEscrever: boolean;
 }) {
   if (!selected) {
-    return <EmptyReaderPane composerOpen={composerOpen} composerProps={composerProps} />;
+    return (
+      <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
+        <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
+          Selecione um e-mail.
+        </div>
+      </div>
+    );
   }
   return (
     <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
@@ -593,27 +448,10 @@ function ReaderPane({
       {!composerOpen ? (
         <div className="flex flex-shrink-0 flex-wrap gap-2 border-t border-border p-3">
           <Button
-            variant="primary"
-            disabled={!podeEscrever}
-            title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
-            onClick={() => onOpenComposer("reply")}
-          >
-            Responder
-          </Button>
-          <Button
             variant="secondary"
             disabled={!podeEscrever}
             title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
-            onClick={() => onOpenComposer("forward")}
-            data-testid="email-forward-button"
-          >
-            Encaminhar
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!podeEscrever}
-            title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
-            onClick={() => onOpenComposer("note")}
+            onClick={() => onOpenComposer()}
           >
             Nota interna
           </Button>
@@ -679,7 +517,7 @@ function EmailWorkspace(props: {
               description={
                 props.debouncedSearch
                   ? "Nenhuma conversa bate com essa busca."
-                  : "A integração de e-mail está em revisão e nenhuma mensagem nova está sendo recebida."
+                  : "Não há conversas guardadas nesta pasta. O CMCRM não recebe nem envia e-mail por aqui."
               }
             />
           </div>
@@ -710,7 +548,7 @@ function EmailWorkspace(props: {
 
 /**
  * Fase 12 ampliada (11/08/2026) — tela de e-mail estilo Outlook real (lista+leitor+compose
- * com assunto/CC/BCC/rich text/busca), substituindo a bolha de chat reaproveitada de
+ * com busca); desde o R1-02 (30/12/2026) só consulta e nota interna, substituindo a bolha de chat reaproveitada de
  * `CommunicationsQueueView.tsx` (WhatsApp, `MessagesPage.tsx`, continua inalterada —
  * ver `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`, Fase 12 "escopo ampliado
  * 09/08/2026").
@@ -749,7 +587,7 @@ function EmailWorkspace(props: {
  * da decomposição, sem alterar nenhuma asserção depois).
  */
 export function EmailQueueView() {
-  const { user: shellUser, organization: shellOrganization } = useShellData();
+  const { user: shellUser } = useShellData();
   const podeEscrever = temCapacidade(shellUser, "business.write");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -765,11 +603,6 @@ export function EmailQueueView() {
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("communicationId"),
   );
-  // CMCRM-030 (QA F4, 10/11/2026): a thread criada por "+ Novo e-mail" só existe no
-  // `queue.data` depois do `refetch()` resolver — selecionar `created.id` ANTES disso
-  // dispara a correção de seleção obsoleta (abaixo) de volta pro primeiro e-mail da lista,
-  // já que a thread nova ainda não está em `emails`. Guarda o id até ele aparecer de verdade.
-  const [pendingSelectId, setPendingSelectId] = useState<string | null>(null);
   const [folder, setFolder] = useState<Folder>("inbox");
   const [statusFilter, setStatusFilter] = useState<CommunicationStatus | null>(null);
   const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
@@ -779,15 +612,6 @@ export function EmailQueueView() {
   const [sending, setSending] = useState(false);
 
   const [composerOpen, setComposerOpen] = useState(false);
-  const [composerMode, setComposerMode] = useState<ComposerMode>("reply");
-  const [composerSeq, setComposerSeq] = useState(0);
-  const [initialBodyHtml, setInitialBodyHtml] = useState("");
-  const [to, setTo] = useState("");
-  const [ccBccVisible, setCcBccVisible] = useState(false);
-  const [cc, setCc] = useState("");
-  const [bcc, setBcc] = useState("");
-  const [subject, setSubject] = useState("");
-  const [bodyHtml, setBodyHtml] = useState("");
   const [noteBody, setNoteBody] = useState("");
 
   useEffect(() => {
@@ -804,15 +628,6 @@ export function EmailQueueView() {
   const byFolder = filterByFolder(allEmails, folder);
   const emails = statusFilter ? byFolder.filter((c) => c.status === statusFilter) : byFolder;
   const selected = allEmails.find((c) => c.id === selectedId) ?? null;
-
-  // CMCRM-030 (QA F4, 10/11/2026): só troca a seleção para a thread recém-criada quando ela
-  // de fato chega em `queue.data` — antes disso a seleção atual continua válida, então o
-  // bloco de "seleção obsoleta" abaixo não a substitui pela primeira da lista.
-  if (pendingSelectId && allEmails.some((email) => email.id === pendingSelectId)) {
-    setSelectedId(pendingSelectId);
-    setPendingSelectId(null);
-    setLeitorNaFrente(true);
-  }
 
   // Fase 2 (doc 18 §2 item 3): ajuste de estado DURANTE o render — mesma técnica do bloco
   // abaixo. Substitui o `useEffect` original que chamava `setSelectedId` sincronamente no
@@ -834,11 +649,7 @@ export function EmailQueueView() {
   if (selectedId !== prevSelectedId) {
     setPrevSelectedId(selectedId);
     setComposerOpen(false);
-    setCcBccVisible(false);
-    setCc("");
-    setBcc("");
     setNoteBody("");
-    setBodyHtml("");
     setExpandedMessageIds(new Set());
     setMessages([]);
     if (selectedId) setMessagesLoading(true);
@@ -857,48 +668,6 @@ export function EmailQueueView() {
       cancelled = true;
     };
   }, [selectedId]);
-
-  function computeSignatureHtml(): string {
-    const template = shellOrganization?.emailSignatureTemplate;
-    if (!template || !shellUser) return "";
-    const resolved = resolveEmailSignatureTemplate(template, {
-      nome: shellUser.name,
-      cargo: shellUser.jobTitle ?? "",
-      telefone: shellUser.phone ?? "",
-      email: shellUser.email,
-      empresa: shellOrganization?.name ?? "",
-    });
-    return `<p><br></p><div style="margin-top:6px;padding-top:8px;border-top:1px solid #d7d9cf;color:#63717E;font-size:12px;line-height:1.5">${resolved}</div>`;
-  }
-
-  function openComposer(mode: ComposerMode) {
-    // CMCRM-030 (QA F4, 10/11/2026): "new" é o único modo sem thread selecionada — os
-    // demais (responder/encaminhar/nota) continuam exigindo `selected`.
-    if (mode !== "new" && !selected) return;
-    setComposerMode(mode);
-    setComposerOpen(true);
-    setComposerSeq((n) => n + 1);
-    setCcBccVisible(false);
-    setCc("");
-    setBcc("");
-    // doc 19 Fase 3: thread sem assunto abre o campo VAZIO em vez de prefixar "Re:" a um
-    // assunto que não existe. Seis das doze threads de e-mail estão nessa situação, e
-    // responder é justamente o momento em que alguém pode dar um assunto a elas — o serviço
-    // grava o que for escrito aqui na thread que ainda não tem nenhum.
-    const assuntoDaThread = selected?.subject?.trim() ?? "";
-    if (mode === "reply") {
-      setTo(selected?.contactEmail ?? "");
-      setSubject(assuntoDaThread ? `Re: ${assuntoDaThread}` : "");
-    } else if (mode === "forward") {
-      setTo("");
-      setSubject(assuntoDaThread ? `Fwd: ${assuntoDaThread}` : "");
-    } else if (mode === "new") {
-      setTo("");
-      setSubject("");
-    }
-    setInitialBodyHtml(mode === "note" ? "" : computeSignatureHtml());
-    setBodyHtml(mode === "note" ? "" : computeSignatureHtml());
-  }
 
   async function handleClaim() {
     if (!selected) return;
@@ -923,100 +692,25 @@ export function EmailQueueView() {
     }
   }
 
-  function buildSendPayload(): SendMessagePayload | null {
-    if (composerMode === "note") {
-      return noteBody.trim() ? { body: noteBody.trim(), kind: "note" } : null;
-    }
-    const plainTextFallback = htmlToPlainTextFallback(bodyHtml);
-    if (!plainTextFallback) return null;
-    return {
-      body: plainTextFallback,
-      bodyHtml,
-      kind: "text",
-      subject: subject.trim() || undefined,
-      to: parseEmailList(to).length > 0 ? parseEmailList(to) : undefined,
-      cc: ccBccVisible && parseEmailList(cc).length > 0 ? parseEmailList(cc) : undefined,
-      bcc: ccBccVisible && parseEmailList(bcc).length > 0 ? parseEmailList(bcc) : undefined,
-    };
-  }
-
-  /**
-   * CMCRM-030 (QA F4, 10/11/2026): `POST /communications` (U-CRMA-26) exige `to`/`subject`/
-   * `body` não vazios — diferente de `SendMessagePayload`, onde tudo além do corpo é
-   * opcional (a thread já existe e já tem contato/assunto).
-   */
-  function buildCreatePayload(): {
-    to: string[];
-    cc?: string[];
-    bcc?: string[];
-    subject: string;
-    body: string;
-    bodyHtml: string;
-  } | null {
-    const toList = parseEmailList(to);
-    const plainTextFallback = htmlToPlainTextFallback(bodyHtml);
-    if (toList.length === 0 || !subject.trim() || !plainTextFallback) return null;
-    return {
-      to: toList,
-      cc: ccBccVisible && parseEmailList(cc).length > 0 ? parseEmailList(cc) : undefined,
-      bcc: ccBccVisible && parseEmailList(bcc).length > 0 ? parseEmailList(bcc) : undefined,
-      subject: subject.trim(),
-      body: plainTextFallback,
-      bodyHtml,
-    };
-  }
-
   async function handleSend() {
-    if (composerMode === "new") {
-      const createPayload = buildCreatePayload();
-      if (!createPayload) return;
-      setSending(true);
-      try {
-        const created = await createCommunication(createPayload);
-        setFeedback("E-mail enviado.");
-        setComposerOpen(false);
-        setBodyHtml("");
-        // A thread nova tem a primeira mensagem OUTBOUND — na pasta "Caixa de entrada"
-        // (filtro padrão) ela nunca aparece, e a seleção acabaria revertida para a 1ª
-        // thread visível (ver `pendingSelectId` acima). "Todos" sempre a inclui.
-        setFolder("all");
-        setStatusFilter(null);
-        setPendingSelectId(created.id);
-        queue.refetch();
-      } catch (err) {
-        setFeedback(err instanceof ApiError ? err.message : "Não foi possível enviar o e-mail.");
-      } finally {
-        setSending(false);
-      }
-      return;
-    }
-    if (!selected) return;
-    const payload = buildSendPayload();
-    if (!payload) return;
+    const nota = noteBody.trim();
+    if (!selected || !nota) return;
     setSending(true);
     try {
-      await sendCommunicationMessage(selected.id, payload);
+      await sendCommunicationMessage(selected.id, { body: nota, kind: "note" });
       const refreshed = await listCommunicationMessages(selected.id);
       setMessages(refreshed);
-      setFeedback(composerMode === "note" ? "Nota interna adicionada." : "E-mail enviado.");
+      setFeedback("Nota interna adicionada.");
       setComposerOpen(false);
-      setBodyHtml("");
       setNoteBody("");
       queue.refetch();
     } catch (err) {
-      setFeedback(err instanceof ApiError ? err.message : "Não foi possível enviar o e-mail.");
+      setFeedback(err instanceof ApiError ? err.message : "Não foi possível gravar a nota.");
     } finally {
       setSending(false);
     }
   }
 
-  const composerHasContent =
-    composerMode === "note"
-      ? Boolean(noteBody.trim())
-      : composerMode === "new"
-        ? Boolean(buildCreatePayload())
-        : Boolean(htmlToPlainTextFallback(bodyHtml));
-  const sendDisabled = sending || !composerHasContent;
   const olderMessages = messages.slice(0, -1);
   const latestMessage = messages[messages.length - 1];
 
@@ -1030,16 +724,6 @@ export function EmailQueueView() {
           data-testid="email-search-input"
           className="w-full min-w-0 sm:w-72"
         />
-        <span className="flex-1" />
-        <Button
-          variant="primary"
-          disabled={!podeEscrever}
-          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
-          onClick={() => openComposer("new")}
-          data-testid="email-new-button"
-        >
-          + Novo e-mail
-        </Button>
       </div>
 
       <EmailWorkspace
@@ -1070,30 +754,15 @@ export function EmailQueueView() {
           onExpand: (messageId) => setExpandedMessageIds((prev) => new Set(prev).add(messageId)),
           feedback,
           composerOpen,
-          onOpenComposer: openComposer,
+          onOpenComposer: () => setComposerOpen(true),
           onClaim: () => void handleClaim(),
           onStatus: () => void handleStatus(),
           onVoltarParaLista: () => setLeitorNaFrente(false),
           podeEscrever,
           composerProps: {
-            composerMode,
-            composerSeq,
-            initialBodyHtml,
-            to,
-            onToChange: setTo,
-            ccBccVisible,
-            onShowCcBcc: () => setCcBccVisible(true),
-            cc,
-            onCcChange: setCc,
-            bcc,
-            onBccChange: setBcc,
-            subject,
-            onSubjectChange: setSubject,
-            onBodyHtmlChange: setBodyHtml,
             noteBody,
             onNoteBodyChange: setNoteBody,
             sending,
-            sendDisabled,
             onClose: () => setComposerOpen(false),
             onSend: () => void handleSend(),
           },

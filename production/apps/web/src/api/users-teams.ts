@@ -155,7 +155,7 @@ export function removeUser(
  * F4 do doc 17 — a recuperação de senha deste produto: o administrador gera uma temporária.
  *
  * Não há auto-serviço por e-mail porque o CMCRM não tem remetente de sistema (toda saída de
- * e-mail usa a caixa pessoal de um usuário) — a pendência está registrada no doc 22. A senha volta
+ * e-mail não saía do próprio CMCRM) — a pendência está registrada no doc 22. A senha volta
  * NO RETORNO, uma única vez, para quem administra repassar por um canal fora daqui. É o mesmo
  * caminho do convite, e pelo mesmo motivo.
  */
@@ -217,4 +217,9 @@ export function updatePermissionProfile(
 
 export function deletePermissionProfile(id: string): Promise<{ id: string; deleted: boolean }> {
   return apiDelete(`/permission-profiles/${id}`);
+}
+
+/** Link de primeiro acesso por e-mail, só para quem ainda não entrou (R1-06). */
+export function enviarConvite(userId: string): Promise<{ enviadoPara: string }> {
+  return apiPost(`/users/${userId}/enviar-convite`, {});
 }

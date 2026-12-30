@@ -4045,6 +4045,9 @@ export async function runImapPoll(): Promise<ImapPollResult> {
           "last_synced_at",
           "status as previousStatus",
         ])
+        // A linha da organização é só o servidor de envio (sem IMAP).
+        .where("imap_host", "is not", null)
+        .$narrowType<{ imap_host: string; imap_port: number }>()
         .execute(),
     );
     for (const connection of connections) pending.push({ organizationId: org.id, connection });

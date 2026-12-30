@@ -4862,3 +4862,7 @@ Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta �
 ## Limite de chamadas de IA por execução (DIRETOR, 26/12/2026)
 
 Cada execução (um workflow do Temporal) pode fazer 10 chamadas de IA, contando as repetições. O contador é reservado antes de a chamada sair, no banco (`ai_execution_calls`), e por isso sobrevive à repetição da Activity. Fica num só ponto: o gancho `antesDeChamar` do `ai-gateway`, ligado em `opcoesDoGateway` do worker. No limite, o agente encerra como `truncado` com o texto já escrito; o documento grande grava os lotes prontos e falha com o aviso. Chamadas diretas da API (lead, ficha de pré-vendas, CNPJ) são uma por pedido e não usam o contador.
+
+## 30/12/2026 — envio pela organização e acesso por link (R1-02, R1-05, R1-06)
+
+Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e a resposta por e-mail saíram. Recuperação e convite são links diferentes, de uso único, presos à conta e à organização; o banco guarda só o hash (`account_access_links`, 0194). A tela de entrada, sem sessão, consulta `installation_outbound_mail`, mantida por gatilho, para não ler dado de organização. Credenciais pessoais já gravadas continuam no banco, sem uso, até decisão do dono.

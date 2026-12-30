@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -26,11 +27,15 @@ import { SetUserRoleDto } from "./dto/set-user-role.dto.js";
 import { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 import { UsersTeamsService } from "./users-teams.service.js";
+import { RecuperacaoService } from "../auth/recuperacao.service.js";
 
 @ApiTags("users-teams")
 @Controller("users")
 export class UsersController {
-  constructor(@Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService) {}
+  constructor(
+    @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
+    @Inject(RecuperacaoService) private readonly recuperacao: RecuperacaoService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard, UsersListAdminGuard)
@@ -212,6 +217,17 @@ export class UsersController {
    * conhece) e passa pela mesma política da organização. Nos dois casos, troca obrigatória no
    * primeiro acesso e sessões derrubadas — o corpo não muda a alçada, só a origem da senha.
    */
+  @Post(":id/enviar-convite")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Envia por e-mail o link de primeiro acesso a quem ainda não entrou",
+  })
+  enviarConvite(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.recuperacao.convidar(tenantContext, id);
+  }
+
   @Post(":id/redefinir-senha")
   @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()

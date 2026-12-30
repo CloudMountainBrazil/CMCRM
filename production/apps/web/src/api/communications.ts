@@ -80,14 +80,8 @@ export interface CommunicationMessageDto {
 
 export interface SendMessagePayload {
   body: string;
-  kind: MessageKind;
-  /** Fase 12 ampliada (11/08/2026): só têm efeito real para `channel === 'email'` — ignorados no ramo WhatsApp. */
-  subject?: string;
-  to?: string[];
-  cc?: string[];
-  bcc?: string[];
-  /** HTML (rich text) do compose — sanitizado no servidor antes de enviar/persistir, ver `outbound-email-sanitize.ts`. */
-  bodyHtml?: string;
+  /** O servidor só grava `note`; `text` é recusado com a explicação (R1-02). */
+  kind: "note" | "text";
 }
 
 export function listCommunications(params?: {
@@ -132,29 +126,6 @@ export interface ContactMapDto {
 /** Respostas recebidas por dia da semana e hora, já no escopo de visibilidade do perfil. */
 export function getContactMap(): Promise<ContactMapDto> {
   return apiGet("/communications/contact-map");
-}
-
-/**
- * CMCRM-030 (QA F4, 10/11/2026): abre uma thread NOVA (contato que ainda não tem nenhuma
- * conversa) e envia a primeira mensagem — `POST /communications` (U-CRMA-26), já real desde
- * a F2, só sem tela nenhuma que o chamasse até aqui.
- */
-export interface CreateCommunicationPayload {
-  to: string[];
-  cc?: string[];
-  bcc?: string[];
-  contactName?: string;
-  subject: string;
-  body: string;
-  bodyHtml?: string;
-  companyId?: string;
-  opportunityId?: string;
-}
-
-export function createCommunication(
-  payload: CreateCommunicationPayload,
-): Promise<CommunicationDto> {
-  return apiPost("/communications", payload);
 }
 
 export function listCommunicationMessages(id: string): Promise<CommunicationMessageDto[]> {

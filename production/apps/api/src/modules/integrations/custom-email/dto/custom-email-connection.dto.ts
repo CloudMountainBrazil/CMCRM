@@ -1,26 +1,22 @@
-import { IsBoolean, IsInt, IsNotEmpty, IsString, Max, Min } from "class-validator";
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 
 /**
- * Fase 12 (doc 12): conexão de e-mail via IMAP/SMTP configurado manualmente — sem OAuth, o
- * usuário informa host/porta/usuário/senha diretamente. `password` nunca é devolvida ao
- * frontend depois de salva (cifrada em repouso via `shared/token-crypto.ts`, mesmo mecanismo
- * dos tokens OAuth de Google/Microsoft).
+ * O servidor de envio (SMTP) da organização. A senha é cifrada em repouso e nunca volta ao
+ * navegador; na troca pode faltar só quando servidor, porta, TLS e usuário não mudam.
  */
-export class CustomEmailConnectionDto {
+export class OrganizationSmtpDto {
   @IsString()
   @IsNotEmpty()
-  imapHost!: string;
-
-  @IsInt()
-  @Min(1)
-  @Max(65535)
-  imapPort!: number;
-
-  @IsBoolean()
-  imapUseTls!: boolean;
-
-  @IsString()
-  @IsNotEmpty()
+  @MaxLength(255)
   smtpHost!: string;
 
   @IsInt()
@@ -33,9 +29,11 @@ export class CustomEmailConnectionDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(320)
   username!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  password!: string;
+  @MaxLength(1000)
+  password?: string;
 }

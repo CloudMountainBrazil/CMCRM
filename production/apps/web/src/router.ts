@@ -65,6 +65,7 @@ import { indexRoute } from "./routes/index.js";
 import { loginRoute } from "./routes/login.js";
 import { retornoCmiamRoute } from "./routes/retorno-cmiam.js";
 import { senhaRoute } from "./routes/senha.js";
+import { redefinirSenhaRoute } from "./routes/redefinir-senha.js";
 import { rootRoute } from "./routes/root.js";
 import { setupRouteTree } from "./routes/setup.js";
 
@@ -76,6 +77,7 @@ const routeTree = rootRoute.addChildren([
   // servidor nenhum. `/senha` entrou no lugar, e fica FORA de `/app` porque quem chega nela por
   // troca obrigatória ainda não pode entrar no app.
   senhaRoute,
+  redefinirSenhaRoute,
   setupRouteTree,
   appRoute.addChildren([
     appIndexRoute,

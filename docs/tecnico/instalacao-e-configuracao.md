@@ -57,7 +57,7 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 
 ## Recuperação de acesso do administrador
 
-Não existe "esqueci minha senha" por e-mail. Outro administrador redefine a senha pela tela. Se o único administrador perde a senha, o script `apps/api/scripts/f4-senha-do-master.ts` redefine a senha de um usuário existente, de dentro da imagem `cmcrm-api` (ver o roteiro de instalação, passo 11).
+Com um servidor de envio configurado pela organização (tela **Integrações e APIs**) e sem CMIaM, cada pessoa pede o link em **Esqueci minha senha**. Os links usam o primeiro endereço de `WEB_ORIGIN` e o servidor SMTP precisa ter endereço público. Sem servidor de envio, outro administrador redefine a senha pela tela. Se o único administrador perde a senha, o script `apps/api/scripts/f4-senha-do-master.ts` redefine a senha de um usuário existente, de dentro da imagem `cmcrm-api` (ver o roteiro de instalação, passo 11).
 
 ## Canal do processamento em segundo plano para a API
 

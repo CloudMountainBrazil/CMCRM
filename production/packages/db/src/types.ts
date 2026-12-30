@@ -1735,8 +1735,9 @@ export interface IntegrationCustomEmailConnectionsTable {
   id: Generated<string>;
   organization_id: string;
   user_id: string | null;
-  imap_host: string;
-  imap_port: number;
+  /** Nulos na linha da organização: ela é só o servidor de envio (0194). */
+  imap_host: string | null;
+  imap_port: number | null;
   imap_use_tls: ColumnType<boolean, boolean | undefined, boolean>;
   smtp_host: string;
   smtp_port: number;
@@ -3250,6 +3251,20 @@ export interface TenantExportsTable {
   expires_at: ColumnType<Date | null, string | undefined, string>;
 }
 
+/** Links de recuperação de senha e de convite (0194). Só o hash do link é guardado. */
+export interface AccountAccessLinksTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  purpose: "recuperacao" | "convite";
+  token_hash: string;
+  email_hash: string;
+  expires_at: ColumnType<Date, string, string>;
+  used_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  revoked_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   tenant_exports: TenantExportsTable;
   organizations: OrganizationsTable;
@@ -3258,6 +3273,9 @@ export interface Database {
   permission_profiles: PermissionProfilesTable;
   password_policies: PasswordPoliciesTable;
   password_history: PasswordHistoryTable;
+  account_access_links: AccountAccessLinksTable;
+  /** 0194: há envio de e-mail nesta instalação? Mantida por gatilho; sem dado de organização. */
+  installation_outbound_mail: { connection_id: string };
   user_sessions: UserSessionsTable;
   iam_integration: IamIntegrationTable;
   iam_account_link: IamAccountLinkTable;

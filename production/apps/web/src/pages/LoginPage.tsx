@@ -8,6 +8,7 @@ import {
   type EntradaUnica,
 } from "../auth/sessao.js";
 import { enderecoCanonico } from "../auth/endereco-canonico.js";
+import { EsqueciMinhaSenha } from "./EsqueciMinhaSenha.js";
 import {
   AuxiliarDeEntrada,
   AvisoDeErroDeEntrada,
@@ -26,6 +27,27 @@ function AvisoDaEntrada({ children }: { children: ReactNode }) {
       {children}
     </p>
   );
+}
+
+/** O caminho de quem esqueceu a senha, conforme quem cuida da identidade. */
+function AjudaDeSenha({
+  estado,
+  emailDigitado,
+}: {
+  estado: EntradaUnica | null | undefined;
+  emailDigitado: string;
+}) {
+  if (estado?.mode === "contingency") {
+    return (
+      <AuxiliarDeEntrada>
+        Nunca entrou antes, ou esqueceu a senha? Aguarde o CMIaM voltar ou fale com o administrador.
+      </AuxiliarDeEntrada>
+    );
+  }
+  if (estado?.emergencia) {
+    return <AuxiliarDeEntrada>Use o e-mail e a senha da conta mestre.</AuxiliarDeEntrada>;
+  }
+  return <EsqueciMinhaSenha emailDigitado={emailDigitado} />;
 }
 
 /** Os avisos e o botão do CMIaM. Fora de instalação integrada não mostra nada. */
@@ -123,11 +145,8 @@ function SituacaoDoCmiam({
  *
  * ## Esqueci minha senha
  *
- * Não há link, e não é esquecimento. Este produto não tem remetente de e-mail de sistema (toda
- * saída usa a caixa pessoal de um usuário), então um "esqueci minha senha" por link não teria
- * como ser entregue — ver `UsersTeamsService.redefinirSenha` e a pendência no doc 22. O caminho
- * real é o administrador da organização gerar uma senha temporária, e é isso que o texto diz, em
- * vez de um link que abriria uma tela sem final.
+ * R1-06 (30/12/2026): com servidor de envio da organização, o link vai por e-mail; sem ele, a tela
+ * indica o administrador. Com o CMIaM, a recuperação é no provedor.
  */
 export function LoginPage() {
   const navigate = useNavigate();
@@ -279,13 +298,7 @@ export function LoginPage() {
               Entrar
             </BotaoDeEntrada>
 
-            <AuxiliarDeEntrada>
-              {entradaUnica?.mode === "contingency"
-                ? "Nunca entrou antes, ou esqueceu a senha? Aguarde o CMIaM voltar ou fale com o administrador."
-                : entradaUnica?.emergencia
-                  ? "Use o e-mail e a senha da conta mestre."
-                  : "Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha temporária para você."}
-            </AuxiliarDeEntrada>
+            <AjudaDeSenha estado={entradaUnica} emailDigitado={email} />
           </>
         ) : null}
       </form>

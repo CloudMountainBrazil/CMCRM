@@ -117,7 +117,7 @@ function buildMessage(overrides: Partial<CommunicationMessageDto> = {}): Communi
 }
 
 describe("EmailQueueView — Visualizador (CMCRM-020)", () => {
-  it("lê a thread normalmente, mas Responder/Encaminhar/Nota interna/Assumir vêm desabilitados com o motivo", async () => {
+  it("lê a thread normalmente, mas Nota interna e Assumir vêm desabilitados com o motivo", async () => {
     listCommunicationsMock.mockReset().mockResolvedValue([buildThread()]);
     listCommunicationMessagesMock.mockReset().mockResolvedValue([buildMessage()]);
 
@@ -132,14 +132,6 @@ describe("EmailQueueView — Visualizador (CMCRM-020)", () => {
     );
 
     const motivo = "Seu perfil de acesso não escreve em comunicações";
-
-    const responder = screen.getByRole("button", { name: "Responder" });
-    expect(responder).toBeDisabled();
-    expect(responder).toHaveAttribute("title", motivo);
-
-    const encaminhar = screen.getByTestId("email-forward-button");
-    expect(encaminhar).toBeDisabled();
-    expect(encaminhar).toHaveAttribute("title", motivo);
 
     const notaInterna = screen.getByRole("button", { name: "Nota interna" });
     expect(notaInterna).toBeDisabled();

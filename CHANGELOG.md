@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — envio pela organização, recuperação de senha e fim da caixa pessoal (30/12/2026)
+
+- **Servidor de envio.** O administrador informa, troca, testa e remove o SMTP da organização em Integrações, sem depender de IMAP nem de ajuste no banco. A senha é guardada cifrada e não volta à tela.
+- **Recuperação e convite.** Sem CMIaM e com servidor de envio, a tela de entrada oferece "Esqueci minha senha". O link vale 30 minutos e uma única vez. O convite é outro link, vale 24 horas e é enviado pelo administrador no menu da pessoa. Sem servidor de envio, a tela mostra o caminho pelo administrador. Com CMIaM, nada muda: a senha é tratada lá.
+- **Caixa pessoal.** Saem a conexão de e-mail em Minha conta, o "Novo e-mail", o responder e o encaminhar. A nota interna e as conversas já guardadas continuam.
+- **Para quem opera.** Migração 0194. `WEB_ORIGIN` passa a ser o endereço usado nos links enviados. O servidor de envio precisa ter endereço público, como antes.
+
 ## Não publicado — conta transferida muda de mãos por inteiro (30/12/2026)
 
 - **Vendedor, visualizador e gestor.** Trocado o responsável pela empresa, oportunidade ou pessoa, quem a perdeu deixa de ver e alterar tarefas, atividades, reuniões, conversas e documentos anteriores à troca; o novo responsável passa a vê-los. Antes, ficavam só com quem os criou.

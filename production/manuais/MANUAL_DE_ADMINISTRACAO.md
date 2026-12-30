@@ -388,6 +388,8 @@ Enquanto está pendente, o pedido pode ser encerrado em **Recusar**.
 
 **O que pode dar errado:** a senha temporária vale 24 horas e uma única entrada.
 
+**Sem senha provisória:** com o e-mail configurado, a própria pessoa usa **Esqueci minha senha** na tela de entrada. Para quem ainda não entrou, clique em **⋯** e em **Enviar convite por e-mail**.
+
 ## Como faço para desligar uma pessoa e passar a carteira dela? {#desativar}
 
 **Para que serve:** bloquear o acesso de quem saiu, sem perder o histórico.
@@ -713,27 +715,26 @@ São tarefas do dia a dia. O passo a passo está no manual do usuário:
 
 <!-- capitulo: Integrações -->
 
-## Como faço para conectar o e-mail da empresa? {#email}
+## Como faço para configurar o e-mail da empresa? {#email}
 
-**Para que serve:** o CMCRM enviar e-mails.
+**Para que serve:** o CMCRM enviar avisos, resumo diário, automações, convite e recuperação de senha.
 
 **Quem pode:** o Administrador da Organização.
 
-> **Limitação:** o CMCRM não lê caixas de e-mail. E-mail recebido não aparece. O envio funciona e as conversas antigas continuam.
+> **Limitação:** o CMCRM não lê caixas de e-mail. As conversas antigas continuam guardadas.
 
 1. Abra **Integrações e APIs**, aba **Integrações**, e escolha **E-mail**.
-2. Em **E-mail personalizado (IMAP/SMTP)**, clique em **Conectar**.
-3. Preencha **Host** e **Porta** de entrada (IMAP) e de envio (SMTP), com **Usa TLS/SSL**.
-4. Informe o **Usuário** e a **Senha**.
-5. Clique em **Testar e salvar**.
+2. Em **Servidor de envio de e-mail**, clique em **Configurar**.
+3. Preencha o servidor, a porta, o usuário e a senha.
+4. Salve e clique em **Enviar teste**. A mensagem chega no seu e-mail.
 
-<!-- IMAGEM: admin-email.png | janela de conexão de e-mail, sem senha -->
+<!-- IMAGEM: admin-email.png | janela do servidor de envio, sem senha -->
 
-**Depois:** os envios saem por essa conta. Se o usuário ou a senha forem recusados, nada é gravado.
+**Depois:** os envios do CMCRM saem por esse servidor.
 
-**Como desfazer:** **Desconectar**. Isso interrompe o envio. **Editar** troca os dados.
+**Como desfazer:** **Remover**. Os envios param e a tela de entrada deixa de oferecer a recuperação por e-mail. **Trocar** altera os dados.
 
-**O que pode dar errado:** **Erro** no cartão: confira servidor, porta e senha e clique em **Tentar novamente**. Para Google Workspace ou Microsoft 365, o botão é **Conectar** no cartão do serviço. A instalação precisa estar preparada para isso.
+**O que pode dar errado:** o teste falha: confira servidor, porta, usuário e senha. O servidor precisa ter endereço público.
 
 ## Como faço para ligar a agenda? {#agenda}
 
