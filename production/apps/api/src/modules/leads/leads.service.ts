@@ -347,45 +347,55 @@ export class LeadsService {
   }
 
   async create(tenantContext: TenantContext, dto: CreateLeadDto, viewerEmail?: string) {
-    return withTenant(this.db, tenantContext, async (trx) => {
-      if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
-      // CRM-B: quem só enxerga o próprio registro não cria um lead que some da sua lista.
-      const creator = viewerEmail ? await this.resolveViewer(trx, viewerEmail) : null;
-      const defaultOwnerUserId = creator && isOwnRowsProfile(creator) ? creator.userId : null;
-      const inserted = await trx
-        .insertInto("leads")
-        .values({
-          organization_id: tenantContext.organizationId,
-          contact_name: dto.contactName ?? null,
-          origin: dto.origin,
-          channel_handle: dto.channelHandle,
-          message: dto.message ?? null,
-          owner_user_id: dto.ownerUserId ?? defaultOwnerUserId,
-        })
-        .returning(["id"])
-        .executeTakeFirstOrThrow();
+    return withTenant(this.db, tenantContext, (trx) =>
+      this.createInTransaction(trx, tenantContext, dto, viewerEmail),
+    );
+  }
 
-      await setManyCustomFieldsOnCreate(
-        trx,
-        tenantContext.organizationId,
-        "lead",
-        inserted.id,
-        dto.customFields,
-      );
+  /** Quem cria o lead a partir de outro registro (certame, fornecedor) usa o mesmo commit. */
+  async createInTransaction(
+    trx: Transaction<Database>,
+    tenantContext: TenantContext,
+    dto: CreateLeadDto,
+    viewerEmail?: string,
+  ) {
+    if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+    // CRM-B: quem só enxerga o próprio registro não cria um lead que some da sua lista.
+    const creator = viewerEmail ? await this.resolveViewer(trx, viewerEmail) : null;
+    const defaultOwnerUserId = creator && isOwnRowsProfile(creator) ? creator.userId : null;
+    const inserted = await trx
+      .insertInto("leads")
+      .values({
+        organization_id: tenantContext.organizationId,
+        contact_name: dto.contactName ?? null,
+        origin: dto.origin,
+        channel_handle: dto.channelHandle,
+        message: dto.message ?? null,
+        owner_user_id: dto.ownerUserId ?? defaultOwnerUserId,
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
 
-      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
-      const snapshot = await buildAutomationSnapshot(trx, "lead", inserted.id, nativeFields);
-      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
-        entityType: "lead",
-        entityId: inserted.id,
-        triggerType: "registro_criado",
-        snapshot,
-        dedupeToken: inserted.id,
-        triggerEvent: "lead.created",
-      });
+    await setManyCustomFieldsOnCreate(
+      trx,
+      tenantContext.organizationId,
+      "lead",
+      inserted.id,
+      dto.customFields,
+    );
 
-      return this.withScore(await this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow());
+    const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+    const snapshot = await buildAutomationSnapshot(trx, "lead", inserted.id, nativeFields);
+    await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+      entityType: "lead",
+      entityId: inserted.id,
+      triggerType: "registro_criado",
+      snapshot,
+      dedupeToken: inserted.id,
+      triggerEvent: "lead.created",
     });
+
+    return this.withScore(await this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow());
   }
 
   /**
@@ -485,13 +495,18 @@ export class LeadsService {
       // omissão de UI.
       const ownerUserId = dto.ownerUserId ?? lead.ownerUserId ?? viewer.userId;
 
-      const opportunity = await this.opportunities.create(tenantContext, viewerEmail, {
-        name: dto.opportunityName,
-        companyId: dto.companyId,
-        value: dto.value,
-        ownerUserId,
-        origin: "lead-convertido",
-      });
+      const opportunity = await this.opportunities.createInTransaction(
+        trx,
+        tenantContext,
+        viewerEmail,
+        {
+          name: dto.opportunityName,
+          companyId: dto.companyId,
+          value: dto.value,
+          ownerUserId,
+          origin: "lead-convertido",
+        },
+      );
 
       await trx
         .updateTable("leads")
