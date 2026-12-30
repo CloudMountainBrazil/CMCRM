@@ -231,6 +231,38 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ),
 ];
 
+/**
+ * Tabelas de tenant com coluna de texto que o esquecimento NÃO troca nem avisa. Tabela nova entra
+ * em `FREE_TEXT_TARGETS` (anotação/descrição), em `OTHER_PLACES` (o resto; `"aviso"` = só conta) ou
+ * aqui, com o motivo: `erasure-completude.spec.ts` falha enquanto não estiver em uma delas. A guarda
+ * é por tabela: coluna nova em tabela já alcançada precisa ser acrescentada à mão.
+ */
+const foraDaTroca = (motivo: string, tabelas: string): Record<string, string> =>
+  Object.fromEntries(tabelas.split(" ").map((tabela) => [tabela, motivo]));
+
+export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
+  ...foraDaTroca(
+    "tratada por outro passo do esquecimento ou pela ocultação da trilha",
+    "audit_log data_subject_requests users erasure_demand_envelopes erasure_text_jobs erasure_value_trail_scrub",
+  ),
+  ...foraDaTroca(
+    "credencial, sessão ou protocolo de identidade: fora da troca de texto",
+    "iam_account_link iam_applied_operation iam_availability_evidence iam_contingency_code iam_contingency_credential iam_contingency_event iam_ended_sid iam_event_outbox iam_handover_parked iam_integration iam_jwks_cache iam_link_state iam_login_tx iam_logout_outbox iam_machine_jti iam_machine_key iam_refusal_ledger iam_temporary_access integration_calendar_connections integration_connections integration_custom_email_connections integration_settings integration_watches password_history user_sessions",
+  ),
+  ...foraDaTroca(
+    "configuração ou catálogo da empresa: não é varrida",
+    "ai_agent_settings approval_tiers automation_rules custom_field_definitions custom_field_options data_retention_policies notification_templates organization_holidays permission_profiles pipelines products report_definitions sales_targets stages subverticals taxonomy_terms teams today_digest_preferences user_ui_preferences vertical_catalog_state verticals",
+  ),
+  ...foraDaTroca(
+    "registro técnico, indicador ou integração: não é varrida",
+    "account_health_snapshots audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports",
+  ),
+  ...foraDaTroca(
+    "vínculo de pessoa com conta ou negócio (cargo, área, papel): o texto não é trocado",
+    "company_people opportunity_stakeholders",
+  ),
+};
+
 /** Cada alvo varrido: quantas linhas mudaram. */
 export type ScrubReport = Record<string, number>;
 

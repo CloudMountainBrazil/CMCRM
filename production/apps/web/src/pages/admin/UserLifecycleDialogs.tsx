@@ -408,7 +408,7 @@ export function RemoveUserDialog({
 
   const canConfirm = confirmation.trim().toUpperCase() === "REMOVER";
   const previa = useAsyncData(
-    async () => (open ? previaDaRemocao(user.id) : { podeFicar: [] }),
+    async () => (open ? previaDaRemocao(user.id) : { podeFicar: [], recusa: null }),
     [open, user.id],
   );
 
@@ -476,6 +476,7 @@ export function RemoveUserDialog({
             {previa.error ? (
               <InlineError message="Não foi possível conferir se há outro cadastro com o mesmo nome." />
             ) : null}
+            {previa.data?.recusa ? <InlineError message={previa.data.recusa} /> : null}
             {previa.data?.podeFicar.length ? (
               <Grupo
                 titulo="Pode continuar aparecendo"
@@ -506,7 +507,7 @@ export function RemoveUserDialog({
               rotulo="Remover em definitivo"
               rotuloEnviando="Removendo…"
               enviando={submitting}
-              desabilitado={!canConfirm}
+              desabilitado={!canConfirm || Boolean(previa.data?.recusa)}
               onConfirmar={handleConfirm}
             />
           </div>

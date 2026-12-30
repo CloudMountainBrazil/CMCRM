@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
+  nomesDoTitular,
   RETENTION_DATA_TYPES,
   conversasDoTitular,
   separarContatos,
@@ -10,6 +11,7 @@ import {
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { alcanceNoTexto, type AlcanceNoTexto } from "./erasure-avisos.js";
+import { idsDaTroca, recusaPorVolume } from "./erasure-texto.js";
 
 export interface ItemDaPrevia {
   item: string;
@@ -26,6 +28,8 @@ export interface PreviaDoEsquecimento {
   guarda: ItemDaPrevia[];
   /** Onde o nome ou o contato pode continuar aparecendo depois. */
   podeFicar: string[];
+  /** Volume acima do teto: a execução vai recusar. `null` = pode executar. */
+  recusa: string | null;
 }
 
 export interface PreviaDoExpurgo {
@@ -189,7 +193,17 @@ export class PreviaService {
       telefones,
       conversas,
     });
+    const nomes = await nomesDoTitular(trx, organizationId, {
+      id,
+      nome: p.name,
+      emails,
+      telefones,
+    });
     return {
+      // Já anonimizada = repetição para concluir a ocultação: não há troca nem teto.
+      recusa: p.anonymized_at
+        ? null
+        : await recusaPorVolume(trx, organizationId, idsDaTroca(nomes)),
       podeFicar: avisosDaPrevia(alcance),
       titular: p.name,
       contato: [...emails, ...telefones].join(" · "),
@@ -236,7 +250,7 @@ export class PreviaService {
   ): Promise<PreviaDoEsquecimento> {
     const l = await trx
       .selectFrom("leads")
-      .select(["contact_name", "channel_handle"])
+      .select(["contact_name", "channel_handle", "anonymized_at"])
       .where("id", "=", id)
       .executeTakeFirst();
     if (!l) throw new NotFoundException("lead não encontrado");
@@ -255,7 +269,16 @@ export class PreviaService {
       telefones: email ? [] : [l.channel_handle],
       conversas,
     });
+    const nomes = await nomesDoTitular(trx, organizationId, {
+      id,
+      nome: l.contact_name,
+      emails: email ? [l.channel_handle] : [],
+      telefones: email ? [] : [l.channel_handle],
+    });
     return {
+      recusa: l.anonymized_at
+        ? null
+        : await recusaPorVolume(trx, organizationId, idsDaTroca(nomes)),
       podeFicar: avisosDaPrevia(alcance),
       titular: l.contact_name ?? l.channel_handle,
       contato: l.channel_handle,

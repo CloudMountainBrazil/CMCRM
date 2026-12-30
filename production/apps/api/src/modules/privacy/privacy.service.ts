@@ -1,4 +1,11 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  Logger,
+  ConflictException,
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   findRetentionDataType,
@@ -16,7 +23,7 @@ import {
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { alcanceNoTexto } from "./erasure-avisos.js";
-import { limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
+import { idsDaTroca, limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
 import { iniciarLimpezaDeTexto } from "./erasure-texto-temporal.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
@@ -90,15 +97,6 @@ function lerFaseAnonimizado(valor: unknown):
 }
 
 /** O que a troca procura: o que é só do titular sai; o compartilhado só é contado. */
-const idsDaTroca = (t: Awaited<ReturnType<typeof nomesDoTitular>>) => ({
-  emails: t.emails,
-  phones: t.telefones,
-  names: t.nomes,
-  doubtNames: t.nomesEmDuvida,
-  doubtEmails: t.emailsEmDuvida,
-  doubtPhones: t.telefonesEmDuvida,
-});
-
 @Injectable()
 export class PrivacyService {
   constructor(
@@ -353,10 +351,7 @@ export class PrivacyService {
       // Com volume, a trilha é ocultada pelo worker, antes da troca: a requisição só enfileira.
       const trail = (result as { textoJobId?: string }).textoJobId
         ? { auditEntriesDeleted: 0 }
-        : await this.temporal.purgeSubjectAudit(
-            tenantContext.organizationId,
-            result.auditEntityIds ?? [],
-          );
+        : await this.ocultarTrilha(tenantContext.organizationId, result.auditEntityIds ?? []);
       // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
@@ -543,7 +538,7 @@ export class PrivacyService {
     }).then(async ({ subjectLabel, requestId, result }) => {
       const trail = (result as { textoJobId?: string }).textoJobId
         ? { auditEntriesDeleted: 0 }
-        : await this.temporal.purgeSubjectAudit(
+        : await this.ocultarTrilha(
             tenantContext.organizationId,
             (result.auditEntityIds as string[] | undefined) ?? [],
           );
@@ -573,6 +568,24 @@ export class PrivacyService {
       }
       return { subjectType, subjectId, subjectLabel, ...completo };
     });
+  }
+
+  /**
+   * A ocultação roda depois do commit, numa transação própria: se falhar, nada dela fica pela
+   * metade, o cadastro já está anonimizado e repetir a ação retoma daqui. A tela diz isso.
+   */
+  private async ocultarTrilha(organizationId: string, entityIds: string[]) {
+    try {
+      return await this.temporal.purgeSubjectAudit(organizationId, entityIds);
+    } catch (erro) {
+      // Só o tipo do erro: a mensagem pode citar o dado do titular.
+      new Logger(PrivacyService.name).error(
+        `ocultação da trilha falhou (${erro instanceof Error ? erro.name : "desconhecido"})`,
+      );
+      throw new ConflictException(
+        "O cadastro já foi anonimizado, mas a ocultação na trilha de auditoria não terminou: o nome ainda pode aparecer nela. Repita a execução para concluir.",
+      );
+    }
   }
 
   /** A resposta dada em pedidos anteriores é texto livre e pode citar o titular eliminado. */

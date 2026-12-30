@@ -63,7 +63,10 @@ describe("eliminação: retomada da purga depois de falha pós-commit", () => {
       subjectId: personId,
     } as never);
 
-    await expect(svc.executeForgetRequest(tenant, pedido.id)).rejects.toThrow("worker fora do ar");
+    await expect(svc.executeForgetRequest(tenant, pedido.id)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("Repita a execução para concluir"),
+    });
     const meio = await getMigratorDb()
       .selectFrom("data_subject_requests")
       .select(["status"])
@@ -86,9 +89,10 @@ describe("eliminação: retomada da purga depois de falha pós-commit", () => {
     const svc = new PrivacyService(getAppDb(), temporal as never);
     const tenant = tenantOf(org, admin);
 
-    await expect(svc.anonymizeContact(tenant, "pessoa", personId)).rejects.toThrow(
-      "worker fora do ar",
-    );
+    await expect(svc.anonymizeContact(tenant, "pessoa", personId)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("Repita a execução para concluir"),
+    });
     const ok = await svc.anonymizeContact(tenant, "pessoa", personId);
     expect(ok.subjectId).toBe(personId);
     expect(chamadas.purga).toHaveLength(2);

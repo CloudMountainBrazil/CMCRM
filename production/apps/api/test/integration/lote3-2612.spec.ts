@@ -83,7 +83,7 @@ describe("a2) pessoa: valor que não identifica não apaga conversa dos outros",
     }
     const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
       kind: "esquecimento",
-      subjectType: "person",
+      subjectType: "pessoa",
       subjectId: titular,
     });
     const contar = async () => {
@@ -137,7 +137,7 @@ describe("a2) pessoa: valor que não identifica não apaga conversa dos outros",
         (${o.id}, null, 'Maria Silva', '11987654321')`.execute(migrator);
     const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
       kind: "esquecimento",
-      subjectType: "person",
+      subjectType: "pessoa",
       subjectId: titular,
     });
     await privacidade().executeForgetRequest(tenantOf(o), pedido.id);

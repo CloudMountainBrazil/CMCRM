@@ -136,6 +136,7 @@ export interface PreviaDoEsquecimentoDto {
   anonimiza: ItemDaPreviaDto[];
   guarda: ItemDaPreviaDto[];
   podeFicar?: string[];
+  recusa?: string | null;
 }
 
 export interface PreviaDoExpurgoDto {

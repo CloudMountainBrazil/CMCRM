@@ -128,6 +128,7 @@ export {
   OTHER_PLACES,
   applyValueTrailScrub,
   FREE_TEXT_TARGETS,
+  FORA_DO_ESQUECIMENTO,
   REMOVED_MARK,
 } from "./erasure-text-scrub.js";
 export type {

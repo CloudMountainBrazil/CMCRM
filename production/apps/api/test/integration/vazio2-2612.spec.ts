@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Kysely } from "kysely";
+import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import { createDb, createPool, type Database } from "db";
 import { AtendimentoTitularService } from "../../src/modules/privacy/atendimento-titular.service.js";
 import { PreviaService } from "../../src/modules/privacy/previa.service.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
@@ -15,18 +14,13 @@ import {
   tenantOf,
   type SyntheticOrg,
 } from "../helpers/test-db.js";
-import { rodarLimpezaDeTexto } from "../../../../infra/temporal/src/privacy/erasure-text-run.js";
 
 /** O aviso do esquecimento diz a verdade sobre as conversas que ficam (cmcrm-vazio-8152d4ad). */
 const migrator = getMigratorDb();
 const orgs: string[] = [];
-let retencao: Kysely<Database> | undefined;
-const retentionDb = () =>
-  (retencao ??= createDb(createPool(process.env.RETENTION_DATABASE_URL!, 2)));
 
 afterAll(async () => {
   for (const id of orgs) await deleteSyntheticOrg(id);
-  await retencao?.destroy();
   await closeTestDbConnections();
 }, 300_000);
 
@@ -67,7 +61,7 @@ const total = async (o: SyntheticOrg) =>
 async function pedir(o: SyntheticOrg, titular: string) {
   const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
     kind: "esquecimento",
-    subjectType: "person",
+    subjectType: "pessoa",
     subjectId: titular,
   });
   const previa = await new PreviaService(getAppDb()).esquecimento(tenantOf(o), pedido.id);
@@ -102,15 +96,10 @@ describe("aviso das conversas que ficam", () => {
     await sql`insert into tasks (organization_id, title)
       select ${o.id}, 'Ligar para Maria Silva.' from generate_series(1, 1001)`.execute(migrator);
     const r = await executar(o, titular);
-    const job = await sql<{ id: string }>`
+    // A troca roda inteira no pedido: nenhum trabalho fica para o segundo plano.
+    const job = await sql`
       select id from erasure_text_jobs where organization_id = ${o.id}`.execute(migrator);
-    expect(job.rows).toHaveLength(1);
-    await rodarLimpezaDeTexto(
-      getAppDb(),
-      retentionDb,
-      { organizationId: o.id, jobId: job.rows[0]!.id },
-      () => {},
-    );
+    expect(job.rows).toHaveLength(0);
     const fim = await resultado(r.pedido.id);
     expect(fim.status).toBe("concluido");
     expect(r.avisoPrevia).toContain(frase(2, 2, 0));
@@ -165,7 +154,7 @@ describe("A6: a exportação do titular usa a mesma regra do esquecimento", () =
       insert into communication_messages (organization_id, communication_id, direction, body)
       select ${o.id}, id, 'inbound', ${corpo} from c`.execute(migrator);
   }
-  async function exportar(o: SyntheticOrg, id: string, subjectType: "person" | "lead") {
+  async function exportar(o: SyntheticOrg, id: string, subjectType: "pessoa" | "lead") {
     const pedido = await privacidade().createDataSubjectRequest(tenantOf(o), {
       kind: "acesso",
       subjectType,
@@ -185,7 +174,7 @@ describe("A6: a exportação do titular usa a mesma regra do esquecimento", () =
       await sql`update people set phones = ${["4321"]}::text[] where id = ${id}`.execute(migrator);
       await mensagem(o, id, "4321", `DE-OUTRA ${nome}`);
     }
-    const a = await exportar(o, titular, "person");
+    const a = await exportar(o, titular, "pessoa");
     expect(a.conteudo).toContain("DELA-VINCULADA");
     expect(a.conteudo).not.toContain("DE-OUTRA");
     expect(a.conteudo).not.toContain("SOLTA-NO-RAMAL");
@@ -198,7 +187,7 @@ describe("A6: a exportação do titular usa a mesma regra do esquecimento", () =
     await mensagem(o, null, "11987654321", "DELA-SEM-VINCULO");
     const outra = await createSyntheticPerson(o, "Joana Prado", []);
     await mensagem(o, outra, "11912345678", "DE-OUTRA");
-    const a = await exportar(o, titular, "person");
+    const a = await exportar(o, titular, "pessoa");
     expect(a.conteudo).toContain("DELA-VINCULADA");
     expect(a.conteudo).toContain("DELA-SEM-VINCULO");
     expect(a.conteudo).not.toContain("DE-OUTRA");
