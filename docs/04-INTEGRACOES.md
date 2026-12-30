@@ -310,3 +310,5 @@ Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da org
 ## Licitações: PNCP e seis portais estaduais (30/12/2026)
 
 PE e RS (Tribunais de Contas), PB, BA, RJ e ES, só por API ou dados abertos oficiais, sem credencial. Detalhe em `docs/tecnico/arquitetura.md`, "Fontes estaduais".
+
+Cada fonte separada por ano (PE, PB, RS, ES) é lida no ano corrente e no anterior. Os links do ES saem da página do conjunto em dados.es.gov.br, sem `/api/`.

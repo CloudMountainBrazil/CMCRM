@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — fecho do Radar estadual (30/12/2026)
+
+- **Virada do ano.** PE, PB, RS e ES são lidos no ano corrente e no anterior; o endereço do ES vem da página oficial. Ano ainda sem arquivo aparece como aviso e o que já foi carregado fica.
+- **Menos dúvidas à toa.** Compras diferentes publicadas pelo mesmo sistema deixam de ficar retidas. A mesma compra publicada por dois sistemas, com CNPJ diferente, passa a ficar retida.
+- **Itens.** Bahia, Rio Grande do Sul e Paraíba trazem itens do próprio portal. Quando a fonte não dá, a tela recebe "Itens não informados pela fonte".
+- **Origem.** O lead e o certame informam, pela API, cada fonte, a data do dado e a licença.
+- **Avisos.** A primeira carga avisa 10 leads novos e resume o resto num aviso só.
+
 ## Não publicado — seis portais estaduais no Radar (30/12/2026)
 
 - **Portais.** Pernambuco, Paraíba, Rio Grande do Sul, Bahia, Rio de Janeiro e Espírito Santo, só pela API ou pelos dados abertos oficiais. Cada organização liga os que quiser; o estado precisa estar nos estados atendidos.

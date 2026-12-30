@@ -265,6 +265,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 
 | Rota | Faz |
 |---|---|
-| `GET /radar/profile` | perfil, `portais` (nome, atribuição, `ligado`, `dadosDe`, `ultimaLeitura`, `erro`), `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
+| `GET /radar/profile` | perfil, `portais` (nome, atribuição, `ligado`, `dadosDe`, `ultimaLeitura`, `erro`, `aviso`), `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
 | `POST /radar/profile` | salva o perfil (`ufs`, `modalities`, `terms`, `exclude`, `minHours`, `automatic`, `ownerId`, `enabled`, `revision`, `fontes` opcional: `pe`, `pb`, `rs`, `ba`, `rj`, `es`, com o estado em `ufs`) |
+| `GET /radar/certames/:id/origens` | Administrador: `certameId`, `origens` (`fonte`, `nome`, `referencia`, `dadosDe`, `atribuicao`, `licenca`, `link`), `itens` (`fonte`, `lista`, `aviso`), `edital` (`fonte`, `arquivos`, `aviso`) |
 | `POST /radar/profile/preview` | calibra o perfil sobre o que já foi coletado, sem criar nada |
+
+`GET /leads/:id` traz `licitacao` com os mesmos campos de `GET /radar/certames/:id/origens`, ou `null` quando o lead não é de licitação. Segue o recorte de visibilidade do lead.

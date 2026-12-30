@@ -140,4 +140,4 @@ Saída HTTPS da API para `pncp.gov.br`, um pedido por segundo. `GET /radar/profi
 
 ### Portais estaduais
 
-Saída HTTPS para `sistemas.tcepe.tc.br`, `api.dados.pb.gov.br`, `dados.tce.rs.gov.br`, `dados.ba.gov.br`, `www.compras.rj.gov.br`, `dados.es.gov.br` e `one.s3.es.gov.br`. O RS lê cerca de 90 MB a 260 KB/s: a primeira carga passa de 5 minutos e o código `RS_CARREGANDO` é esperado. `<UF>_COLUNAS`, `_SCHEMA`, `_ZIP` ou `_TRUNCADO` = a fonte mudou: nada entra e o que já existe fica. Na BA, erro de certificado: conferir o intermediário no campo AIA; nunca desligar a verificação.
+Saída HTTPS para `sistemas.tcepe.tc.br`, `api.dados.pb.gov.br`, `dados.tce.rs.gov.br`, `dados.ba.gov.br`, `www.compras.rj.gov.br`, `dados.es.gov.br` e `one.s3.es.gov.br`. O RS lê os dois anos, até cerca de 350 MB a 260 KB/s: a primeira carga pode passar de 20 minutos e o código `RS_CARREGANDO` é esperado. `<UF>_COLUNAS`, `_SCHEMA`, `_ZIP` ou `_TRUNCADO` = a fonte mudou: nada entra e o que já existe fica. Na BA, erro de certificado: conferir o intermediário no campo AIA; nunca desligar a verificação.

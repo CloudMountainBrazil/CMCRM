@@ -267,17 +267,20 @@ Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, 
 
 | Fonte | Origem | Edital | Itens | Observação |
 |---|---|---|---|---|
-| PE | API do TCE-PE | PDF do TCE | não | o documento precisa ser "Arquivo PDF do Edital" |
-| PB | API de dados abertos (CC BY 4.0) | só o link | não | nada é pedido ao servidor de arquivos, que recusa robôs |
-| RS | ZIP do LicitaCon (TCE-RS), por faixa de bytes | PDF do TCE | não | fica de fora só a fase `ADH`; publicação é o evento `PUE` ou `PUB`; `Crawl-Delay` de 10 s |
-| BA | ZIP do SIMPAS | pelo PNCP | não | o intermediário Sectigo entra só neste cliente, com a verificação ligada (`ba-intermediario.ts`) |
+| PE | API do TCE-PE (2 anos) | PDF do TCE | não | o documento precisa ser "Arquivo PDF do Edital" |
+| PB | API de dados abertos (CC BY 4.0) | só o link | sim, se houver | nada é pedido ao servidor de arquivos, que recusa robôs |
+| RS | ZIP do LicitaCon (TCE-RS), por faixa de bytes | PDF do TCE | sim | fica de fora só a fase `ADH`; publicação é o evento `PUE` ou `PUB`; `Crawl-Delay` de 10 s |
+| BA | ZIP do SIMPAS | pelo PNCP | sim | o intermediário Sectigo entra só neste cliente, com a verificação ligada (`ba-intermediario.ts`) |
 | RJ | ZIP do SIGA | pelo PNCP (o SIGA exige captcha) | sim | |
-| ES | CSVs de dados.es.gov.br (CC BY) | pelo PNCP | sim | endereços por ano: trocar em 2027 |
+| ES | CSVs de dados.es.gov.br (CC BY) | pelo PNCP | sim | endereços por ano, lidos dos links da página oficial |
 
 - **Motor:** cada arquivo traz o ano inteiro. A fonte entrega só o publicado nos últimos 30 dias ou com abertura por vir, sem certame decidido, em páginas de 200, e é relida uma vez por dia. A carga longa continua sozinha (`<UF>_CARREGANDO`). Falha de uma fonte não para as outras.
+- **Virada do ano:** PE, PB, RS e ES leem o ano corrente e o anterior (BA e RJ são um arquivo só). Ano sem arquivo grava `<UF>_SEM_ARQUIVO_<ano>` na busca; sem nenhum dos dois é erro. Nada é apagado.
+- **Pares do PNCP** (`mesmo-certame.ts`): ver a decisão L8F. Mesmo processo longo no mesmo estado em outro sistema abre dúvida.
+- **Primeira carga:** 10 editais por organização a cada passagem (30 s); retoma de `radar_tracks` e `radar_pending`. Avisos: 10 leads novos por dia por responsável e um resumo. 429 ou `Retry-After` suspende a fonte, para todas as organizações, até passar a espera (em memória; reinício pede de novo).
 - **Sem marca de alteração:** `versao` é o resumo do conteúdo; `atualizadoEm` é a data dos dados da fonte.
 - **Dado pessoal:** o leitor só entrega as colunas pedidas; fornecedores, participantes e pessoas nunca são lidos para o banco.
 - **Mesmo certame** (`chaves.ts`): a identidade do banco vem primeiro; depois a chave exata da ficha, com um único candidato (`mesmoQue` em `registrarCertame`). Dois candidatos, ou só o processo igual no mesmo estado, abrem `bid_doubts`. Sem número de processo não há chave. Vale para o PNCP que não seja municipal nem federal (estatal do estado sai com esfera `N`).
 - **0231:** código do E-Docs (ES) é comparado inteiro no gatilho de dúvida; antes sobravam só os algarismos.
 
-**Falta (L9):** tela (inclusive origem, data e atribuição, que hoje saem em `GET /radar/profile` e no texto do lead), lista e decisão, resolver dúvida, origem própria do lead (hoje `integracao`), lembretes e previsão a partir das datas, PDF.
+**Falta (L9):** tela (inclusive origem, data e atribuição, que hoje saem em `GET /leads/:id`, `GET /radar/certames/:id/origens` e no texto do lead), lista e decisão, resolver dúvida, origem própria do lead (hoje `integracao`), lembretes e previsão a partir das datas, PDF.
