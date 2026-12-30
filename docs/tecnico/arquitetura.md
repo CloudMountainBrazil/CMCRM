@@ -245,3 +245,6 @@ Só a estrutura e as travas. Leitura das fontes e telas são dos lotes L8, L8E, 
 
 **Ordem das migrações.** Banco novo e banco parado até a 0185 aplicam 0186 a 0212 em sequência. Banco que já recebeu a 0193 ou posterior sem as 0186 a 0192 é recusado pelo migrador ("corrupted migrations") antes de executar qualquer coisa: só existe em banco de teste, que se recria.
 
+## Mensagens da equipe
+
+Módulo `team-inbox` (`GET /team-inbox`, `POST find | send | groups | groups/:id/members`). Texto e busca só no corpo. A busca decifra no servidor, em lotes, até encher a página de 40: não devolve página vazia com mais adiante, e o custo cresce com o tamanho da conversa. Cifra `cifrarTexto`, coluna `team_letters.envelope`: mantenha a chave antiga em `MESSAGE_ENCRYPTION_KEYS` enquanto houver mensagem dela, porque a leitura e o esquecimento precisam abri-la.

@@ -224,3 +224,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Anexo que nasce no lead (migração 0195)
 
 `documents.lead_id` é opcional. Na conversão o mesmo registro ganha empresa e oportunidade: não há cópia nem novo envio. Só os arquivos marcados no envio ao CMPCP atravessam, inclusive como texto e como leitura da IA.
+
+## Mensagens da equipe (L11, 30/12/2026)
+
+`team_letters` guarda cada mensagem, cifrada, com `recipient` (conversa a dois) ou `group_id` (grupo), nunca os dois. `team_groups` tem nome e dono; `team_group_members` tem entrada (`joined_at`) e saída (`left_at`). Quem lê: os dois da conversa, ou o participante atual do grupo, só o que chegou depois da entrada. É o RLS que decide; o papel de administrador não tem policy. Ocultação e expurgo declaram `app.privacy_operation`.

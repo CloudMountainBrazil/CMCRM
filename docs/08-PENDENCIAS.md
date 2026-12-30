@@ -1388,3 +1388,10 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 3. Instalação sem CMPCP mostra as abas PreSales e Mensagens na ficha do negócio.
 4. "Definir ação" (Meu Dia) abre a ficha, que não tem onde escrever a próxima ação: só a janela de mudança de etapa grava.
 5. Não há como trocar, pela tela, o responsável de um negócio que já tem dono ativo.
+
+## Mensagens da equipe (L11, 30/12/2026)
+
+1. Em 390 px o campo de envio fica abaixo da dobra: é preciso rolar.
+2. `e2e/tests/phase3-admin-integrations-and-tiers.spec.ts` ainda espera o menu sem **Mensagens** (e usa o cartão do WhatsApp, que não existe mais); o caso precisa ser reescrito.
+3. As imagens e os roteiros do manual que mostram o menu sem pré-vendas precisam ser refeitos.
+4. A aba do CMPCP não foi vista com um par real.

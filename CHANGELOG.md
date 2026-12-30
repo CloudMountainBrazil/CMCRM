@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — mensagens da equipe (30/12/2026)
+
+- **Mensagens.** Conversa entre usuários, a dois ou em grupo, com busca. Vale com ou sem o pré-vendas; com pareamento, a tela abre na aba **Pré-vendas · CMPCP**, como antes, e a conversa interna fica na aba **Equipe**.
+- **Quem lê.** Só os participantes. O administrador não abre conversa alheia. Quem entra num grupo lê dali em diante; quem sai deixa de ler. Colega desativado continua na lista de quem conversou com ele, só para leitura.
+- **Privacidade.** Texto cifrado com a chave de mensagens (`MESSAGE_ENCRYPTION_KEYS`); o esquecimento alcança o que cita o titular; o arquivo do funcionário traz o que ele escreveu; a retenção “Mensagens da equipe” nasce desligada.
+- **Banco (migração 0240).** Grupos da equipe.
+
 ## Não publicado — base do Radar, da licitação sem lead repetido e das mensagens da equipe (30/12/2026)
 
 - **Banco (migrações 0186 a 0192).** Estrutura das partes novas; nenhuma tela ou rota nova ainda.

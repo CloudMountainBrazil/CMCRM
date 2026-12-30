@@ -73,7 +73,9 @@ Se o CNPJ indicar uma empresa-mãe e o grupo não puder ser montado com a sua ca
 
 ## E-mail e mensagens
 
-**E-mail** envia pela conta conectada. A leitura de caixas está em revisão: mensagens novas não chegam, e as conversas já guardadas continuam na tela. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** traz as conversas vinculadas às oportunidades.
+**E-mail** envia pela conta conectada. A leitura de caixas está em revisão: mensagens novas não chegam, e as conversas já guardadas continuam na tela. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** tem a conversa da equipe e, quando há pré-vendas pareado, a aba **Pré-vendas · CMPCP** com as conversas das oportunidades.
+
+Na aba **Equipe**, escolha um colega ou crie um grupo em **Novo grupo**. **Buscar nesta conversa** procura em todo o histórico que você pode ler. Só os participantes leem. Quem entra num grupo lê as mensagens a partir da entrada, quem sai deixa de ler, e só quem criou o grupo inclui ou remove pessoas. Se o criador for desativado, qualquer participante pode fazer isso. A conversa com um colega desativado fica disponível para leitura.
 
 ## Aprovações
 

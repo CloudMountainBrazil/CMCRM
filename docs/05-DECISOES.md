@@ -4866,3 +4866,7 @@ Cada execução (um workflow do Temporal) pode fazer 10 chamadas de IA, contando
 ## 30/12/2026 — envio pela organização e acesso por link (R1-02, R1-05, R1-06)
 
 Só existe o SMTP da organização; a conexão pessoal, a abertura de conversa e a resposta por e-mail saíram. Recuperação e convite são links diferentes, de uso único, presos à conta e à organização; o banco guarda só o hash (`account_access_links`, 0194). A tela de entrada, sem sessão, consulta `installation_outbound_mail`, mantida por gatilho, para não ler dado de organização. Credenciais pessoais já gravadas continuam no banco, sem uso, até decisão do dono.
+
+## 30/12/2026 — mensagens da equipe (R11-01, 02, 03, 05, 06; R5-14)
+
+Escolhas do porte, onde o parecer não fixava o detalhe (podem ser revistas pelo dono): quem entra num grupo não vê o histórico anterior; o dono do grupo é quem criou, e a posse passa ao participante mais antigo quando ele sai; com pré-vendas pareado, a tela abre no CMPCP; o nome do grupo não é cifrado (entra no esquecimento e fica fora da trilha). A retenção usa 1.095 dias como valor sugerido, desligada.
