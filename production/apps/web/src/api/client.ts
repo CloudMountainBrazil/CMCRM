@@ -319,10 +319,12 @@ export async function apiUploadWithProgress<T>(
   path: string,
   file: File,
   onProgress: (percent: number) => void,
+  campos: Record<string, string> = {},
 ): Promise<T> {
   getsEmAndamento.clear();
   const user = await getActiveUser();
   const form = new FormData();
+  for (const [nome, valor] of Object.entries(campos)) form.append(nome, valor);
   form.append("file", file);
 
   return new Promise<T>((resolve, reject) => {

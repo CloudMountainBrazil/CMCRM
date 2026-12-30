@@ -207,6 +207,12 @@ server {
 $REPASSE
     }
 
+    # R11-07: cliente antigo manda o texto em ?body=; num erro, o error_log repetiria a linha.
+    location ~* ^/api/opportunity-messaging/ {
+        error_log /dev/stderr crit;
+$REPASSE
+    }
+
     # Prefixo "/api", como a chave do proxy no vite.config.ts.
     location /api {
 $REPASSE

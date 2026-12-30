@@ -226,3 +226,7 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 **Desfazer cargo ou telefone.** 409 se o contato foi anonimizado ou se o que a ação gravou já não está como ela deixou; só sai o telefone que a ação somou. Lead anonimizado: 409.
 
 **Prazo da demanda não entregue:** decisão pendente; define-se só em `PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS` (`packages/db/src/erasure-demands.ts`).
+
+## Mensagem da oportunidade (R11-07)
+
+`POST /api/opportunity-messaging/opportunities/:opportunityId/messages` recebe o texto no **corpo**: campo `body` do multipart (com o anexo opcional no campo `file`) ou JSON `{"body": "..."}`. Qualquer parâmetro no endereço é recusado com 400, sem ecoar o conteúdo e sem gravar. Campo de texto acima de 1 MB no multipart: 413. No `proxy` e no nginx da imagem `web`, essa rota registra no `error_log` só a partir de `crit`; estado e horário ficam no registro de acesso do `proxy`.

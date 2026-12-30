@@ -73,42 +73,33 @@ export function listOpportunityMessageThreads(): Promise<OpportunityMessageThrea
 }
 
 /**
- * Envio real — mesmo padrão de `uploadDocument` (`documents.ts`): texto vai em QUERY STRING
- * (`?body=...`), não como campo multipart, porque o controller lê `@Query("body")` em vez de
- * iterar `request.parts()` misturando arquivo+texto. O arquivo é OPCIONAL (0 ou 1) — o backend
- * recusa com 400 só quando nem texto nem arquivo vierem; esta função não duplica essa
- * validação, deixa a mensagem real do servidor subir como `ApiError`.
+ * O texto vai no CORPO multipart (campo `body`), nunca no endereço: a linha do pedido é repetida
+ * no registro de erros dos intermediários (R11-07). O arquivo é OPCIONAL (0 ou 1) — o backend
+ * recusa com 400 só quando nem texto nem arquivo vierem; esta função não duplica essa validação,
+ * deixa a mensagem real do servidor subir como `ApiError`.
  *
- * `onProgress` é opcional (mesma dupla `uploadDocument`/`uploadDocumentWithProgress`): quando
- * informado E há arquivo, o envio usa `apiUploadWithProgress` (XHR, único jeito de medir
- * progresso de upload — `fetch` não expõe isso). Sem arquivo, ou sem `onProgress`, cai no
- * `fetch` direto de sempre (não `apiUpload()` de `client.ts`, que não aceita query string
- * extra) — mesmo mecanismo de autenticação/erro de `apiUpload`/`uploadDocument`. O composer
- * desta aba (F5) não passa `onProgress` hoje — sem barra própria, `framer-motion` não é
- * dependência deste app —, mas a função aceita o parâmetro para não fechar a porta de um
- * indicador de progresso futuro sem mudar a assinatura.
+ * `onProgress` é opcional: com arquivo e callback, o envio usa `apiUploadWithProgress` (XHR, único
+ * jeito de medir progresso de upload). Sem isso, `fetch` direto.
  */
 export async function sendOpportunityMessage(
   opportunityId: string,
   payload: { body?: string; file?: File },
   onProgress?: (percent: number) => void,
 ): Promise<OpportunityMessageDto> {
-  const params = new URLSearchParams();
-  if (payload.body) params.set("body", payload.body);
-  const query = params.toString();
-  const path = `/opportunity-messaging/opportunities/${opportunityId}/messages${query ? "?" + query : ""}`;
+  const path = `/opportunity-messaging/opportunities/${opportunityId}/messages`;
+  const campos: Record<string, string> = payload.body ? { body: payload.body } : {};
 
   if (payload.file && onProgress) {
-    return apiUploadWithProgress<OpportunityMessageDto>(path, payload.file, onProgress);
+    return apiUploadWithProgress<OpportunityMessageDto>(path, payload.file, onProgress, campos);
   }
 
-  const apiBaseUrl = API_BASE_URL;
   const user = await getActiveUser();
   const headers = new Headers();
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
+  for (const [nome, valor] of Object.entries(campos)) form.set(nome, valor);
   if (payload.file) form.set("file", payload.file);
-  const response = await fetch(`${apiBaseUrl}${path}`, { method: "POST", headers, body: form });
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
     const message = Array.isArray(body.message)

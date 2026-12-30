@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — o texto da mensagem sai do endereço (30/12/2026)
+
+- **Mensagens.** O texto vai no corpo do pedido (multipart ou JSON), nunca em `?body=`. Antes, um envio recusado por tamanho ou com a API fora deixava o texto no registro de erros do nginx.
+- **Cliente antigo.** Uma página aberta antes da atualização recebe a recusa com o pedido de atualizar; nada é gravado.
+- **Para quem opera.** O `proxy` e o nginx da imagem `web` passam a registrar só erros críticos na rota de mensagens; o registro de acesso continua com estado e horário. Atualize o compose junto com as imagens. Registros antigos podem conter texto de mensagem: restrinja o acesso e siga a retenção vigente.
+
 ## Não publicado — contador de chamadas de IA entra na trilha (30/12/2026)
 
 - **Para quem opera.** A migração 0185 passa a registrar na trilha de auditoria a criação e cada soma do contador de chamadas de IA por execução.

@@ -280,6 +280,10 @@ export async function readFieldsAndUpload<TField extends string>(
 
   for await (const part of request.parts()) {
     if (part.type === "field") {
+      // Texto cortado pelo teto do campo não é gravado pela metade.
+      if (part.valueTruncated) {
+        throw new PayloadTooLargeException("o texto enviado passa do limite de 1MB");
+      }
       if ((fieldNames as readonly string[]).includes(part.fieldname)) {
         fields[part.fieldname as TField] = String(part.value);
       }

@@ -1,11 +1,11 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Inject,
   Param,
   Post,
-  Query,
   Req,
   Res,
   Sse,
@@ -22,7 +22,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { WorkerSecretGuard } from "../ai-autonomy/worker-secret.guard.js";
-import { readUploads } from "../shared/multipart-upload.js";
+import { readFieldsAndUpload } from "../shared/multipart-upload.js";
 import { OpportunityMessagingService } from "./opportunity-messaging.service.js";
 
 /**
@@ -72,11 +72,10 @@ export class OpportunityMessagingController {
   }
 
   /**
-   * Multipart com campo de arquivo OPCIONAL (0 ou 1) — `body` vem como query string, mesmo
-   * padrão de `companyId`/`opportunityId` em `DocumentsController.upload` (evita iterar
-   * `request.parts()` misturando texto e arquivo). `allowEmpty: true` porque o anexo aqui não é
-   * obrigatório (texto sozinho já é mensagem válida) — `OpportunityMessagingService` recusa
-   * (400) só quando NENHUM dos dois veio.
+   * O texto vai no CORPO (multipart, ao lado do anexo opcional, ou JSON `{ "body": ... }`), nunca
+   * no endereço: a linha do pedido é repetida no registro de erros dos intermediários (R11-07).
+   * Qualquer query é recusada, sem ecoar o que veio, antes de ler o corpo.
+   * `OpportunityMessagingService` recusa (400) quando não vem texto nem arquivo.
    */
   @Post("opportunities/:opportunityId/messages")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
@@ -89,16 +88,32 @@ export class OpportunityMessagingController {
     @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
     @Req() request: FastifyRequest,
-    @Query("body") body?: string,
+    @Body() json?: unknown,
   ) {
-    const uploads = await readUploads(request, this.db, tenantContext, {
-      profile: "documento",
-      maxFiles: 1,
-      allowEmpty: true,
-    });
+    if (Object.keys((request.query ?? {}) as object).length > 0) {
+      throw new BadRequestException(
+        "o texto da mensagem vai no corpo do pedido; atualize a página e envie de novo",
+      );
+    }
+    let body: string | undefined;
+    let file;
+    if (request.isMultipart?.()) {
+      const lido = await readFieldsAndUpload(
+        request,
+        this.db,
+        tenantContext,
+        ["body"],
+        "documento",
+      );
+      body = lido.fields.body;
+      file = lido.upload;
+    } else {
+      const texto = (json as { body?: unknown } | null | undefined)?.body;
+      body = typeof texto === "string" ? texto : undefined;
+    }
     return this.messaging.sendComercialMessage(tenantContext, viewerEmail, opportunityId, {
       body,
-      file: uploads[0],
+      file,
     });
   }
 
