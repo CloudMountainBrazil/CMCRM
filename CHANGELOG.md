@@ -73,6 +73,21 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Resposta perdida.** Conferida pela chave; o saldo não fica preso e a mesma chamada não é cobrada duas vezes.
 - **Limite em reais.** Opcional, com 10% de margem sobre a última cotação (migração 0215).
 - **Atenção.** Exige o CMSaaS com as rotas de teto. Sem elas, a IA paga fica desligada. Depois de instalar, rodar `ensure-ai-reconcile-schedule`.
+## Não publicado — fecho do Radar estadual (30/12/2026)
+
+- **Virada do ano.** PE, PB, RS e ES são lidos no ano corrente e no anterior; o endereço do ES vem da página oficial. Ano ainda sem arquivo aparece como aviso e o que já foi carregado fica.
+- **Menos dúvidas à toa.** Compras diferentes publicadas pelo mesmo sistema deixam de ficar retidas. A mesma compra publicada por dois sistemas, com CNPJ diferente, passa a ficar retida.
+- **Itens.** Bahia, Rio Grande do Sul e Paraíba trazem itens do próprio portal. Quando a fonte não dá, a tela recebe "Itens não informados pela fonte".
+- **Origem.** O lead e o certame informam, pela API, cada fonte, a data do dado e a licença.
+- **Avisos.** A primeira carga avisa 10 leads novos e resume o resto num aviso só.
+
+## Não publicado — seis portais estaduais no Radar (30/12/2026)
+
+- **Portais.** Pernambuco, Paraíba, Rio Grande do Sul, Bahia, Rio de Janeiro e Espírito Santo, só pela API ou pelos dados abertos oficiais. Cada organização liga os que quiser; o estado precisa estar nos estados atendidos.
+- **Sem lead repetido.** A licitação que aparece no PNCP e no portal do estado fica num registro só, com um lead. Semelhança parcial fica para uma pessoa decidir.
+- **Origem.** O lead criado a partir do estado informa a fonte, a data dos dados e a atribuição que a licença pede.
+- **Edital.** Vem do TCE-PE e do TCE-RS. Na Paraíba há só o link. No Rio, no Espírito Santo e na Bahia vem da publicação no PNCP.
+- **Banco (migração 0231).** O código de processo do Espírito Santo deixa de abrir dúvidas falsas.
 
 ## Não publicado — coleta de licitações no PNCP (30/12/2026)
 

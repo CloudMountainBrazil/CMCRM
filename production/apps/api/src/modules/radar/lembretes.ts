@@ -204,36 +204,40 @@ async function podeReceber(trx: Tx, id: string | null) {
 }
 
 /** O destinatário é revalidado na hora. Sem ninguém apto, a pendência vai aos administradores. */
+export async function destinatariosDoAviso(trx: Tx, user: string | null): Promise<string[]> {
+  const apto = await podeReceber(trx, user);
+  if (apto) return [apto];
+  const admins = await trx
+    .selectFrom("users")
+    .select("id")
+    .where("role", "=", "org_admin")
+    .where("status", "=", "ativo")
+    .execute();
+  return admins.map((u) => u.id);
+}
+
+export async function inserirAviso(trx: Tx, org: string, destino: string, n: AvisoInterno) {
+  await trx
+    .insertInto("notifications")
+    .values({
+      organization_id: org,
+      user_id: destino,
+      kind: "licitacao",
+      title: n.title,
+      body: n.body,
+      route: n.route,
+      source_table: n.sourceTable,
+      source_id: n.sourceId,
+    })
+    .execute();
+}
+
 export async function avisarResponsavel(
   trx: Tx,
   org: string,
   user: string | null,
   n: AvisoInterno,
 ) {
-  const apto = await podeReceber(trx, user);
-  const destinos = apto
-    ? [apto]
-    : (
-        await trx
-          .selectFrom("users")
-          .select("id")
-          .where("role", "=", "org_admin")
-          .where("status", "=", "ativo")
-          .execute()
-      ).map((u) => u.id);
-  for (const destino of destinos) {
-    await trx
-      .insertInto("notifications")
-      .values({
-        organization_id: org,
-        user_id: destino,
-        kind: "licitacao",
-        title: n.title,
-        body: n.body,
-        route: n.route,
-        source_table: n.sourceTable,
-        source_id: n.sourceId,
-      })
-      .execute();
-  }
+  for (const destino of await destinatariosDoAviso(trx, user))
+    await inserirAviso(trx, org, destino, n);
 }

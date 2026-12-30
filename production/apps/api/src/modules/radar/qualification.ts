@@ -11,6 +11,8 @@ export interface Perfil {
   /** Cria o lead sozinho quando a aderência é alta; desligado, tudo passa por uma pessoa. */
   automatic: boolean;
   ownerId: string;
+  /** Portais estaduais ligados por esta organização. */
+  fontes?: string[];
 }
 
 export type Grupo = "lead" | "revisao" | "radar" | "arquivo";

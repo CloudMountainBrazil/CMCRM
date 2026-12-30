@@ -4923,3 +4923,10 @@ Toda consulta por empresa ou por oportunidade usa o recorte das telas de quem pe
 - Entrada só por entrega do servidor de e-mail; o CMCRM não lê caixa.
 - Corpo, cabeçalho e anexo não são gravados. O original é retido pelo servidor de e-mail.
 - A previsão comercial deriva só da sessão confirmada; diferença entre a data da oportunidade e a última derivada vale como edição do vendedor, para sempre.
+## 30/12/2026 — portais estaduais: só integração nativa oficial (dono)
+
+"Vamos seguir somente com portais estaduais que tem integração nativa oficial": PE, PB, RS, BA, RJ, ES. Sem leitura de página, Diário Oficial, API não documentada ou captcha. O mesmo certame em duas fontes é um lead; semelhança parcial fica com uma pessoa.
+
+## 30/12/2026 — par em dúvida entre publicações do PNCP (L8F)
+
+A dúvida aberta pelo banco só é resolvida sozinha (`diferente`, sem autor) quando os dois certames têm apenas publicações do PNCP e todos os pares são do mesmo sistema publicador, com valor diferente, e: código de compra do próprio sistema distinto; ou objeto diferente com número diferente; ou objeto diferente, mesmo número, processos sem relação e outra unidade ou modalidade. Qualquer outro caso fica com a pessoa: liberar errado cria dois leads.

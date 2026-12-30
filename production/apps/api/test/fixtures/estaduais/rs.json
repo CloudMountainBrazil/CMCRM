@@ -1,0 +1,141 @@
+{
+  "licitacao": [
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "NM_ORGAO": "CENTRAL DE LICITAÇÕES DO ESTADO",
+      "NR_PROCESSO": "26130000029815",
+      "DS_OBJETO": "AQUISIÇÃO DE BENS DA(S) FAMÍLIA(S):0830-EQUIPAMENTOS/MATERIAIS P/LABORATORIO;",
+      "VL_LICITACAO": "1359345.85",
+      "BL_ORCAMENTO_SIGILOSO": "N",
+      "DT_ABERTURA": "2026-12-17",
+      "CD_TIPO_FASE_ATUAL": "HAP",
+      "LINK_LICITACON_CIDADAO": "https://portal.tce.rs.gov.br/aplicprod/f?p=50500:10:::NO:10:P10_ID_LICITACAO,P10_PAG_RETORNO,F50500_CD_ORGAO:1627721,14,88370&cs=17ZcoYghmMHv1kDY3kZqWsoC8iaU"
+    }
+  ],
+  "eventos": [
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_EVENTO": "ESC",
+      "DT_EVENTO": "2026-12-09"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_EVENTO": "ESC",
+      "DT_EVENTO": "2026-12-09"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_EVENTO": "ESC",
+      "DT_EVENTO": "2026-12-11"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_EVENTO": "PUE",
+      "DT_EVENTO": "2026-12-02"
+    }
+  ],
+  "documentos": [
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "EDI",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10013880"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "EDI",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10013881"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "EDI",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10013882"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "EDI",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10013883"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "PUE",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10013644"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "ESC",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10064303"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "ESC",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10064304"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "ESC",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10064305"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "ESC",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10064306"
+    },
+    {
+      "CD_ORGAO": "88370",
+      "NR_LICITACAO": "627",
+      "ANO_LICITACAO": "2026",
+      "CD_TIPO_MODALIDADE": "PCE",
+      "CD_TIPO_DOCUMENTO": "ARD",
+      "ARQUIVO_URL_DOWNLOAD": "https://portal.tce.rs.gov.br/app/silicon-download/documento_licitacao/10064307"
+    }
+  ],
+  "orgaos": [
+    {
+      "CD_ORGAO": "100",
+      "ESFERA": "ESTADUAL",
+      "CNPJ": "88243688000181"
+    }
+  ]
+}

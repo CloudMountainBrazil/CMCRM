@@ -1428,3 +1428,11 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - Prova de não duplicar com editais reais das seis fontes estaduais: depende do L8E.
 - L10 (30/12): a caixa de fornecedores passa pelo certame. Abertos: homologação com servidor de e-mail e portais reais (DMARC); arquivo do titular e retenção dos eventos de fornecedor (L13); evento de suspensão não suspende lembrete.
 - Suíte inteira não rodada; fica para a rodada única do conjunto.
+## Radar estadual (30/12/2026)
+
+- Sem tela: liga/desliga, origem, itens e edital só pela API e no texto do lead (L9).
+- PE sem itens: o TCE-PE tem itens em `Remessa_ProcessoContratacaoOrcamento`, mas o `codigoLegadoLICON` não casou com o `CODIGOPL` em 16 licitações recentes testadas.
+- PB: o endpoint de itens só trouxe itens de ata; os 9 editais abertos na leitura de 30/12 não tinham nenhum.
+- RJ, ES e BA só têm edital quando a publicação do PNCP foi coletada; a coleta do PNCP começa na véspera de ligar o perfil.
+- RS: leitura dos dois anos com itens não foi medida ao vivo (cerca de 350 MB a 260 KB/s no pior caso; limite de 50 minutos).
+- A mesma compra em dois sistemas com o processo escrito de formas que não se reduzem aos mesmos algarismos não é detectada.

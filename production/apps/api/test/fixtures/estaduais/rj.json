@@ -1,0 +1,24 @@
+{
+  "licitacoes": [
+    {
+      "ID Licitação": "38080",
+      "Licitação": "PE 448/26",
+      "Unidade": "FES - FUNDO ESTADUAL DE SAÚDE",
+      "Objeto": "SES - AQ. MATERIAL COOMAT",
+      "Modalidade": "Pregão Eletrônico - 14.133/2021",
+      "Data/hora da Publicação": "23/12/2026 09:41:00",
+      "Data/Hora Limite de Proposta": "14/01/2027 10:00:00",
+      "Data/Hora Abertura de Sessão": "14/01/2027 10:01:00",
+      "Status": "Aguardando Abertura de Sessão",
+      "Valor Total Estimado (R$)": "",
+      "Processos": "SEI-080001/002923-D/2023",
+      "Data_extracao": "30/12/2026"
+    }
+  ],
+  "itens": [
+    {
+      "ID Licitação": "38080",
+      "Descrição": "RESPIRADOR / MASCARA RESPIRATORIA,TIPO: SEMI-FACIAL DESCARTAVEL, ANTIALERGICA, INODORA, ATOXICA, CLASSE: PFF2/N95, PROTECAO: VAPORES ORGANICOS, FORMATO: ANATOMICO, MATERIAL: FIBRAS DE CELULOSE/POLIESTER, QUANTIDADE CAMADA: DUPLA, FILTRO: BIOLOGICO, PRECISAO FILTRAGEM: N/A, FIXACAO: TIRAS ELASTICAS COM CLIPE NASAL - ID:98132 - Código do Item:4240.005.0019"
+    }
+  ]
+}

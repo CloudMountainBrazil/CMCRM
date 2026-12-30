@@ -285,8 +285,9 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 
 | Rota | Faz |
 |---|---|
-| `GET /radar/profile` | perfil, `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
-| `POST /radar/profile` | salva o perfil (`ufs`, `modalities`, `terms`, `exclude`, `minHours`, `automatic`, `ownerId`, `enabled`, `revision`) |
+| `GET /radar/profile` | perfil, `portais` (nome, atribuição, `ligado`, `dadosDe`, `ultimaLeitura`, `erro`, `aviso`), `dadosDe`, buscas com erro e próxima tentativa, editais pendentes e dúvidas |
+| `POST /radar/profile` | salva o perfil (`ufs`, `modalities`, `terms`, `exclude`, `minHours`, `automatic`, `ownerId`, `enabled`, `revision`, `fontes` opcional: `pe`, `pb`, `rs`, `ba`, `rj`, `es`, com o estado em `ufs`) |
+| `GET /radar/certames/:id/origens` | Administrador: `certameId`, `origens` (`fonte`, `nome`, `referencia`, `dadosDe`, `atribuicao`, `licenca`, `link`), `itens` (`fonte`, `lista`, `aviso`), `edital` (`fonte`, `arquivos`, `aviso`) |
 | `POST /radar/profile/preview` | calibra o perfil sobre o que já foi coletado, sem criar nada |
 
 ## Desempenho de tarefas (L12, 30/12/2026)
@@ -300,3 +301,4 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assinatura HMAC-SHA256 do conector em `x-cm-signature` sobre `org.carimbo.corpo`, carimbo em `x-cm-timestamp`, janela de 5 min; corpo até 3 MiB; ver `caixa-de-fornecedores.md`), `GET|POST /supplier-events/inbox` e `POST /supplier-events/inbox/key` (administrador), `GET /supplier-events`, `POST /supplier-events/:id/{decision,assign}`. O detalhe da licitação traz `previsao` e `fuso`.
 
 `GET /licitacoes?group=decidir|lead|radar|arquivo|mudancas|todas&q=&page=`, `GET /licitacoes/:id`, `GET /licitacoes/pares`; `POST /licitacoes/:id/{decisao,ciencia,data,separar,pdf}`, `POST /licitacoes/pares/:id/{decisao,desfazer}`, `POST /licitacoes/vincular`; `GET /leads/:id/licitacao`, `POST /leads/:id/vincular-oportunidade`. `POST /leads` aceita `bid` e `distinctFrom`; a conversão aceita `lots`. Recusas 409 usam códigos `BID_*`, com `candidates` quando há lead parecido ou igual. O recorte é o da carteira de quem pede; fora dela, 404.
+`GET /leads/:id` traz `licitacao` com os mesmos campos de `GET /radar/certames/:id/origens`, ou `null` quando o lead não é de licitação. Segue o recorte de visibilidade do lead.

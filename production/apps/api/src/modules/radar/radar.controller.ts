@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   ArrayMaxSize,
@@ -8,6 +17,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -20,6 +30,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { FONTES_ESTADUAIS } from "./estaduais/catalogo.js";
 import { RadarService } from "./radar.service.js";
 
 const STATES =
@@ -60,6 +71,13 @@ export class RadarPerfilDto {
   @Max(14, { each: true })
   modalities!: number[];
 
+  /** Portais estaduais ligados; o estado precisa estar em `ufs`. */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(FONTES_ESTADUAIS, { each: true })
+  fontes?: string[];
+
   @IsInt() @Min(1) @Max(720) minHours!: number;
   @IsBoolean() automatic!: boolean;
   @IsUUID() ownerId!: string;
@@ -76,6 +94,12 @@ export class RadarSalvarDto extends RadarPerfilDto {
 @UseGuards(JwtAuthGuard, BusinessWriteGuard, OrgAdminGuard)
 export class RadarController {
   constructor(@Inject(RadarService) private readonly radar: RadarService) {}
+
+  /** Origens, itens e edital de um certame (tela do Radar). */
+  @Get("certames/:id/origens")
+  origens(@TenantCtx() c: TenantContext, @Param("id", ParseUUIDPipe) id: string) {
+    return this.radar.origens(c, id);
+  }
 
   @Get("profile")
   status(@TenantCtx() c: TenantContext) {

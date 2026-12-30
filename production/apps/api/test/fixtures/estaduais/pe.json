@@ -1,0 +1,114 @@
+{
+  "unidades": [
+    {
+      "UNIDADEFEDERATIVA": "PE",
+      "ESFERA": "Estadual  ",
+      "SITUACAO": "Ativa",
+      "ORGAO": "Secretaria de Administração de Pernambuco",
+      "MUNICIPIO": "Recife",
+      "CODIGOTCE": "999212",
+      "ID_UNIDADE_GESTORA": "988",
+      "NATUREZA": "Secretaria e similares/Defensoria Pública",
+      "SIGLA": "SAD",
+      "CNPJ": "10572022000180",
+      "CODIGOMUNICIPIO": "P120",
+      "TIPOPESSOAJURIDICA": "Vinculada",
+      "PODER": "Poder Executivo"
+    },
+    {
+      "UNIDADEFEDERATIVA": "PE",
+      "ESFERA": "Estadual  ",
+      "SITUACAO": "Ativa",
+      "ORGAO": "Empresa de Turismo de Pernambuco S/A",
+      "MUNICIPIO": "Olinda",
+      "CODIGOTCE": "999269",
+      "ID_UNIDADE_GESTORA": "1045",
+      "NATUREZA": "Sociedade de Economia Mista",
+      "SIGLA": "EMPETUR   ",
+      "CNPJ": "10931533000140",
+      "CODIGOMUNICIPIO": "P100",
+      "TIPOPESSOAJURIDICA": "Vinculada",
+      "PODER": "Poder Executivo"
+    }
+  ],
+  "licitacoes": [
+    {
+      "CODIGOUG": "1045",
+      "DESCRICAOOBJETO": "OUTROS",
+      "LinkArquivo": "https://sistemas.tcepe.tc.br/audinArquivos/licon/remessaTCEPE/remessaTCEPE.html?tipoFonteDocumento=PC&idDocumento=60552565",
+      "CODIGOOBJETO": "7",
+      "VALORORCAMENTOESTIMATIVO": "1504530.500000000",
+      "CODIGOSITUACAOLICITACAO": "7",
+      "UG": "Empresa de Turismo de Pernambuco S/A",
+      "ESTAGIOLICITACAO": "Edital Publicado",
+      "NOMEMODALIDADE": "Lei 13.303/2016 - Pregão Eletrônico",
+      "ANOMODALIDADE": "2026",
+      "OBJETOCONFORMEEDITAL": "contratação de empresa especializada para a execução de serviço comum de engenharia, consistente na limpeza da fachada em membrana ETFE e de sua estrutura metálica de sustentação, da cobertura em painéis de vidro tratados com polímero, das calhas de drenagem da cobertura, das estruturas complementares de sustentação da coberta (pilares e tirantes) e dos guarda-corpos em concreto das passarelas (face externa), mediante acesso por rapel (alpinismo industrial) ou metodologia equivalente, localizados na Arena de Pernambuco, conforme condições, especificações, quantidades e exigências estabelecidas no Termo de Referência (",
+      "CODIGODESCRICAOOBJETO": "500",
+      "QTDELICITANTES": "0",
+      "NOMENATUREZA": "Serviços de Engenharia",
+      "CODIGOMODALIDADE": "40",
+      "DOTACAOORCAMENTARIA": "",
+      "DATASESSAOABERTURA": "2026-12-30 00:00:00.0",
+      "ESPECIFICACAOOBJETO": "-",
+      "CODIGOESTAGIOLICITACAO": "3",
+      "NUMEROMODALIDADE": "0031",
+      "ANOPROCESSO": "2026",
+      "NUMEROPROCESSO": "2074",
+      "CARACTERISTICAOBJETO": "Por Lotes",
+      "CODIGONATUREZA": "10",
+      "SITUACAOLICITACAO": "Em Andamento",
+      "CODIGOPL": "60149486",
+      "DATAEMISSAOEDITAL": "2026-12-03 00:00:00.0"
+    },
+    {
+      "CODIGOUG": "988",
+      "DESCRICAOOBJETO": "OUTROS",
+      "LinkArquivo": "https://sistemas.tcepe.tc.br/audinArquivos/licon/remessaTCEPE/remessaTCEPE.html?tipoFonteDocumento=PC&idDocumento=60551436",
+      "CODIGOOBJETO": "7",
+      "VALORORCAMENTOESTIMATIVO": "3062278.140000000",
+      "CODIGOSITUACAOLICITACAO": "7",
+      "UG": "Secretaria de Administração de Pernambuco",
+      "ESTAGIOLICITACAO": "Edital Publicado",
+      "NOMEMODALIDADE": "Pregão Eletrônico",
+      "ANOMODALIDADE": "2026",
+      "OBJETOCONFORMEEDITAL": "Formação de Registro de Preços Unificada para o fornecimento eventual de Dispositivos Médicos do tipo Soluções e Saneantes (Padronização), com cessão gratuita, em regime de comodato, visando atender as necessidades dos hospitais e estabelecimentos vinculados à Secretaria Estadual de Saúde de Pernambuco, conforme as condições, especificações, quantidades e exigências contidas no Termo de Referência (Anexo I).",
+      "CODIGODESCRICAOOBJETO": "500",
+      "QTDELICITANTES": "0",
+      "NOMENATUREZA": "Compras",
+      "CODIGOMODALIDADE": "8",
+      "DOTACAOORCAMENTARIA": "",
+      "DATASESSAOABERTURA": "2026-12-17 00:00:00.0",
+      "ESPECIFICACAOOBJETO": "-",
+      "CODIGOESTAGIOLICITACAO": "3",
+      "NUMEROMODALIDADE": "0499",
+      "ANOPROCESSO": "2026",
+      "NUMEROPROCESSO": "0782",
+      "CARACTERISTICAOBJETO": "Por Lotes",
+      "CODIGONATUREZA": "1",
+      "SITUACAOLICITACAO": "Em Andamento",
+      "CODIGOPL": "60149304",
+      "DATAEMISSAOEDITAL": "2026-12-02 00:00:00.0"
+    }
+  ],
+  "documentos": {
+    "60149486": [
+      {
+        "TipoArquivo": "Arquivo PDF do Edital",
+        "LinkArquivo": "https://sistemas.tcepe.tc.br/audinArquivos/licon/remessaTCEPE/remessaTCEPE.html?tipoFonteDocumento=PC&idDocumento=60552565",
+        "Codigo": "60552565",
+        "Data": "2026-12-03 10:18:02.537",
+        "ProcessoLicitatorio": "60149486"
+      }
+    ],
+    "60149304": [
+      {
+        "TipoArquivo": "Arquivo PDF do Edital",
+        "LinkArquivo": "https://sistemas.tcepe.tc.br/audinArquivos/licon/remessaTCEPE/remessaTCEPE.html?tipoFonteDocumento=PC&idDocumento=60551436",
+        "Codigo": "60551436",
+        "Data": "2026-12-01 10:42:54.773",
+        "ProcessoLicitatorio": "60149304"
+      }
+    ]
+  }
+}

@@ -337,3 +337,8 @@ Ordem de instalação: qualquer um dos dois primeiro; nada é enviado até os do
 ## Ações da reunião pela IA (30/12/2026, não publicado)
 
 `generate-json` com a tarefa `sistema:briefing-reuniao`, já cadastrada no CMSaaS, com teto e reserva de saldo antes da chamada. Vai o texto salvo, o dos arquivos lidos e a transcrição, até 300 mil caracteres. Item sem trecho encontrado no texto é descartado; o prazo é calculado aqui, a partir do trecho. CMSaaS fora do ar: o registro continua salvando. Testado só com substituto.
+## Licitações: PNCP e seis portais estaduais (30/12/2026)
+
+PE e RS (Tribunais de Contas), PB, BA, RJ e ES, só por API ou dados abertos oficiais, sem credencial. Detalhe em `docs/tecnico/arquitetura.md`, "Fontes estaduais".
+
+Cada fonte separada por ano (PE, PB, RS, ES) é lida no ano corrente e no anterior. Os links do ES saem da página do conjunto em dados.es.gov.br, sem `/api/`.
