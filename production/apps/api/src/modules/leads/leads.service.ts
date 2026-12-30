@@ -13,11 +13,11 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
-  addBudgetUsage,
   resolveCmsaasApiKey,
   withTenant,
   type Database,
   type TenantContext,
+  reservadorDeSaldoDeIa,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
@@ -598,7 +598,9 @@ export class LeadsService {
         apiKey,
         // D16: há uma pessoa parada na ficha esperando o clique responder.
         natureza: "sincrono",
-        // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
+        reservarSaldo: reservadorDeSaldoDeIa(this.db, tenantContext.organizationId, {
+          operacao: `explicacao:${id}`,
+        }),
       },
       {
         taskType: SCORE_EXPLANATION_TASK_TYPE,
@@ -638,7 +640,6 @@ export class LeadsService {
           finished_at: generatedAt.toISOString(),
         })
         .execute();
-      await addBudgetUsage(trx, tenantContext.organizationId, resultado.custoCobradoUsd);
     });
 
     return { explanation, cached: false, generatedAt: generatedAt.toISOString() };

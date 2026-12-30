@@ -3319,6 +3319,7 @@ export interface Database {
   approval_items: ApprovalItemsTable;
   ai_agent_settings: AiAgentSettingsTable;
   ai_runs: AiRunsTable;
+  ai_budget_reservations: AiBudgetReservationsTable;
   ai_knowledge_entries: AiKnowledgeEntriesTable;
   ai_memory_entries: AiMemoryEntriesTable;
   audit_log: AuditLogTable;
@@ -3391,4 +3392,20 @@ export interface Database {
   custom_field_values: CustomFieldValuesTable;
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
+}
+
+/** Migration 0193 — reserva de saldo de IA (R2-13). */
+export interface AiBudgetReservationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  operation_key: string;
+  operation_ref: string | null;
+  attempt: Generated<number>;
+  task_type: string;
+  period_key: string;
+  reserved_usd: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  charged_usd: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  status: Generated<string>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }

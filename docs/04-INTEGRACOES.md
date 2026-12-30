@@ -298,3 +298,7 @@ Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a 
 - Abas CMPCP e Mensagens da oportunidade e atalho Mensagens: `integrado` de `GET /presales/status`, o mesmo fato que o envio exige (`apps/web/src/pages/opportunities/useAbasDoCmpcp.ts`). Sem `integrado` e com demanda, só leitura.
 - Menus Propostas e Mensagens, rotas `/app/proposals` e `/app/messages` e a versão "com CMPCP" do manual: ainda o interruptor `presales` do catálogo (`unlocked.proposals`).
 
+
+## ai-proxy: reserva local antes de cada chamada (30/12/2026)
+
+Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da organização. Sequência e desfechos em `docs/tecnico/arquitetura.md`, "Reserva de saldo de IA". "Testar a IA" passou a usar o mesmo gateway (`generate-text`). O contrato com o CMSaaS não mudou.

@@ -141,7 +141,7 @@ export function MeetingDetailPage() {
       {podeEscrever && !meeting.recordingStorageKey ? (
         <SectionCard title="Gravação">
           <p className="font-sans type-aux text-text-soft">
-            Envie a gravação da reunião para gerar a transcrição e o resumo.
+            Envie a gravação da reunião para gerar a transcrição e o resumo. Usa IA e gera custo.
           </p>
           <BotaoArquivo
             inputRef={inputRef}

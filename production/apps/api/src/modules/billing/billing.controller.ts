@@ -87,7 +87,7 @@ export class BillingController {
     summary:
       "Dispara uma chamada de IA real, roteada e bilhetada pelo CMSaaS (ADR 0011 §6) — prova ponta a ponta a governança de custo/token",
   })
-  runAiProxyTest(@Body() dto: RunAiProxyTestDto) {
-    return this.billing.runAiProxyTest(dto);
+  runAiProxyTest(@TenantCtx() tenantContext: TenantContext, @Body() dto: RunAiProxyTestDto) {
+    return this.billing.runAiProxyTest(tenantContext.organizationId, dto);
   }
 }

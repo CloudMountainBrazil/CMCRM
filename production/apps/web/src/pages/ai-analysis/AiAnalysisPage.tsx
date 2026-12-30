@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -437,6 +438,7 @@ export function AiAnalysisPage() {
                     Agendar
                   </Button>
                 </div>
+                <AvisoDeCustoDeIa>Cada execução agendada usa IA e gera custo.</AvisoDeCustoDeIa>
               </div>
             ) : null}
           </div>
@@ -465,6 +467,7 @@ export function AiAnalysisPage() {
                   }
                 />
               </Field>
+              <AvisoDeCustoDeIa />
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
                   {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}

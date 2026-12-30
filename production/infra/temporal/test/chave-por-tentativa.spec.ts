@@ -34,6 +34,7 @@ describe("Idempotency-Key: nova por tentativa da Activity, igual no retry intern
     // A MESMA chave de entrada (gerada pelo workflow) nas duas tentativas.
     const env = new MockActivityEnvironment({ attempt });
     const gateway: GatewayOptions = {
+      reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }),
       baseUrl: "https://saasmanager-01",
       apiKey: "fake",
       natureza: "assincrono",

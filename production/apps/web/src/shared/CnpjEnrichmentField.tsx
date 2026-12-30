@@ -637,7 +637,7 @@ export function CnpjEnrichmentField({
       <FileDropzone
         data-testid={`${id}-cartao-cnpj`}
         label="Arraste o cartão CNPJ aqui ou clique para escolher"
-        hint="PDF é lido na hora; foto ou print passam por leitura automática de imagem. Limite de 300 páginas por documento."
+        hint="PDF é lido na hora; foto ou print passam por leitura de imagem com IA, que gera custo. Limite de 300 páginas por documento."
         accept={[".pdf", ".png", ".jpg", ".jpeg", ".webp"]}
         maxFiles={1}
         upload={(file) => enviarCartao(file)}

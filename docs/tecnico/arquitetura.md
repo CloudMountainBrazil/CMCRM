@@ -194,3 +194,17 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 ## Manual do produto (24/12/2026)
 
 Fonte e regras em `production/manuais/` (ver o README de lá). O build do web roda `build-manual.mjs`, que grava `apps/web/public/manuais/` (fora do git) e falha com link, âncora ou arquivo quebrado. O nginx da imagem serve `/manuais/` sem o fallback da aplicação: o que não existe é 404. As páginas são arquivos estáticos, abertos sem login; o rodapé só esconde o link de administração. "Ajuda desta tela" usa o mapa `apps/web/src/shell/manual.ts`.
+
+## Reserva de saldo de IA (R2-13 e R2-08, 30/12/2026)
+
+**Caminho único.** Toda inferência sai por `packages/ai-gateway`, que exige `reservarSaldo` no tipo das opções: chamador sem reserva não compila. A implementação é `packages/db/src/ai-reserva.ts`, usada pela API e pelo worker.
+
+**Reserva.** Numa transação, com a linha da organização travada (`for update`): IA ligada; gasto do ciclo (`ai_current_month_usage_usd`) + reservas `aberta` e `incerta` do mesmo ciclo + custo máximo da tarefa <= `ai_monthly_budget_usd`. Tabela `ai_budget_reservations` (migração 0193). Sem organização, nada sai.
+
+**Custo máximo.** O CMSaaS não informa o preço antes da chamada. Os valores são declarados em `CUSTO_MAXIMO_POR_TAREFA_USD` (0,10 a 1,00; padrão 0,50) e não são garantia: se o cobrado passar, registra-se o cobrado.
+
+**Desfecho.** 200: `liquidada` uma vez, soma no acumulador na mesma transação e devolve a diferença. Recusa 4xx (menos 408 e 409), falha declarada pelo CMSaaS ou conexão que nem saiu: `cancelada`. Queda, 408, 409, 500 `internal_error` ou resposta sem corpo do CMSaaS: `incerta`, segue contando no ciclo de origem e a mesma operação não se repete.
+
+**Limite do CMSaaS.** O heartbeat não traz o teto nem a franquia; quem os aplica é o CMSaaS, recusando (402/403), e a reserva é cancelada.
+
+**Pendente.** Prova com o CMSaaS real (os testes substituem o `fetch`); conciliação automática de `incerta` (o CMSaaS não tem consulta por `Idempotency-Key`; há só `liquidarReservaDeIa`); confirmação dos custos máximos. Ordem das migrações: 0186 a 0192 precisam entrar antes de a 0193 chegar a um banco preservado.

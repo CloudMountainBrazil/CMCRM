@@ -9,10 +9,13 @@ export {
   chaveDoPasso,
   LimiteDeChamadasDeIaError,
   LIMITE_DE_CHAMADAS_DE_IA,
+  RecusaDeSaldoError,
 } from "./gateway.js";
 export type {
   NaturezaDaChamada,
   GatewayOptions,
+  SaldoReservado,
+  SaldoRecusado,
   Atribuicao,
   ResultadoDoGateway,
   ChatResultado,

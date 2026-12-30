@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { OperacaoCard } from "./OperacaoCard.js";
 import { FalhaDeCarga } from "./FalhaDeCarga.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -279,6 +280,7 @@ export function AdminOrganizationPage() {
             >
               {testing ? "Chamando…" : "Testar a IA"}
             </Button>
+            <AvisoDeCustoDeIa />
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans type-aux text-text">

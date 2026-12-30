@@ -410,6 +410,8 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  ai_budget_reservations:
+    "reservas de saldo de IA (migration 0193): o saldo e a cobrança são da instalação de origem e não continuam num restore",
   ai_execution_calls:
     "contador de chamadas de IA por execução do Temporal (migration 0185): a execução pertence à instalação de origem e não continua num restore",
   tenant_exports:

@@ -1,5 +1,4 @@
 import {
-  BadGatewayException,
   BadRequestException,
   Injectable,
   Logger,
@@ -21,7 +20,6 @@ import {
   CnpjLookupUnavailableError,
 } from "./data-proxy.client.js";
 import { extractPdfFullText } from "./pdf-cnpj-extractor.js";
-import { extractCnpjFromImage } from "./vision-cnpj-extractor.js";
 import { findCnpjCandidateInText, isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
 import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
 
@@ -251,13 +249,9 @@ export class CnpjEnrichmentService {
   /**
    * Extração real do CNPJ a partir de um documento enviado (cartão CNPJ/comprovante).
    *
-   * ⚠ **Caminho SÍNCRONO, restrito ao wizard de Setup** desde a Fase 2 do plano de produção
-   * (doc 14 §2 item 13). Para PDF ele continua sendo o caminho normal de todo mundo: a
-   * extração é determinística (texto do próprio PDF, regex) e não custa nada nem chama IA.
-   * Para IMAGEM há OCR pago, e aí este caminho só é usado quando ainda NÃO existe organização
-   * — o wizard de Setup roda antes da primeira organização existir, então não há tenant para
-   * registrar custo em `ai_runs` nem sessão para acompanhar um job assíncrono. Com organização
-   * (todo o uso no CRM), quem manda é `startAsyncImageExtraction` + Temporal.
+   * ⚠ **Caminho SÍNCRONO**: PDF, para qualquer pessoa (texto do próprio arquivo, sem IA e sem
+   * custo). Imagem só com organização, por `startAsyncImageExtraction` + Temporal; sem ela, a
+   * imagem é recusada e o CNPJ é digitado (R2-08).
    */
   async extractFromDocument(mimeType: string, buffer: Buffer): Promise<CnpjExtractionResult> {
     let candidate: string | null;
@@ -271,34 +265,11 @@ export class CnpjEnrichmentService {
         );
       }
     } else if (IMAGE_MIME_TYPES.has(mimeType)) {
-      // Fase 4 do doc 14 (D11) — a chave de plataforma (`OPENAI_API_KEY`) saiu daqui: a chamada
-      // passou a ir pelo ai-proxy do CMSaaS, com a MESMA credencial da instalação que o resto do
-      // produto usa (`resolveCmsaasApiKey`, banco cifrado, sem cache). D16: síncrono, porque há
-      // uma pessoa parada no wizard de Setup — falha vira mensagem legível, nunca exceção crua.
-      const { apiKey } = await resolveCmsaasApiKey(this.db);
-      if (!apiKey)
-        throw new BadGatewayException(
-          "extração de CNPJ por imagem indisponível (a chave da instalação no CMSaaS não está configurada) — digite o CNPJ manualmente",
-        );
-      const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
-      let extracted: string | null;
-      try {
-        extracted = await extractCnpjFromImage(
-          { baseUrl, apiKey, natureza: "sincrono" },
-          buffer,
-          mimeType,
-        );
-      } catch (erro) {
-        throw new BadGatewayException(
-          `extração de CNPJ por imagem indisponível (${erro instanceof Error ? erro.message : String(erro)}) — digite o CNPJ manualmente`,
-        );
-      }
-      if (!extracted || !isValidCnpj(extracted)) {
-        throw new BadRequestException(
-          "não foi possível identificar um CNPJ válido na imagem — tente uma foto mais nítida ou digite o CNPJ manualmente",
-        );
-      }
-      candidate = normalizeCnpj(extracted);
+      // R2-08: este caminho só roda sem organização (assistente de instalação). Sem organização
+      // não há saldo nem autorização, então a imagem não sai para a IA; o CNPJ é digitado.
+      throw new BadRequestException(
+        "a leitura de CNPJ por imagem usa IA e só fica disponível depois que a organização for criada — digite o CNPJ manualmente ou envie o PDF",
+      );
     } else {
       throw new BadRequestException(
         `tipo de arquivo não suportado para extração de CNPJ: ${mimeType} (envie PDF ou imagem JPEG/PNG/WebP)`,

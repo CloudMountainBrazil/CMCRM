@@ -1,3 +1,4 @@
+import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { SituacaoDoLeadDialog } from "./SituacaoDoLeadDialog.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -329,16 +330,19 @@ export function LeadDetailPage() {
             </button>
           ) : null}
           {podeEscrever ? (
-            <button
-              type="button"
-              id="analyze-with-ai-button"
-              disabled={aiRunning || escrita.desabilitado}
-              title={escrita.dica}
-              onClick={() => void handleAnalyzeWithAi()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {aiRunning ? "Analisando…" : "Analisar com IA"}
-            </button>
+            <>
+              <button
+                type="button"
+                id="analyze-with-ai-button"
+                disabled={aiRunning || escrita.desabilitado}
+                title={escrita.dica}
+                onClick={() => void handleAnalyzeWithAi()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {aiRunning ? "Analisando…" : "Analisar com IA"}
+              </button>
+              <AvisoDeCustoDeIa />
+            </>
           ) : null}
           {!isConverted && !lead.archivedAt && podeEscrever ? (
             <>
@@ -420,20 +424,23 @@ export function LeadDetailPage() {
         </div>
         <div className="flex flex-col gap-1">
           {podeEscrever ? (
-            <button
-              type="button"
-              id="score-explanation-button"
-              disabled={scoreExplanationLoading || scoreExplanationUnavailable}
-              title={
-                scoreExplanationUnavailable
-                  ? (scoreExplanationError ?? undefined)
-                  : "Chama a IA configurada no CMSaaS desta instalação; a resposta fica cacheada depois da primeira vez"
-              }
-              onClick={() => void handleScoreExplanation()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
-            </button>
+            <>
+              <button
+                type="button"
+                id="score-explanation-button"
+                disabled={scoreExplanationLoading || scoreExplanationUnavailable}
+                title={
+                  scoreExplanationUnavailable
+                    ? (scoreExplanationError ?? undefined)
+                    : "Chama a IA configurada no CMSaaS desta instalação; a resposta fica cacheada depois da primeira vez"
+                }
+                onClick={() => void handleScoreExplanation()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
+              </button>
+              <AvisoDeCustoDeIa>Usa IA e gera custo só na primeira vez.</AvisoDeCustoDeIa>
+            </>
           ) : null}
         </div>
         {scoreExplanationError ? (

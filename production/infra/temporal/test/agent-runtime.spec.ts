@@ -72,7 +72,7 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
       }),
     );
 
-    const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
+    const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 
     const outcome = await runAgentToolLoop(
       "openai",
@@ -130,7 +130,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
     const fetchMock = stubRespostaUnica();
     vi.stubGlobal("fetch", fetchMock);
 
-    const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
+    const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 
     await runAgentToolLoop(
       "openai",
@@ -160,7 +160,7 @@ describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () =>
     const fetchMock = stubRespostaUnica();
     vi.stubGlobal("fetch", fetchMock);
 
-    const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
+    const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
 
     await runAgentToolLoop(
       "openai",

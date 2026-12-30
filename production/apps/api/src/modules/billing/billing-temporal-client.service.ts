@@ -10,6 +10,7 @@ import { Connection, WorkflowClient } from "@temporalio/client";
  * de `infra/temporal/src/activities.ts` se um campo mudar.
  */
 export interface CmsaasAiProxyTestWorkflowInput {
+  organizationId: string;
   taskType: string;
   prompt: string;
 }

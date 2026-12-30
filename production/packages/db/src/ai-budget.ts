@@ -233,7 +233,18 @@ async function hasRunAfter(
     )
     .limit(1)
     .executeTakeFirst();
-  return row !== undefined;
+  if (row !== undefined) return true;
+  // A liquidação da reserva soma o gasto ANTES de a execução ser gravada em `ai_runs`.
+  const reserva = await ex
+    .selectFrom("ai_budget_reservations")
+    .select("id")
+    .where("organization_id", "=", organizationId)
+    .where("period_key", "=", period.key)
+    .where("status", "!=", "cancelada")
+    .where("updated_at", ">", instant)
+    .limit(1)
+    .executeTakeFirst();
+  return reserva !== undefined;
 }
 
 export interface HeartbeatReconcileResult {

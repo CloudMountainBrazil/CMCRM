@@ -22,12 +22,21 @@ import {
  * síncrono, e uma exceção nunca escapa como `ok:false` no assíncrono.
  */
 
+/** Saldo de mentira, sempre concedido: a reserva real é provada contra o banco, na API. */
+const reservarSaldo: GatewayOptions["reservarSaldo"] = async () => ({
+  liquidar: async () => {},
+  cancelar: async () => {},
+  marcarIncerta: async () => {},
+});
+
 const baseSincrono: GatewayOptions = {
+  reservarSaldo,
   baseUrl: "https://saasmanager-01",
   apiKey: "chave-de-teste",
   natureza: "sincrono",
 };
 const baseAssincrono: GatewayOptions = {
+  reservarSaldo,
   baseUrl: "https://saasmanager-01",
   apiKey: "chave-de-teste",
   natureza: "assincrono",

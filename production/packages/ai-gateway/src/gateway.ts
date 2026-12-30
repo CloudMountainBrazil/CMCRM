@@ -52,7 +52,35 @@ import { createHash, randomUUID } from "node:crypto";
 /** Onde a chamada nasce, e portanto o que fazer quando ela falha. Ver D16 acima. */
 export type NaturezaDaChamada = "sincrono" | "assincrono";
 
+export interface SaldoReservado {
+  liquidar(custoUsd: number): Promise<void>;
+  cancelar(): Promise<void>;
+  marcarIncerta(): Promise<void>;
+}
+
+export interface SaldoRecusado {
+  recusa: string;
+  motivo: string;
+}
+
+/** A reserva foi negada: nada saiu do produto. Repetir não muda o saldo nem a configuração. */
+export class RecusaDeSaldoError extends Error {
+  readonly nonRetryable = true;
+  constructor(
+    message: string,
+    readonly recusa: string,
+  ) {
+    super(message);
+    this.name = "RecusaDeSaldoError";
+  }
+}
+
 export interface GatewayOptions {
+  /**
+   * Reserva do custo máximo ANTES de cada ida ao CMSaaS (R2-13). Obrigatória: um chamador novo
+   * sem reserva não compila.
+   */
+  reservarSaldo: (taskType: string, chave: string) => Promise<SaldoReservado | SaldoRecusado>;
   /** Chamado antes de CADA ida ao proxy; lança para barrar a chamada (limite por execução). */
   antesDeChamar?: () => Promise<void>;
   baseUrl: string;
@@ -234,13 +262,14 @@ async function postar(
   opts: GatewayOptions,
   caminho: string,
   corpo: unknown,
+  chave: string,
 ): Promise<RespostaBruta> {
   const resposta = await fetch(`${opts.baseUrl}/api/ai-proxy/${caminho}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${opts.apiKey}`,
-      "Idempotency-Key": opts.idempotencyKey ?? randomUUID(),
+      "Idempotency-Key": chave,
     },
     body: JSON.stringify(corpo),
   });
@@ -252,6 +281,39 @@ async function postar(
     json = { message: texto.slice(0, 500) };
   }
   return { status: resposta.status, corpo: json };
+}
+
+/** Erros de conexão em que o pedido com certeza não chegou a sair. */
+const NAO_SAIU = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+/**
+ * Só é "não cobrado" o que o contrato do CMSaaS garante: recusa 4xx (menos 408 e 409) e falha
+ * declarada por ele (`success: false`), que libera a reserva do lado de lá. Todo o resto fica
+ * sem confirmação e continua contando contra o saldo.
+ */
+function semCobranca({ status, corpo }: RespostaBruta): boolean {
+  if (status >= 400 && status < 500) return status !== 408 && status !== 409;
+  if (corpo.success !== false) return false;
+  return status === 502 || status === 503 || status === 504 || (status === 500 && !corpo.code);
+}
+
+/** Falha ao gravar o desfecho deixa a reserva aberta (contando), nunca perde a resposta. */
+async function registrar(passo: () => Promise<void>): Promise<void> {
+  try {
+    await passo();
+  } catch (erro) {
+    console.warn(
+      "ai-gateway: o desfecho da reserva de IA não foi gravado; ela segue aberta",
+      erro instanceof Error ? erro.message : String(erro),
+    );
+  }
 }
 
 /**
@@ -269,10 +331,31 @@ async function chamar<T>(
 ): Promise<ResultadoDoGateway<T>> {
   // Fora do `try`: o limite não é falha de rede.
   await opts.antesDeChamar?.();
+  const chave = opts.idempotencyKey ?? randomUUID();
+  const reserva = await opts.reservarSaldo(
+    String((corpo as { task_type?: unknown }).task_type ?? caminho),
+    chave,
+  );
+  if ("recusa" in reserva) {
+    if (opts.natureza === "assincrono")
+      throw new RecusaDeSaldoError(reserva.motivo, reserva.recusa);
+    return {
+      ok: false,
+      motivo: reserva.motivo,
+      httpStatus: 402,
+      codigo: reserva.recusa,
+      providerHttpStatus: null,
+      providerRetryAfter: null,
+    };
+  }
   let resposta: RespostaBruta;
   try {
-    resposta = await postar(opts, caminho, corpo);
+    resposta = await postar(opts, caminho, corpo, chave);
   } catch (erro) {
+    const causa = (erro as { cause?: { code?: string } }).cause?.code;
+    await registrar(() =>
+      causa && NAO_SAIU.has(causa) ? reserva.cancelar() : reserva.marcarIncerta(),
+    );
     const mensagem = erro instanceof Error ? erro.message : String(erro);
     const motivo = motivoLegivel(0, "network", mensagem);
     // Assíncrono: propaga, e o retry do Temporal cuida. A mensagem carrega a causa real para que
@@ -296,12 +379,18 @@ async function chamar<T>(
   }
 
   if (resposta.status === 200 && resposta.corpo?.success === true) {
+    const custo = Number(resposta.corpo.billed_cost_usd ?? 0);
+    await registrar(() =>
+      Number.isFinite(custo) && custo >= 0 ? reserva.liquidar(custo) : reserva.marcarIncerta(),
+    );
     return {
       ok: true,
       dados: extrair(resposta.corpo),
       custoCobradoUsd: Number(resposta.corpo.billed_cost_usd ?? 0),
     };
   }
+
+  await registrar(() => (semCobranca(resposta) ? reserva.cancelar() : reserva.marcarIncerta()));
 
   const codigo = String(resposta.corpo?.code ?? `http_${resposta.status}`);
   const motivo = motivoLegivel(

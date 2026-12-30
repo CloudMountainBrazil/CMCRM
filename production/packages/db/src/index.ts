@@ -223,3 +223,16 @@ export {
   redactAutomationRuleRow,
 } from "./tenant-export.js";
 export type { ExportedTable, TenantExportFile, TenantExportManifest } from "./tenant-export.js";
+export {
+  reservadorDeSaldoDeIa,
+  liquidarReservaDeIa,
+  custoMaximoDaTarefa,
+  CUSTO_MAXIMO_PADRAO_USD,
+  CUSTO_MAXIMO_POR_TAREFA_USD,
+} from "./ai-reserva.js";
+export type {
+  ContextoDaOperacao,
+  MotivoDaRecusa,
+  SaldoRecusado,
+  SaldoReservado,
+} from "./ai-reserva.js";

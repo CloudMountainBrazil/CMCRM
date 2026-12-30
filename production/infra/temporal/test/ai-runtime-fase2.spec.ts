@@ -22,7 +22,7 @@ import { bancoVazio } from "./helpers/banco-vazio.js";
 
 const db = bancoVazio;
 
-const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "chave-de-teste", natureza: "assincrono" };
+const gateway: GatewayOptions = { reservarSaldo: async () => ({ liquidar: async () => {}, cancelar: async () => {}, marcarIncerta: async () => {} }), baseUrl: "https://saasmanager-01", apiKey: "chave-de-teste", natureza: "assincrono" };
 const atribuicaoPadrao: Atribuicao = { actorRef: null, agentKey: null, triggerType: "user" };
 
 function baseInput(agentKey: string): RunAiAgentInput {
