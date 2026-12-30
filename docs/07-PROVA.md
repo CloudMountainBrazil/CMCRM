@@ -1161,3 +1161,7 @@ Testes das áreas alteradas e tipos de API, web e worker. Tela real percorrida a
 ## R4-3-005, reunião (30/12/2026, `lote-reuniao-3012`, só ambiente isolado)
 
 `apps/api/test/integration/reuniao-3012.spec.ts` (7) e `infra/temporal/test/documento-retomada.spec.ts`. Tela em pilha com antivírus, Temporal e leitor reais e IA substituta; fotos em `dossies/cmcrm-conferencia/evidencias/reuniao/`. Suíte inteira e e2e não rodaram.
+
+## 30/12/2026 — junção L7, R10 e reunião, download e navegação (P0E, só ambiente isolado)
+
+Migrações do zero (197) e a partir da 0185 (0186 a 0260): mesmo catálogo, conferido por consulta, e trilha gravada na 0185 inalterada. Download pelo navegador a 1850 e 390, com worker e ClamAV reais: aprovado baixa com o nome certo (oportunidade e reunião); em análise e reprovado sem botão e com 403; sem sessão, 401. Menu e abas da Administração percorridos em Solo e Integrado a 1850 e 390, sem erro de console, chave crua ou rolagem lateral. O modo Integrado usou par substituto, sem CMPCP real. A suíte inteira não rodou.

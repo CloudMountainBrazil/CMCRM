@@ -228,7 +228,7 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 ## Registro e ações da reunião
 
 1. Abra a reunião e escolha a **Situação**. Escreva o **Resultado** e, se tiver, o **Texto ou ata**.
-2. Clique em **Salvar sem IA**. Para juntar um arquivo, use **Escolher arquivo** e aguarde **Lido**.
+2. Clique em **Salvar sem IA**. Para juntar um arquivo, use **Escolher arquivo** e aguarde **Lido**. **Baixar** aparece no arquivo que o antivírus aprovou.
 3. Se quiser ajuda, clique em **Sugerir ações com IA**. A tela mostra antes o custo máximo.
 4. Confira título, responsável e prazo, marque o que vale e clique em **Criar tarefa**.
 
