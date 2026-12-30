@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   BadRequestException,
   ForbiddenException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -13,7 +14,12 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { LeadsService } from "../leads/leads.service.js";
-import { putObject, getSignedUrl, buildStorageKey } from "./storage/filesystem-storage.js";
+import {
+  putObject,
+  getSignedUrl,
+  buildStorageKey,
+  readStoredObject,
+} from "./storage/filesystem-storage.js";
 import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
 import type { UpdateDocumentDto } from "./dto/update-document.dto.js";
@@ -82,6 +88,8 @@ function assertLiberado(doc: { status: string; scanVerdict: string | null }): vo
   );
 }
 
+const ANALISAVEL = /\.(pdf|png|jpe?g|webp|docx?|xlsx?|txt|csv|md)$/i;
+
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -145,7 +153,10 @@ export class DocumentsService {
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let builder = this.selectDetail(trx);
+      // Rascunho não confirmado não é documento da organização: aparece só na tela de rascunhos.
+      let builder = this.selectDetail(trx).where(
+        sql<boolean>`(documents.draft_state is null or documents.draft_state = 'criada')`,
+      );
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (!filter.includeArchived) builder = builder.where("documents.archived_at", "is", null);
@@ -271,6 +282,8 @@ export class DocumentsService {
       companyId?: string;
       opportunityId?: string;
       leadId?: string;
+      /** F07: arquivo que abre um rascunho privado de oportunidade, sem vínculo nenhum. */
+      draft?: boolean;
     },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
@@ -301,6 +314,12 @@ export class DocumentsService {
       throw new UnprocessableEntityException(
         `o conteúdo de "${input.fileName}" não corresponde ao tipo declarado ` +
           `(detectado: ${detectedMimeType}, declarado: ${input.declaredMimeType})`,
+      );
+    }
+
+    if (input.draft && !ANALISAVEL.test(input.fileName)) {
+      throw new UnprocessableEntityException(
+        "Use PDF, imagem PNG, JPEG ou WebP, Word, Excel, TXT, CSV ou Markdown.",
       );
     }
 
@@ -335,6 +354,7 @@ export class DocumentsService {
           size_bytes: meta.sizeBytes,
           checksum_sha256: meta.checksumSha256,
           status: "processando",
+          draft_state: input.draft ? "analisando" : null,
           dispatch_due_at: dispatchLease(),
           uploaded_by_user_id: viewer.userId,
         })
@@ -364,7 +384,7 @@ export class DocumentsService {
     tenantContext: TenantContext,
     viewer: ViewerScope,
     checksum: string,
-    target: { companyId?: string; opportunityId?: string; leadId?: string },
+    target: { companyId?: string; opportunityId?: string; leadId?: string; draft?: boolean },
   ): Promise<string | undefined> {
     const key = [
       tenantContext.organizationId,
@@ -373,6 +393,7 @@ export class DocumentsService {
       target.companyId,
       target.opportunityId,
       target.leadId,
+      target.draft ? "rascunho" : "",
     ].join(":");
     await sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
     const found = await trx
@@ -385,7 +406,11 @@ export class DocumentsService {
       .where(sql<boolean>`lead_id is not distinct from ${target.leadId ?? null}`)
       .where("status", "in", ["processando", "processado"])
       .where("archived_at", "is", null)
-      .where("draft_state", "is", null)
+      .where(
+        target.draft
+          ? sql<boolean>`draft_state in ('analisando','revisao','manual')`
+          : sql<boolean>`draft_state is null`,
+      )
       .executeTakeFirst();
     return found?.id;
   }
@@ -409,5 +434,35 @@ export class DocumentsService {
       key: doc.storageKey,
       expiresInSeconds: 300,
     });
+  }
+
+  /**
+   * F07/A08: o arquivo em si. Exige o mesmo acesso da ficha, a aprovação do antivírus e que os
+   * bytes no disco sejam os que foram recebidos e varridos.
+   */
+  async download(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    await this.findById(tenantContext, viewerEmail, id);
+    const doc = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("documents")
+        .select([
+          "storage_key as storageKey",
+          "file_name as fileName",
+          "checksum_sha256 as checksum",
+          "status",
+          "scan_verdict as scanVerdict",
+        ])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow(),
+    );
+    assertLiberado(doc);
+    const data = await readStoredObject(
+      getStorageRoot(),
+      tenantContext.organizationId,
+      doc.storageKey,
+    ).catch(() => null);
+    if (!data || createHash("sha256").update(data).digest("hex") !== doc.checksum)
+      throw new ConflictException("o arquivo mudou ou não está disponível no armazenamento");
+    return { fileName: doc.fileName, data };
   }
 }

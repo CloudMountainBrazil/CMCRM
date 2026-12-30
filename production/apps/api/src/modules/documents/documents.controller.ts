@@ -1,17 +1,21 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -22,6 +26,11 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { DocumentsService } from "./documents.service.js";
+import {
+  ConfirmDraftDto,
+  OpportunityDraftsService,
+  SaveReviewDto,
+} from "./opportunity-drafts.service.js";
 import { UpdateDocumentDto } from "./dto/update-document.dto.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
@@ -32,6 +41,7 @@ export class DocumentsController {
     @Inject(DocumentsService) private readonly documents: DocumentsService,
     // Fase 3: o limite de upload e a allowlist são resolvidos por organização, o que exige o banco.
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(OpportunityDraftsService) private readonly drafts: OpportunityDraftsService,
   ) {}
 
   @Get()
@@ -54,6 +64,86 @@ export class DocumentsController {
       opportunityId,
       leadId,
       includeArchived: includeArchived === "true",
+    });
+  }
+
+  @Get("opportunity-drafts")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Rascunhos de oportunidade por arquivo do usuário atual" })
+  listDrafts(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("id", new ParseUUIDPipe({ optional: true })) id?: string,
+  ) {
+    return this.drafts.list(tenantContext, viewerEmail, id);
+  }
+
+  @Post("opportunity-drafts")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Inicia um rascunho privado de oportunidade a partir de um arquivo" })
+  async startDraft(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Req() request: FastifyRequest,
+  ) {
+    const [file] = await readUploads(request, this.db, tenantContext, {
+      profile: "documento",
+      maxFiles: 1,
+    });
+    if (!file) throw new BadRequestException("Envie um arquivo para análise.");
+    return this.documents.upload(tenantContext, viewerEmail, {
+      draft: true,
+      fileName: file.fileName,
+      declaredMimeType: file.declaredMimeType,
+      data: file.data,
+    });
+  }
+
+  @Post("opportunity-drafts/:id/review")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Grava a revisão do rascunho, sem criar a oportunidade" })
+  review(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: SaveReviewDto,
+  ) {
+    return this.drafts.review(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Post("opportunity-drafts/:id/confirm")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria a oportunidade revisada e vincula o arquivo, num só commit" })
+  confirm(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmDraftDto,
+  ) {
+    return this.drafts.confirm(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Get(":id/content")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Baixa o arquivo após validar acesso, antivírus e SHA-256" })
+  async content(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const file = await this.documents.download(tenantContext, viewerEmail, id);
+    const name = encodeURIComponent(file.fileName.replace(/[\\/]/g, "_")).replaceAll("'", "%27");
+    reply.header("Cache-Control", "private, no-store").header("X-Content-Type-Options", "nosniff");
+    return new StreamableFile(file.data, {
+      type: "application/octet-stream",
+      disposition: `attachment; filename="${name}"; filename*=UTF-8''${name}`,
+      length: file.data.length,
     });
   }
 
