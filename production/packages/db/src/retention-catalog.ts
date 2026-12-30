@@ -52,6 +52,14 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     defaultDays: 1095,
     hasStoredFiles: true,
   },
+  /** R11-04: conversa privada ou de grupo da equipe. A idade é a de cada mensagem. */
+  {
+    key: "team_letters",
+    label: "Mensagens da equipe",
+    description:
+      "Conversas privadas e de grupo entre usuários. Separado das conversas das oportunidades.",
+    defaultDays: 1095,
+  },
   {
     key: "meetings",
     label: "Reuniões, gravações e transcrições",

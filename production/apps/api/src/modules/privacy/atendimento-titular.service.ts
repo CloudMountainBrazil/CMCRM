@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import {
   avisosDasConversas,
   contarMensagensDeNegocioQueCitam,
@@ -275,6 +275,15 @@ export class AtendimentoTitularService {
       { nomes: [u.name], emails: [u.email], telefones: u.phone ? [u.phone] : [] },
       avisos,
     );
+    // R11-06: só o que o próprio usuário escreveu; a fala dos colegas não entra no arquivo dele.
+    await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+    const daEquipe = await trx
+      .selectFrom("team_letters")
+      .select(["sent_at", "envelope", "cifra_chave"])
+      .where("sender", "=", id)
+      .orderBy("seq")
+      .execute();
+    await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
     return [
       secao("Cadastro", [u as unknown as Linha], {
         name: "Nome",
@@ -291,6 +300,14 @@ export class AtendimentoTitularService {
           body: decifrarTexto(organizationId, "opportunity_messages.body", m.body, m.cifra_chave),
         })),
         { created_at: "Quando", negocio: "Negócio", body: "Texto" },
+      ),
+      secao(
+        "Mensagens que você escreveu para a equipe",
+        daEquipe.map((m) => ({
+          sent_at: m.sent_at,
+          body: decifrarTexto(organizationId, "team_letters.envelope", m.envelope, m.cifra_chave),
+        })),
+        { sent_at: "Quando", body: "Texto" },
       ),
       secao("Perguntas que você fez ao copiloto", perguntas, {
         created_at: "Quando",

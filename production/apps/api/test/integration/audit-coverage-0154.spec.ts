@@ -56,6 +56,9 @@ const TABELAS_AUDITADAS_L1 = [
   "supplier_events",
   "document_reviews",
   "team_letters",
+  // 0240 — grupos das mensagens da equipe.
+  "team_groups",
+  "team_group_members",
 ];
 /** 0210 — data efetiva confirmada da venda. */
 const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];

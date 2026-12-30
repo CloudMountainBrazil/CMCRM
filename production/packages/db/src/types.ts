@@ -3489,11 +3489,30 @@ export interface TeamLettersTable {
   seq: ColumnType<string, never, never>;
   organization_id: string;
   sender: string;
-  recipient: string;
+  /** Nulo na mensagem de grupo (0240). */
+  recipient: ColumnType<string | null, string | null | undefined, never>;
+  group_id: ColumnType<string | null, string | null | undefined, never>;
   request_id: string;
   envelope: string;
   cifra_chave: string;
   sent_at: Criado;
+}
+
+export interface TeamGroupsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  owner_id: string;
+  created_at: Criado;
+}
+
+export interface TeamGroupMembersTable {
+  id: Generated<string>;
+  organization_id: string;
+  group_id: string;
+  user_id: string;
+  joined_at: Criado;
+  left_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
 export interface Database {
@@ -3512,6 +3531,8 @@ export interface Database {
   supplier_events: SupplierEventsTable;
   document_reviews: DocumentReviewsTable;
   team_letters: TeamLettersTable;
+  team_groups: TeamGroupsTable;
+  team_group_members: TeamGroupMembersTable;
   organizations: OrganizationsTable;
   users: UsersTable;
   teams: TeamsTable;

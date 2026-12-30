@@ -181,6 +181,15 @@ async function purgeTenantData(
         );
         return Number(deleted.numDeletedRows);
       }
+      case "team_letters": {
+        // O RLS só deixa apagar a conversa privada com a operação declarada (0240).
+        await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+        const deleted = await trx
+          .deleteFrom("team_letters")
+          .where("sent_at", "<", limit)
+          .executeTakeFirst();
+        return Number(deleted.numDeletedRows);
+      }
       case "meetings": {
         const rows = await trx
           .selectFrom("meetings")

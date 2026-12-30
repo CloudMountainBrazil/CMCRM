@@ -44,6 +44,24 @@ const avisosDaPrevia = (a: AlcanceNoTexto) =>
     : a.podeFicar;
 
 /** O que cada ação sem volta vai fazer, contado ANTES de a pessoa confirmar. Só leitura. */
+/**
+ * Quantas linhas do tipo são anteriores ao corte. As mensagens da equipe datam por `sent_at` e o
+ * RLS só as mostra aos participantes: a contagem (nunca o texto) declara a operação e a desfaz.
+ */
+async function contarAntesDe(
+  trx: Transaction<Database>,
+  tabela: string,
+  corte: string,
+): Promise<number> {
+  const equipe = tabela === "team_letters";
+  if (equipe) await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+  const r = await sql<{ n: string }>`
+    select count(*)::text as n from ${sql.table(tabela)}
+     where ${sql.ref(equipe ? "sent_at" : "created_at")} < ${corte}::timestamptz`.execute(trx);
+  if (equipe) await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 @Injectable()
 export class PreviaService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
@@ -61,14 +79,12 @@ export class PreviaService {
         const politica = politicas.find((p) => p.data_type === definicao.key);
         if (!politica) continue;
         const corte = new Date(agora - politica.retention_days * 86_400_000).toISOString();
-        const r = await sql<{ n: string }>`
-          select count(*)::text as n from ${sql.table(definicao.key)}
-           where created_at < ${corte}::timestamptz`.execute(trx);
+        const quantidade = await contarAntesDe(trx, definicao.key, corte);
         tipos.push({
           tipo: definicao.key,
           rotulo: definicao.label,
           prazoDias: politica.retention_days,
-          quantidade: Number(r.rows[0]?.n ?? 0),
+          quantidade,
         });
       }
       return { tipos, total: tipos.reduce((soma, t) => soma + t.quantidade, 0) };
@@ -84,10 +100,7 @@ export class PreviaService {
     }
     const antesDe = new Date(agora - dias * 86_400_000).toISOString();
     return withTenant(this.db, tenantContext, async (trx) => {
-      const r = await sql<{ n: string }>`
-        select count(*)::text as n from ${sql.table(definicao.key)}
-         where created_at < ${antesDe}::timestamptz`.execute(trx);
-      return { quantidade: Number(r.rows[0]?.n ?? 0), antesDe };
+      return { quantidade: await contarAntesDe(trx, definicao.key, antesDe), antesDe };
     });
   }
 
