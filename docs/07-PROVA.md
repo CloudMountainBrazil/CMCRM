@@ -1160,3 +1160,11 @@ Testes das áreas alteradas e tipos de API, web e worker. Tela real percorrida a
 - Web (leads, Meu Dia, oportunidades, auditoria, shared, api): 443/443; `tsc -b` e lint sem erro.
 - Telas vistas em 1850 e 390, sem rolagem lateral, com os editais reais do PNCP das fixtures. Sem IA.
 - Não provado: os casos de "um lead por licitação" não foram rodados antes da correção; a prova com editais reais das seis fontes estaduais depende do L8E; caixa de fornecedor (L10) fora.
+
+## L10 e fecho do L9 — 30/12/2026 (só ambiente isolado)
+
+- `fornecedores-l10.spec.ts` 13/13 (banco e clamd reais, vírus de teste EICAR); `radar-tela-l9.spec.ts` 17/17. Fecha o "não provado" do L9 sobre duplicidade.
+- "Não duplicar" com a correção desligada: caíram lead à mão e Radar (nos dois sentidos), número escrito de outro modo, dois cadastros juntos, dois cliques, lembrete, soma por lote, separação após conversão e PDF. "Vincular oportunidade existente" não tem trava que se desligue (a correção é a própria rota).
+- Postfix local e mensagens inventadas: legítima, remetente falso, outra caixa, vírus, repetida, ambígua, edital já coletado e API desligada no meio (ficou na fila e entrou uma vez). Outra organização (chave errada) provada no teste.
+- Telas em 1850 e 390 (dossiê `cmcrm-conferencia/evidencias/l10/`). Sem IA e sem CMPCP.
+- Não provado: DMARC real, servidor de e-mail de cliente, suíte inteira.

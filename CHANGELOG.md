@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — caixa de fornecedores e datas da licitação (30/12/2026)
+
+- **Caixa de fornecedores.** O administrador cadastra um endereço exclusivo, os portais autorizados e gera a chave do servidor de e-mail. A equipe vê só os dados comerciais, o prazo, a fonte e a ação; nunca a caixa, o cabeçalho, o corpo ou o anexo.
+- **Distribuição.** O evento vai ao dono da oportunidade e, na falta, ao do lead ou da conta. O ambíguo vai à triagem do gestor. A entrega repetida não duplica, e a licitação que já tem lead não ganha outro.
+- **Isolados.** Remetente não autenticado, portal não autorizado, outra caixa, anexo com vírus e mensagem fora do formato não entram; o administrador vê o motivo e a data.
+- **Previsão de fechamento** segue a sessão confirmada do edital. A data digitada pelo vendedor não é mais alterada.
+- **Licitações** têm título próprio, número e processo em destaque e aviso do prazo que vence em até 7 dias. As datas aparecem no horário de Brasília, com a origem de cada uma.
+
 ## Não publicado — licitações dentro de Leads (30/12/2026)
 
 - **Tela de licitações.** Em Leads, **Licitações** lista o que espera decisão, o que já tem lead, o que mudou, o que está no radar e o arquivado, com a fonte e a data do dado. A ficha mostra lotes, datas, arquivos e o que mudou no edital.

@@ -17,6 +17,8 @@ const NOME_DA_FONTE: Record<string, string> = {
   rj: "Portal do RJ",
   es: "Portal do ES",
   manual: "Informada à mão",
+  arquivo: "Arquivo",
+  fornecedores: "Portal de fornecedores",
 };
 export const nomeDaFonte = (fonte: string) => NOME_DA_FONTE[fonte] ?? fonte.toUpperCase();
 

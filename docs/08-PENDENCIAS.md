@@ -1407,5 +1407,5 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 
 - A data prevista de fechamento não é preenchida a partir do edital (parte do R3-9C-A05): a conversão segue sem data automática.
 - Prova de não duplicar com editais reais das seis fontes estaduais: depende do L8E.
-- Entrada por caixa de fornecedor (L10) ainda não passa pelo certame.
+- L10 (30/12): a caixa de fornecedores passa pelo certame. Abertos: homologação com servidor de e-mail e portais reais (DMARC); arquivo do titular e retenção dos eventos de fornecedor (L13); evento de suspensão não suspende lembrete.
 - Suíte inteira não rodada; fica para a rodada única do conjunto.

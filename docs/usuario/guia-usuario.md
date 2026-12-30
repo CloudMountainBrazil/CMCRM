@@ -214,7 +214,9 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 
 ## Licitações
 
-Em **Leads**, o botão **Licitações** abre a lista da sua carteira.
+Em **Leads**, o botão **Licitações** abre a lista da sua carteira. O prazo de proposta que vence em até 7 dias ganha um aviso.
+
+Na ficha, cada data mostra de onde veio (da fonte ou ajustada à mão) e está no horário de Brasília. A **previsão de fechamento** segue a sessão do edital; sem sessão, fica a confirmar. Se você escrever a data na oportunidade, o edital não a altera mais.
 
 1. Em **Para decidir**, abra a licitação e escolha **Criar lead** ou **Recusar**.
 2. Quando o edital muda, a ficha mostra o que mudou. **Marcar como visto** tira o aviso.
@@ -226,3 +228,13 @@ Em **Leads**, o botão **Licitações** abre a lista da sua carteira.
 Para um lead de licitação criado à mão, marque **Este lead é de uma licitação** e informe órgão, número e ano. Se já houver lead dela, a tela recusa e diz de quem é. Em **Pares parecidos** você compara dois registros e decide se são a mesma licitação; a decisão pode ser desfeita.
 
 O gestor pode **Separar lote** para outro responsável, com justificativa.
+
+## Fornecedores
+
+Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram dos portais e são seus: objeto, órgão, processo, lote, prazo, portal e versão. A mensagem original não aparece no sistema.
+
+- **Criar lead e tarefa** (convite de licitação ainda sem lead) ou **Criar tarefa**: registra o evento, com o prazo do portal.
+- **Descartar**: tira da fila.
+- **Triagem** (gestor e administrador): quando há mais de uma empresa com o CNPJ, uma licitação parecida ou ninguém responsável, escolha quem cuida.
+
+O administrador configura a caixa em **Administração > Integrações e APIs > Caixa de fornecedores**.
