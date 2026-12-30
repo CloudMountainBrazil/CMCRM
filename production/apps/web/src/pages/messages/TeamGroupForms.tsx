@@ -144,7 +144,7 @@ export function GroupMembers({
       <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">
         Participantes ({group.members.length})
       </summary>
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-1">
         {group.members.map((member) => (
           <li key={member.id} className="flex min-h-11 items-center justify-between gap-2 text-sm">
             <span className="min-w-0 [overflow-wrap:anywhere]">
