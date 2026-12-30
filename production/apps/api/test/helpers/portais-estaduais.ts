@@ -82,40 +82,116 @@ export function servir(rotas: (url: string) => Buffer | null, pedidos: string[] 
 
 export const AGORA = () => new Date("2026-12-30T18:00:00Z");
 
-export function rotas(uf: Exclude<FonteId, "pncp">): (url: string) => Buffer | null {
+/**
+ * Linhas de item no formato real de cada arquivo (cabeçalhos lidos em 30/12/2026), com conteúdo
+ * sintético ligado ao certame da fixture.
+ */
+function itensDe(uf: "rs" | "ba" | "pb", primeira: Linha): Linha[] {
+  if (uf === "rs") {
+    const { CD_ORGAO, NR_LICITACAO, ANO_LICITACAO, CD_TIPO_MODALIDADE } = primeira;
+    const chave = { CD_ORGAO, NR_LICITACAO, ANO_LICITACAO, CD_TIPO_MODALIDADE } as Linha;
+    return [
+      { ...chave, DS_ITEM: "Microscópio de bancada", VL_TOTAL_ESTIMADO: "1347.84" },
+      { ...chave, NR_LICITACAO: "0", DS_ITEM: "Item de outra licitação", VL_TOTAL_ESTIMADO: "1" },
+    ];
+  }
+  if (uf === "ba")
+    return [
+      {
+        "Processo de Aquisição": primeira["Processo de Aquisição"]!,
+        "Nome do Item Completo": 'Tubo de 1/2" polegada, "rígido", para uso em laboratorio',
+        VAL_ITEM_TOTAL_ESTIMADO: "384,800000",
+      },
+    ];
+  return [];
+}
+
+/** Os arquivos da fixture são os de 2026; `anos` diz quais anos o portal já publicou. */
+export function rotas(
+  uf: Exclude<FonteId, "pncp">,
+  anos: number[] = [2026],
+  linhasPorAno?: (ano: number) => Linha[],
+): (url: string) => Buffer | null {
   const d = real<Record<string, never>>(uf) as Record<string, unknown>;
   const linhas = (k: string) => d[k] as Linha[];
   if (uf === "pe")
     return (url) => {
       const resposta = (conteudo: unknown) => latin({ resposta: { conteudo } });
       if (url.includes("Unidades")) return resposta(d.unidades);
-      if (url.includes("LicitacaoUG")) return resposta(d.licitacoes);
+      if (url.includes("LicitacaoUG")) {
+        const ano = Number(/ANOMODALIDADE=(\d{4})/.exec(url)![1]);
+        if (!anos.includes(ano)) return resposta([]);
+        return resposta(linhasPorAno?.(ano) ?? d.licitacoes);
+      }
       const id = /ProcessoLicitatorio=(\d+)/.exec(url)![1]!;
       return resposta((d.documentos as Record<string, unknown>)[id] ?? []);
     };
   if (uf === "pb")
-    return () =>
-      json({
-        dados: d.contratacoes,
-        paginacao: { total_paginas: 1 },
-      });
+    return (url) => {
+      const ano = Number(/[?&]ano=(\d{4})/.exec(url)![1]);
+      const itens = url.includes("itens_contratacoes");
+      const primeiro = linhas("contratacoes")[0]!;
+      const dados = !anos.includes(ano)
+        ? []
+        : itens
+          ? [1, 2].map(() => ({
+              nuProcesso: primeiro.numeroProcesso,
+              descricao: "Item da ata, repetido por fornecedor",
+              quantidade: 2,
+              valorTotalEstimado: 10,
+            }))
+          : (linhasPorAno?.(ano) ?? linhas("contratacoes"));
+      return json({ dados, paginacao: { total_paginas: dados.length ? 1 : 0 } });
+    };
   if (uf === "es")
     return (url) => {
-      const nome = /\/(licitacoes|editais|lotes|itenslotes)-2026\.csv$/.exec(url)?.[1];
-      return nome ? csvDe(linhas(nome === "itenslotes" ? "itens" : nome), ";") : null;
+      if (url.endsWith("portal-da-transparencia-compras-publicas"))
+        return Buffer.from(
+          anos
+            .flatMap((ano) =>
+              ["Licitacoes", "Editais", "Lotes", "ItensLotes"].map((n) => {
+                const id = `${ano}${n.length}`.padStart(8, "0");
+                const arquivo = `${n.toLowerCase()}-${ano}.csv`;
+                return `<a href="https://dados.es.gov.br/dataset/ea970c7f/resource/${id}/download/${arquivo}">Baixar</a>`;
+              }),
+            )
+            .join("\n"),
+        );
+      const m = /\/(licitacoes|editais|lotes|itenslotes)-(\d{4})\.csv$/.exec(url);
+      if (!m || !anos.includes(Number(m[2]))) return null;
+      const nome = m[1] === "itenslotes" ? "itens" : m[1]!;
+      return csvDe(
+        nome === "licitacoes" ? (linhasPorAno?.(Number(m[2])) ?? linhas(nome)) : linhas(nome),
+        ";",
+      );
     };
   if (uf === "rs") {
-    const zip = zipDe({
-      "licitacao.csv": csvDe(linhas("licitacao"), ","),
-      "evento_lic.csv": csvDe(linhas("eventos"), ","),
-      "documento_lic.csv": csvDe(linhas("documentos"), ","),
-    });
     const orgaos = csvDe(linhas("orgaos"), ",");
-    return (url) => (url.endsWith(".zip") ? zip : orgaos);
+    const zips = new Map(
+      anos.map((ano) => {
+        const licitacoes = linhasPorAno?.(ano) ?? linhas("licitacao");
+        return [
+          `/ano/${ano}.csv.zip`,
+          zipDe({
+            "licitacao.csv": csvDe(licitacoes, ","),
+            "evento_lic.csv": csvDe(linhas("eventos"), ","),
+            "documento_lic.csv": csvDe(linhas("documentos"), ","),
+            "item.csv": csvDe(itensDe("rs", licitacoes[0]!), ","),
+          }),
+        ] as const;
+      }),
+    );
+    return (url) => {
+      if (!url.endsWith(".zip")) return orgaos;
+      return [...zips].find(([fim]) => url.endsWith(fim))?.[1] ?? null;
+    };
   }
   const zip =
     uf === "ba"
-      ? zipDe({ "VW_PROC_AQUISICAO_LIC_REQ.csv": csvDe(linhas("licitacoes"), ";") })
+      ? zipDe({
+          "VW_PROC_AQUISICAO_LIC_REQ.csv": csvDe(linhas("licitacoes"), ";"),
+          "VW_PROC_AQUISICAO_ITEM.csv": csvDe(itensDe("ba", linhas("licitacoes")[0]!), ";"),
+        })
       : zipDe({
           "LICITACOES.CSV": csvDe(linhas("licitacoes"), ";", true),
           "ITENS_LICITACOES.CSV": csvDe(linhas("itens"), ";", true),
@@ -128,8 +204,9 @@ const CLASSES = { pe: FontePe, pb: FontePb, rs: FonteRs, ba: FonteBa, rj: FonteR
 export function fonte(
   uf: Exclude<FonteId, "pncp">,
   buscar: Buscar = servir(rotas(uf)),
+  agora: () => Date = AGORA,
 ): FonteEstadual {
-  return new CLASSES[uf]({ buscar, pausaMs: 0, agora: AGORA });
+  return new CLASSES[uf]({ buscar, pausaMs: 0, agora });
 }
 
 export async function lerTudo(f: FonteEstadual): Promise<Aviso[]> {
