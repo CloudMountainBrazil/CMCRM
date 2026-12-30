@@ -22,7 +22,7 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AssignOwnerDto } from "./dto/assign-owner.dto.js";
 import { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
-import { MoveStageDto } from "./dto/move-stage.dto.js";
+import { MoveStageDto, SaleDateDto } from "./dto/move-stage.dto.js";
 import { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { RiscoInterceptor } from "./risco.interceptor.js";
 import { OpportunitiesService } from "./opportunities.service.js";
@@ -190,6 +190,22 @@ export class OpportunitiesController {
     @Param("id") id: string,
   ) {
     return this.opportunities.reroute(tenantContext, viewerEmail, id);
+  }
+
+  @Patch(":id/sale-date")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Corrige a data da venda ganha; mês anterior pede justificativa e avisa o gestor (R4-8.3)",
+  })
+  correctSaleDate(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: SaleDateDto,
+  ) {
+    return this.opportunities.corrigirDataDaVenda(tenantContext, viewerEmail, id, dto);
   }
 
   @Delete(":id")

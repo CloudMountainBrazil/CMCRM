@@ -1122,6 +1122,20 @@ export interface OpportunityStageHistoryTable {
   reopened_from_outcome_reason: string | null;
 }
 
+/** Data efetiva confirmada da venda (0210), só acréscimo; dono: módulo `opportunities`. */
+export interface OpportunityWinDatesTable {
+  id: Generated<string>;
+  seq: ColumnType<string, never, never>;
+  organization_id: string;
+  opportunity_id: string;
+  history_id: string;
+  effective_date: ColumnType<Date, string, never>;
+  previous_date: ColumnType<Date | null, string | null, never>;
+  justification: string | null;
+  recorded_by_user_id: string | null;
+  recorded_at: ColumnType<Date, string | undefined, never>;
+}
+
 /** Dono: módulo `leads` (doc 10 §2 item 3). */
 export interface LeadsTable {
   id: Generated<string>;
@@ -3295,6 +3309,7 @@ export interface Database {
   stages: StagesTable;
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;
+  opportunity_win_dates: OpportunityWinDatesTable;
   cmpex_opportunity_revisions: CmpexOpportunityRevisionsTable;
   cmpex_outbox: CmpexOutboxTable;
   opportunity_cmpex_projects: OpportunityCmpexProjectsTable;

@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsISO8601, IsOptional, IsString, IsUUID } from "class-validator";
+import { IsISO8601, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 
 /**
  * Corpo de `PATCH /opportunities/:id/stage` — item 43 do doc08: mover para uma etapa com
@@ -30,4 +30,31 @@ export class MoveStageDto {
   @IsOptional()
   @IsString()
   outcomeReason?: string;
+
+  @ApiProperty({
+    required: false,
+    description: "Data em que a venda foi fechada (AAAA-MM-DD), só ao ganhar; sem ela vale hoje",
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "a data da venda deve ser AAAA-MM-DD" })
+  effectiveCloseDate?: string;
+
+  @ApiProperty({ required: false, description: "Obrigatória quando a data é de mês anterior" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  justification?: string;
+}
+
+/** Corpo de `PATCH /opportunities/:id/sale-date`: corrige a data de uma venda já ganha. */
+export class SaleDateDto {
+  @ApiProperty()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "a data da venda deve ser AAAA-MM-DD" })
+  effectiveCloseDate!: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  justification?: string;
 }

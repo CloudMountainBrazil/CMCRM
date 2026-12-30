@@ -186,7 +186,9 @@ export function measureMetric(
       return wonInPeriod.length > 0
         ? wonInPeriod.reduce(
             (sum, o) =>
-              sum + (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000,
+              sum +
+              Math.max(0, new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) /
+                86_400_000,
             0,
           ) / wonInPeriod.length
         : null;

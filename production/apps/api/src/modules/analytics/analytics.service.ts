@@ -601,7 +601,7 @@ export class AnalyticsService {
     const winRate = won.length + lost.length > 0 ? won.length / (won.length + lost.length) : null;
 
     const cycleDaysOf = (o: (typeof closed)[number]) =>
-      (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000;
+      Math.max(0, new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000;
     const avgCycleDays = (list: typeof closed) =>
       list.length > 0 ? list.reduce((sum, o) => sum + cycleDaysOf(o), 0) / list.length : null;
 

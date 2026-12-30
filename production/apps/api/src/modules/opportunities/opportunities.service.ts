@@ -11,6 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import {
   closingDates,
+  diaNoFuso,
   fusoDaOrganizacao,
   withTenant,
   type Database,
@@ -23,7 +24,8 @@ import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
 import { empresaAcompanhaDono } from "./company-follows-owner.js";
 import { marcosDoNegocio } from "./opportunity-timeline.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
-import type { MoveStageDto } from "./dto/move-stage.dto.js";
+import type { MoveStageDto, SaleDateDto } from "./dto/move-stage.dto.js";
+import { registrarDataDaVenda } from "./sale-date.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 import { assertOwnerAssignable } from "../companies/owner-assignable.js";
@@ -133,6 +135,15 @@ const DETAIL_COLUMNS = [
   sql<Date | null>`(select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = opportunities.id)`.as(
     "stageChangedAt",
   ),
+  // Quando a venda ganha conta: a data efetiva confirmada do último ganho ou, sem ela, o registro.
+  sql<Date | null>`(select coalesce(
+      (select least((w.effective_date + time '12:00') at time zone 'UTC', now()) from opportunity_win_dates w where w.history_id = g.id order by w.seq desc limit 1),
+      g.changed_at)
+    from opportunity_stage_history g
+    join stages gs on gs.id = g.to_stage_id and gs.type = 'ganha'
+    left join stages gf on gf.id = g.from_stage_id
+    where opportunities.status = 'ganha' and g.opportunity_id = opportunities.id and gf.type is distinct from 'ganha'
+    order by g.changed_at desc limit 1)`.as("saleClosedAt"),
 ] as const;
 
 /**
@@ -1048,7 +1059,9 @@ export class OpportunitiesService {
       const existingExpectedCloseDate = existing.expectedCloseDate
         ? existing.expectedCloseDate.toISOString()
         : null;
-      const expectedCloseDate = dto.expectedCloseDate ?? existingExpectedCloseDate;
+      // A previsão é outra informação: a data da venda só a preenche quando ela está vazia.
+      const expectedCloseDate =
+        dto.expectedCloseDate ?? existingExpectedCloseDate ?? dto.effectiveCloseDate ?? null;
       const missing: string[] = [];
       if (targetStage.requiresNextAction && !nextAction) missing.push("nextAction");
       if (targetStage.requiresExpectedCloseDate && !expectedCloseDate)
@@ -1109,7 +1122,14 @@ export class OpportunitiesService {
         .where("id", "=", id)
         .execute();
 
-      await trx
+      const ganhoNovo = status === "ganha" && existing.status !== "ganha";
+      if (dto.effectiveCloseDate && !ganhoNovo) {
+        throw new BadRequestException(
+          "a data da venda só entra no ganho; para corrigir use a correção da data da venda",
+        );
+      }
+
+      const historico = await trx
         .insertInto("opportunity_stage_history")
         .values({
           organization_id: tenantContext.organizationId,
@@ -1122,7 +1142,19 @@ export class OpportunitiesService {
           reopened_from_status: reaberta ? (existing.status as "ganha" | "perdida") : null,
           reopened_from_outcome_reason: reaberta ? (existing.outcomeReason ?? null) : null,
         })
-        .execute();
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      if (dto.effectiveCloseDate) {
+        await registrarDataDaVenda(trx, {
+          organizationId: tenantContext.organizationId,
+          opportunityId: id,
+          historyId: historico.id,
+          data: dto.effectiveCloseDate,
+          anterior: null,
+          justificativa: dto.justification,
+          autorId: actor.userId,
+        });
+      }
 
       /*
        * HML87: o aviso de aceite do cliente (`?ganhar=1`) só vira lido quando o ganho acontece —
@@ -1188,6 +1220,67 @@ export class OpportunitiesService {
             : "A oportunidade mudou de etapa no CRM.",
       );
       return detalhe;
+    });
+  }
+
+  /**
+   * `PATCH /opportunities/:id/sale-date` (R4-8.3): corrige a data de uma venda já ganha. A linha
+   * antiga fica; a nova passa a valer, e metas e relatórios dos dois períodos se recalculam na leitura.
+   */
+  async corrigirDataDaVenda(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: SaleDateDto,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const actor = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunities")
+        .select(["id", "status"])
+        .where("id", "=", id)
+        .where("deleted_at", "is", null);
+      const scopeCondition = await this.resolveScopeCondition(trx, actor);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const existing = await builder.forUpdate().executeTakeFirst();
+      if (!existing) throw new NotFoundException("oportunidade não encontrada");
+      if (existing.status !== "ganha") {
+        throw new BadRequestException("só venda ganha tem data da venda");
+      }
+      const ganho = await trx
+        .selectFrom("opportunity_stage_history as osh")
+        .innerJoin("stages as para", "para.id", "osh.to_stage_id")
+        .leftJoin("stages as de", "de.id", "osh.from_stage_id")
+        .select(["osh.id", "osh.changed_at as em"])
+        .where("osh.opportunity_id", "=", id)
+        .where("para.type", "=", "ganha")
+        .where(sql<boolean>`de.type is distinct from 'ganha'`)
+        .orderBy("osh.changed_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      if (!ganho) throw new BadRequestException("esta venda não tem registro de ganho");
+      const confirmada = await trx
+        .selectFrom("opportunity_win_dates")
+        .select(sql<string>`effective_date::text`.as("data"))
+        .where("history_id", "=", ganho.id)
+        .orderBy("seq", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      const fuso = await fusoDaOrganizacao(trx, tenantContext.organizationId);
+      const anterior = confirmada?.data ?? diaNoFuso(new Date(ganho.em), fuso);
+      if (anterior === dto.effectiveCloseDate) {
+        throw new BadRequestException("a venda já está nesta data");
+      }
+      await registrarDataDaVenda(trx, {
+        organizationId: tenantContext.organizationId,
+        opportunityId: id,
+        historyId: ganho.id,
+        data: dto.effectiveCloseDate,
+        anterior,
+        justificativa: dto.justification,
+        autorId: actor.userId,
+      });
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
   }
 
