@@ -47,10 +47,12 @@ export class DocumentsController {
     @Query("opportunityId") opportunityId?: string,
     /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde documento arquivado. */
     @Query("includeArchived") includeArchived?: string,
+    @Query("leadId") leadId?: string,
   ) {
     return this.documents.list(tenantContext, viewerEmail, {
       companyId,
       opportunityId,
+      leadId,
       includeArchived: includeArchived === "true",
     });
   }
@@ -121,6 +123,7 @@ export class DocumentsController {
     @Req() request: FastifyRequest,
     @Query("companyId") companyId?: string,
     @Query("opportunityId") opportunityId?: string,
+    @Query("leadId") leadId?: string,
   ) {
     /**
      * Fase 3 (doc 14 §2, escopo 6): passou a aceitar **lote** e a aplicar **allowlist**. Antes era
@@ -138,6 +141,7 @@ export class DocumentsController {
           data: upload.data,
           companyId,
           opportunityId,
+          leadId,
         }),
       );
     }

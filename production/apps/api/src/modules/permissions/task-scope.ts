@@ -2,7 +2,7 @@ import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 import { resolveOpportunityViewer, type OpportunityViewerScope } from "./opportunity-scope.js";
 import { isOwnRowsProfile } from "./row-scope.js";
-import { pelaCarteiraAtual } from "./carteira-atual.js";
+import { pelaCarteiraAtual } from "db";
 
 /**
  * Mesmo recorte de `TasksService.resolveScopeCondition`, para quem não pode injetar `TasksService`

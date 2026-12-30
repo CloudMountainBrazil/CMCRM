@@ -16,7 +16,7 @@ import type { CreateActivityDto } from "./dto/create-activity.dto.js";
 import type { UpdateActivityDto } from "./dto/update-activity.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
-import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
+import { pelaCarteiraAtual } from "db";
 
 interface ViewerScope {
   userId: string;

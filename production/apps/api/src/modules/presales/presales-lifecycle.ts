@@ -123,11 +123,19 @@ export async function demandasAtualizaveis(
   db: Kysely<Database>,
   tenantContext: TenantContext,
   opportunityId: string,
-): Promise<Array<{ id: string; demandRef: string; margemDoEnvio: number | null }>> {
+): Promise<
+  Array<{
+    id: string;
+    demandRef: string;
+    margemDoEnvio: number | null;
+    envelope: unknown;
+    sentAt: Date;
+  }>
+> {
   const linhas = await withTenant(db, tenantContext, async (trx) =>
     trx
       .selectFrom("presales_demands")
-      .select(["id", "demand_ref as demandRef", "envelope"])
+      .select(["id", "demand_ref as demandRef", "envelope", "sent_at as sentAt"])
       .where("opportunity_id", "=", opportunityId)
       .where("delivery_status", "=", "entregue")
       .where((eb) =>
@@ -138,18 +146,53 @@ export async function demandasAtualizaveis(
       )
       .execute(),
   );
-  return linhas.map(({ envelope, ...demanda }) => ({
+  return linhas.map((demanda) => ({
     ...demanda,
-    margemDoEnvio: margemDoEnvelope(envelope),
+    sentAt: demanda.sentAt as unknown as Date,
+    margemDoEnvio: margemDoEnvelope(demanda.envelope),
   }));
 }
 
-function margemDoEnvelope(envelope: unknown): number | null {
+function oportunidadeDoEnvelope(envelope: unknown): Record<string, unknown> {
   const corpo = (typeof envelope === "string" ? JSON.parse(envelope) : envelope) as {
-    opportunity?: { margin_percent?: unknown };
+    opportunity?: Record<string, unknown>;
   } | null;
-  const margem = corpo?.opportunity?.margin_percent;
+  return corpo?.opportunity ?? {};
+}
+
+function margemDoEnvelope(envelope: unknown): number | null {
+  const margem = oportunidadeDoEnvelope(envelope).margin_percent;
   return typeof margem === "number" ? margem : null;
+}
+
+/** Os campos que o contrato R2-03 deixa limpar e que o CRM tem. Margem não é coluna do CRM. */
+const LIMPAVEIS = ["value", "probability", "expected_close_date", "risks", "origin"] as const;
+
+/**
+ * R2-03: limpeza é o campo hoje vazio que já teve valor nesta demanda — no envio, ou depois dele
+ * segundo a trilha. Campo nunca preenchido não vira limpeza.
+ */
+export async function camposLimpos(
+  trx: Transaction<Database>,
+  opportunityId: string,
+  atual: Record<string, unknown>,
+  envio: { envelope: unknown; sentAt: Date },
+): Promise<string[]> {
+  const vazios = LIMPAVEIS.filter((campo) => atual[campo] === undefined);
+  if (vazios.length === 0) return [];
+  const trilha = await trx
+    .selectFrom("audit_log")
+    .select("changes")
+    .where("entity_table", "=", "opportunities")
+    .where("entity_id", "=", opportunityId)
+    .where("action", "=", "update")
+    .where("created_at", ">", envio.sentAt)
+    .execute();
+  const anteriores = [
+    oportunidadeDoEnvelope(envio.envelope),
+    ...trilha.map((t) => (t.changes as { old?: Record<string, unknown> } | null)?.old ?? {}),
+  ];
+  return vazios.filter((campo) => anteriores.some((a) => a[campo] != null && a[campo] !== ""));
 }
 
 /**

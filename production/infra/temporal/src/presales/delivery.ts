@@ -100,6 +100,7 @@ export async function verificarParDoPresales(db: Kysely<Database>): Promise<{
       customerId: r.corpo.customer_id,
       environment: r.corpo.environment,
       queueEnabled: r.corpo.queue_enabled === true,
+      demandClearSupported: r.corpo.demand_clear_supported === true,
     });
     return { ok: true, status: r.status, queueEnabled: r.corpo.queue_enabled === true, erro: null };
   } catch (erro) {

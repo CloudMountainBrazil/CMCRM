@@ -51,6 +51,7 @@ export {
   avaliarEstadoDoPar,
 } from "./presales-pair.js";
 export type { PresalesPairState, AvaliacaoDoPar } from "./presales-pair.js";
+export { pelaCarteiraAtual, isOwnRowsProfile, OWN_ROWS_PROFILE_SLUGS } from "./carteira-atual.js";
 export { aplicarChaveCmpexDaLicenca, resolveCmpexPairKey } from "./cmpex-pair.js";
 export { chaveDoNome } from "./vertical-catalog.js";
 export type { RetentionDataType } from "./retention-catalog.js";

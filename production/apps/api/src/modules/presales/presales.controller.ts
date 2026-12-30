@@ -7,6 +7,7 @@ import { WorkerSecretGuard } from "../ai-autonomy/worker-secret.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { RascunharFichaDto } from "./dto/rascunhar-ficha.dto.js";
 import { CriarDemandaDto } from "./dto/criar-demanda.dto.js";
 import { NotificarMudancaInternaDto } from "./dto/notificar-mudanca-interna.dto.js";
 import { DecidirCancelamentoDto, PedirCancelamentoDto } from "./dto/cancelar-demanda.dto.js";
@@ -56,9 +57,13 @@ export class PresalesController {
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
+    @Body() dto: RascunharFichaDto,
   ) {
     await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
-    const rascunho = await this.presales.rascunharFicha(tenantContext, opportunityId);
+    const rascunho = await this.presales.rascunharFicha(tenantContext, opportunityId, {
+      viewerEmail,
+      documentIds: dto.documentIds ?? [],
+    });
     return this.presales.paraQuemLe(tenantContext, viewerEmail, opportunityId, rascunho);
   }
 

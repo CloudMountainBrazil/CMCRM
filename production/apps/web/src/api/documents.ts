@@ -34,11 +34,13 @@ export interface DocumentDto {
 export function listDocuments(filter: {
   companyId?: string;
   opportunityId?: string;
+  leadId?: string;
   includeArchived?: boolean;
 }): Promise<DocumentDto[]> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  if (filter.leadId) params.set("leadId", filter.leadId);
   if (filter.includeArchived) params.set("includeArchived", "true");
   const query = params.toString();
   return apiGet(`/documents${query ? "?" + query : ""}`);
@@ -99,12 +101,13 @@ export async function uploadDocument(
  */
 export function uploadDocumentWithProgress(
   file: File,
-  filter: { companyId?: string; opportunityId?: string },
+  filter: { companyId?: string; opportunityId?: string; leadId?: string },
   onProgress: (percent: number) => void,
 ): Promise<DocumentDto> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  if (filter.leadId) params.set("leadId", filter.leadId);
   const query = params.toString();
   const suffix = query ? `?${query}` : "";
   return apiUploadWithProgress<DocumentDto>(`/documents${suffix}`, file, onProgress);

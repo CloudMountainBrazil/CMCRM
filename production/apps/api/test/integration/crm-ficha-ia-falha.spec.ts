@@ -89,7 +89,10 @@ describe("rascunho da ficha com a IA fora: os documentos continuam na resposta",
   });
 
   async function conferir(motivo: RegExp) {
-    const r = await service.rascunharFicha(tenantOf(org), opportunityId);
+    const r = await service.rascunharFicha(tenantOf(org), opportunityId, {
+      viewerEmail: "dono@teste.cmcrm",
+      documentIds: [documentId],
+    });
     expect(r.documentos.map((d) => [d.id, d.enviavel])).toEqual([[documentId, true]]);
     expect(r.sheet).toEqual({ title: "Negócio da ficha" });
     expect(r.aviso).toMatch(motivo);

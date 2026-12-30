@@ -87,6 +87,8 @@ Quando a instalação está pareada com o PreSales, a oportunidade ganha o botã
 
 Quando o pré-vendas cria uma oportunidade aqui (projeto que nasceu lá, sem oportunidade no CMCRM), os administradores recebem no sino o aviso "Nova oportunidade vinda do PreSales: … — atribua um responsável" (se a empresa já tem responsável, o aviso diz só "Nova oportunidade vinda do PreSales: …"); o clique abre a oportunidade ou a fila **Sem responsável**. O pré-vendas que assume o projeto no PreSales passa a enxergar a oportunidade aqui, desde que tenha conta no CMCRM e o PreSales informe quem ele é. Na aba PreSales, o passo "Entregue pelo Pre-Sales" acende quando a proposta chega. Depois que a oportunidade tem responsável, os avisos do andamento (proposta enviada, recusada e os demais marcos) vão a ele, e não mais aos administradores.
 
+**Arquivos e ficha.** O lead tem **Anexos do lead**; na conversão eles passam para a oportunidade. No envio ao Pré-vendas, a IA lê só os arquivos marcados, e só quando você pede (**Preencher a ficha com IA**). Sem arquivo marcado, confirme que vai só a ficha.
+
 ## IA
 
 A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela. Ele responde sobre as oportunidades que você pode ver, pelo nome da oportunidade ou da empresa, e lê os documentos anexados a elas (edital, termo de referência), sempre dentro do seu escopo de visibilidade.

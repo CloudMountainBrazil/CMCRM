@@ -12,6 +12,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { LeadsService } from "../leads/leads.service.js";
 import { putObject, getSignedUrl, buildStorageKey } from "./storage/filesystem-storage.js";
 import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
@@ -79,6 +80,7 @@ export class DocumentsService {
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(DocumentsTemporalClientService)
     private readonly temporal: DocumentsTemporalClientService,
+    @Inject(LeadsService) private readonly leads: LeadsService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
@@ -126,6 +128,7 @@ export class DocumentsService {
     filter: {
       companyId?: string;
       opportunityId?: string;
+      leadId?: string;
       /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde documento arquivado. */
       includeArchived?: boolean;
     },
@@ -139,6 +142,7 @@ export class DocumentsService {
       if (filter.companyId) builder = builder.where("documents.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("documents.opportunity_id", "=", filter.opportunityId);
+      if (filter.leadId) builder = builder.where("documents.lead_id", "=", filter.leadId);
       return builder.orderBy("documents.created_at", "desc").limit(200).execute();
     });
   }
@@ -223,6 +227,19 @@ export class DocumentsService {
     }
   }
 
+  /** Anexo no lead: mesma visibilidade do lead; depois de convertido, o anexo vai na oportunidade. */
+  private async assertLeadRef(tenantContext: TenantContext, viewerEmail: string, leadId: string) {
+    let lead: { status: string };
+    try {
+      lead = await this.leads.findById(tenantContext, viewerEmail, leadId);
+    } catch {
+      throw new BadRequestException("lead inválido");
+    }
+    if (lead.status === "convertido") {
+      throw new BadRequestException("lead já convertido: anexe o arquivo na oportunidade");
+    }
+  }
+
   /**
    * Upload real: valida FK cross-módulo, grava em disco (checksum/MIME reais calculados na
    * gravação — nunca confiados do chamador, doc 06 §12.3), insere o registro `enviado` e
@@ -243,12 +260,15 @@ export class DocumentsService {
       data: Buffer;
       companyId?: string;
       opportunityId?: string;
+      leadId?: string;
     },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
     if (input.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, input.companyId);
     if (input.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
+
+    if (input.leadId) await this.assertLeadRef(tenantContext, viewerEmail, input.leadId);
 
     const documentId = randomUUID();
     // CMCRM-P3-003 (Fase 3, segurança — Alto): `input.fileName` é o `filename` cru do
@@ -291,6 +311,7 @@ export class DocumentsService {
           organization_id: tenantContext.organizationId,
           company_id: input.companyId ?? null,
           opportunity_id: input.opportunityId ?? null,
+          lead_id: input.leadId ?? null,
           file_name: input.fileName,
           storage_key: storageKey,
           declared_mime_type: input.declaredMimeType,

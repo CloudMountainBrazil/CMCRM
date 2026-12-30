@@ -1,6 +1,20 @@
 import { sql, type RawBuilder, type Transaction } from "kysely";
-import type { Database } from "db";
-import { isOwnRowsProfile } from "./row-scope.js";
+import type { Database } from "./types.js";
+
+/**
+ * Perfis que só enxergam o que é seu (CRM-B, dono, 06/12/2026). Vive aqui porque a API e o worker
+ * (copiloto) precisam decidir igual.
+ */
+export const OWN_ROWS_PROFILE_SLUGS: readonly string[] = ["executivo-comercial", "visualizador"];
+
+/** `true` quando o perfil do viewer só enxerga os próprios registros. */
+export function isOwnRowsProfile(viewer: {
+  role?: string | null;
+  profileSlug: string | null;
+}): boolean {
+  if (viewer.role === "org_admin") return false;
+  return viewer.profileSlug !== null && OWN_ROWS_PROFILE_SLUGS.includes(viewer.profileSlug);
+}
 
 type Tabela = "tasks" | "activities" | "meetings" | "communications" | "documents";
 
@@ -58,18 +72,31 @@ export async function pelaCarteiraAtual(
   const ou = sql` or `;
   const qualquer = (partes: RawBuilder<unknown>[]) => sql<boolean>`(${sql.join(partes, ou)})`;
 
+  // Anexo do lead: o lead só decide enquanto o arquivo não passou a uma oportunidade.
+  const vigentes: Array<readonly [string, RawBuilder<unknown>]> = vinculos.map(([pai, c]) => [
+    pai,
+    sql`${coluna(c)}`,
+  ]);
+  const historico = [...vinculos];
+  if (tabela === "documents") {
+    vigentes.push([
+      "leads",
+      sql`case when documents.opportunity_id is null then documents.lead_id end`,
+    ]);
+    historico.push(["leads", "lead_id"]);
+  }
   const eDono = qualquer(
-    vinculos.map(
-      ([pai, c]) =>
-        sql`exists (select 1 from ${sql.table(pai)} as v where v.id = ${coluna(c)} and v.owner_user_id ${meus})`,
+    vigentes.map(
+      ([pai, id]) =>
+        sql`exists (select 1 from ${sql.table(pai)} as v where v.id = ${id} and v.owner_user_id ${meus})`,
     ),
   );
   /** Ainda ligado à conta: dono de um vínculo ou de algum negócio da empresa. */
   const ligado = (quem: RawBuilder<unknown>) =>
     qualquer([
-      ...vinculos.map(
-        ([pai, c]) =>
-          sql`exists (select 1 from ${sql.table(pai)} as v where v.id = ${coluna(c)} and v.owner_user_id ${quem})`,
+      ...vigentes.map(
+        ([pai, id]) =>
+          sql`exists (select 1 from ${sql.table(pai)} as v where v.id = ${id} and v.owner_user_id ${quem})`,
       ),
       sql`exists (select 1 from opportunities as o where o.company_id = ${coluna("company_id")} and o.deleted_at is null and (o.owner_user_id ${quem} or o.presales_user_id ${quem}))`,
       sql`exists (select 1 from opportunities as o where o.id = ${coluna("opportunity_id")} and o.presales_user_id ${quem})`,
@@ -77,7 +104,7 @@ export async function pelaCarteiraAtual(
   /** A trilha mostra que um vínculo saiu das mãos de `quem` depois que o registro nasceu. */
   const passou = (quem: RawBuilder<unknown>) =>
     qualquer(
-      vinculos.map(
+      historico.map(
         ([pai, c]) =>
           sql`exists (select 1 from audit_log as t where t.organization_id = ${coluna("organization_id")} and t.entity_id = ${coluna(c)} and t.entity_table = ${pai} and t.action = 'update' and t.created_at > ${coluna("created_at")} and (t.changes->'old'->>'owner_user_id')::uuid ${quem} and t.changes->'old'->>'owner_user_id' is distinct from t.changes->'new'->>'owner_user_id')`,
       ),

@@ -206,7 +206,10 @@ async function main() {
   });
 
   linhas.push("== 2. A IA do CRM lê o edital e propõe a ficha (D09/D36) ==");
-  const rascunho = await presales.rascunharFicha(tenant, cenario.oportunidadeId);
+  const rascunho = await presales.rascunharFicha(tenant, cenario.oportunidadeId, {
+    viewerEmail: cenario.email,
+    documentIds: [cenario.documentoId],
+  });
   checar(
     "a IA leu o texto já extraído, e não o PDF de novo",
     rascunho.caracteresLidos === edital.toString("utf-8").length,

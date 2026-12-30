@@ -99,6 +99,7 @@ export interface PairVerifyResposta {
   environment: string;
   product: string;
   queue_enabled?: boolean;
+  demand_clear_supported?: boolean;
 }
 
 export interface DemandState {

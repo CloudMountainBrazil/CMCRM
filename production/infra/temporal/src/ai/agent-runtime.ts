@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -9,6 +9,7 @@ import {
   copilotListMeetings,
   copilotListOpportunities,
   copilotListTasks,
+  resolveCopilotViewer,
   copilotSearchHelp,
   copilotSellerPerformance,
   copilotSearchOpportunityDocuments,
@@ -1313,10 +1314,12 @@ async function executeReadToolGetCompany(db: Kysely<Database>, input: RunAiAgent
 async function executeReadToolListMyOpenTasks(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return withTenant(db, { organizationId }, (trx) =>
+  return withTenant(db, { organizationId }, async (trx) => {
+    // R5-02: tarefa de conta que saiu da carteira não é mais "minha".
+    const carteira = await pelaCarteiraAtual(trx, await resolveCopilotViewer(trx, actorId), "tasks", sql<boolean>`true`);
     // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
-    trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).where("archived_at", "is", null).orderBy("due_at", "asc").limit(10).execute(),
-  );
+    return trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where(carteira).where("status", "in", ["aberta", "em-andamento", "aguardando"]).where("archived_at", "is", null).orderBy("due_at", "asc").limit(10).execute();
+  });
 }
 
 async function executeReadToolListMyLeads(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {

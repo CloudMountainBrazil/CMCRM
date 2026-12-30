@@ -12,6 +12,15 @@ import { isOwnRowsProfile, resolveOwnRowsViewer } from "./row-scope.js";
  */
 export type LeituraDeTexto = (texto: string, criadoEm: Date | string, daIa: boolean) => boolean;
 
+interface Conta {
+  id: string;
+  name: string | null;
+  legal_name: string | null;
+  trade_name: string | null;
+}
+/** O apelido (nome fantasia) é como as pessoas citam a conta: vale como o nome. */
+const nomesDaConta = (c: Conta) => [c.name, c.legal_name, c.trade_name];
+
 const TUDO: LeituraDeTexto = () => true;
 const SUFIXO = /( (ltda|s a|sa|eireli|me|epp))+$/;
 
@@ -62,8 +71,8 @@ export async function leituraPelaCarteira(
   `.execute(trx);
   if (saidas.rows.length === 0) return TUDO;
 
-  const contasMinhas = sql<{ id: string; name: string | null; legal_name: string | null }>`
-    select c.id, c.name, c.legal_name from companies as c
+  const contasMinhas = sql<Conta>`
+    select c.id, c.name, c.legal_name, c.trade_name from companies as c
     where c.owner_user_id ${meus}
       or exists (select 1 from opportunities as o where o.company_id = c.id and o.deleted_at is null
                  and (o.owner_user_id ${meus} or o.presales_user_id ${meus}))
@@ -76,8 +85,8 @@ export async function leituraPelaCarteira(
   };
 
   const contas = (
-    await sql<{ id: string; name: string | null; legal_name: string | null }>`
-      select c.id, c.name, c.legal_name from companies as c
+    await sql<Conta>`
+      select c.id, c.name, c.legal_name, c.trade_name from companies as c
       where c.id in (${sql.join(ids("companies"))})
         or c.id in (select company_id from opportunities where id in (${sql.join(ids("opportunities"))}))
     `.execute(trx)
@@ -99,12 +108,12 @@ export async function leituraPelaCarteira(
   ).rows;
 
   const perdidos = citaveis([
-    ...contas.flatMap((c) => [c.name, c.legal_name]),
+    ...contas.flatMap(nomesDaConta),
     ...negocios.map((n) => n.name),
     ...pessoas.map((p) => p.name),
   ]);
   if (perdidos.length === 0) return TUDO;
-  const conservados = citaveis(minhas.flatMap((c) => [c.name, c.legal_name]));
+  const conservados = citaveis(minhas.flatMap(nomesDaConta));
   const ultimaTroca = Math.max(...saidas.rows.map((s) => new Date(s.em).getTime()));
 
   return (texto, criadoEm, daIa) => {

@@ -302,3 +302,7 @@ Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a 
 ## ai-proxy: reserva local antes de cada chamada (30/12/2026)
 
 Antes de todo `POST /api/ai-proxy/*` de inferência o CMCRM reserva saldo da organização. Sequência e desfechos em `docs/tecnico/arquitetura.md`, "Reserva de saldo de IA". "Testar a IA" passou a usar o mesmo gateway (`generate-text`). O contrato com o CMSaaS não mudou.
+
+## Limpeza de campo na demanda do CMPCP (R2-03, 30/12/2026)
+
+`platform_presales_pair.demand_clear_supported` (0195) guarda o que o `pair/verify` anunciou. Só com ele o CMCRM envia `opportunity_clear`. Margem não é coluna do CRM e nunca é limpa. O recebedor ainda precisa implementar o contrato.

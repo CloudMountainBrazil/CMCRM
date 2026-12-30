@@ -238,8 +238,15 @@ Tarefas, atividades, reuniões, conversas e documentos têm a regra de autoria d
 ## Envio ao CMPCP e leitura pela carteira (30/12/2026, etapa 2C)
 
 - `POST /presales/opportunities/:id/demands`: `documentIds` é obrigatório (`[]` = nenhum arquivo; ausente = 422). `documentHashes` leva o sha256 visto na tela para cada id marcado; diferente ou ausente = 409. Id fora do alcance de quem envia = 422.
-- `POST /presales/opportunities/:id/sheet-draft`: devolve só os documentos que quem lê alcança e o bloco `comercial`. A ficha proposta pela IA ainda é lida de todos os documentos da oportunidade.
+- `POST /presales/opportunities/:id/sheet-draft`: devolve só os documentos que quem lê alcança e o bloco `comercial`. Corpo opcional `{documentIds}`: a IA lê só esses arquivos (e só as sugestões tiradas deles); ausente ou vazio, nenhuma chamada de IA. Id fora do alcance ou não enviável = 422.
 - Worker: antes de entregar, cada documento declarado é reconferido (mesmo sha256, mesma oportunidade, sem reprovação); o conteúdo é conferido por hash antes do upload.
-- `PATCH` ao CMPCP: repete a `margin_percent` do envelope daquela demanda. Limpeza explícita de campo ainda não existe no contrato vigente, salvo `risks: []`.
-- Análises salvas, execuções, conversas da Análise e do copiloto: filtradas na leitura por `permissions/texto-da-carteira.ts`. É busca por nome no texto: apelido ou abreviação da conta perdida, num texto que também cite conta própria, não é reconhecido.
+- `PATCH` ao CMPCP: repete a `margin_percent` do envelope daquela demanda. Quando o `pair/verify` anuncia `demand_clear_supported: true`, o campo apagado no CRM vai também em `opportunity_clear` (`value`, `probability`, `expected_close_date`, `risks`, `origin`); só entra o que tinha valor no envio ou depois dele, pela trilha. Sem o anúncio, nada muda.
+- Análises salvas, execuções, conversas da Análise e do copiloto: filtradas na leitura por `permissions/texto-da-carteira.ts`. É busca por nome no texto: o nome, a razão social e o nome fantasia (apelido) são reconhecidos; abreviação fora desses três, num texto que também cite conta própria, não.
 - `GET /documents/:id/download-url`: confere a carteira ao emitir. Nenhuma rota resgata a assinatura (`verifySignedUrl` sem chamador).
+
+## Anexo no lead (migração 0195, 30/12/2026)
+
+- `POST /documents?leadId=` e `GET /documents?leadId=`: exigem enxergar o lead (400 "lead inválido"); lead convertido não recebe anexo novo.
+- `POST /leads/:id/convert` grava a empresa e a oportunidade nos anexos do lead; o arquivo, o veredito do antivírus e o `lead_id` ficam.
+- Carteira: antes da conversão, trocar o dono do lead move o anexo junto; depois, valem os vínculos de empresa e oportunidade.
+- Copiloto (worker): tarefa, reunião e conversa passam pela mesma `pelaCarteiraAtual` da API, agora em `packages/db`.

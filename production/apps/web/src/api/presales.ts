@@ -360,8 +360,14 @@ export function verifyPresalesPair(): Promise<PresalesStatusDto> {
   return apiPost<PresalesStatusDto>("/presales/verify");
 }
 
-export function draftPresalesSheet(opportunityId: string): Promise<RascunhoDaFichaDto> {
-  return apiPost<RascunhoDaFichaDto>(`/presales/opportunities/${opportunityId}/sheet-draft`);
+/** `documentIds`: os únicos arquivos que a IA pode ler. Sem eles, a ficha vem sem IA. */
+export function draftPresalesSheet(
+  opportunityId: string,
+  documentIds: string[] = [],
+): Promise<RascunhoDaFichaDto> {
+  return apiPost<RascunhoDaFichaDto>(`/presales/opportunities/${opportunityId}/sheet-draft`, {
+    documentIds,
+  });
 }
 
 export function listPresalesDemands(opportunityId: string): Promise<DemandaDto[]> {

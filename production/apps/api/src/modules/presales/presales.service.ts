@@ -46,6 +46,7 @@ import {
   chaveDaAtualizacao,
   comMargemDoEnvio,
   demandasAtualizaveis,
+  camposLimpos,
   novoIdDePedido,
   resolverLiderDireto,
   retratoDaOportunidade,
@@ -157,6 +158,8 @@ export async function valoresSugeridosDaOportunidade(
   db: Kysely<Database>,
   tenantContext: TenantContext,
   opportunityId: string,
+  /** R4-3-008: sugestão tirada de arquivo não marcado não entra na ficha. */
+  documentIds: string[] = [],
 ): Promise<{
   valores: Partial<Pick<ProjectSheet, CampoDoEdital>>;
   existeSugestaoDoEdital: boolean;
@@ -166,6 +169,12 @@ export async function valoresSugeridosDaOportunidade(
       .selectFrom("opportunity_enrichment_suggestions")
       .select(["field", "value", "status", "created_at as createdAt"])
       .where("opportunity_id", "=", opportunityId)
+      .where((eb) =>
+        eb.or([
+          eb("document_id", "is", null),
+          ...(documentIds.length > 0 ? [eb("document_id", "in", documentIds)] : []),
+        ]),
+      )
       .execute();
     // Ligação C2 → C10 (integração CMI1): o valor já aprovado na oportunidade (migration 0092,
     // só escrito por `OpportunityEnrichmentSuggestionsService.decide()`/`.desfazer()`) vence
@@ -272,11 +281,26 @@ export class PresalesService {
   async rascunharFicha(
     tenantContext: TenantContext,
     opportunityId: string,
+    /** R4-3-008: a IA lê só estes arquivos. Sem escolha, não lê nenhum. */
+    escolha: { viewerEmail: string; documentIds: string[] } = { viewerEmail: "", documentIds: [] },
   ): Promise<RascunhoDaFicha> {
-    const { oportunidade, documentos, textos } = await this.carregarContexto(
-      tenantContext,
-      opportunityId,
-    );
+    const contexto = await this.carregarContexto(tenantContext, opportunityId);
+    const { oportunidade, documentos } = contexto;
+    const marcados = new Set(escolha.documentIds);
+    if (marcados.size > 0) {
+      const alcance = await withTenant(this.db, tenantContext, (trx) =>
+        documentosQueQuemLeAlcanca(trx, escolha.viewerEmail, opportunityId),
+      );
+      const disponiveis = new Set(
+        documentos.filter((d) => d.enviavel && alcance.has(d.id)).map((d) => d.id),
+      );
+      if ([...marcados].some((id) => !disponiveis.has(id))) {
+        throw new UnprocessableEntityException(
+          "a escolha inclui um arquivo que não está disponível nesta oportunidade: abra o envio de novo e confira",
+        );
+      }
+    }
+    const textos = contexto.textos.filter((t) => marcados.has(t.documentId));
 
     // 0174: a vertical já escolhida na oportunidade vence o texto da IA e o texto antigo.
     const escolhida = await withTenant(this.db, tenantContext, async (trx) =>
@@ -312,6 +336,7 @@ export class PresalesService {
       this.db,
       tenantContext,
       opportunityId,
+      [...marcados],
     );
     if (existeSugestaoDoEdital) {
       const sheet: Partial<ProjectSheet> = { title: oportunidade.name, ...valores, ...catalogo };
@@ -339,7 +364,9 @@ export class PresalesService {
         caracteresLidos: 0,
         custoUsd: null,
         aviso:
-          "Nenhum documento desta oportunidade tem texto extraído ainda — a ficha começa vazia e pode ser preenchida à mão.",
+          marcados.size === 0
+            ? "Nenhum arquivo marcado: nada foi lido pela IA. Marque os arquivos e peça o preenchimento, ou preencha à mão."
+            : "Os arquivos marcados não têm texto extraído — preencha a ficha à mão.",
       };
     }
 
@@ -1565,12 +1592,22 @@ export class PresalesService {
         note: nota,
       };
 
+      // R2-03: só quem anunciou suporte recebe a limpeza explícita.
+      const { demandClearSupported } = await lerEstadoDoPar(this.db);
       for (const alvo of alvos) {
+        const limpar = demandClearSupported
+          ? await withTenant(this.db, tenantContext, (trx) =>
+              camposLimpos(trx, opportunityId, corpo.opportunity, alvo),
+            )
+          : [];
         await this.temporal.atualizarDemanda({
           organizationId: tenantContext.organizationId,
           demandId: alvo.id,
           idempotencyKey: chaveDaAtualizacao(alvo.id, agora),
-          corpo: comMargemDoEnvio(corpo, alvo.margemDoEnvio),
+          corpo: {
+            ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
+            ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
+          },
         });
       }
     } catch (err) {

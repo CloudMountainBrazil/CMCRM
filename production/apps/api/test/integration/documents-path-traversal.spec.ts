@@ -43,6 +43,7 @@ describe("documents: path traversal via fileName (CMCRM-P3-003)", () => {
       {} as CompaniesService,
       {} as OpportunitiesService,
       { startProcessing: async () => undefined } as unknown as DocumentsTemporalClientService,
+      {} as never,
     );
   });
 

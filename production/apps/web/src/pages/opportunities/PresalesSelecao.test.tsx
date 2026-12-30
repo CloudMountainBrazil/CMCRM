@@ -87,4 +87,28 @@ describe("envio ao CMPCP: escolha dos arquivos e dados comerciais", () => {
       documentHashes: { b: "b-hash" },
     });
   });
+
+  it("a IA só lê os marcados; sem arquivo, o envio pede confirmação clara", async () => {
+    vi.mocked(presales.createPresalesDemand).mockClear();
+    vi.mocked(presales.draftPresalesSheet).mockClear();
+    render(<PresalesPanel opportunityId="o1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Enviar para o CMPCP/ }));
+    const caixas = await screen.findAllByRole("checkbox", { name: /\.pdf/ });
+    expect(vi.mocked(presales.draftPresalesSheet).mock.calls[0]).toEqual(["o1"]);
+    const ler = screen.getByRole("button", { name: "Preencher a ficha com IA" });
+    expect(ler).toBeDisabled();
+    fireEvent.click(caixas[0]!);
+    fireEvent.click(ler);
+    await waitFor(() => expect(presales.draftPresalesSheet).toHaveBeenLastCalledWith("o1", ["a"]));
+    fireEvent.click(caixas[0]!);
+    const botoes = screen.getAllByRole("button", { name: "Enviar para o CMPCP" });
+    fireEvent.click(botoes[botoes.length - 1]!);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nenhum arquivo marcado");
+    expect(presales.createPresalesDemand).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar: enviar só a ficha" }));
+    await waitFor(() => expect(presales.createPresalesDemand).toHaveBeenCalled());
+    expect(vi.mocked(presales.createPresalesDemand).mock.calls[0]![1]).toMatchObject({
+      documentIds: [],
+    });
+  });
 });

@@ -1554,6 +1554,7 @@ export interface CommunicationMessageAttachmentsTable {
 export interface DocumentsTable {
   id: Generated<string>;
   organization_id: string;
+  lead_id: ColumnType<string | null, string | null | undefined, string | null>;
   company_id: string | null;
   opportunity_id: string | null;
   file_name: string;
@@ -2170,6 +2171,7 @@ export interface PlatformPresalesPairTable {
   presales_customer_id: string | null;
   presales_environment: string | null;
   queue_enabled: boolean | null;
+  demand_clear_supported: Generated<boolean>;
   verified_at: ColumnType<Date, string | undefined | null, string | null> | null;
   verify_error: string | null;
   updated_at: ColumnType<Date, string | undefined, string>;

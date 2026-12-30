@@ -503,6 +503,14 @@ export class LeadsService {
         .where("id", "=", id)
         .execute();
 
+      // R4-3-008: os anexos do lead passam à oportunidade, sem novo envio.
+      await trx
+        .updateTable("documents")
+        .set({ company_id: dto.companyId, opportunity_id: opportunity.id as string })
+        .where("lead_id", "=", id)
+        .where("opportunity_id", "is", null)
+        .execute();
+
       return this.withScore(await this.selectDetail(trx, id).executeTakeFirstOrThrow());
     });
   }

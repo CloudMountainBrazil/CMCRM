@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
+
+- **Lead.** Anexos no próprio lead; na conversão passam à oportunidade sem novo envio, com o mesmo antivírus, permissão, carteira e trilha (migração 0195).
+- **Envio ao CMPCP.** Abrir a janela não chama a IA. Ela lê só os arquivos marcados. Sem arquivo, vai só a ficha, depois de confirmação.
+- **Copiloto.** Tarefas, reuniões e conversas seguem a carteira atual, com a mesma regra da API.
+- **Textos de IA.** O nome fantasia da conta perdida também é reconhecido.
+- **Campo apagado.** Com o CMPCP anunciando suporte, vai em `opportunity_clear`.
+
 ## Não publicado — envio ao CMPCP só com o que foi escolhido (30/12/2026)
 
 - **Arquivos.** Nenhum vem marcado. Vão só os marcados, inclusive o texto. Pedido sem a lista é recusado; lista vazia não envia arquivo.

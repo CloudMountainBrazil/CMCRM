@@ -235,3 +235,31 @@ describe("copiloto: data_scope nos 4 ramos de copilot-scoped-tools", () => {
     expectOnly(await seen(admin), [own, semPerfil, outro]);
   });
 });
+
+describe("R5-02: o copiloto segue a carteira atual, a mesma regra da API", () => {
+  it("conta transferida: quem perdeu deixa de ver tarefa, reunião e conversa; o novo vê", async () => {
+    const antigo = await createUser("antigo@copilot.test", "member", await createProfile("executivo-comercial"));
+    const novo = await createUser(
+      "novo@copilot.test",
+      "member",
+      (await migratorDb.selectFrom("permission_profiles").select("id").where("organization_id", "=", orgId).where("slug", "=", "executivo-comercial").executeTakeFirstOrThrow()).id,
+    );
+    const company = await migratorDb
+      .insertInto("companies")
+      .values({ organization_id: orgId, name: "Conta que muda", owner_user_id: antigo })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const base = { organization_id: orgId, company_id: company.id };
+    const task = await migratorDb.insertInto("tasks").values({ ...base, title: "t", assignee_user_id: antigo, created_by_user_id: antigo }).returning("id").executeTakeFirstOrThrow();
+    const meeting = await migratorDb.insertInto("meetings").values({ ...base, title: "r", scheduled_at: new Date().toISOString(), created_by_user_id: antigo }).returning("id").executeTakeFirstOrThrow();
+    const conversa = await migratorDb.insertInto("communications").values({ ...base, contact_name: "c", assignee_user_id: antigo, created_by_user_id: antigo }).returning("id").executeTakeFirstOrThrow();
+    const de = async (u: string) => {
+      const v = await seen(u);
+      return [v.task.includes(task.id), v.meeting.includes(meeting.id), v.communication.includes(conversa.id)];
+    };
+    expect(await de(antigo)).toEqual([true, true, true]);
+    await migratorDb.updateTable("companies").set({ owner_user_id: novo }).where("id", "=", company.id).execute();
+    expect(await de(antigo)).toEqual([false, false, false]);
+    expect(await de(novo)).toEqual([true, true, true]);
+  });
+});

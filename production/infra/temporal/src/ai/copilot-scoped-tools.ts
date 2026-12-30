@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database, diaNoFuso, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, mesNoFuso } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, diaNoFuso, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, mesNoFuso, isOwnRowsProfile, pelaCarteiraAtual } from "db";
 import { searchProductHelp } from "./product-help-articles.js";
 
 /**
@@ -32,7 +32,7 @@ interface CopilotViewerScope {
   teamId: string | null;
 }
 
-async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: string): Promise<CopilotViewerScope> {
+export async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: string): Promise<CopilotViewerScope> {
   const user = await trx
     .selectFrom("users")
     .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
@@ -41,14 +41,6 @@ async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: str
     .executeTakeFirst();
   if (!user) return { userId: actorUserId, role: "member", profileSlug: null, dataScope: "own", teamId: null };
   return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, dataScope: user.dataScope ?? "own", teamId: user.teamId };
-}
-
-/**
- * CRM-B (dono, 06/12/2026): Executivo Comercial e Visualizador só enxergam os PRÓPRIOS registros —
- * mesma regra de `apps/api/src/modules/permissions/row-scope.ts` (MANTENHA EM SINCRONIA).
- */
-function isOwnRowsProfile(viewer: CopilotViewerScope): boolean {
-  return viewer.role !== "org_admin" && (viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador");
 }
 
 /** Retorna a condição SQL de escopo a aplicar num `.where()` contra `opportunities`, ou `null` se o perfil vê tudo — mesma semântica de `OpportunitiesService.resolveScopeCondition`. */
@@ -106,7 +98,7 @@ async function resolveSellerScopeUserIds(trx: Transaction<Database>, viewer: Cop
  * coluna/perfil, mesmo fallback `return null` para qualquer perfil fora da lista explícita —
  * comportamento já real hoje, não inventado aqui).
  */
-async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+async function autoriaTask(trx: Transaction<Database>, viewer: CopilotViewerScope) {
   if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
@@ -122,8 +114,14 @@ async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: Cop
   return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
 }
 
+/** R5-02: a mesma regra de carteira atual da API. */
+async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  const autor = await autoriaTask(trx, viewer);
+  return autor && pelaCarteiraAtual(trx, viewer, "tasks", autor);
+}
+
 /** Mesmo princípio de `resolveTaskScopeCondition`, réplica exata de `MeetingsService.resolveScopeCondition` (posse direta via `created_by_user_id`, sem `assignee` em `meetings`). */
-async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+async function autoriaMeeting(trx: Transaction<Database>, viewer: CopilotViewerScope) {
   if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
@@ -139,8 +137,14 @@ async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: 
   return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
 }
 
+/** R5-02: a mesma regra de carteira atual da API. */
+async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  const autor = await autoriaMeeting(trx, viewer);
+  return autor && pelaCarteiraAtual(trx, viewer, "meetings", autor);
+}
+
 /** Mesmo princípio, réplica exata de `CommunicationsService.resolveScopeCondition`. */
-async function resolveCommunicationScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+async function autoriaCommunication(trx: Transaction<Database>, viewer: CopilotViewerScope) {
   if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
@@ -154,6 +158,12 @@ async function resolveCommunicationScopeCondition(trx: Transaction<Database>, vi
   // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
   if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
+}
+
+/** R5-02: a mesma regra de carteira atual da API. */
+async function resolveCommunicationScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  const autor = await autoriaCommunication(trx, viewer);
+  return autor && pelaCarteiraAtual(trx, viewer, "communications", autor);
 }
 
 export async function copilotListOpportunities(

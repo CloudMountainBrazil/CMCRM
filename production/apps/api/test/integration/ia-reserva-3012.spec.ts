@@ -97,7 +97,19 @@ async function cenario(limite: number, quantos = 6) {
     config,
     undefined as never,
   );
-  return { org, dono, fichas, ficha };
+  // R4-3-008: a IA só lê o que o vendedor marcou; aqui ele marca o edital da oportunidade.
+  const rascunhar = async (opp: string) => {
+    const docs = await db
+      .selectFrom("documents")
+      .select("id")
+      .where("opportunity_id", "=", opp)
+      .execute();
+    return ficha.rascunharFicha(tenantOf(org), opp, {
+      viewerEmail: dono.email,
+      documentIds: docs.map((d) => d.id),
+    });
+  };
+  return { org, dono, fichas, ficha, rascunhar };
 }
 
 async function saldo(organizationId: string) {
@@ -127,9 +139,9 @@ describe("IA: reserva antes de sair (R2-13, R2-08)", () => {
   });
 
   it("saldo para uma ficha e seis pedidos simultâneos: só um sai", async () => {
-    const { org, fichas, ficha } = await cenario(0.5);
+    const { org, fichas, rascunhar } = await cenario(0.5);
     const fetchMock = cmsaas(0.5);
-    const rs = await Promise.all(fichas.map((o) => ficha.rascunharFicha(tenantOf(org), o)));
+    const rs = await Promise.all(fichas.map((o) => rascunhar(o)));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // Quem ficou de fora continua podendo preencher à mão.
     expect(rs.filter((r) => /preencha a ficha manualmente/.test(r.aviso ?? ""))).toHaveLength(5);
@@ -141,24 +153,24 @@ describe("IA: reserva antes de sair (R2-13, R2-08)", () => {
     const b = await cenario(0.5, 2);
     const fetchMock = cmsaas(0.01);
     await Promise.all([
-      ...a.fichas.map((o) => a.ficha.rascunharFicha(tenantOf(a.org), o)),
-      ...b.fichas.map((o) => b.ficha.rascunharFicha(tenantOf(b.org), o)),
+      ...a.fichas.map((o) => a.rascunhar(o)),
+      ...b.fichas.map((o) => b.rascunhar(o)),
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("reabrir a ficha já lida não cobra de novo", async () => {
-    const { org, fichas, ficha } = await cenario(5, 1);
+    const { fichas, rascunhar } = await cenario(5, 1);
     const fetchMock = cmsaas(0.01);
-    await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
-    const segunda = await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
+    await rascunhar(fichas[0]!);
+    const segunda = await rascunhar(fichas[0]!);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(segunda.sheet.title).toBe("Ficha");
     expect(segunda.custoUsd).toBeNull();
   });
 
   it("IA desligada: ficha e explicação do lead não saem", async () => {
-    const { org, dono, fichas, ficha } = await cenario(5, 1);
+    const { org, dono, fichas, rascunhar } = await cenario(5, 1);
     await getMigratorDb()
       .updateTable("organizations")
       .set({ ai_enabled: false })
@@ -174,7 +186,7 @@ describe("IA: reserva antes de sair (R2-13, R2-08)", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
     const fetchMock = cmsaas();
-    const r = await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
+    const r = await rascunhar(fichas[0]!);
     expect(r.aviso).toMatch(/desativada.*preencha a ficha manualmente/);
     const leads = new LeadsService(getAppDb(), {} as never, config);
     await expect(leads.getScoreExplanation(tenantOf(org), dono.email, lead.id)).rejects.toThrow(
@@ -184,13 +196,13 @@ describe("IA: reserva antes de sair (R2-13, R2-08)", () => {
   });
 
   it("resposta perdida depois do envio: o saldo segue preso e a operação não se repete", async () => {
-    const { org, fichas, ficha } = await cenario(0.5, 2);
+    const { org, fichas, rascunhar } = await cenario(0.5, 2);
     const fetchMock = cmsaas(0, async () => {
       throw new TypeError("fetch failed");
     });
-    await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
-    const repetida = await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
-    const outra = await ficha.rascunharFicha(tenantOf(org), fichas[1]!);
+    await rascunhar(fichas[0]!);
+    const repetida = await rascunhar(fichas[0]!);
+    const outra = await rascunhar(fichas[1]!);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(repetida.aviso).toMatch(/sem confirmação/);
     expect(outra.aviso).toMatch(/saldo/);
@@ -198,14 +210,14 @@ describe("IA: reserva antes de sair (R2-13, R2-08)", () => {
   });
 
   it("o CMSaaS nega: a reserva é cancelada e o saldo volta", async () => {
-    const { org, fichas, ficha } = await cenario(0.5, 1);
+    const { org, fichas, rascunhar } = await cenario(0.5, 1);
     const fetchMock = cmsaas(
       0,
       async () =>
         new Response(JSON.stringify({ success: false, code: "quota_exceeded" }), { status: 403 }),
     );
-    await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
-    await ficha.rascunharFicha(tenantOf(org), fichas[0]!);
+    await rascunhar(fichas[0]!);
+    await rascunhar(fichas[0]!);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const s = await saldo(org.id);
     expect(s.uso).toBe(0);

@@ -1,7 +1,7 @@
 import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
-import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
+import { pelaCarteiraAtual } from "db";
 
 async function recorteDeAutoria(
   trx: Transaction<Database>,

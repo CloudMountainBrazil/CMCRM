@@ -1,28 +1,9 @@
 import { sql, type RawBuilder, type Transaction } from "kysely";
-import type { Database } from "db";
+import { OWN_ROWS_PROFILE_SLUGS, isOwnRowsProfile, type Database } from "db";
 import { perfilComercialPodeAtribuir } from "../opportunities/perfis-que-atribuem.js";
 
-/**
- * CRM-B (dono, 06/12/2026) — escopo de LINHAS por perfil: o Executivo Comercial e o Visualizador
- * veem e editam só os PRÓPRIOS registros (resposta "Só vê o seu"), inclusive empresas e pessoas.
- * Antes, o ramo por slug devolvia `null` ("vê a organização inteira") nos serviços de linha.
- *
- * Fonte ÚNICA do conjunto de slugs: cada serviço continua tendo o seu predicado por entidade
- * (o campo de dono muda: `owner_user_id`, `assignee_user_id`, `created_by_user_id`...), mas a
- * decisão "este perfil só enxerga o que é seu" vive aqui, para nenhum serviço novo esquecê-la.
- * Gestor, Diretor, Pré-vendas e `org_admin` NÃO mudam (cada serviço trata os seus ramos antes).
- * A cópia do Temporal (`infra/temporal/src/ai/copilot-scoped-tools.ts`) segue em sincronia.
- */
-export const OWN_ROWS_PROFILE_SLUGS: readonly string[] = ["executivo-comercial", "visualizador"];
-
-/** `true` quando o perfil do viewer só enxerga os próprios registros por decisão do dono. */
-export function isOwnRowsProfile(viewer: {
-  role?: string | null;
-  profileSlug: string | null;
-}): boolean {
-  if (viewer.role === "org_admin") return false;
-  return viewer.profileSlug !== null && OWN_ROWS_PROFILE_SLUGS.includes(viewer.profileSlug);
-}
+// Fonte única do conjunto de perfis "só vê o seu": `packages/db` (a API e o worker decidem igual).
+export { OWN_ROWS_PROFILE_SLUGS, isOwnRowsProfile };
 
 export interface OwnRowsViewer {
   userId: string;

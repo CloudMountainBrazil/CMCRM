@@ -19,7 +19,7 @@ import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { tarefaForaDeArquivado } from "../permissions/fora-de-arquivado.js";
-import { pelaCarteiraAtual } from "../permissions/carteira-atual.js";
+import { pelaCarteiraAtual } from "db";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de

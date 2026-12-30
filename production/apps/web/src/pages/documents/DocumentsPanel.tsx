@@ -49,6 +49,8 @@ function formatBytes(sizeBytes: string): string {
 export interface DocumentsPanelProps {
   companyId?: string;
   opportunityId?: string;
+  /** Anexos do lead: passam à oportunidade na conversão. */
+  leadId?: string;
   /** CRM-ENT: muda quando o canal ao vivo avisa que algo chegou do Pre-Sales — recarrega a lista. */
   refreshKey?: number;
 }
@@ -85,7 +87,12 @@ const DOCUMENT_EXTENSIONS = [
   ".zip",
 ] as const;
 
-export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: DocumentsPanelProps) {
+export function DocumentsPanel({
+  companyId,
+  opportunityId,
+  leadId,
+  refreshKey = 0,
+}: DocumentsPanelProps) {
   // Fase 3 (A6): o limite real desta organização, não um número cravado no código.
   const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
@@ -106,16 +113,18 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
 
   useEffect(() => {
     let cancelled = false;
-    listDocuments({ companyId, opportunityId, includeArchived: showArchived }).then((data) => {
-      if (!cancelled) {
-        setDocuments(data);
-        setLoading(false);
-      }
-    });
+    listDocuments({ companyId, opportunityId, leadId, includeArchived: showArchived }).then(
+      (data) => {
+        if (!cancelled) {
+          setDocuments(data);
+          setLoading(false);
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [companyId, opportunityId, generation, showArchived, refreshKey]);
+  }, [companyId, opportunityId, leadId, generation, showArchived, refreshKey]);
 
   // O arquivo da proposta não está na tabela de documentos: vem do cartão da proposta, pelo mesmo
   // recorte de acesso da aba Propostas (a lista já é filtrada pelo servidor).
@@ -160,7 +169,7 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
           label="Arraste documentos aqui ou clique para escolher"
           hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível; com a IA ligada, a indexação do texto gera custo. Limite de 300 páginas por documento."
           upload={(file, onProgress) =>
-            uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
+            uploadDocumentWithProgress(file, { companyId, opportunityId, leadId }, onProgress)
           }
           onQueueSettled={() => setGeneration((g) => g + 1)}
         />

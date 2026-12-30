@@ -246,9 +246,6 @@ function BotaoEnviarParaPreVendas({
   return (
     <div>
       <Button onClick={onAbrirFormulario}>Enviar para o CMPCP</Button>
-      <AvisoDeCustoDeIa>
-        Ao abrir a ficha, a IA lê os documentos e gera custo. A mesma leitura não é cobrada de novo.
-      </AvisoDeCustoDeIa>
     </div>
   );
 }
@@ -927,11 +924,10 @@ const CAMPOS_OBRIGATORIOS: { chave: keyof ProjectSheetDto; rotulo: string }[] = 
   { chave: "procurement_modality", rotulo: "Modalidade de compra" },
 ];
 
-function calcularPendencias(ficha: Partial<ProjectSheetDto>, selecionados: string[]): string[] {
+function calcularPendencias(ficha: Partial<ProjectSheetDto>): string[] {
   const campos = CAMPOS_OBRIGATORIOS.filter((c) => !String(ficha[c.chave] ?? "").trim()).map(
     (c) => c.rotulo,
   );
-  if (selecionados.length === 0) campos.push("ao menos 1 documento");
   return campos;
 }
 
@@ -1149,6 +1145,79 @@ function useVerticalDaFicha(
   };
 }
 
+function rotuloDoEnvio(enviando: boolean, reenvio: boolean): string {
+  if (enviando) return "Enviando…";
+  return reenvio ? "Reenviar para o CMPCP" : "Enviar para o CMPCP";
+}
+
+function LeituraPorIa({
+  visivel,
+  lendo,
+  marcados,
+  onLer,
+}: {
+  visivel: boolean;
+  lendo: boolean;
+  marcados: number;
+  onLer: () => void;
+}) {
+  if (!visivel) return null;
+  return (
+    <div className="mt-3 flex flex-col items-start gap-1">
+      <Button variant="secondary" onClick={onLer} disabled={lendo || marcados === 0}>
+        {lendo ? "Lendo…" : "Preencher a ficha com IA"}
+      </Button>
+      <AvisoDeCustoDeIa>
+        A IA lê só os arquivos marcados e gera custo. A mesma leitura não é cobrada de novo.
+      </AvisoDeCustoDeIa>
+    </div>
+  );
+}
+
+function RodapeDoEnvio({
+  confirmarSoFicha,
+  enviando,
+  bloqueado,
+  rotulo,
+  onVoltar,
+  onCancelar,
+  onEnviar,
+}: {
+  confirmarSoFicha: boolean;
+  enviando: boolean;
+  bloqueado: boolean;
+  rotulo: string;
+  onVoltar: () => void;
+  onCancelar: () => void;
+  onEnviar: () => void;
+}) {
+  return (
+    <>
+      {confirmarSoFicha ? (
+        <p
+          role="alert"
+          className="mt-2 rounded-lg border border-warning bg-warning-bg px-3.5 py-2 font-sans type-aux text-text"
+        >
+          Nenhum arquivo marcado. Vão só a ficha e os dados comerciais: nenhum arquivo e nenhum
+          texto de arquivo.
+        </p>
+      ) : null}
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
+        <Button
+          variant="secondary"
+          onClick={confirmarSoFicha ? onVoltar : onCancelar}
+          disabled={enviando}
+        >
+          {confirmarSoFicha ? "Voltar" : "Cancelar"}
+        </Button>
+        <Button onClick={onEnviar} disabled={enviando || bloqueado}>
+          {confirmarSoFicha && !enviando ? "Confirmar: enviar só a ficha" : rotulo}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function FormularioDeEnvio({
   opportunityId,
   demandaParaReeditar,
@@ -1171,6 +1240,9 @@ function FormularioDeEnvio({
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const [lidos, setLidos] = useState(0);
+  const [confirmarSoFicha, setConfirmarSoFicha] = useState(false);
   // Congelado no instante em que o formulário abriu (inicializador preguiçoso do `useState`, só
   // roda na primeira renderização): o valor NÃO deve mudar por causa de um recarregamento de
   // `demandas` vindo do SSE enquanto o vendedor ainda está editando — isso sobrescreveria a
@@ -1201,7 +1273,25 @@ function FormularioDeEnvio({
     };
   }, [opportunityId, reeditando]);
 
+  /** R4-3-008: a IA só lê o que está marcado; o que ela não devolve fica como estava. */
+  async function preencherComIa() {
+    setLendo(true);
+    setErro(null);
+    try {
+      const r = await draftPresalesSheet(opportunityId, selecionados);
+      setRascunho(r);
+      setLidos(selecionados.length);
+      const propostos = Object.entries(r.sheet).filter(([, valor]) => valor);
+      setFicha((atual) => ({ ...atual, ...Object.fromEntries(propostos) }));
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setLendo(false);
+    }
+  }
+
   function alternarDocumento(id: string, marcado: boolean) {
+    setConfirmarSoFicha(false);
     setSelecionados((atual) => (marcado ? [...atual, id] : atual.filter((outro) => outro !== id)));
   }
 
@@ -1214,6 +1304,11 @@ function FormularioDeEnvio({
   async function enviar() {
     if (avisoDoNumero(margem)) {
       setErro("Margem inválida. Use o formato 12,5.");
+      return;
+    }
+    // Sem arquivo marcado, só a ficha vai, e isso precisa ser dito antes.
+    if (selecionados.length === 0 && !confirmarSoFicha) {
+      setConfirmarSoFicha(true);
       return;
     }
     setEnviando(true);
@@ -1234,14 +1329,12 @@ function FormularioDeEnvio({
   }
 
   const documentos: DocumentoElegivelDto[] = rascunho?.documentos ?? [];
-  const pendencias = calcularPendencias(fichaParaEnviar, selecionados);
+  const pendencias = calcularPendencias(fichaParaEnviar);
   const podeEnviar = pendencias.length === 0;
   const tentativasAnteriores = (demandasAnteriores ?? [])
     .slice()
     .sort((a, b) => a.sequence - b.sequence);
-  let rotuloDoBotaoEnviar = "Enviar para o CMPCP";
-  if (enviando) rotuloDoBotaoEnviar = "Enviando…";
-  else if (reeditando) rotuloDoBotaoEnviar = "Reenviar para o CMPCP";
+  const rotuloDoBotaoEnviar = rotuloDoEnvio(enviando, !!reeditando);
 
   return (
     <Dialog
@@ -1258,7 +1351,7 @@ function FormularioDeEnvio({
             // extraído, ou a extração falhou) — mesmo sinal que `InfoDoRascunho` já usa abaixo
             // para decidir se mostra "A IA leu N caracteres...".
             rascunho && rascunho.caracteresLidos > 0
-            ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o CMPCP abre o projeto com o que estiver aqui."
+            ? "A IA leu o texto dos arquivos marcados e propôs esta ficha. Confira antes de enviar — o CMPCP abre o projeto com o que estiver aqui."
             : "Preencha a ficha abaixo antes de enviar — o CMPCP abre o projeto com o que estiver aqui."
       }
       className="max-w-[1200px]"
@@ -1273,11 +1366,7 @@ function FormularioDeEnvio({
               tentativasAnteriores={tentativasAnteriores}
             />
           ) : null}
-          <InfoDoRascunho
-            erro={erro}
-            rascunho={rascunho}
-            documentosComTexto={documentos.filter((d) => d.extractedChars > 0).length}
-          />
+          <InfoDoRascunho erro={erro} rascunho={rascunho} documentosComTexto={lidos} />
 
           {/*
            * F14 (feedback do dono sobre a F13): os campos estavam todos numa coluna/grid só, sem
@@ -1438,6 +1527,12 @@ function FormularioDeEnvio({
               selecionados={selecionados}
               onAlternar={alternarDocumento}
             />
+            <LeituraPorIa
+              visivel={documentos.length > 0}
+              lendo={lendo}
+              marcados={selecionados.length}
+              onLer={() => void preencherComIa()}
+            />
           </SectionCard>
 
           <CamposComerciais comercial={rascunho?.comercial} margem={margem} />
@@ -1466,14 +1561,15 @@ function FormularioDeEnvio({
           Faltam: {pendencias.join(", ")}.
         </p>
       ) : null}
-      <div className="mt-2 flex justify-end gap-2">
-        <Button variant="secondary" onClick={onFechar} disabled={enviando}>
-          Cancelar
-        </Button>
-        <Button onClick={() => void enviar()} disabled={enviando || carregando || !podeEnviar}>
-          {rotuloDoBotaoEnviar}
-        </Button>
-      </div>
+      <RodapeDoEnvio
+        confirmarSoFicha={confirmarSoFicha}
+        enviando={enviando}
+        bloqueado={lendo || carregando || !podeEnviar}
+        rotulo={rotuloDoBotaoEnviar}
+        onVoltar={() => setConfirmarSoFicha(false)}
+        onCancelar={onFechar}
+        onEnviar={() => void enviar()}
+      />
     </Dialog>
   );
 }

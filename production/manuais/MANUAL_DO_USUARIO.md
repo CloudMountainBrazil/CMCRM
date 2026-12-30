@@ -284,7 +284,9 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 
 **[PRINT: p2c-01-documento.png | Pedido do cliente anexado]**
 
-**Por quê:** sem documento não há envio. É dele que o pré-vendas parte, e é dele que a IA tira o rascunho da ficha.
+**Por quê:** é do documento que o pré-vendas parte, e é dele que a IA tira o rascunho da ficha, quando você pede.
+
+Quem recebeu o arquivo antes de existir o negócio anexa no próprio lead, em **Anexos do lead**. Na conversão, os arquivos passam para o negócio sem novo envio.
 
 **Regra:** cada documento tem até 25 MB e no máximo 300 páginas. Arquivo reprovado no antivírus não vai.
 
@@ -292,7 +294,7 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 
 1. No negócio, clique na aba do CMPCP. No logotipo dela se lê **PRESALES**.
 2. Clique em **Enviar para o CMPCP**.
-3. Espere a ficha aparecer. Se o documento já foi lido no anexo, a janela reaproveita essa leitura e avisa: "Vertical, descrição, prazo de entrega, modalidade e subtipo vieram das sugestões já extraídas do edital, sem nova chamada à IA. Validade da proposta e orientação de marca não vêm do edital — preencha à mão." Se não houver leitura pronta, a IA lê os documentos quando a janela abre. Se a IA não estiver disponível, a janela avisa em amarelo, mostra os documentos do mesmo jeito e você preenche a ficha à mão.
+3. Espere a ficha aparecer. Abrir a janela não chama a IA. Para ela preencher, marque os arquivos em **Documentos que vão junto** e clique em **Preencher a ficha com IA**: a IA lê só os marcados. Se um arquivo marcado já foi lido no anexo, a janela reaproveita essa leitura, sem nova chamada. Se a IA não estiver disponível, a janela avisa em amarelo e você preenche a ficha à mão.
 4. Confira campo por campo e complete. São obrigatórios o título, a vertical, a descrição, o prazo de entrega, a validade da proposta e a orientação de marca:
 
 | Campo | No caso | Por quê |
@@ -312,7 +314,7 @@ Use este processo **ou** a proposta montada no próprio CMCRM ([processo 3](#p-d
 | **Trecho que sustenta a orientação de marca** | em branco | só quando o cliente escreveu a exigência |
 | **Margem (%)** | em branco | opcional; vai para quem assumir e não é gravada no negócio |
 
-5. Em **Documentos que vão junto**, marque o pedido do cliente. Nenhum arquivo vem marcado, e só os marcados são enviados, inclusive o texto. Se um arquivo mudar depois que a janela abriu, o envio é recusado: feche, abra de novo e confira.
+5. Em **Documentos que vão junto**, marque o pedido do cliente. Nenhum arquivo vem marcado, e só os marcados são enviados, inclusive o texto. Se um arquivo mudar depois que a janela abriu, o envio é recusado: feche, abra de novo e confira. Sem nenhum arquivo marcado, o sistema avisa que vão só a ficha e os dados comerciais e pede que você confirme em **Confirmar: enviar só a ficha**.
 
 Em **Dados comerciais que vão junto**, confira valor, margem informada, probabilidade, previsão, riscos, etapa e origem. "Não informado" não é zero.
 6. Leia **O que viaja, e o que não viaja**: vão a empresa, os dados do negócio, a ficha, os documentos marcados com o texto deles e o seu nome. **Nenhum contato pessoal vai**: nem pessoas da empresa, nem e-mail, nem telefone.
@@ -336,7 +338,7 @@ A entrega e o trabalho são coisas diferentes: o cartão mostra os dois selos. *
 | O que aparece | Causa | Como sair |
 | --- | --- | --- |
 | "Este CRM ainda não está integrado com o CMPCP" | a ligação não está ativa | o Administrador resolve em **Administração**, **Integrações**, **CMPCP** |
-| "Faltam: ..." e o botão apagado | campo ou documento sem preencher | preencha o que a linha lista |
+| "Faltam: ..." e o botão apagado | campo sem preencher | preencha o que a linha lista |
 | "Antes de enviar é preciso ter uma vertical cadastrada." | não há vertical | o Administrador cadastra em **Verticais** |
 | Aviso "A IA não conseguiu ler o edital agora (...) — preencha a ficha manualmente" | a IA falhou | não é impedimento: os documentos continuam na lista. Preencha a ficha com os valores da tabela e envie |
 | Aviso "A leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada) — preencha a ficha manualmente" | falta a chave da instalação | preencha à mão e envie; avise o Administrador |
@@ -1287,6 +1289,8 @@ O que é arquivado (ou de um negócio excluído) deixa de aparecer nas tarefas e
 
 **O que pode dar errado:** *o lead não serve mais.* Clique em **Arquivar** na linha.
 
+Na ficha do lead, **Anexos do lead** guarda os arquivos que o cliente mandou; na conversão eles passam para o negócio.
+
 Na ficha do lead, **Qualificar** marca que vale seguir (o motivo é opcional) e **Descartar** tira da fila (o motivo é obrigatório).
 
 ## Como faço para transformar um lead em oportunidade? {#converter}
@@ -1757,8 +1761,8 @@ Quem pediu o desconto não aprova o próprio pedido, salvo se a empresa permitir
 1. Anexe o edital ou o pedido do cliente na aba **Documentos**.
 2. Abra a aba do **CMPCP** no negócio.
 3. Clique em **Enviar para o CMPCP**.
-4. Confira a ficha que a IA propôs. São obrigatórios: título, vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra e pelo menos 1 documento.
-5. Marque os documentos que vão junto e clique em **Enviar para o CMPCP**.
+4. Confira a ficha que a IA propôs. São obrigatórios: título, vertical, descrição, prazo de entrega, validade da proposta, idioma de saída, idioma da proposta, orientação de marca, modalidade de compra.
+5. Marque os documentos que vão junto e clique em **Enviar para o CMPCP**. Sem nenhum marcado, confirme o envio só da ficha.
 
 **Depois:** a demanda aparece na mesma aba, com o andamento de cada passo.
 

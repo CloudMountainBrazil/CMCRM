@@ -1,3 +1,4 @@
+import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import { AvisoDeCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { SituacaoDoLeadDialog } from "./SituacaoDoLeadDialog.js";
 import { textoDaIA } from "../../shared/textoDaIA.js";
@@ -474,6 +475,16 @@ export function LeadDetailPage() {
         <h4 className="type-eyebrow text-text-muted">Campos personalizados</h4>
         <CustomFieldsDetailSection entityType="lead" entityId={lead.id} />
       </div>
+
+      {isConverted ? null : (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+          <h4 className="type-eyebrow text-text-muted">Anexos do lead</h4>
+          <p className="font-sans type-aux text-text-muted">
+            Na conversão, os arquivos passam para a oportunidade sem novo envio.
+          </p>
+          <DocumentsPanel leadId={lead.id} />
+        </div>
+      )}
 
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-lg border border-success bg-success-bg px-3.5 py-3">

@@ -34,6 +34,7 @@ vi.mock("../../shared/ArchiveAction.js", () => ({
 }));
 vi.mock("../../shared/CustomFieldsSection.js", () => ({ CustomFieldsDetailSection: () => null }));
 vi.mock("./ConvertLeadDialog.js", () => ({ ConvertLeadDialog: () => null }));
+vi.mock("../documents/DocumentsPanel.js", () => ({ DocumentsPanel: () => null }));
 vi.mock("./CreateLeadDialog.js", () => ({ LEAD_ORIGIN_LABEL: {} }));
 
 import { LeadDetailPage } from "./LeadDetailPage.js";

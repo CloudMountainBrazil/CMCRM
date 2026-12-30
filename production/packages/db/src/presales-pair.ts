@@ -54,6 +54,7 @@ export interface PresalesPairState {
   presalesCustomerId: string | null;
   presalesEnvironment: string | null;
   queueEnabled: boolean | null;
+  demandClearSupported: boolean;
   verifiedAt: string | null;
   verifyError: string | null;
   /** D03: derivado dos DOIS ambientes atuais, nunca de uma lembrança do pareamento. */
@@ -142,6 +143,7 @@ export async function aplicarChaveDaLicenca(
       pair_key_encrypted: null,
       key_removed_at: agora,
       queue_enabled: null,
+      demand_clear_supported: false,
       verified_at: null,
       verify_error: null,
       ...(ambiente ? { environment: ambiente } : {}),
@@ -164,6 +166,7 @@ export async function aplicarChaveDaLicenca(
     key_received_at: agora,
     key_removed_at: null,
     queue_enabled: null,
+    demand_clear_supported: false,
     verified_at: null,
     verify_error: null,
     presales_installation_id: null,
@@ -203,6 +206,8 @@ export async function registrarVerificacao(
         customerId: string;
         environment: string;
         queueEnabled: boolean;
+        /** O CMPCP aceita `opportunity_clear` (R2-03). Ausente = não aceita. */
+        demandClearSupported?: boolean;
       }
     | { ok: false; erro: string },
 ): Promise<void> {
@@ -212,6 +217,7 @@ export async function registrarVerificacao(
       presales_customer_id: resultado.customerId,
       presales_environment: resultado.environment,
       queue_enabled: resultado.queueEnabled,
+      demand_clear_supported: resultado.demandClearSupported === true,
       verified_at: new Date().toISOString(),
       verify_error: null,
     });
@@ -275,6 +281,7 @@ export async function lerEstadoDoPar(db: Kysely<Database>): Promise<PresalesPair
     presalesCustomerId: linha?.presales_customer_id ?? null,
     presalesEnvironment: ambienteRemoto,
     queueEnabled: linha?.queue_enabled ?? null,
+    demandClearSupported: linha?.demand_clear_supported === true,
     verifiedAt: iso(linha?.verified_at ?? null),
     verifyError: linha?.verify_error ?? null,
     // Só afirma o cruzamento quando conhece os dois lados. Com um deles desconhecido, `false` é a
