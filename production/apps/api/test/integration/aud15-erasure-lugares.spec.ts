@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { decifrarTexto, OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
+import { cifrarTexto, decifrarTexto, OTHER_PLACES, scrubSubjectFreeText, withTenant } from "db";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
@@ -22,6 +22,11 @@ import {
 const NOME = "Mariana Quinze Lugares";
 const EMAIL = "mariana.aud15@exemplo.invalid";
 const TEXTO = `Falar com ${NOME} <${EMAIL}>.\nRESTO-FICA`;
+const CIFRADAS = {
+  "opportunity_messages.body": "opportunity_messages.body",
+  "opportunity_message_threads.last_message_preview": "opportunity_message_threads.preview",
+  "team_letters.envelope": "team_letters.envelope",
+} as Record<string, Parameters<typeof decifrarTexto>[1]>;
 const migrator = getMigratorDb();
 const orgs: string[] = [];
 
@@ -63,6 +68,7 @@ async function semear(org: string, table: string, column: string, texto: string)
           where conrelid = ${table}::regclass and contype = 'c'
             and pg_get_constraintdef(oid) ~ ('\\m' || column_name || '\\M')) as checks
       from information_schema.columns where table_schema = 'public' and table_name = ${table}
+        and is_identity = 'NO' and is_generated = 'NEVER'
     `.execute(migrator)
   ).rows;
   const row: Record<string, unknown> = {};
@@ -94,6 +100,17 @@ async function semear(org: string, table: string, column: string, texto: string)
                     : `x${randomUUID().slice(0, 8)}`);
     }
   }
+  // Regras de várias colunas (0188), que o enchimento coluna a coluna não vê.
+  if (table === "bids") Object.assign(row, { number: "1", year: 2026 });
+  if (table === "bid_leads" && column === "separation_reason") {
+    row.lot_id = await semear(org, "bid_lots", "", "");
+    row.separated_by = await semear(org, "users", "", "");
+  }
+  // A mensagem da equipe nasce cifrada (0192): `cifra_chave` não aceita nulo.
+  if (table === "team_letters" && column === "envelope") {
+    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", texto);
+    Object.assign(row, { envelope: valor, cifra_chave: chave });
+  }
   const names = sql.join(Object.keys(row).map((n) => sql.ref(n)));
   await migrator.transaction().execute(async (trx) => {
     await sql`set local session_replication_role = replica`.execute(trx);
@@ -107,14 +124,8 @@ async function semear(org: string, table: string, column: string, texto: string)
 
 async function ler(org: string, table: string, column: string): Promise<string> {
   // R11-03: a troca devolve a conversa cifrada; a leitura aqui decifra antes de comparar.
-  if (
-    (column === "body" && table === "opportunity_messages") ||
-    (column === "last_message_preview" && table === "opportunity_message_threads")
-  ) {
-    const coluna =
-      table === "opportunity_messages"
-        ? "opportunity_messages.body"
-        : "opportunity_message_threads.preview";
+  const coluna = CIFRADAS[`${table}.${column}`];
+  if (coluna) {
     const c = await sql<{ v: string; k: string | null }>`select ${sql.ref(column)} as v,
       cifra_chave as k from ${sql.table(table)}
       where organization_id = ${org} and ${sql.ref(column)} is not null`.execute(migrator);
