@@ -4874,3 +4874,10 @@ O texto é gravado em `document_chunks` sem vetor (migração 0226) e não passa
 ## 30/12/2026 — o que conta como resposta ao cliente (R4-3-004)
 
 Só a confirmação explícita do BDM. O sistema não lê e-mail nem deduz resposta de status, comentário ou conclusão. A base de resposta são as tarefas ligadas a um cliente, porque não há marca de "exige resposta"; se isso distorcer a leitura, o próximo passo é essa marca na tarefa.
+
+## 30/12/2026 — ações da reunião (R4-3-005)
+
+- O arquivo da reunião usa `documents`, para herdar antivírus, leitor, retenção, exportação e esquecimento. Não é indexado nem usado pelo copiloto, porque o copiloto não aplica o acesso da reunião.
+- Prazo só de data escrita e única no trecho. Expressão como "semana que vem" é mostrada e o campo fica vazio.
+- A mesma tarefa da CMSaaS que resume reunião atende a sugestão: criar outra exigiria cadastro na curadoria.
+- O rascunho não salvo fica só na memória da aba.

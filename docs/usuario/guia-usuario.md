@@ -211,3 +211,12 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 ## Modo foco no Meu Dia
 
 **Modo foco** deixa na tela as pendências, os aniversários, o briefing e a agenda. **Sair do foco** devolve os demais blocos. O modo não fica gravado: ao abrir o Meu Dia de novo, ele começa desligado.
+
+## Registro e ações da reunião
+
+1. Abra a reunião e escolha a **Situação**. Escreva o **Resultado** e, se tiver, o **Texto ou ata**.
+2. Clique em **Salvar sem IA**. Para juntar um arquivo, use **Escolher arquivo** e aguarde **Lido**.
+3. Se quiser ajuda, clique em **Sugerir ações com IA**. A tela mostra antes o custo máximo.
+4. Confira título, responsável e prazo, marque o que vale e clique em **Criar tarefa**.
+
+Promessa do cliente e ação já cumprida aparecem à parte e não viram tarefa. O prazo só vem preenchido quando o texto traz uma data. Criar de novo a mesma ação não gera outra tarefa. O que você digitou e não salvou continua lá se trocar de tela, mas se perde ao recarregar a página.

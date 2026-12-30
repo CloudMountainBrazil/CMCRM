@@ -314,3 +314,7 @@ Um pedido por confirmação e conferência de arquivo, antivírus e chave do par
 ## Leitura local de arquivos (L6, 30/12/2026)
 
 PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/tecnico/operacao.md`). A IA só recebe o texto na indexação e no enriquecimento, como antes; com IA desligada ou sem saldo, o documento fica pronto sem índice. Como mais formatos passam a ter texto, com a IA ligada há mais indexação do que antes.
+
+## Ações da reunião pela IA (30/12/2026, não publicado)
+
+`generate-json` com a tarefa `sistema:briefing-reuniao`, já cadastrada no CMSaaS, com teto e reserva de saldo antes da chamada. Vai o texto salvo, o dos arquivos lidos e a transcrição, até 300 mil caracteres. Item sem trecho encontrado no texto é descartado; o prazo é calculado aqui, a partir do trecho. CMSaaS fora do ar: o registro continua salvando. Testado só com substituto.

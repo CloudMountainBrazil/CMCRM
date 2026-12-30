@@ -234,3 +234,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Etapa usada não muda de tipo (30/12/2026)
 
 `PATCH` da etapa responde 409 quando muda o tipo de uma etapa que já tem histórico de negócios. A data de um ganho antigo depende desse tipo (`closingDates()`). Para mudar o funil, cria-se uma etapa e movem-se os negócios.
+
+## Registro da reunião (migração `0260`, 30/12/2026)
+
+`meetings` ganha `situation` (`agendada`, `realizada`, `nao_realizada`, `cancelada`), `outcome`, `notes_text` e `suggestions`. `status` segue sendo o processamento da gravação. `documents.meeting_id` liga o arquivo à reunião, e quem não vê a reunião não vê o arquivo. `tasks.meeting_id` e `tasks.meeting_action_key` têm índice único por organização: a chave sai do trecho que sustenta a ação, não do título.

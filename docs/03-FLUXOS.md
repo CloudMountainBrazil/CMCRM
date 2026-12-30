@@ -157,3 +157,7 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 - `diaDaOrganizacao` e `diasDeAtrasoDoFechamento` (`production/packages/db/src/closing-calendar.ts`) são o corte único do fechamento previsto (`expected_close_date`, um DATE) e da chave do resumo diário (`daily_briefings.briefing_date`, "já enviado hoje"). Fuso ausente ou inválido cai em `America/Sao_Paulo`, como em `situacaoDoPrazo`.
 - A varredura do resumo roda uma vez por dia, em hora UTC fixa; cada organização recebe o próprio dia. O worker consolida o resumo pela execução (`ai_run_id`), não pela data.
 - `tasks.completed_at`: `statement_timestamp()` do banco, preservado ao reconcluir (`/complete`, `PATCH` e lote) e nulo ao reabrir. O lote trava as linhas em ordem de `id`.
+
+## Reunião: registrar, sugerir e confirmar (R4-3-005, 30/12/2026)
+
+`GET|PATCH /meetings/:id/record` (sem IA) · `POST /meetings/:id/files` (mesma fila dos documentos: antivírus, leitor local, sem indexar) · `POST /meetings/:id/actions/analyze` (síncrono, pelo CMSaaS, não cria nada) · `POST /meetings/:id/actions/confirm` (cria pela regra de `TasksService`). Todas passam por `MeetingsService.findById`, que aplica perfil e carteira. Reunião arquivada recusa escrita.

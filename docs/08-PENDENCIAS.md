@@ -1393,3 +1393,9 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 
 - A busca de documentos da IA por empresa (`agent-runtime.ts`, `search_company_documents`) filtra por empresa, sem o recorte de carteira de `documents`. É anterior ao L6, foi só lida, e agora alcança texto de mais formatos.
 - Arquivo do titular (dados de uma pessoa) com o texto dos documentos: depende do L13.
+
+## Reunião, R4-3-005 (30/12/2026)
+
+- Sugestão medida só com IA substituta: a qualidade da separação entre ação nossa, promessa e cumprida com o modelo real não foi vista.
+- O arquivo não se baixa pela tela (o `download-url` de documentos devolve `file://`, anterior a este lote).
+- Apagada a reunião pela retenção, o arquivo fica e passa a seguir o acesso e o prazo de documentos.

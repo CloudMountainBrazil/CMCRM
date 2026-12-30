@@ -1149,3 +1149,7 @@ O navegador de teste roda num contêiner: no próprio `.110`, o Chromium derruba
 ## L6 — leitor local e retomada (30/12/2026, só ambiente isolado)
 
 Temporal 1.28.1 e ClamAV 1.4.5 reais, IA desligada: worker morto durante o OCR de um PDF de 14 páginas e religado; terminou `processado` com 11 trechos, 11 índices distintos. EICAR ficou `infectado`; PDF com senha, `falha` com o motivo. Testes: `infra/temporal/test/leitor-de-arquivo.spec.ts` e `documento-retomada.spec.ts`, `apps/api/test/integration/documents-entrega-repetida.spec.ts`. A suíte inteira não rodou.
+
+## R4-3-005, reunião (30/12/2026, `lote-reuniao-3012`, só ambiente isolado)
+
+`apps/api/test/integration/reuniao-3012.spec.ts` (7) e `infra/temporal/test/documento-retomada.spec.ts`. Tela em pilha com antivírus, Temporal e leitor reais e IA substituta; fotos em `dossies/cmcrm-conferencia/evidencias/reuniao/`. Suíte inteira e e2e não rodaram.
