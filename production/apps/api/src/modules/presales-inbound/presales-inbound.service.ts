@@ -1296,6 +1296,7 @@ export class PresalesInboundService {
                   STATUS_NO_CRM[proposta.status],
                   proposta.currency,
                   proposta.total_value,
+                  proposta.proposal_type,
                 ),
               })
               .where("id", "=", demanda.opportunityId)
@@ -1440,6 +1441,7 @@ export class PresalesInboundService {
               STATUS_NO_CRM[proposta.status],
               proposta.currency,
               proposta.total_value,
+              proposta.proposal_type,
             ),
           })
           .where("id", "=", demanda.opportunityId)

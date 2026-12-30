@@ -25,8 +25,20 @@ const ROTULO_DA_ORIGEM: Record<ValueTrailEntryDto["source"], string> = {
   proposal: "proposta do CMPCP",
 };
 
+const ROTULO_DO_IMPOSTO = {
+  incluido: "impostos incluídos",
+  nao_incluido: "impostos não incluídos",
+  nao_informado: "impostos não informados",
+} as const;
+
+function moedaAnterior(entrada: ValueTrailEntryDto): string {
+  return entrada.previousCurrency ?? entrada.currency;
+}
+
 function variacao(entrada: ValueTrailEntryDto): string {
   if (entrada.previousValue === null) return "primeiro valor registrado";
+  // Percentual entre moedas diferentes não mede nada.
+  if (entrada.previousCurrency) return "moeda alterada";
   const delta = entrada.newValue - entrada.previousValue;
   if (entrada.previousValue === 0) return delta >= 0 ? "saiu de zero" : "";
   const pct = (delta / entrada.previousValue) * 100;
@@ -67,11 +79,12 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
               <span className="font-sans type-aux text-text">
                 {entrada.previousValue === null
                   ? formatCurrencyExactBRL(entrada.newValue, entrada.currency)
-                  : `${formatCurrencyExactBRL(entrada.previousValue, entrada.currency)} → ${formatCurrencyExactBRL(entrada.newValue, entrada.currency)}`}{" "}
+                  : `${formatCurrencyExactBRL(entrada.previousValue, moedaAnterior(entrada))} → ${formatCurrencyExactBRL(entrada.newValue, entrada.currency)}`}{" "}
                 <span className="text-text-muted">({variacao(entrada)})</span>
               </span>
               <span className="font-sans type-aux text-text-muted">
                 {ROTULO_DA_ORIGEM[entrada.source]}
+                {entrada.taxStatus ? ` · ${ROTULO_DO_IMPOSTO[entrada.taxStatus]}` : ""}
                 {entrada.changedByName ? ` · ${entrada.changedByName}` : ""}
                 {/*
                   A etapa é a do INSTANTE do fato, guardada por nome junto do id: renomear a etapa

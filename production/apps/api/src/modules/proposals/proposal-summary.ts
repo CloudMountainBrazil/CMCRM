@@ -37,7 +37,13 @@ export function buildPresalesProposalSummary(
   status: string,
   currency: string,
   totalValue: number,
+  tipo?: string | null,
 ): string {
+  // R2-07: proposta só técnica não tem preço; anunciar "R$ 0,00" diria que o negócio vale zero.
+  if (tipo === "technical") {
+    const estado = status === "enviada" ? "Entregue pelo CMPCP" : "CMPCP";
+    return `Proposta v${version} • ${estado} • somente técnica`;
+  }
   // CRM-ENT: o PreSales ENTREGA a proposta ao CRM, quem a envia ao cliente é o vendedor. O status
   // `enviada` do CRM (que o funil e os relatórios leem) fica; o RÓTULO dela diz "Entregue".
   if (status === "enviada") {

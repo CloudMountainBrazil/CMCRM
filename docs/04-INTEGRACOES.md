@@ -314,3 +314,20 @@ Um pedido por confirmação e conferência de arquivo, antivírus e chave do par
 ## Leitura local de arquivos (L6, 30/12/2026)
 
 PDF, Office, imagem e texto são lidos no worker, sem serviço externo (`docs/tecnico/operacao.md`). A IA só recebe o texto na indexação e no enriquecimento, como antes; com IA desligada ou sem saldo, o documento fica pronto sem índice. Como mais formatos passam a ter texto, com a IA ligada há mais indexação do que antes.
+
+## CMPCP → CMCRM: valor da proposta liberada (R2-07, 30/12/2026, não publicado)
+
+Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). Provado com o CMPCP substituído: o teste monta o envelope e chama o serviço. O par real está pendente.
+
+| Campo | CMPCP manda hoje | CMCRM faz |
+|---|---|---|
+| `status` | `released` vai como `sent` | `approved`, `sent` e `accepted` movem o valor |
+| `total_value`, `currency` | soma das linhas; moeda dos itens, senão a da demanda, senão BRL | grava na oportunidade, com trilha |
+| `tax_included` | `true`, `false` ou ausente quando não sabe | incluídos, não incluídos, não informados |
+| `proposal_type` | quando a proposta tem tipo | `technical` não move valor nem moeda |
+| custo e margem | não manda | se vierem, são descartados |
+
+Falta no contrato das duas pontas:
+1. **Total líquido e detalhe de CBS e IBS.** O CMPCP não manda; os tributos por item são ICMS, IPI, PIS/COFINS, ISS e ST. São complementares e ficam para uma versão do contrato com nomes acordados (`net_total_value`, `taxes.cbs`, `taxes.ibs`).
+2. **Proposta comercial sem item.** O CMPCP manda `total_value: 0`, e o CMCRM grava zero por cima da estimativa. Proposta: o CMPCP omite o total, ou não envia a proposta, quando não há item.
+3. **Aprovação interna.** O CMCRM move o valor já em `approved`, antes da liberação (`sent`). É a regra em uso; o parecer fala em proposta liberada. Precisa de decisão do dono.

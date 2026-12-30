@@ -218,7 +218,24 @@ describe("CRM-ENT2 — campos opcionais da proposta entregue (aba Propostas e BO
     expect(within(linhas[0]!).getByTestId("proposta-item-impostos")).toHaveTextContent("0%");
     expect(within(linhas[1]!).queryByTestId("proposta-item-impostos")).not.toBeInTheDocument();
     expect(linhas[1]).toHaveTextContent("—");
-    // só `true` declara preço com imposto; falso/ausente não afirma nada
-    expect(screen.queryByTestId("proposta-preco-com-impostos")).not.toBeInTheDocument();
+    // R2-07: não incluído se diz como é, e nunca como "com impostos"
+    expect(screen.getByTestId("proposta-preco-com-impostos")).toHaveTextContent(
+      "Preços sem impostos",
+    );
+  });
+
+  it("R2-07: imposto não informado é dito, e é diferente de incluído e de não incluído", () => {
+    render(
+      <ProposalItemsTable
+        items={detalhe().items}
+        currency="BRL"
+        totalValue="3600"
+        legenda="BOM"
+        impostoIncluso={null}
+      />,
+    );
+    const nota = screen.getByTestId("proposta-preco-com-impostos");
+    expect(nota).toHaveTextContent("Impostos não informados");
+    expect(nota).not.toHaveTextContent(/Preços (com|sem) impostos/u);
   });
 });

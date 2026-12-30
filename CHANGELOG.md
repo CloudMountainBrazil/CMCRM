@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — valor da proposta do CMPCP (30/12/2026)
+
+- **Imposto.** A trilha de valor e os itens da proposta dizem se os impostos estão incluídos, não incluídos ou não informados.
+- **Moeda.** Proposta com o mesmo número em outra moeda passa a trocar a moeda da oportunidade e a deixar linha na trilha.
+- **Só técnica.** Não muda o valor e o resumo da oportunidade diz **somente técnica**, em vez de R$ 0,00.
+
 ## Não publicado — desempenho de tarefas (30/12/2026)
 
 - **Resposta ao cliente.** Em uma tarefa ligada a cliente, **Respondi ao cliente** registra quando ele recebeu a primeira resposta. Mudar status ou concluir a tarefa não conta.
