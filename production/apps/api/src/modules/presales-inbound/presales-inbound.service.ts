@@ -55,6 +55,7 @@ import {
   OpportunityMessagingService,
   TEXTO_MAXIMO,
 } from "../opportunity-messaging/opportunity-messaging.service.js";
+import { inserirEvento } from "../audit/audit-event.service.js";
 import {
   concluirIdempotencia,
   hashDoCorpo,
@@ -1590,6 +1591,133 @@ export class PresalesInboundService {
         received_at: gravada.recebidaEm,
       },
     };
+  }
+
+  /**
+   * R10, seção 13. Um pedido por (empresa, origem, pessoa), único no banco; repetir devolve o
+   * recibo original sem segundo aviso nem reabrir decisão. Nada é trocado aqui.
+   */
+  async registrarEsquecimento(
+    par: VerifiedPair,
+    idempotencyKey: string | undefined,
+    corpo: unknown,
+  ): Promise<RespostaDaPorta> {
+    if ((idempotencyKey || "").trim().length < 8) return this.chaveAusente();
+    const c = (
+      typeof corpo === "object" && corpo !== null && !Array.isArray(corpo) ? corpo : {}
+    ) as Record<string, unknown>;
+    if (c.schema_version !== 1) {
+      return erro(422, {
+        error: "unsupported_version",
+        message: "Só a versão 1 do aviso é aceita.",
+      });
+    }
+    const userId =
+      typeof c.user_id === "string" && /^[A-Za-z0-9_.:-]{1,200}$/.test(c.user_id) ? c.user_id : "";
+    const erasedAt = typeof c.erased_at === "string" ? new Date(c.erased_at) : null;
+    const sobra = Object.keys(c).some(
+      (k) => !["schema_version", "user_id", "erased_at"].includes(k),
+    );
+    if (!userId || !erasedAt || Number.isNaN(erasedAt.getTime()) || sobra) {
+      return erro(422, {
+        error: "invalid_payload",
+        message: "O aviso leva só schema_version, user_id (identificador) e erased_at (ISO 8601).",
+      });
+    }
+
+    // As empresas que este par já exerceu; sem nenhuma, todas: o pedido não pode se perder.
+    let empresas: Array<{ id: string }> = await this.organizacoesElegiveis(par);
+    if (empresas.length === 0) {
+      empresas = await withScheduler(this.db, (trx) =>
+        trx.selectFrom("organizations").select("id").execute(),
+      );
+    }
+    const recibos: Array<{ id: string; recebidoEm: Date }> = [];
+    for (const { id: organizationId } of empresas) {
+      recibos.push(
+        await withTenant(this.db, { organizationId }, (trx) =>
+          this.gravarPedidoDeEsquecimento(trx, organizationId, par, userId, erasedAt),
+        ),
+      );
+    }
+    recibos.sort((a, b) => +a.recebidoEm - +b.recebidoEm || a.id.localeCompare(b.id));
+    const primeiro = recibos[0];
+    if (!primeiro) {
+      return erro(409, {
+        error: "idempotency_in_progress",
+        message: "This installation has no organization yet; send again later.",
+      });
+    }
+    return {
+      status: 201,
+      corpo: {
+        schema_version: 1,
+        user_id: userId,
+        receipt_id: primeiro.id,
+        received_at: primeiro.recebidoEm.toISOString(),
+      },
+    };
+  }
+
+  private async gravarPedidoDeEsquecimento(
+    trx: Transaction<Database>,
+    organizationId: string,
+    par: VerifiedPair,
+    userId: string,
+    erasedAt: Date,
+  ): Promise<{ id: string; recebidoEm: Date }> {
+    const novo = await trx
+      .insertInto("pair_erasure_notices")
+      .values({
+        organization_id: organizationId,
+        origin: "presales",
+        user_id: userId,
+        erased_at: erasedAt.toISOString(),
+        pair_id: par.pairId ?? null,
+      })
+      .onConflict((oc) => oc.columns(["organization_id", "origin", "user_id"]).doNothing())
+      .returning(["id", "created_at as recebidoEm"])
+      .executeTakeFirst();
+    if (!novo) {
+      return trx
+        .selectFrom("pair_erasure_notices")
+        .select(["id", "created_at as recebidoEm"])
+        .where("origin", "=", "presales")
+        .where("user_id", "=", userId)
+        .executeTakeFirstOrThrow();
+    }
+    await inserirEvento(
+      trx,
+      { organizationId },
+      {
+        action: "privacy.pair_erasure_received",
+        entityTable: "pair_erasure_notices",
+        entityId: novo.id,
+        detalhes: { origem: "presales", pessoa: userId, eliminada_em: erasedAt.toISOString() },
+      },
+    );
+    const quemCuida = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("status", "=", "ativo")
+      .where("role", "=", "org_admin")
+      .execute();
+    for (const { id: userIdDoAdmin } of quemCuida) {
+      await trx
+        .insertInto("notifications")
+        .values({
+          organization_id: organizationId,
+          user_id: userIdDoAdmin,
+          kind: "privacy_request",
+          title: "O pré-vendas pediu o esquecimento de uma pessoa",
+          body: "Decida o que fazer com as mensagens dela. Nada foi alterado.",
+          route: "/app/admin/data-retention?tab=titulares",
+          source_table: "pair_erasure_notices",
+          source_id: novo.id,
+        })
+        .execute();
+    }
+    return novo;
   }
 
   /** O CMPCP avisa que leram o que saiu daqui. Vale a primeira leitura. */

@@ -23,6 +23,7 @@ import {
 import { AdminLayout } from "./AdminLayout.js";
 import { ExportacaoCard } from "./ExportacaoCard.js";
 import { TrocasDeTexto } from "./TrocasDeTexto.js";
+import { PedidosDoPreVendas, usePedidosDoPreVendas } from "./PedidosDoPreVendas.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -89,6 +90,7 @@ export function AdminDataRetentionPage() {
   const [esquecer, setEsquecer] = useState<DataSubjectRequestDto | null>(null);
   const [atender, setAtender] = useState<DataSubjectRequestDto | null>(null);
   const { pedir, dialogo } = useConfirmacao();
+  const preVendas = usePedidosDoPreVendas();
 
   useEffect(() => {
     listUsers({ assignable: true })
@@ -208,18 +210,18 @@ export function AdminDataRetentionPage() {
   }
 
   const enabledCount = policies.filter((p) => p.enabled).length;
+  // Pedido vindo do pré-vendas sem decisão também é pedido de titular esperando alguém.
+  const pendentes =
+    requests.filter((r) => r.status === "pendente").length +
+    (preVendas.data?.requests.filter((r) => !r.decision).length ?? 0);
 
   return (
     <AdminLayout
       active="retencao"
       title="Dados e retenção (LGPD)"
       publishTitle
-      description={`${enabledCount} de ${policies.length} políticas de retenção ativas · ${
-        requests.filter((r) => r.status === "pendente").length
-      } ${
-        requests.filter((r) => r.status === "pendente").length === 1
-          ? "pedido de titular pendente"
-          : "pedidos de titular pendentes"
+      description={`${enabledCount} de ${policies.length} políticas de retenção ativas · ${pendentes} ${
+        pendentes === 1 ? "pedido de titular pendente" : "pedidos de titular pendentes"
       }`}
     >
       {error ? (
@@ -235,7 +237,12 @@ export function AdminDataRetentionPage() {
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
-        defaultValue="retencao"
+        // O aviso de privacidade abre direto nos pedidos.
+        defaultValue={
+          new URLSearchParams(window.location.search).get("tab") === "titulares"
+            ? "titulares"
+            : "retencao"
+        }
         items={[
           {
             value: "retencao",
@@ -365,6 +372,7 @@ export function AdminDataRetentionPage() {
                 <div className="flex justify-end">
                   <RegisterDataSubjectRequestDialog onDone={refetch} />
                 </div>
+                <PedidosDoPreVendas estado={preVendas} />
                 {requests.length === 0 ? (
                   <EmptyState
                     title="Nenhum pedido registrado"

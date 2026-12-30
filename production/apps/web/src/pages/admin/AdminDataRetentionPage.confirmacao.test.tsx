@@ -20,6 +20,7 @@ vi.mock("../../api/privacy.js", () => ({
   listRetentionPolicies: politicas,
   listarTrocasDeTexto: vi.fn().mockResolvedValue([]),
   listarDemandasRetidas: vi.fn().mockResolvedValue([]),
+  listarPedidosDoPreVendas: vi.fn().mockResolvedValue({ requests: [], undelivered: [] }),
   listDataSubjectRequests: lista.mockResolvedValue([
     {
       id: "p1",

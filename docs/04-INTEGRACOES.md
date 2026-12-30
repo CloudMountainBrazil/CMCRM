@@ -361,3 +361,14 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 1. Sem preço: omitir `total_value` (ou `null`) com `items: []`, ou em proposta `technical`. Omitir em proposta com itens que não seja `technical` é 422.
 2. Zero de verdade: `total_value: 0` com ao menos um item (com `line_total: 0`).
 3. Opcionais, ainda não gravados pelo CMCRM (são ignorados): `net_total_value` (total sem tributos) e `taxes.cbs`, `taxes.ibs` (valores na moeda da proposta).
+### Aviso de esquecimento (R10, seção 13)
+
+| Direção | Rota | Corpo |
+|---|---|---|
+| CMCRM → CMPCP | `POST /api/external/crm/v1/erasures` | `schema_version`, `user_id`, `erased_at` |
+| CMPCP → CMCRM | `POST /api/external/presales/v1/erasures` | o mesmo |
+
+- `X-Pair-Key` e `Idempotency-Key: erasure:{user_id}`. Campo a mais dá 422. Recibo 201 com `receipt_id`; repetir devolve o original.
+- Cada lado anuncia `erasure_notice_version: 1` no `pair/verify`. Sem o anúncio, a origem não envia e pergunta de novo.
+- O aviso é gravado na transação da eliminação, só se houver par, e nunca vira falha definitiva: `pairErasureNoticeWorkflow` repete com espera de até 15 min e o heartbeat retoma o que sobrou.
+- No CMCRM o pedido recebido vale um por empresa (as que o par já exerceu; sem nenhuma, todas), avisa os administradores e espera decisão. Sem retroativo e sem aviso de volta.

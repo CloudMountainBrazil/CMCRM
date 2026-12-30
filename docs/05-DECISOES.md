@@ -4930,3 +4930,6 @@ Toda consulta por empresa ou por oportunidade usa o recorte das telas de quem pe
 ## 30/12/2026 — par em dúvida entre publicações do PNCP (L8F)
 
 A dúvida aberta pelo banco só é resolvida sozinha (`diferente`, sem autor) quando os dois certames têm apenas publicações do PNCP e todos os pares são do mesmo sistema publicador, com valor diferente, e: código de compra do próprio sistema distinto; ou objeto diferente com número diferente; ou objeto diferente, mesmo número, processos sem relação e outra unidade ou modalidade. Qualquer outro caso fica com a pessoa: liberar errado cria dois leads.
+## Esquecimento entre as pontas (30/12/2026)
+
+Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsável**. Ela registra o pedido e avisa quem cuida de privacidade, que decide caso a caso. Nada é apagado nem trocado sozinho.

@@ -67,6 +67,8 @@ const TABELAS_AUDITADAS_L1 = [
   // 0240 — grupos das mensagens da equipe.
   "team_groups",
   "team_group_members",
+  // 0290 — avisos de esquecimento entre as pontas.
+  "pair_erasure_notices",
 ];
 /** 0210 — data efetiva confirmada da venda. */
 const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];

@@ -29,6 +29,8 @@ import { RejectDataSubjectRequestDto } from "./dto/reject-data-subject-request.d
 import { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
 import { PrivacyService } from "./privacy.service.js";
+import { PairErasureService } from "./pair-erasure.service.js";
+import { DecidePairErasureDto } from "./dto/decide-pair-erasure.dto.js";
 import { AuthClaims } from "../identity/infrastructure/auth-claims.decorator.js";
 import { ConfirmacaoDeIdentidadeService } from "./confirmacao-de-identidade.service.js";
 import { PreviaService } from "./previa.service.js";
@@ -60,6 +62,7 @@ export class PrivacyController {
     private readonly identidade: ConfirmacaoDeIdentidadeService,
     @Inject(PreviaService) private readonly previa: PreviaService,
     @Inject(AtendimentoTitularService) private readonly atendimento: AtendimentoTitularService,
+    @Inject(PairErasureService) private readonly avisosDoPar: PairErasureService,
   ) {}
 
   private registrar(
@@ -238,6 +241,26 @@ export class PrivacyController {
   ) {
     await this.registrar(tenantContext, "privacy.erasure_demand_discarded", "presales_demands", id);
     return this.privacy.descartarDemanda(tenantContext, id);
+  }
+
+  @Get("pair-erasures")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Pedidos de esquecimento vindos do pré-vendas e avisos não entregues." })
+  avisosDeEsquecimento(@TenantCtx() tenantContext: TenantContext) {
+    return this.avisosDoPar.listar(tenantContext);
+  }
+
+  @Post("pair-erasures/:id/decision")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Decide um pedido vindo do pré-vendas. Uma vez só, auditado." })
+  decidirAviso(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: DecidePairErasureDto,
+  ) {
+    return this.avisosDoPar.decidir(tenantContext, id, dto.decision, dto.reason);
   }
 
   @Get("data-subject-requests")

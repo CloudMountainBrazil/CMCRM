@@ -3125,6 +3125,8 @@ export interface OpportunityMessagesTable {
   remote_author_id: ColumnType<string | null, string | null | undefined, string | null>;
   read_at: ColumnType<Date | null, string | null | undefined, string | null>;
   read_reported_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** R10, seção 13: nome ou texto mudados por decisão de privacidade (0290). */
+  privacy_acted_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
 /**
@@ -3623,6 +3625,23 @@ export interface TeamLettersTable {
   sent_at: Criado;
 }
 
+/** R10, seção 13 (migration 0290). `origin` diz quem eliminou a pessoa. */
+export interface PairErasureNoticesTable {
+  id: Generated<string>;
+  organization_id: string;
+  origin: "cmcrm" | "presales";
+  user_id: string;
+  erased_at: ColumnType<Date, string, never>;
+  pair_id: ColumnType<string | null, string | null | undefined, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  delivered_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  delivery_error: ColumnType<string | null, string | null | undefined, string | null>;
+  decision: ColumnType<string | null, string | null | undefined, string | null>;
+  decision_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
 export interface TeamGroupsTable {
   id: Generated<string>;
   organization_id: string;
@@ -3749,6 +3768,7 @@ export interface Database {
   platform_iacache: PlatformIacacheTable;
   ai_offline_outbox: AiOfflineOutboxTable;
   rate_limit_counters: RateLimitCountersTable;
+  pair_erasure_notices: PairErasureNoticesTable;
   platform_presales_pair: PlatformPresalesPairTable;
   platform_cmpex_pair: PlatformCmpexPairTable;
   erasure_text_jobs: ErasureTextJobsTable;

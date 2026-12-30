@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
-import { Connection, WorkflowClient } from "@temporalio/client";
+import {
+  Connection,
+  WorkflowClient,
+  WorkflowExecutionAlreadyStartedError,
+} from "@temporalio/client";
 
 /**
  * `infra-temporal` não é dependência de workspace da API (mesmo achado registrado nos demais
@@ -92,6 +96,20 @@ export class PrivacyTemporalClientService implements OnModuleDestroy {
       workflowId: `record-erasure-${randomUUID()}`,
       args: [input],
     });
+  }
+
+  /** R10, seção 13: entrega o aviso desta eliminação. O id do workflow evita dois ao mesmo tempo. */
+  async startPairErasureNotice(input: { organizationId: string; userId: string }): Promise<void> {
+    const client = await this.getClient();
+    try {
+      await client.start("pairErasureNoticeWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `pair-erasure-${input.organizationId}-${input.userId}`,
+        args: [input],
+      });
+    } catch (err) {
+      if (!(err instanceof WorkflowExecutionAlreadyStartedError)) throw err;
+    }
   }
 
   /** AUD12 — eliminações registradas depois de `since` (cadeia verificada pelo worker). Só ids. */

@@ -302,3 +302,9 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 
 `GET /licitacoes?group=decidir|lead|radar|arquivo|mudancas|todas&q=&page=`, `GET /licitacoes/:id`, `GET /licitacoes/pares`; `POST /licitacoes/:id/{decisao,ciencia,data,separar,pdf}`, `POST /licitacoes/pares/:id/{decisao,desfazer}`, `POST /licitacoes/vincular`; `GET /leads/:id/licitacao`, `POST /leads/:id/vincular-oportunidade`. `POST /leads` aceita `bid` e `distinctFrom`; a conversão aceita `lots`. Recusas 409 usam códigos `BID_*`, com `candidates` quando há lead parecido ou igual. O recorte é o da carteira de quem pede; fora dela, 404.
 `GET /leads/:id` traz `licitacao` com os mesmos campos de `GET /radar/certames/:id/origens`, ou `null` quando o lead não é de licitação. Segue o recorte de visibilidade do lead.
+## Aviso de esquecimento entre as pontas (R10 §13, migração 0290)
+
+- `POST /api/external/presales/v1/erasures` (chave do par): `schema_version` 1, `user_id` (identificador, sem nome nem e-mail) e `erased_at`. 201 com recibo; 400 sem `Idempotency-Key`; 422 em qualquer outro formato.
+- `GET /api/privacy/pair-erasures` (administrador): `requests` (vindos do CMPCP, com `messageCount` e `opportunities`) e `undelivered` (avisos daqui sem recibo, com o motivo).
+- `POST /api/privacy/pair-erasures/:id/decision` (administrador): `decision` = `swap_name`, `swap_name_remove_text` ou `keep` (exige `reason`). Uma vez só; a segunda é 409.
+- Depois da decisão, a repetição de uma mensagem tratada compara só o id do autor e não restaura nome nem texto.

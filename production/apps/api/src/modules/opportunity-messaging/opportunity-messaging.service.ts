@@ -628,6 +628,7 @@ export class OpportunityMessagingService {
           "cifra_chave as cifraChave",
           "sender_display_name as nome",
           "remote_author_id as autor",
+          "privacy_acted_at as ocultada",
           "created_at as criada",
         ])
         .where("demand_id", "=", params.demandId)
@@ -638,9 +639,9 @@ export class OpportunityMessagingService {
       const texto = comChave(() =>
         decifrarTexto(params.organizationId, "opportunity_messages.body", m.body, m.cifraChave),
       );
-      return texto === params.body &&
-        m.nome === params.senderDisplayName &&
-        m.autor === params.authorId
+      // Depois de uma decisão de privacidade só o id do autor vale: repetir não restaura nada.
+      return m.autor === params.authorId &&
+        (m.ocultada !== null || (texto === params.body && m.nome === params.senderDisplayName))
         ? {
             estado: "repetida" as const,
             id: m.id,

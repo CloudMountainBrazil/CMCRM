@@ -1436,3 +1436,8 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - RJ, ES e BA só têm edital quando a publicação do PNCP foi coletada; a coleta do PNCP começa na véspera de ligar o perfil.
 - RS: leitura dos dois anos com itens não foi medida ao vivo (cerca de 350 MB a 260 KB/s no pior caso; limite de 50 minutos).
 - A mesma compra em dois sistemas com o processo escrito de formas que não se reduzem aos mesmos algarismos não é detectada.
+## Aviso de esquecimento (R10 §13, 30/12/2026)
+
+- Provado com as funções e rotas reais do CMPCP (`mensagens-3012`, 15232235) nos dois sentidos, em pilha descartável. A validação da chave (CMSaaS) e o login de pessoas do CMPCP foram substituídos; falta o par real.
+- O cliente do worker para o CMPCP (`presales/port-client.ts`) não tem tempo limite próprio: um CMPCP que aceita a conexão e não responde segura a chamada até o limite da atividade, e o motivo não é gravado naquela tentativa. Vale para todas as chamadas, não só para o aviso.
+- O manual de administração ainda não tem a imagem do pedido vindo do pré-vendas.

@@ -107,6 +107,11 @@ import {
   type DesfechoDaMensagem,
   type MensagemInput,
 } from "./presales/messages.js";
+import {
+  entregarAvisoDeEsquecimento,
+  reenviarAvisosPendentes,
+  type AvisoInput,
+} from "./presales/erasures.js";
 import { sincronizarCatalogoDeVerticais } from "./presales/vertical-catalog.js";
 import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api-of-message-event.js";
 
@@ -3697,6 +3702,14 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       "r10: reenvio das mensagens pendentes falhou",
     );
   }
+  try {
+    await reenviarAvisosPendentes(db);
+  } catch (erro) {
+    logger.warn(
+      { erro: erro instanceof Error ? erro.name : "erro" },
+      "r10: reenvio dos avisos de esquecimento falhou",
+    );
+  }
   // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
   await conferirCatalogosDeVerticais(db);
 
@@ -5104,4 +5117,8 @@ export async function entregarMensagemPresalesActivity(
   input: MensagemInput,
 ): Promise<DesfechoDaMensagem> {
   return entregarMensagem(getDb(), input);
+}
+
+export async function entregarAvisoDeEsquecimentoActivity(input: AvisoInput): Promise<string> {
+  return entregarAvisoDeEsquecimento(getDb(), input);
 }

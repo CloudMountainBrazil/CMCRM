@@ -132,6 +132,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Esquecimento e exportação.** Passam a alcançar o texto lido dos arquivos.
 - **Gravação.** O WAV enviado pelo Safari é aceito.
 - **Banco (migração 0226)** e imagem do worker com o leitor.
+## Não publicado — aviso de esquecimento entre CMCRM e CMPCP (30/12/2026)
+
+- **Pedido vindo do CMPCP.** Quando o pré-vendas elimina uma pessoa, o administrador é avisado e vê, em **Dados e retenção**, **Pedidos de titular**, a origem, a data, quantas mensagens e em quais negócios. Ele decide: trocar o nome, trocar o nome e retirar o texto, ou manter com motivo. Nada muda antes da decisão. O nome escrito dentro do texto pode continuar.
+- **Aviso enviado.** Eliminar um usuário aqui avisa o CMPCP, só com o identificador e o instante. Se o outro lado estiver fora do ar ou numa versão antiga, o aviso fica pendente, à vista na mesma tela, e sai sozinho depois.
+- **Auditoria.** Recebimento e decisão ficam na trilha, que não é apagada.
+- **Banco (migração 0290).** Só acréscimos: a tabela dos avisos e a marca de mensagem tratada por privacidade.
 
 ## Não publicado — mensagens com o CMPCP (30/12/2026)
 
