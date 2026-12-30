@@ -98,8 +98,26 @@ const gasto = async (o: SyntheticOrg) =>
 describe("teto por chamada", () => {
   it("seis simultâneas: a reserva é pelo teto e só passam as que cabem", async () => {
     const o = await org(1);
-    const f = substituto(ok(0.01), { tetoUsd: 0.4 });
-    const rs = await Promise.all(Array.from({ length: 6 }, () => pedir(o)));
+    // Nenhuma resposta volta antes de as seis decidirem: senão o saldo liberado deixa entrar mais.
+    let abrir!: () => void;
+    const porta = new Promise<void>((r) => (abrir = r));
+    const prazo = setTimeout(abrir, 4000);
+    let recusas = 0;
+    const f = substituto(
+      async () => {
+        await porta;
+        return ok(0.01)();
+      },
+      { tetoUsd: 0.4 },
+    );
+    const rs = await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const r = await pedir(o);
+        if (!r.ok && ++recusas === 4) abrir();
+        return r;
+      }),
+    );
+    clearTimeout(prazo);
     expect(rs.filter((r) => r.ok)).toHaveLength(2);
     expect(f).toHaveBeenCalledTimes(2);
     expect((await reservas(o)).map((r) => Number(r.reserved_usd))).toEqual([0.4, 0.4]);
