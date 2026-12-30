@@ -100,6 +100,12 @@ import {
   type CancelamentoResultado,
   type ExpurgoResultado,
 } from "./presales/delivery.js";
+import {
+  entregarMensagem,
+  reenviarMensagensPendentes,
+  type DesfechoDaMensagem,
+  type MensagemInput,
+} from "./presales/messages.js";
 import { sincronizarCatalogoDeVerticais } from "./presales/vertical-catalog.js";
 import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api-of-message-event.js";
 
@@ -1344,13 +1350,18 @@ export async function embedDocumentChunksActivity(input: {
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
     const resultado = await comConflitoDefinitivo(async () =>
       gerarEmbeddingsViaGateway(
-        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`), input.organizationId),
+        await opcoesDoGateway(
+          "assincrono",
+          chaveDoPasso(chaveEfetiva, `lote-${inicio}`),
+          input.organizationId,
+        ),
         { taskType: "sistema:embeddings-documento", texts: lote },
         { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
       ),
     ).catch((err: unknown) => {
       // Bateu no limite: os lotes já prontos são gravados abaixo e só então a falha sobe.
-      if (!(err instanceof ApplicationFailure && err.type === "LimiteDeChamadasDeIaError")) throw err;
+      if (!(err instanceof ApplicationFailure && err.type === "LimiteDeChamadasDeIaError"))
+        throw err;
       limiteDeIa = err;
       return null;
     });
@@ -1450,7 +1461,11 @@ export async function extractCnpjFromImageActivity(
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
   const { cnpj, usage } = await comConflitoDefinitivo(async () =>
     extractCnpjFromImage(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+      await opcoesDoGateway(
+        "assincrono",
+        chaveDaTentativa(input.idempotencyKey),
+        input.organizationId,
+      ),
       data,
       input.mimeType,
     ),
@@ -1510,7 +1525,6 @@ export async function finishCnpjOcrRunActivity(
       : {}),
     ...(input.errorMessage ? { errorMessage: input.errorMessage.slice(0, 1000) } : {}),
   });
-
 
   // O cartão CNPJ é documento do cliente: retenção de segundos, nunca permanente. Melhor
   // esforço — se o worker morrer entre a extração e aqui, o arquivo fica órfão (registrado
@@ -1659,7 +1673,11 @@ export async function proposeOpportunityEnrichmentActivity(
 
   const { campos, usage } = await comConflitoDefinitivo(async () =>
     extractOpportunityEnrichment(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+      await opcoesDoGateway(
+        "assincrono",
+        chaveDaTentativa(input.idempotencyKey),
+        input.organizationId,
+      ),
       {
         opportunityName: documento.opportunityName,
         text: texto,
@@ -1804,7 +1822,11 @@ export async function transcribeMeetingRecordingActivity(
   // aprendeu essa forma de precificar junto com a rota em si.
   const resultado = await comConflitoDefinitivo(async () =>
     transcreverViaGateway(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+      await opcoesDoGateway(
+        "assincrono",
+        chaveDaTentativa(input.idempotencyKey),
+        input.organizationId,
+      ),
       {
         taskType: "sistema:transcricao-reuniao",
         mimeType: input.declaredMimeType,
@@ -1859,7 +1881,11 @@ export async function generateMeetingBriefingActivity(
   // faltava não era caminho, era a decisão de usá-lo.
   const { briefing, usage } = await comConflitoDefinitivo(async () =>
     generateMeetingBriefing(
-      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+      await opcoesDoGateway(
+        "assincrono",
+        chaveDaTentativa(input.idempotencyKey),
+        input.organizationId,
+      ),
       input,
     ),
   );
@@ -2779,7 +2805,11 @@ export async function runAiAgentActivity(
   // do loop, com passos já faturados em `costTotal`, reenviava a conversa inteira do zero na
   // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
 
-  const gateway = await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId);
+  const gateway = await opcoesDoGateway(
+    "assincrono",
+    chaveDaTentativa(input.idempotencyKey),
+    input.organizationId,
+  );
   const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
   const actorId = actor.id;
   // D12 (23/08/2026) — atribuição com nome legível, enviada ao CMSaaS em toda chamada. Antes
@@ -3452,6 +3482,15 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
   // (try/catch interno).
   await verificarParDoPresales(db);
+  // R10: o que ficou pendente numa queda é reenviado. Falha aqui não derruba o heartbeat.
+  try {
+    await reenviarMensagensPendentes(db);
+  } catch (erro) {
+    logger.warn(
+      { erro: erro instanceof Error ? erro.name : "erro" },
+      "r10: reenvio das mensagens pendentes falhou",
+    );
+  }
   // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
   await conferirCatalogosDeVerticais(db);
 
@@ -4016,7 +4055,12 @@ export async function callCmsaasAiProxyTest(
     costUsd: result.custoCobradoUsd,
     summary: {},
   });
-  return { ok: true, httpStatus: 200, text: result.dados.text, billedCostUsd: result.custoCobradoUsd };
+  return {
+    ok: true,
+    httpStatus: 200,
+    text: result.dados.text,
+    billedCostUsd: result.custoCobradoUsd,
+  };
 }
 
 // =============================================================================================
@@ -4823,4 +4867,10 @@ function raizDoArmazenamento(): string {
   const raiz = process.env.FILESYSTEM_STORAGE_ROOT;
   if (!raiz) throw new Error("FILESYSTEM_STORAGE_ROOT ausente");
   return raiz;
+}
+
+export async function entregarMensagemPresalesActivity(
+  input: MensagemInput,
+): Promise<DesfechoDaMensagem> {
+  return entregarMensagem(getDb(), input);
 }

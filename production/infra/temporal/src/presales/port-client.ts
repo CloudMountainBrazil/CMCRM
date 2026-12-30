@@ -44,7 +44,7 @@ function baseDaPorta(): string {
   const base = presalesBaseUrl();
   if (!base) {
     throw new PortaIndisponivelError(
-      "o endereço do CMPCP não está configurado (PRESALES_BASE_URL) — a chave do par chega sozinha pela licença, o endereço não",
+      "o endereço do CMPCP não está configurado nesta instalação: avise quem administra o servidor",
     );
   }
   return `${base}${CAMINHO_DA_PORTA}`;
@@ -100,6 +100,7 @@ export interface PairVerifyResposta {
   product: string;
   queue_enabled?: boolean;
   demand_clear_supported?: boolean;
+  demand_messages_version?: number;
 }
 
 export interface DemandState {
@@ -234,5 +235,35 @@ export function subirConteudo(
     "PUT",
     `/demands/${encodeURIComponent(demandRef)}/documents/${encodeURIComponent(documentRef)}/content`,
     { binario: conteudo },
+  );
+}
+
+/** Contrato de mensagens v1: o `message_id` é a Idempotency-Key e não muda em retentativa. */
+export function enviarMensagem(
+  pairKey: string,
+  demandRef: string,
+  messageId: string,
+  corpo: unknown,
+) {
+  return chamar<{ message_id?: string; receipt_id?: string } & ErroDaPorta>(
+    pairKey,
+    "POST",
+    `/demands/${encodeURIComponent(demandRef)}/messages`,
+    { corpo, idempotencyKey: messageId },
+  );
+}
+
+/** Aviso de que a mensagem do CMPCP foi lida aqui. */
+export function enviarLeitura(
+  pairKey: string,
+  demandRef: string,
+  messageId: string,
+  corpo: unknown,
+) {
+  return chamar<ErroDaPorta>(
+    pairKey,
+    "POST",
+    `/demands/${encodeURIComponent(demandRef)}/messages/${encodeURIComponent(messageId)}/read`,
+    { corpo },
   );
 }

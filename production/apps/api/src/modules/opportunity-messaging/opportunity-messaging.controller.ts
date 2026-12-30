@@ -14,15 +14,12 @@ import {
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Observable } from "rxjs";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Kysely } from "kysely";
-import type { Database, TenantContext } from "db";
-import { KYSELY_DB } from "../../db/db.module.js";
+import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { WorkerSecretGuard } from "../ai-autonomy/worker-secret.guard.js";
-import { readFieldsAndUpload } from "../shared/multipart-upload.js";
 import { OpportunityMessagingService } from "./opportunity-messaging.service.js";
 
 /**
@@ -36,9 +33,6 @@ import { OpportunityMessagingService } from "./opportunity-messaging.service.js"
 export class OpportunityMessagingController {
   constructor(
     @Inject(OpportunityMessagingService) private readonly messaging: OpportunityMessagingService,
-    // Só para ler o limite de upload por organização dentro de `readUploads` (mesmo padrão de
-    // `DocumentsController`).
-    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
   ) {}
 
   /**
@@ -72,17 +66,14 @@ export class OpportunityMessagingController {
   }
 
   /**
-   * O texto vai no CORPO (multipart, ao lado do anexo opcional, ou JSON `{ "body": ... }`), nunca
-   * no endereço: a linha do pedido é repetida no registro de erros dos intermediários (R11-07).
-   * Qualquer query é recusada, sem ecoar o que veio, antes de ler o corpo.
-   * `OpportunityMessagingService` recusa (400) quando não vem texto nem arquivo.
+   * O texto vai no CORPO JSON, nunca no endereço: a linha do pedido é repetida no registro de
+   * erros dos intermediários (R11-07). Qualquer query é recusada, sem ecoar o que veio. Arquivo
+   * não vai pela mensagem: segue pela demanda, com a seleção confirmada (R4-3-008).
    */
   @Post("opportunities/:opportunityId/messages")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: "Envia mensagem do lado Comercial (texto e/ou anexo); dispara scan ClamAV do anexo",
-  })
+  @ApiOperation({ summary: "Envia mensagem de texto ao CMPCP, na demanda escolhida" })
   async sendMessage(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -95,26 +86,43 @@ export class OpportunityMessagingController {
         "o texto da mensagem vai no corpo do pedido; atualize a página e envie de novo",
       );
     }
-    let body: string | undefined;
-    let file;
     if (request.isMultipart?.()) {
-      const lido = await readFieldsAndUpload(
-        request,
-        this.db,
-        tenantContext,
-        ["body"],
-        "documento",
+      throw new BadRequestException(
+        "A mensagem ao CMPCP leva só texto. Arquivo segue pela demanda; atualize a página.",
       );
-      body = lido.fields.body;
-      file = lido.upload;
-    } else {
-      const texto = (json as { body?: unknown } | null | undefined)?.body;
-      body = typeof texto === "string" ? texto : undefined;
     }
+    const c = (json ?? {}) as { body?: unknown; demandId?: unknown; messageId?: unknown };
+    const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
     return this.messaging.sendComercialMessage(tenantContext, viewerEmail, opportunityId, {
-      body,
-      file,
+      body: texto(c.body),
+      demandId: texto(c.demandId),
+      messageId: texto(c.messageId),
     });
+  }
+
+  @Post("opportunities/:opportunityId/messages/:messageId/retry")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Envia de novo, com o mesmo identificador, a mensagem que falhou" })
+  retry(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("opportunityId") opportunityId: string,
+    @Param("messageId") messageId: string,
+  ) {
+    return this.messaging.reenviar(tenantContext, viewerEmail, opportunityId, messageId);
+  }
+
+  @Post("opportunities/:opportunityId/read")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Marca como lido o que chegou do CMPCP nesta oportunidade" })
+  read(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("opportunityId") opportunityId: string,
+  ) {
+    return this.messaging.marcarLidas(tenantContext, viewerEmail, opportunityId);
   }
 
   @Get("messages/:messageId/attachments/:attachmentId")
@@ -170,6 +178,16 @@ export class OpportunityMessagingController {
    * que alimenta o SSE. Achado real da validação ponta a ponta desta fase: sem esta ponte, o
    * anexo terminava o scan e a tela ficava presa em "verificando…" até um reload manual.
    */
+  @Post("internal/delivery-changed")
+  @UseGuards(WorkerSecretGuard)
+  @ApiExcludeEndpoint()
+  notifyDeliveryChanged(@Body() body: { organizationId: string; opportunityId: string }): {
+    ok: true;
+  } {
+    this.messaging.notifyMessageCreated(body.organizationId, body.opportunityId);
+    return { ok: true };
+  }
+
   @Post("internal/attachment-scanned")
   @UseGuards(WorkerSecretGuard)
   @ApiExcludeEndpoint()

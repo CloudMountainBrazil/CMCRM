@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -9,13 +10,15 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
 import {
+  avaliarEstadoDoPar,
   ChaveDeMensagensError,
   cifrarTexto,
   decifrarTexto,
+  lerEstadoDoPar,
   whereOpportunityNotDeleted,
   withTenant,
   type Database,
@@ -23,17 +26,13 @@ import {
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
-import {
-  buildStorageKey,
-  putObject,
-  readStoredObject,
-} from "../documents/storage/filesystem-storage.js";
-import type { UploadedFile } from "../shared/multipart-upload.js";
+import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import { OpportunityMessagingTemporalClientService } from "./opportunity-messaging-temporal-client.service.js";
 import type {
   OpportunityMessageAttachmentDto,
   OpportunityMessageDto,
   OpportunityMessageThreadDto,
+  EnvioAoCmpcpDto,
 } from "./dto/opportunity-message.dto.js";
 
 /**
@@ -76,6 +75,15 @@ function buildPreview(body: string | null, fileName: string | undefined): string
   return fileName ? `📎 ${fileName}` : "";
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const ehUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
+
+/** Contrato de mensagens v1: texto de 1 a 4.000 caracteres. */
+export const TEXTO_MAXIMO = 4000;
+
+/** A demanda devolvida, cancelada ou concluída não recebe mais mensagem daqui. */
+const DEMANDA_ENCERRADA = ["returned", "cancelled", "completed"];
+
 /** Falha de chave vira 503 sem texto nem detalhe; nada é apagado. */
 function comChave<T>(operacao: () => T): T {
   try {
@@ -108,6 +116,34 @@ const lerPrevia = (organizationId: string, valor: string | null, chave: string |
   comChave(() =>
     decifrarTexto(organizationId, "opportunity_message_threads.preview", valor, chave),
   );
+
+/** A mensagem com o código da demanda, para o histórico identificar cada uma. */
+function selecionarMensagens(trx: Transaction<Database>) {
+  return trx
+    .selectFrom("opportunity_messages as m")
+    .leftJoin("presales_demands as d", "d.id", "m.demand_id")
+    .select([
+      "m.id as id",
+      "m.thread_id as threadId",
+      "m.opportunity_id as opportunityId",
+      "m.sender_side as senderSide",
+      "m.sender_user_id as senderUserId",
+      "m.sender_display_name as senderDisplayName",
+      "m.body as body",
+      "m.cifra_chave as cifraChave",
+      "m.created_at as createdAt",
+      "m.demand_id as demandId",
+      "d.demand_ref as demandRef",
+      "d.sequence as demandSequence",
+      "m.delivery_status as deliveryStatus",
+      "m.delivery_error as deliveryError",
+      "m.read_at as readAt",
+    ]);
+}
+
+type LinhaDeMensagem = Awaited<
+  ReturnType<ReturnType<typeof selecionarMensagens>["executeTakeFirstOrThrow"]>
+>;
 
 @Injectable()
 export class OpportunityMessagingService {
@@ -179,37 +215,6 @@ export class OpportunityMessagingService {
     return { id };
   }
 
-  private async insertMessage(
-    trx: Transaction<Database>,
-    params: {
-      organizationId: string;
-      threadId: string;
-      opportunityId: string;
-      senderSide: "comercial" | "presales";
-      senderUserId: string | null;
-      senderDisplayName: string;
-      body: string | null;
-    },
-  ): Promise<{ id: string; createdAt: string }> {
-    const id = randomUUID();
-    const createdAt = new Date().toISOString();
-    await trx
-      .insertInto("opportunity_messages")
-      .values({
-        id,
-        organization_id: params.organizationId,
-        thread_id: params.threadId,
-        opportunity_id: params.opportunityId,
-        sender_side: params.senderSide,
-        sender_user_id: params.senderUserId,
-        sender_display_name: params.senderDisplayName,
-        ...corpoCifrado(params.organizationId, params.body),
-        created_at: createdAt,
-      })
-      .execute();
-    return { id, createdAt };
-  }
-
   /**
    * F12 do doc 16 reaproveitado aqui: o payload carrega só os IDs — quem recebe refaz a leitura
    * tenant-scoped de sempre (`getMessages`), então este canal nunca é a fonte de verdade do
@@ -264,6 +269,7 @@ export class OpportunityMessagingService {
     // Lança NotFoundException se o viewer não tem acesso a esta oportunidade — mesmo mecanismo
     // usado no resto do CRM, nenhum critério de visibilidade novo.
     await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    const envio = await this.condicaoDeEnvio(tenantContext, opportunityId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const thread = await trx
@@ -285,25 +291,14 @@ export class OpportunityMessagingService {
           lastMessageAt: null,
           lastMessagePreview: null,
           awaitingComercialResponse: false,
+          envio,
           messages: [],
         };
       }
 
-      const messages = await trx
-        .selectFrom("opportunity_messages")
-        .select([
-          "id",
-          "thread_id as threadId",
-          "opportunity_id as opportunityId",
-          "sender_side as senderSide",
-          "sender_user_id as senderUserId",
-          "sender_display_name as senderDisplayName",
-          "body",
-          "cifra_chave as cifraChave",
-          "created_at as createdAt",
-        ])
-        .where("thread_id", "=", thread.id)
-        .orderBy("created_at", "asc")
+      const messages = await selecionarMensagens(trx)
+        .where("m.thread_id", "=", thread.id)
+        .orderBy("m.created_at", "asc")
         .execute();
 
       const attachments =
@@ -340,186 +335,353 @@ export class OpportunityMessagingService {
           thread.cifraChave,
         ),
         awaitingComercialResponse: thread.awaitingComercialResponse,
-        messages: messages.map((m) => ({
-          id: m.id,
-          threadId: m.threadId,
-          opportunityId: m.opportunityId,
-          senderSide: m.senderSide as OpportunityMessageDto["senderSide"],
-          senderUserId: m.senderUserId,
-          senderDisplayName: m.senderDisplayName,
-          body: comChave(() =>
-            decifrarTexto(
-              tenantContext.organizationId,
-              "opportunity_messages.body",
-              m.body,
-              m.cifraChave,
-            ),
+        envio,
+        messages: messages.map((m) =>
+          this.paraDto(
+            tenantContext.organizationId,
+            m,
+            attachments.filter((a) => a.messageId === m.id).map((a) => this.mapAttachment(a)),
           ),
-          createdAt: new Date(m.createdAt).toISOString(),
-          attachments: attachments
-            .filter((a) => a.messageId === m.id)
-            .map((a) => this.mapAttachment(a)),
-        })),
+        ),
       };
     });
   }
 
   // ─── POST /opportunities/:opportunityId/messages (lado Comercial) ─────────────────────────
 
+  /** R10-01: por que dá, ou não dá, para mandar mensagem ao CMPCP sobre esta oportunidade. */
+  async condicaoDeEnvio(
+    tenantContext: TenantContext,
+    opportunityId: string,
+  ): Promise<EnvioAoCmpcpDto> {
+    const par = await lerEstadoDoPar(this.db);
+    const { integrado, motivo } = avaliarEstadoDoPar(par);
+    const demandas = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_demands")
+        .select([
+          "id",
+          "demand_ref as demandRef",
+          "sequence",
+          sql<string | null>`sheet->>'title'`.as("titulo"),
+        ])
+        .where("opportunity_id", "=", opportunityId)
+        .where("delivery_status", "=", "entregue")
+        .where("discarded_at", "is", null)
+        .where((eb) =>
+          eb.or([
+            eb("remote_status", "is", null),
+            eb("remote_status", "not in", DEMANDA_ENCERRADA),
+          ]),
+        )
+        .orderBy("sequence", "asc")
+        .execute(),
+    );
+    let bloqueio: string | null = null;
+    if (!integrado) bloqueio = motivo ?? "A ligação com o CMPCP não está ativa.";
+    else if (!par.demandMessagesSupported) {
+      bloqueio = "O CMPCP desta instalação ainda não recebe mensagens. Atualize o CMPCP.";
+    } else if (demandas.length === 0) {
+      bloqueio =
+        "Não há demanda aberta e entregue ao CMPCP nesta oportunidade. Envie a demanda primeiro.";
+    }
+    return {
+      disponivel: bloqueio === null,
+      motivo: bloqueio,
+      demandas: demandas.map((d) => ({
+        id: d.id,
+        demandRef: d.demandRef,
+        sequence: Number(d.sequence),
+        titulo: d.titulo,
+      })),
+    };
+  }
+
+  /** Começa a entrega; se o Temporal não responder, a linha fica `pendente` e o heartbeat reenvia. */
+  private async dispararEntrega(organizationId: string, messageId: string): Promise<void> {
+    try {
+      await this.temporal.startDelivery({ organizationId, messageId });
+    } catch (err) {
+      this.logger.warn(
+        `entrega da mensagem ${messageId} não iniciada: ${err instanceof Error ? err.name : "erro"}`,
+      );
+    }
+  }
+
   async sendComercialMessage(
     tenantContext: TenantContext,
     viewerEmail: string,
     opportunityId: string,
-    input: { body?: string; file?: UploadedFile },
+    input: { body?: string; demandId?: string; messageId?: string },
   ): Promise<OpportunityMessageDto> {
     await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
 
-    const body = input.body?.trim() ? input.body.trim() : null;
-    if (!body && !input.file) {
-      throw new BadRequestException("mensagem vazia: informe um texto ou anexe um arquivo");
+    const body = input.body?.trim() ?? "";
+    if (!body) throw new BadRequestException("Escreva o texto da mensagem.");
+    if (body.length > TEXTO_MAXIMO) {
+      throw new BadRequestException(`A mensagem passa de ${TEXTO_MAXIMO} caracteres.`);
+    }
+    if (!ehUuid(input.demandId)) {
+      throw new BadRequestException("Escolha a demanda desta mensagem.");
+    }
+    if (!ehUuid(input.messageId)) {
+      throw new BadRequestException("Pedido incompleto: atualize a página e envie de novo.");
+    }
+    const messageId = input.messageId.toLowerCase();
+    const demandId = input.demandId.toLowerCase();
+
+    // Repetição do mesmo pedido devolve a mesma mensagem, mesmo que o envio já não esteja disponível.
+    const repetida = await this.lerMensagem(tenantContext, messageId);
+    if (repetida) return this.repeticao(tenantContext, repetida, opportunityId, demandId, body);
+
+    const envio = await this.condicaoDeEnvio(tenantContext, opportunityId);
+    if (!envio.disponivel) throw new ConflictException(envio.motivo);
+    if (!envio.demandas.some((d) => d.id === demandId)) {
+      throw new NotFoundException("Esta demanda não está aberta nesta oportunidade.");
     }
 
-    let storageKey: string | undefined;
-    let sizeBytes = 0;
-    let checksumSha256: string | undefined;
-    let detectedMimeType: string | null = null;
-    const messageId = randomUUID();
-
-    if (input.file) {
-      storageKey = buildStorageKey("opportunity-messages", messageId);
-      const meta = await putObject(getStorageRoot(), {
-        organizationId: tenantContext.organizationId,
-        key: storageKey,
-        data: input.file.data,
-        declaredMimeType: input.file.declaredMimeType,
-      });
-      sizeBytes = meta.sizeBytes;
-      checksumSha256 = meta.checksumSha256;
-      detectedMimeType = meta.detectedMimeType;
-    }
-
-    const preview = buildPreview(body, input.file?.fileName);
-
-    const created = await withTenant(this.db, tenantContext, async (trx) => {
+    const criada = await withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewerUser(trx, viewerEmail);
       const thread = await this.upsertThread(trx, {
         organizationId: tenantContext.organizationId,
         opportunityId,
         awaitingComercialResponse: false,
         lastMessageAt: new Date(),
-        lastMessagePreview: preview,
+        lastMessagePreview: buildPreview(body, undefined),
       });
-
-      await trx
+      const inserida = await trx
         .insertInto("opportunity_messages")
         .values({
           id: messageId,
           organization_id: tenantContext.organizationId,
           thread_id: thread.id,
           opportunity_id: opportunityId,
+          demand_id: demandId,
+          delivery_status: "pendente",
           sender_side: "comercial",
           sender_user_id: viewer.id,
           sender_display_name: viewer.name,
           ...corpoCifrado(tenantContext.organizationId, body),
         })
-        .execute();
-      const createdAt = new Date().toISOString();
-
-      let attachment: OpportunityMessageAttachmentDto | null = null;
-      if (input.file && storageKey) {
-        const attachmentId = randomUUID();
-        await trx
-          .insertInto("opportunity_message_attachments")
-          .values({
-            id: attachmentId,
-            organization_id: tenantContext.organizationId,
-            message_id: messageId,
-            file_name: input.file.fileName,
-            storage_key: storageKey,
-            declared_mime_type: input.file.declaredMimeType,
-            detected_mime_type: detectedMimeType,
-            size_bytes: sizeBytes,
-            checksum_sha256: checksumSha256 ?? null,
-            status: "processando",
-          })
-          .execute();
-        attachment = {
-          id: attachmentId,
-          messageId,
-          fileName: input.file.fileName,
-          declaredMimeType: input.file.declaredMimeType,
-          detectedMimeType,
-          sizeBytes,
-          status: "processando",
-          scanVerdict: null,
-          errorMessage: null,
-          createdAt,
-        };
-      }
-
-      const dto: OpportunityMessageDto = {
-        id: messageId,
-        threadId: thread.id,
-        opportunityId,
-        senderSide: "comercial",
-        senderUserId: viewer.id,
-        senderDisplayName: viewer.name,
-        body,
-        createdAt,
-        attachments: attachment ? [attachment] : [],
-      };
-      return dto;
+        .onConflict((oc) => oc.column("id").doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      return inserida !== undefined;
     });
 
-    const attachmentId = created.attachments[0]?.id;
-    if (input.file && storageKey && attachmentId) {
-      await this.temporal.startAttachmentScan({
-        organizationId: tenantContext.organizationId,
-        opportunityId,
-        attachmentId,
-        storageKey,
-      });
-    }
+    const gravada = await this.lerMensagem(tenantContext, messageId);
+    // Sem linha visível: o identificador já existe fora desta organização.
+    if (!gravada)
+      throw new ConflictException("Pedido recusado: atualize a página e envie de novo.");
+    if (!criada) return this.repeticao(tenantContext, gravada, opportunityId, demandId, body);
 
+    await this.dispararEntrega(tenantContext.organizationId, messageId);
     this.emitMessageCreated(tenantContext.organizationId, opportunityId);
-    return created;
+    return gravada;
+  }
+
+  private async repeticao(
+    tenantContext: TenantContext,
+    gravada: OpportunityMessageDto,
+    opportunityId: string,
+    demandId: string,
+    body: string,
+  ): Promise<OpportunityMessageDto> {
+    if (
+      gravada.senderSide !== "comercial" ||
+      gravada.opportunityId !== opportunityId ||
+      gravada.demandId !== demandId ||
+      gravada.body !== body
+    ) {
+      throw new ConflictException("Este pedido já foi usado por outra mensagem.");
+    }
+    if (gravada.deliveryStatus === "pendente") {
+      await this.dispararEntrega(tenantContext.organizationId, gravada.id);
+    }
+    return gravada;
+  }
+
+  private async lerMensagem(
+    tenantContext: TenantContext,
+    messageId: string,
+  ): Promise<OpportunityMessageDto | null> {
+    const linha = await withTenant(this.db, tenantContext, (trx) =>
+      selecionarMensagens(trx).where("m.id", "=", messageId).executeTakeFirst(),
+    );
+    return linha ? this.paraDto(tenantContext.organizationId, linha, []) : null;
+  }
+
+  private paraDto(
+    organizationId: string,
+    m: LinhaDeMensagem,
+    attachments: OpportunityMessageAttachmentDto[],
+  ): OpportunityMessageDto {
+    const lado = m.senderSide as OpportunityMessageDto["senderSide"];
+    return {
+      id: m.id,
+      threadId: m.threadId,
+      opportunityId: m.opportunityId,
+      senderSide: lado,
+      senderUserId: m.senderUserId,
+      senderDisplayName: m.senderDisplayName,
+      body: comChave(() =>
+        decifrarTexto(organizationId, "opportunity_messages.body", m.body, m.cifraChave),
+      ),
+      createdAt: new Date(m.createdAt).toISOString(),
+      demandId: m.demandId,
+      demandRef: m.demandRef,
+      demandSequence: m.demandSequence,
+      // Enviada daqui sem estado: é o histórico que nunca saiu (sem disparo retroativo).
+      deliveryStatus:
+        lado === "comercial"
+          ? ((m.deliveryStatus as OpportunityMessageDto["deliveryStatus"]) ?? "nao_enviada")
+          : null,
+      deliveryError: m.deliveryError,
+      readAt: m.readAt ? new Date(m.readAt).toISOString() : null,
+      attachments,
+    };
+  }
+
+  /** R10: a pessoa reenvia o que falhou, com o mesmo identificador. */
+  async reenviar(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+    messageId: string,
+  ): Promise<OpportunityMessageDto> {
+    await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    const m = ehUuid(messageId) ? await this.lerMensagem(tenantContext, messageId) : null;
+    if (!m || m.opportunityId !== opportunityId) {
+      throw new NotFoundException("mensagem não encontrada");
+    }
+    if (m.deliveryStatus !== "falhou") {
+      throw new ConflictException("Só mensagem com falha pode ser enviada de novo.");
+    }
+    const envio = await this.condicaoDeEnvio(tenantContext, opportunityId);
+    if (!envio.disponivel) throw new ConflictException(envio.motivo);
+    if (!envio.demandas.some((d) => d.id === m.demandId)) {
+      throw new ConflictException("A demanda desta mensagem foi encerrada.");
+    }
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("opportunity_messages")
+        .set({ delivery_status: "pendente", delivery_error: null })
+        .where("id", "=", m.id)
+        .where("delivery_status", "=", "falhou")
+        .execute(),
+    );
+    await this.dispararEntrega(tenantContext.organizationId, m.id);
+    this.emitMessageCreated(tenantContext.organizationId, opportunityId);
+    return { ...m, deliveryStatus: "pendente", deliveryError: null };
+  }
+
+  /** A pessoa abriu a conversa: o que chegou do CMPCP fica lido, e ele é avisado. */
+  async marcarLidas(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ): Promise<{ lidas: number }> {
+    await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    const lidas = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("opportunity_messages")
+        .set({ read_at: new Date().toISOString() })
+        .where("opportunity_id", "=", opportunityId)
+        .where("sender_side", "=", "presales")
+        .where("read_at", "is", null)
+        .returning(["id", "remote_message_id as remota"])
+        .execute(),
+    );
+    for (const m of lidas) {
+      if (m.remota) await this.dispararEntrega(tenantContext.organizationId, m.id);
+    }
+    return { lidas: lidas.length };
   }
 
   // ─── lado PreSales (chamado por PresalesInboundService, dentro da MESMA transação) ─────────
 
   /**
-   * Grava a mensagem que veio do PreSales — chamada de dentro de `PresalesInboundService`,
-   * dentro da MESMA transação (`withTenant`) que já reservou a idempotência daquele lado, para
-   * que a reserva e a escrita comitem juntas. Sem anexo nesta fase (D — decisão do prompt: o
-   * PreSales não envia anexo nesta direção ainda).
+   * Grava a mensagem que veio do CMPCP. A identidade (`messageId` de lá, por demanda) é única no
+   * banco: repetição devolve o recibo original sem tocar em nada, e conteúdo ou autor diferente
+   * com a mesma identidade é conflito.
    */
   async recordFromPresales(
     trx: Transaction<Database>,
     params: {
       organizationId: string;
       opportunityId: string;
+      demandId: string;
+      messageId: string;
+      authorId: string;
       senderDisplayName: string;
       body: string;
     },
-  ): Promise<{ id: string; threadId: string }> {
-    const trimmed = params.body.trim();
+  ): Promise<
+    { estado: "criada" | "repetida"; id: string; recebidaEm: string } | { estado: "conflito" }
+  > {
+    const existente = async () => {
+      const m = await trx
+        .selectFrom("opportunity_messages")
+        .select([
+          "id",
+          "body",
+          "cifra_chave as cifraChave",
+          "sender_display_name as nome",
+          "remote_author_id as autor",
+          "created_at as criada",
+        ])
+        .where("demand_id", "=", params.demandId)
+        .where("remote_message_id", "=", params.messageId)
+        .where("sender_side", "=", "presales")
+        .executeTakeFirst();
+      if (!m) return null;
+      const texto = comChave(() =>
+        decifrarTexto(params.organizationId, "opportunity_messages.body", m.body, m.cifraChave),
+      );
+      return texto === params.body &&
+        m.nome === params.senderDisplayName &&
+        m.autor === params.authorId
+        ? {
+            estado: "repetida" as const,
+            id: m.id,
+            recebidaEm: new Date(m.criada).toISOString(),
+          }
+        : { estado: "conflito" as const };
+    };
+
+    // Duas entregas ao mesmo tempo: a segunda espera a primeira e então a enxerga.
+    const trava = `${params.demandId}|${params.messageId}`;
+    await sql`select pg_advisory_xact_lock(hashtextextended(${trava}, 0))`.execute(trx);
+    const anterior = await existente();
+    if (anterior) return anterior;
+
     const thread = await this.upsertThread(trx, {
       organizationId: params.organizationId,
       opportunityId: params.opportunityId,
       awaitingComercialResponse: true,
       lastMessageAt: new Date(),
-      lastMessagePreview: buildPreview(trimmed, undefined),
+      lastMessagePreview: buildPreview(params.body, undefined),
     });
-    const message = await this.insertMessage(trx, {
-      organizationId: params.organizationId,
-      threadId: thread.id,
-      opportunityId: params.opportunityId,
-      senderSide: "presales",
-      senderUserId: null,
-      senderDisplayName: params.senderDisplayName,
-      body: trimmed || null,
-    });
-    return { id: message.id, threadId: thread.id };
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    await trx
+      .insertInto("opportunity_messages")
+      .values({
+        id,
+        organization_id: params.organizationId,
+        thread_id: thread.id,
+        opportunity_id: params.opportunityId,
+        demand_id: params.demandId,
+        remote_message_id: params.messageId,
+        remote_author_id: params.authorId,
+        sender_side: "presales",
+        sender_user_id: null,
+        sender_display_name: params.senderDisplayName,
+        ...corpoCifrado(params.organizationId, params.body),
+        created_at: createdAt,
+      })
+      .execute();
+    return { estado: "criada", id, recebidaEm: createdAt };
   }
 
   /** Emite o mesmo sinal de push que `sendComercialMessage` emite, para o lado PreSales chamar após o commit. */

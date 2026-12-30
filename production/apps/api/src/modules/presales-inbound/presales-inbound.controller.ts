@@ -105,6 +105,7 @@ export class PresalesInboundController {
         customer_id: par.customerId,
         environment: par.sides.cmcrm.environment,
         product: "cmcrm",
+        demand_messages_version: 1,
         // Fora do contrato mínimo, e útil: é o que permite ao PreSales marcar o par cruzado (D03)
         // sem uma segunda chamada ao CMSaaS.
         cross_environment: par.crossEnvironment,
@@ -219,11 +220,9 @@ export class PresalesInboundController {
   }
 
   /**
-   * F5 — mensagem PreSales→Comercial na thread de mensageria da oportunidade (por OPORTUNIDADE,
-   * não por demanda: `registrarMensagem` resolve a demanda para achar a oportunidade ATUAL,
-   * mas a thread sobrevive a demandas futuras da mesma oportunidade). Mesmo padrão de
-   * idempotência de `receberEvento`/`receberProposta`, sem state machine nenhuma — só reserva +
-   * insert.
+   * R10: mensagem do pré-vendas sobre UMA demanda. A identidade é o `message_id` (igual ao
+   * `Idempotency-Key`): repetir devolve o recibo original e conteúdo diferente dá 409. Contrato em
+   * docs/tecnico.
    */
   @Post("demands/:demandRef/messages")
   async receberMensagem(
@@ -236,6 +235,20 @@ export class PresalesInboundController {
     const par = await this.autenticar(request, reply);
     if (!par) return;
     const resposta = await this.inbound.registrarMensagem(par, demandRef, idempotencyKey, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  @Post("demands/:demandRef/messages/:messageId/read")
+  async receberLeitura(
+    @Param("demandRef") demandRef: string,
+    @Param("messageId") messageId: string,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.registrarLeitura(par, demandRef, messageId, corpo);
     reply.status(resposta.status).type("application/json").send(resposta.corpo);
   }
 
