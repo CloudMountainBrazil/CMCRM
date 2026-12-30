@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import { withScheduler, withTenant, type Database } from "db";
+import { withScheduler, withTenant, type Database, diaDaOrganizacao, fusoDaOrganizacao } from "db";
 
 /**
  * Fase 7 do doc 14 — digest proativo do Meu Dia. Decisão de custo já tomada (registrada no
@@ -52,10 +52,6 @@ export interface DailyDigestSweepResult {
   errors: string[];
 }
 
-function today(now: Date): string {
-  return now.toISOString().slice(0, 10);
-}
-
 /**
  * Mesma restrição de leitura cross-tenant documentada em `analysis-schedule-sweep.ts`:
  * `withScheduler()` só lê `organizations.id` (policy já existente desde a migration 0005);
@@ -72,8 +68,6 @@ export async function runDailyDigestSweep(
     skipped: [],
     errors: [],
   };
-  const todayStr = today(now);
-
   const organizations = await withScheduler(db, (trx) =>
     trx.selectFrom("organizations").select(["id"]).execute(),
   );
@@ -81,6 +75,8 @@ export async function runDailyDigestSweep(
   for (const organization of organizations) {
     try {
       await withTenant(db, { organizationId: organization.id }, async (trx) => {
+        const fuso = await fusoDaOrganizacao(trx, organization.id);
+        const todayStr = diaDaOrganizacao(fuso, now);
         const dueUsers = await trx
           .selectFrom("today_digest_preferences")
           .innerJoin("users", "users.id", "today_digest_preferences.user_id")
@@ -92,7 +88,7 @@ export async function runDailyDigestSweep(
           ])
           .where("today_digest_preferences.digest_enabled", "=", true)
           .where(
-            sql<boolean>`(today_digest_preferences.last_digest_sent_at is null or today_digest_preferences.last_digest_sent_at::date < ${todayStr}::date)`,
+            sql<boolean>`(today_digest_preferences.last_digest_sent_at is null or (today_digest_preferences.last_digest_sent_at at time zone ${fuso})::date < ${todayStr}::date)`,
           )
           .execute();
         if (dueUsers.length === 0) return;

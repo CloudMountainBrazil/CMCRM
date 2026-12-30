@@ -1,3 +1,4 @@
+import { diasDeAtrasoDoFechamento } from "db";
 /**
  * Severidade, impacto e ação recomendada para "Pipeline em risco" e "Qualidade dos dados"
  * (doc 14 §2 Fase 5 escopo 5, D23).
@@ -46,6 +47,8 @@ const SILENT_DAYS = 14;
 export function assessOpportunityRisk(
   input: RiskInput,
   now: Date,
+  /** Dia de hoje no fuso da organização (`diaDaOrganizacao`). */
+  hoje: string,
 ): { severity: RiskSeverity; score: number; factors: RiskFactor[] } {
   const factors: RiskFactor[] = [];
 
@@ -55,16 +58,14 @@ export function assessOpportunityRisk(
   if (!input.nextAction) {
     factors.push({ key: "sem_proxima_acao", label: "Sem próxima ação definida", weight: 2 });
   }
+  const overdueDays = diasDeAtrasoDoFechamento(input.expectedCloseDate, hoje);
   if (input.expectedCloseDate === null) {
     factors.push({
       key: "sem_data_fechamento",
       label: "Sem data prevista de fechamento",
       weight: 1,
     });
-  } else if (new Date(input.expectedCloseDate) < now) {
-    const overdueDays = Math.floor(
-      (now.getTime() - new Date(input.expectedCloseDate).getTime()) / 86_400_000,
-    );
+  } else if (overdueDays > 0) {
     factors.push({
       key: "fechamento_vencido",
       label: `Data de fechamento vencida há ${overdueDays} dia(s)`,
@@ -111,6 +112,7 @@ export function avaliarAbertas<T extends OportunidadeAvaliavel>(
   abertas: T[],
   transicoes: { opportunityId: string; changedAt: Date | string }[],
   now: Date,
+  hoje: string,
 ) {
   const ultimaMudanca = new Map<string, Date>();
   for (const t of transicoes) ultimaMudanca.set(t.opportunityId, new Date(t.changedAt));
@@ -120,7 +122,7 @@ export function avaliarAbertas<T extends OportunidadeAvaliavel>(
     return {
       oportunidade,
       daysInStage,
-      avaliacao: assessOpportunityRisk({ ...oportunidade, daysInStage }, now),
+      avaliacao: assessOpportunityRisk({ ...oportunidade, daysInStage }, now, hoje),
     };
   });
 }
@@ -129,9 +131,11 @@ export function contarEmRisco(
   abertas: OportunidadeAvaliavel[],
   transicoes: { opportunityId: string; changedAt: Date | string }[],
   now: Date,
+  hoje: string,
 ): number {
-  return avaliarAbertas(abertas, transicoes, now).filter((a) => a.avaliacao.severity !== "baixo")
-    .length;
+  return avaliarAbertas(abertas, transicoes, now, hoje).filter(
+    (a) => a.avaliacao.severity !== "baixo",
+  ).length;
 }
 
 export type QualityIssueKind =

@@ -1,6 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  diaDaOrganizacao,
+  diasDeAtrasoDoFechamento,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import {
   buildTrendWindow,
   dayKey,
@@ -306,7 +312,7 @@ export class TodayService {
     tenantContext: TenantContext,
     viewerEmail: string,
   ): Promise<TodayAgendaItemDto[]> {
-    const [recomendacoes, tarefas, oportunidades] = await Promise.all([
+    const [recomendacoes, tarefas, oportunidades, fuso] = await Promise.all([
       this.getRecommendations(tenantContext, viewerEmail).catch(() => []),
       // `listMyDay` devolve `{overdue, dueToday, generatedAt}`, não um array — só `overdue`
       // interessa à pauta: tarefa que vence HOJE ainda não está atrasada, e entrar na pauta
@@ -316,13 +322,18 @@ export class TodayService {
         .then((r) => r.overdue)
         .catch(() => []),
       this.opportunities.list(tenantContext, viewerEmail).catch(() => []),
+      this.opportunities.fusoDaOrganizacao(tenantContext),
     ]);
 
     const agora = Date.now();
     const itens: TodayAgendaItemDto[] = [
       ...this.agendaFromApprovals(recomendacoes as AgendaRecomendacao[]),
       ...this.agendaFromTasks(tarefas as AgendaTarefa[], agora),
-      ...this.agendaFromOpportunities(oportunidades as AgendaOportunidade[], agora),
+      ...this.agendaFromOpportunities(
+        oportunidades as AgendaOportunidade[],
+        agora,
+        diaDaOrganizacao(fuso),
+      ),
     ];
     return itens.sort((a, b) => b.weight - a.weight).slice(0, 20);
   }
@@ -367,6 +378,7 @@ export class TodayService {
   private agendaFromOpportunities(
     oportunidades: AgendaOportunidade[],
     agora: number,
+    hoje: string,
   ): TodayAgendaItemDto[] {
     const itens: TodayAgendaItemDto[] = [];
     for (const o of oportunidades) {
@@ -386,7 +398,7 @@ export class TodayService {
         });
         continue;
       }
-      const lacunas = this.pipelineGaps(o, agora);
+      const lacunas = this.pipelineGaps(o, hoje);
       if (lacunas.length > 0) {
         itens.push({
           kind: "lacuna_funil",
@@ -402,11 +414,11 @@ export class TodayService {
     return itens;
   }
 
-  private pipelineGaps(o: AgendaOportunidade, agora: number): string[] {
+  private pipelineGaps(o: AgendaOportunidade, hoje: string): string[] {
     const lacunas: string[] = [];
     if (!o.nextAction || !String(o.nextAction).trim()) lacunas.push("sem próxima ação definida");
     if (!o.expectedCloseDate) lacunas.push("sem data prevista de fechamento");
-    else if (new Date(o.expectedCloseDate).getTime() < agora)
+    else if (diasDeAtrasoDoFechamento(o.expectedCloseDate, hoje) > 0)
       lacunas.push("data prevista de fechamento já venceu");
     return lacunas;
   }

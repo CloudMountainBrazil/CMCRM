@@ -191,6 +191,7 @@ export {
   somarDias,
 } from "./automation-condition.js";
 export { situacaoDoPrazo } from "./task-due.js";
+export { diaDaOrganizacao, diasDeAtrasoDoFechamento } from "./closing-calendar.js";
 export type {
   AutomationCondition,
   AutomationConditionAll,

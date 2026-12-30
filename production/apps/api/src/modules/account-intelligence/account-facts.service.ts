@@ -1,7 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { AccountHealthMetrics, Database, TenantContext } from "db";
-import { closingDates, situacaoDoPrazo, withTenant } from "db";
+import {
+  closingDates,
+  situacaoDoPrazo,
+  diaDaOrganizacao,
+  diasDeAtrasoDoFechamento,
+  withTenant,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   assessOpportunityRisk,
@@ -164,6 +170,7 @@ export interface AccountFacts {
 }
 
 interface CompanyRow {
+  timezone: string | null;
   id: string;
   name: string;
   sector: string | null;
@@ -255,6 +262,13 @@ export class AccountFactsService {
   private async loadCompany(trx: Transaction<Database>, companyId: string): Promise<CompanyRow> {
     const row = await trx
       .selectFrom("companies")
+      .select((eb) =>
+        eb
+          .selectFrom("organizations")
+          .select("timezone")
+          .whereRef("organizations.id", "=", "companies.organization_id")
+          .as("timezone"),
+      )
       .select([
         "id",
         "name",
@@ -400,7 +414,9 @@ export class AccountFactsService {
       openOpportunitiesValue: somaNaMoedaBase(open),
       openOpportunitiesWithoutNextAction: open.filter((o) => !o.nextAction).length,
       openOpportunitiesOverdueClose: open.filter(
-        (o) => o.expectedCloseDate !== null && new Date(o.expectedCloseDate) < now,
+        (o) =>
+          diasDeAtrasoDoFechamento(o.expectedCloseDate, diaDaOrganizacao(company.timezone, now)) >
+          0,
       ).length,
       openOpportunitiesStale21d: open.filter((o) => {
         const reference = o.lastStageChangeAt ?? o.updatedAt;
@@ -553,6 +569,7 @@ export class AccountFactsService {
           ownerUserId: opportunity.ownerUserId,
         },
         now,
+        diaDaOrganizacao(company.timezone, now),
       );
       if (verdict.severity === "baixo") continue;
       risks.push({

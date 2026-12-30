@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import { closingDates, withScheduler, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, withScheduler, withTenant, situacaoDoPrazo, type Database, diaDaOrganizacao } from "db";
 
 /**
  * Snapshot diário de saúde POR CONTA (doc 14 §2 Fase 6, escopo 1 e 2).
@@ -76,7 +76,7 @@ export async function captureAccountHealthSnapshots(
             count(o.id) filter (where o.status = 'aberta') as open_opportunities,
             coalesce(sum(o.value) filter (where o.status = 'aberta'), 0) as open_value,
             count(o.id) filter (where o.status = 'aberta' and (o.next_action is null or o.next_action = '')) as open_without_next_action,
-            count(o.id) filter (where o.status = 'aberta' and o.expected_close_date < current_date) as open_overdue_close,
+            count(o.id) filter (where o.status = 'aberta' and o.expected_close_date < ${diaDaOrganizacao(fuso)}::date) as open_overdue_close,
             count(o.id) filter (where o.status = 'aberta' and o.updated_at < now() - interval '21 days') as open_stale_21d,
             count(o.id) filter (where o.status = 'ganha' and fechamento.closed_at >= now() - interval '365 days') as won_12m,
             count(o.id) filter (where o.status = 'perdida' and fechamento.closed_at >= now() - interval '365 days') as lost_12m,

@@ -151,3 +151,9 @@ Ficha > **Editar** > `PATCH /people/:id` ou `PATCH /meetings/:id` com `expectedU
 
 - `POST /presales/opportunities/:id/sheet-draft` com a IA sem chave ou em falha responde com a ficha só com o título (e a vertical já escolhida), a lista de documentos e o motivo em `aviso`. Não responde mais 502.
 - Lido no CMPCP (`b62f577a`): a aprovação interna manda só o marco `proposal_step_approved`, que não muda a etapa, o valor nem a aba Propostas. Envelope, PDF, `proposal_ready` e `proposal_sent` saem apenas no clique "Enviar ao CMCRM" da proposta liberada; é aí que o negócio vai a Proposta Enviada (`ETAPA_DO_EVENTO` em `presales-inbound.service.ts`). O CMPCP não informa o envio do documento ao cliente, feito pelo vendedor.
+
+## 30/12/2026 — dia civil da organização e conclusão de tarefa
+
+- `diaDaOrganizacao` e `diasDeAtrasoDoFechamento` (`production/packages/db/src/closing-calendar.ts`) são o corte único do fechamento previsto (`expected_close_date`, um DATE) e da chave do resumo diário (`daily_briefings.briefing_date`, "já enviado hoje"). Fuso ausente ou inválido cai em `America/Sao_Paulo`, como em `situacaoDoPrazo`.
+- A varredura do resumo roda uma vez por dia, em hora UTC fixa; cada organização recebe o próprio dia. O worker consolida o resumo pela execução (`ai_run_id`), não pela data.
+- `tasks.completed_at`: `statement_timestamp()` do banco, preservado ao reconcluir (`/complete`, `PATCH` e lote) e nulo ao reabrir. O lote trava as linhas em ordem de `id`.

@@ -179,3 +179,7 @@ As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor 
 ## Ações da IA recentes: o que cada pessoa vê
 
 A lista mostra as ações sobre registros que você pode consultar. Só essas podem ser desfeitas por você.
+
+## Prazos e tarefas concluídas
+
+O fechamento previsto só aparece como vencido depois que o dia termina no fuso da sua organização. Concluir de novo uma tarefa já concluída mantém a primeira data; reabrir apaga a data.

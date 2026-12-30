@@ -300,6 +300,7 @@ describe("tempo por etapa e gargalo (histórico real de transições)", () => {
 });
 
 describe("severidade de risco", () => {
+  const HOJE = NOW.toISOString().slice(0, 10);
   const base = {
     risks: null,
     nextAction: "Ligar amanhã",
@@ -311,13 +312,14 @@ describe("severidade de risco", () => {
   };
 
   it("negócio saudável não entra na lista", () => {
-    expect(assessOpportunityRisk(base, NOW).severity).toBe("baixo");
+    expect(assessOpportunityRisk(base, NOW, HOJE).severity).toBe("baixo");
   });
 
   it("sem responsável e com fechamento vencido é crítico", () => {
     const result = assessOpportunityRisk(
       { ...base, ownerUserId: null, expectedCloseDate: "2026-07-01", nextAction: null },
       NOW,
+      HOJE,
     );
     expect(result.severity).toBe("critico");
     expect(result.factors.map((f) => f.key)).toContain("sem_responsavel");
@@ -325,12 +327,12 @@ describe("severidade de risco", () => {
   });
 
   it("sem histórico de etapa, o fator 'parada' simplesmente não entra", () => {
-    const result = assessOpportunityRisk({ ...base, daysInStage: null }, NOW);
+    const result = assessOpportunityRisk({ ...base, daysInStage: null }, NOW, HOJE);
     expect(result.factors.map((f) => f.key)).not.toContain("parada_na_etapa");
   });
 
   it("cada fator explica a si mesmo em texto (é o que a tela mostra)", () => {
-    const result = assessOpportunityRisk({ ...base, daysInStage: 45 }, NOW);
+    const result = assessOpportunityRisk({ ...base, daysInStage: 45 }, NOW, HOJE);
     const parada = result.factors.find((f) => f.key === "parada_na_etapa");
     expect(parada?.label).toContain("45 dias");
   });

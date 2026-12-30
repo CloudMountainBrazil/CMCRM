@@ -7,6 +7,7 @@ import { ActivitiesService } from "../activities/activities.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { DocumentsService } from "../documents/documents.service.js";
 import { contarEmRisco } from "../analytics/risk-assessment.js";
+import { diaDaOrganizacao } from "db";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
@@ -228,6 +229,7 @@ export class EconomicGroupsService {
       openOpportunities,
       await this.opportunities.listStageTransitions(tenantContext, viewerEmail),
       new Date(),
+      diaDaOrganizacao(await this.opportunities.fusoDaOrganizacao(tenantContext)),
     );
     const lastActivityAt = groupActivities[0]?.occurredAt ?? null;
 

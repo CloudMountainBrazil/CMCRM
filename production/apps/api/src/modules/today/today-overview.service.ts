@@ -3,6 +3,8 @@ import { sql, type Kysely } from "kysely";
 import {
   closingDates,
   fusoDaOrganizacao,
+  diaDaOrganizacao,
+  diasDeAtrasoDoFechamento,
   withTenant,
   type AccountHealthMetrics,
   type Database,
@@ -609,6 +611,12 @@ export class TodayOverviewService {
       [],
     );
 
+    const hoje = diaDaOrganizacao(
+      await withTenant(this.db, tenantContext, (trx) =>
+        fusoDaOrganizacao(trx, tenantContext.organizationId),
+      ),
+      now,
+    );
     const scored = openOpportunities
       .map((opportunity) => {
         const verdict = assessOpportunityRisk(
@@ -624,6 +632,7 @@ export class TodayOverviewService {
             ownerUserId: opportunity.ownerUserId,
           },
           now,
+          hoje,
         );
         return { opportunity, verdict };
       })
@@ -634,16 +643,14 @@ export class TodayOverviewService {
       );
 
     const overdueClosings = openOpportunities
-      .filter((o) => o.expectedCloseDate !== null && new Date(o.expectedCloseDate) < now)
       .map((o) => ({
         id: o.id,
         name: o.name,
         value: Number(o.value ?? 0),
         expectedCloseDate: o.expectedCloseDate ? toDateOnly(o.expectedCloseDate) : null,
-        daysOverdue: Math.floor(
-          (now.getTime() - new Date(o.expectedCloseDate as unknown as string).getTime()) / DAY_MS,
-        ),
+        daysOverdue: diasDeAtrasoDoFechamento(o.expectedCloseDate, hoje),
       }))
+      .filter((o) => o.daysOverdue > 0)
       .sort((a, b) => b.daysOverdue - a.daysOverdue)
       .slice(0, 10);
 

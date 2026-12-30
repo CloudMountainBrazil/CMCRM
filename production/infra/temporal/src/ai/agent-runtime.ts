@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database, diaDaOrganizacao, diasDeAtrasoDoFechamento } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1895,13 +1895,13 @@ async function executeReadToolListMyPipelineGaps(db: Kysely<Database>, input: Ru
       .$call(whereOpportunityNotDeleted)
       .limit(50)
       .execute();
-    const hoje = new Date();
+    const hoje = diaDaOrganizacao(await fusoDaOrganizacao(trx, input.organizationId));
     const gaps = rows
       .map((o) => {
         const motivos: string[] = [];
         if (!o.nextAction || !String(o.nextAction).trim()) motivos.push("sem próxima ação definida");
         if (!o.expectedCloseDate) motivos.push("sem data prevista de fechamento");
-        else if (new Date(o.expectedCloseDate) < hoje) motivos.push("data prevista de fechamento já venceu");
+        else if (diasDeAtrasoDoFechamento(o.expectedCloseDate, hoje) > 0) motivos.push("data prevista de fechamento já venceu");
         return { id: o.id, name: o.name, motivos };
       })
       .filter((o) => o.motivos.length > 0);
