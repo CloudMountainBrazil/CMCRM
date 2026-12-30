@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — prazo pelo dia da organização e data de conclusão (30/12/2026)
+
+- **Fechamento previsto.** Só conta como vencido depois que o dia termina no fuso da organização. Vale para risco, Meu Dia, Relatórios, conta, saúde da conta, alerta de fechamento atrasado e IA.
+- **Tarefa.** A data de conclusão vem do relógio do banco, não muda se a tarefa for concluída de novo e é apagada ao reabrir.
+- **Resumo do dia.** A virada é a meia-noite do fuso da organização, na tela, na geração agendada e no envio por e-mail. O resumo que termina depois da virada não se perde.
+
 ## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
 
 - **Lead.** Anexos no próprio lead; na conversão passam à oportunidade sem novo envio, com o mesmo antivírus, permissão, carteira e trilha (migração 0195).

@@ -89,6 +89,20 @@ const DETAIL_COLUMNS = [
 const OPEN_STATUSES = ["aberta", "em-andamento", "aguardando"] as const;
 
 /**
+ * Conclusão pelo relógio do banco: não muda ao reconcluir e some ao reabrir. O `case` lê a linha
+ * como está no banco na hora da escrita, então vale também para conclusões simultâneas.
+ */
+function mudancaDeStatus(status: UpdateTaskDto["status"]) {
+  if (status === undefined) return {};
+  if (status !== "concluida") return { status, completed_at: null };
+  return {
+    status,
+    completed_at: sql<string>`case when status = 'concluida'
+      then coalesce(completed_at, statement_timestamp()) else statement_timestamp() end`,
+  };
+}
+
+/**
  * Dona de `tasks` (doc 10 §2 item 3). Vínculos com empresa/oportunidade/pessoa validados
  * chamando o SERVIÇO do módulo dono, nunca SELECT direto na tabela de outro módulo — mesma
  * disciplina de `ActivitiesService` (regra reforçada nesta fase, doc 10 §2 item 3).
@@ -458,7 +472,6 @@ export class TasksService {
         await assertOrgAdminForUnarchive(trx, viewerEmail);
       }
 
-      const completingNow = dto.status === "concluida";
       await trx
         .updateTable("tasks")
         .set({
@@ -467,7 +480,7 @@ export class TasksService {
           ...(dto.assigneeUserId !== undefined ? { assignee_user_id: dto.assigneeUserId } : {}),
           ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
           ...(dto.dueAt !== undefined ? { due_at: dto.dueAt } : {}),
-          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...mudancaDeStatus(dto.status),
           ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
           ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
           ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
@@ -475,7 +488,6 @@ export class TasksService {
           ...(dto.archived !== undefined
             ? { archived_at: dto.archived ? new Date().toISOString() : null }
             : {}),
-          ...(completingNow ? { completed_at: new Date().toISOString() } : {}),
         })
         .where("id", "=", id)
         .execute();
@@ -500,7 +512,7 @@ export class TasksService {
 
       await trx
         .updateTable("tasks")
-        .set({ status: "concluida", completed_at: new Date().toISOString() })
+        .set(mudancaDeStatus("concluida"))
         .where("id", "=", id)
         .execute();
 
@@ -533,7 +545,7 @@ export class TasksService {
       let visibleBuilder = trx.selectFrom("tasks").select("tasks.id").where("id", "in", dto.ids);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) visibleBuilder = visibleBuilder.where(scopeCondition);
-      const visibleRows = await visibleBuilder.execute();
+      const visibleRows = await visibleBuilder.orderBy("tasks.id").forUpdate().execute();
       const visibleIds = visibleRows.map((row) => row.id);
       const skipped = dto.ids.filter((id) => !visibleIds.includes(id));
 
@@ -542,7 +554,7 @@ export class TasksService {
       if (dto.action === "complete") {
         await trx
           .updateTable("tasks")
-          .set({ status: "concluida", completed_at: new Date().toISOString() })
+          .set(mudancaDeStatus("concluida"))
           .where("id", "in", visibleIds)
           .execute();
       } else if (dto.action === "reassign") {

@@ -64,6 +64,9 @@ import {
   resolveCmsaasApiKey,
   type Database,
   reservadorDeSaldoDeIa,
+  diaDaOrganizacao,
+  diasDeAtrasoDoFechamento,
+  fusoDaOrganizacao,
 } from "db";
 import {
   aplicarChaveCmpexDaLicenca,
@@ -424,6 +427,8 @@ export async function finalizeDigestForUserActivity(
 ): Promise<FinalizeDigestForUserResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const fuso = await fusoDaOrganizacao(trx, input.organizationId);
+    const todayStr = diaDaOrganizacao(fuso);
     let lines: string[];
     if (input.runId) {
       const run = await trx
@@ -438,7 +443,8 @@ export async function finalizeDigestForUserActivity(
         .updateTable("daily_briefings")
         .set({ lines: JSON.stringify(extracted), status })
         .where("user_id", "=", input.userId)
-        .where(sql<boolean>`briefing_date = current_date`)
+        // Pela execução, não pela data: terminar depois da meia-noite não perde o resumo.
+        .where("ai_run_id", "=", input.runId)
         .execute();
       if (status !== "concluido") return { sent: false, reason: "geracao_falhou" };
       lines = extracted;
@@ -447,18 +453,17 @@ export async function finalizeDigestForUserActivity(
         .selectFrom("daily_briefings")
         .select(["lines"])
         .where("user_id", "=", input.userId)
-        .where(sql<boolean>`briefing_date = current_date`)
+        .where(sql<boolean>`briefing_date = ${todayStr}::date`)
         .executeTakeFirst();
       lines = Array.isArray(briefing?.lines) ? (briefing.lines as string[]) : [];
       if (lines.length === 0) return { sent: false, reason: "sem_conteudo" };
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
     const prefs = await trx
       .selectFrom("today_digest_preferences")
       .select([
         "digest_channel as digestChannel",
-        sql<boolean>`(last_digest_sent_at is not null and last_digest_sent_at::date = ${todayStr}::date)`.as(
+        sql<boolean>`(last_digest_sent_at is not null and (last_digest_sent_at at time zone ${fuso})::date = ${todayStr}::date)`.as(
           "alreadySentToday",
         ),
       ])
@@ -473,7 +478,7 @@ export async function finalizeDigestForUserActivity(
     // zero, reenviando a mesma mensagem ao cliente real. O sweep (daily-digest-sweep.ts) so
     // filtra quem recebe hoje ANTES de disparar o workflow -- protege contra o sweep rodar 2x
     // no dia, mas nao protege contra o retry desta MESMA activity dentro do mesmo ciclo.
-    // Mesma comparacao de data (`::date`) usada pelo sweep, para ficar consistente.
+    // Mesmo corte de dia (fuso da organizacao) usado pelo sweep, para ficar consistente.
     if (prefs?.alreadySentToday) {
       return { sent: true, reason: "ja_enviado_hoje" };
     }
@@ -1029,6 +1034,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
         // `'fechamento_atrasado'` já gravado DEPOIS da data de fechamento estimada atual conta
         // como "já tratado" — se o dono adiar a data (`expected_close_date` para o futuro), a
         // oportunidade sai da consulta abaixo naturalmente (WHERE já exige data no passado).
+        const hoje = diaDaOrganizacao(org.timezone);
         const closingOverdue = await trx
           .selectFrom("opportunities")
           .select([
@@ -1040,7 +1046,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
           ])
           .where("status", "=", "aberta")
           .where("expected_close_date", "is not", null)
-          .where(sql<boolean>`expected_close_date < current_date`)
+          .where(sql<boolean>`expected_close_date < ${hoje}::date`)
           .$call(whereOpportunityNotDeleted)
           .execute();
 
@@ -1055,9 +1061,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
             .executeTakeFirst();
           if (alreadyFlagged) continue;
 
-          const daysOverdue = Math.floor(
-            (Date.now() - new Date(opportunity.expectedCloseDate).getTime()) / 86_400_000,
-          );
+          const daysOverdue = diasDeAtrasoDoFechamento(opportunity.expectedCloseDate, hoje);
           const opportunityRoute = `/app/opportunities?q=${encodeURIComponent(opportunity.name)}`;
 
           await trx

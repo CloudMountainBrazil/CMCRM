@@ -1,6 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  withTenant,
+  type Database,
+  type TenantContext,
+  diaDaOrganizacao,
+  fusoDaOrganizacao,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
@@ -39,17 +45,23 @@ export class TodayBriefingService {
     return tenantContext;
   }
 
-  private today(): string {
-    return new Date().toISOString().slice(0, 10);
+  /** O "hoje" do resumo é o dia da organização, o mesmo que a varredura e o worker usam. */
+  private async today(tenantContext: TenantContext): Promise<string> {
+    return diaDaOrganizacao(
+      await withTenant(this.db, tenantContext, (trx) =>
+        fusoDaOrganizacao(trx, tenantContext.organizationId),
+      ),
+    );
   }
 
   async get(tenantContext: TenantContext, userId: string): Promise<DailyBriefingDto> {
+    const hoje = await this.today(tenantContext);
     const row = await withTenant(this.db, tenantContext, async (trx) =>
       trx
         .selectFrom("daily_briefings")
-        .select(["lines", "status", "ai_run_id as aiRunId", "updated_at as updatedAt"])
+        .select(["id", "lines", "status", "ai_run_id as aiRunId", "updated_at as updatedAt"])
         .where("user_id", "=", userId)
-        .where(sql<boolean>`briefing_date = ${this.today()}::date`)
+        .where(sql<boolean>`briefing_date = ${hoje}::date`)
         .executeTakeFirst(),
     );
     if (!row) {
@@ -72,8 +84,7 @@ export class TodayBriefingService {
           await trx
             .updateTable("daily_briefings")
             .set({ lines: JSON.stringify(lines), status })
-            .where("user_id", "=", userId)
-            .where(sql<boolean>`briefing_date = ${this.today()}::date`)
+            .where("id", "=", row.id)
             .execute();
         });
         return {
@@ -111,6 +122,7 @@ export class TodayBriefingService {
   ): Promise<DailyBriefingDto> {
     const existing = await this.get(tenantContext, userId);
     if (existing.status !== "sem_briefing") return existing;
+    const hoje = await this.today(tenantContext);
 
     const reserved = await withTenant(this.db, this.dbContext(tenantContext), async (trx) => {
       const inserted = await trx
@@ -118,7 +130,7 @@ export class TodayBriefingService {
         .values({
           organization_id: tenantContext.organizationId,
           user_id: userId,
-          briefing_date: this.today(),
+          briefing_date: hoje,
           lines: JSON.stringify([]),
           ai_run_id: null,
           status: "em_execucao",

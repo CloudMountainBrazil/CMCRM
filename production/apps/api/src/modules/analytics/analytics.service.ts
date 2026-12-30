@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import { fimDoPeriodo, inicioDoPeriodo, mesNoFuso, type TenantContext } from "db";
+import { diaDaOrganizacao, fimDoPeriodo, inicioDoPeriodo, mesNoFuso, type TenantContext } from "db";
 import { toDateOnly } from "../../common/date-only.js";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { CommunicationsService } from "../communications/communications.service.js";
@@ -197,7 +197,12 @@ export class AnalyticsService {
     const openPipelineValue = somaNaMoedaBase(openOpportunities);
     const wonOpportunities = allOpportunities.filter((o) => o.stageType === "ganha");
     const wonValue = somaNaMoedaBase(wonOpportunities);
-    const riskyOpportunitiesCount = contarEmRisco(openOpportunities, transitions, new Date());
+    const riskyOpportunitiesCount = contarEmRisco(
+      openOpportunities,
+      transitions,
+      new Date(),
+      diaDaOrganizacao(await this.opportunities.fusoDaOrganizacao(tenantContext)),
+    );
 
     // Comparado com `new Date()` real no momento da chamada (nunca uma data fixa de fixture —
     // achado de placeholder do protótipo, não repetido em produção, doc 10 §3 desta fase).
@@ -331,9 +336,10 @@ export class AnalyticsService {
     teamId?: string,
     severity?: string,
   ) {
-    const [allOpportunities, transitions] = await Promise.all([
+    const [allOpportunities, transitions, fuso] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.opportunities.listStageTransitions(tenantContext, viewerEmail),
+      this.opportunities.fusoDaOrganizacao(tenantContext),
     ]);
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
     const now = new Date();
@@ -347,7 +353,7 @@ export class AnalyticsService {
     const doRecorte = openOpportunities.filter(
       (o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false),
     );
-    const items = avaliarAbertas(doRecorte, transitions, now)
+    const items = avaliarAbertas(doRecorte, transitions, now, diaDaOrganizacao(fuso, now))
       .map(({ oportunidade: o, daysInStage, avaliacao: assessment }) => {
         return {
           id: o.id,

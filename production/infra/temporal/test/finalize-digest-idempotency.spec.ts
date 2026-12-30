@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDb, createPool, type Database } from "db";
+import { createDb, createPool, diaDaOrganizacao, type Database } from "db";
 import type { Kysely } from "kysely";
 
 /**
@@ -111,7 +111,7 @@ async function seedTodayBriefing(orgId: string, userId: string): Promise<void> {
     .values({
       organization_id: orgId,
       user_id: userId,
-      briefing_date: new Date().toISOString().slice(0, 10),
+      briefing_date: diaDaOrganizacao("America/Sao_Paulo"),
       lines: JSON.stringify(["- prioridade", "- risco", "- ação"]),
       status: "concluido",
     })

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { createDb, createPool, type Database } from "db";
+import { createDb, createPool, diaDaOrganizacao, type Database } from "db";
 import type { Kysely } from "kysely";
 import { runDailyDigestSweep } from "../src/ai/daily-digest-sweep.js";
 
@@ -139,7 +139,7 @@ describe("runDailyDigestSweep — fase 'preparar' do digest proativo (doc 14 Fas
       .values({
         organization_id: orgId,
         user_id: userId,
-        briefing_date: new Date().toISOString().slice(0, 10),
+        briefing_date: diaDaOrganizacao("America/Sao_Paulo"),
         lines: JSON.stringify(["- prioridade", "- risco", "- ação"]),
         status: "concluido",
       })
