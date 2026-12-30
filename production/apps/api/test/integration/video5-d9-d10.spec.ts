@@ -175,6 +175,22 @@ describe("CRM-VIDEO5: D9 seletor de dono e D10 sino", () => {
     const empresa = await createSyntheticCompany(org, "Empresa V5");
     const etapa = await createSyntheticPipelineStage(org);
     const opId = await createSyntheticOpportunity(org, empresa, etapa, "[HML63] Opp IA");
+    // O sino só atualiza o nome de negócio que a pessoa alcança (R5-02): é de alguém da equipe.
+    const equipe = await getMigratorDb()
+      .insertInto("teams")
+      .values({ organization_id: org.id, name: "Equipe V5", manager_user_id: gestor.id })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await getMigratorDb()
+      .updateTable("users")
+      .set({ team_id: equipe.id })
+      .where("id", "=", vendedor.id)
+      .execute();
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ owner_user_id: vendedor.id })
+      .where("id", "=", opId)
+      .execute();
     const tituloGravado = tituloDoMarco("assigned", "[HML63] Opp IA");
     await getMigratorDb()
       .insertInto("notifications")

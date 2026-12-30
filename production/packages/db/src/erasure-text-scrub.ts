@@ -255,7 +255,7 @@ export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   ),
   ...foraDaTroca(
     "registro técnico, indicador ou integração: não é varrida",
-    "account_health_snapshots ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports",
+    "account_health_snapshots ai_budget_reservations ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports",
   ),
   ...foraDaTroca(
     "vínculo de pessoa com conta ou negócio (cargo, área, papel): o texto não é trocado",
