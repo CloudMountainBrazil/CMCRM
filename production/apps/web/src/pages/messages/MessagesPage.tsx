@@ -25,7 +25,7 @@ import {
  * `PendingOpportunityMessagesList`, `TodayPage.tsx`). Cada linha leva direto para
  * `/app/opportunities/:id`; abrir a oportunidade já cobre o pedido.
  *
- * Item de nav gated por `requiresPresales` (`nav.ts`) — "Mensagens" passou a depender do
+ * Só aparece com o pré-vendas pareado (`TeamPage.tsx`) — esta aba depende do
  * mesmo gate comercial de "Propostas" (`unlocked.proposals`/`unlocked.messages` espelhados em
  * `integration-catalog.service.ts`), já que não existe mais nenhuma integração própria para
  * "Mensagens" destravar.
