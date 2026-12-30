@@ -7,7 +7,14 @@ import {
 } from "@nestjs/common";
 import { toDateOnly } from "../../common/date-only.js";
 import type { Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  diaNoFuso,
+  fimDoPeriodo,
+  inicioDoPeriodo,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AnalyticsService, type WinRateBucketDto } from "../analytics/analytics.service.js";
@@ -428,8 +435,9 @@ export class ReportDefinitionsService {
     // `validate()`). Reaproveita `OpportunitiesService.listClosed()` (já real, Fase 18) — nunca
     // um SELECT novo direto em `opportunities`.
     const allClosed = await this.opportunities.listClosed(tenantContext, viewerEmail);
-    const start = new Date(params.periodStart as string);
-    const end = new Date(`${params.periodEnd}T23:59:59.999Z`);
+    const fuso = await this.opportunities.fusoDaOrganizacao(tenantContext);
+    const start = inicioDoPeriodo(params.periodStart as string, fuso);
+    const end = fimDoPeriodo(params.periodEnd as string, fuso);
     const inPeriod = allClosed.filter((o) => {
       const closedAt = new Date(o.closedAt);
       return closedAt >= start && closedAt <= end;
@@ -438,7 +446,7 @@ export class ReportDefinitionsService {
     const buckets = new Map<string, { won: number; lost: number }>();
     for (const o of inPeriod) {
       const closedAt = new Date(o.closedAt);
-      const bucketKey = `${closedAt.getUTCFullYear()}-${String(closedAt.getUTCMonth() + 1).padStart(2, "0")}`;
+      const bucketKey = diaNoFuso(closedAt, fuso).slice(0, 7);
       const bucket = buckets.get(bucketKey) ?? { won: 0, lost: 0 };
       if (o.stageType === "ganha") bucket.won += 1;
       else if (o.stageType === "perdida") bucket.lost += 1;

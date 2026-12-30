@@ -18,6 +18,8 @@ const politicas = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("../../api/privacy.js", () => ({
   ...api,
   listRetentionPolicies: politicas,
+  listarTrocasDeTexto: vi.fn().mockResolvedValue([]),
+  listarDemandasRetidas: vi.fn().mockResolvedValue([]),
   listDataSubjectRequests: lista.mockResolvedValue([
     {
       id: "p1",
@@ -117,6 +119,28 @@ describe("expurgo e esquecimento pedem confirmação", () => {
     expect(
       within(popup).getByRole("button", { name: "Eliminar e anonimizar (irreversível)" }),
     ).toBeDisabled();
+  });
+
+  it("ocultação da trilha que falhou: o pedido pendente continua com Executar", async () => {
+    lista.mockResolvedValueOnce([
+      {
+        id: "p2",
+        kind: "esquecimento",
+        subjectType: "pessoa",
+        subjectId: "s2",
+        subjectLabel: "Titular Fictício",
+        status: "pendente",
+        notes: null,
+        result: { textoJobId: null, auditEntityIds: ["s2"] },
+        executedAt: null,
+        createdAt: "2026-12-20T12:00:00Z",
+        requestedByName: "Admin",
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<AdminDataRetentionPage />);
+    await user.click(await screen.findByRole("tab", { name: /Pedidos de titular/ }));
+    expect(screen.getByRole("button", { name: "Executar (irreversível)" })).toBeEnabled();
   });
 
   it("conexão caída não manda repetir, e fechar relê a lista", async () => {

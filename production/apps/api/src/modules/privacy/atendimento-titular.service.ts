@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  avisosDasConversas,
+  conversasDoTitular,
+  separarContatos,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import type { EntregarPedidoDto } from "./dto/confirmacao.dto.js";
 
@@ -16,6 +23,8 @@ export interface ArquivoDoTitular {
   conteudo: string;
   sha256: string;
   secoes: SecaoDoTitular[];
+  /** Para quem atende, fora do arquivo: o que ficou de fora e por quê. */
+  avisos: string[];
 }
 
 type Linha = Record<string, unknown>;
@@ -97,10 +106,11 @@ export class AtendimentoTitularService {
   ): Promise<ArquivoDoTitular> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const pedido = await this.pedidoAberto(trx, pedidoId);
+      const avisos: string[] = [];
       const secoes =
         pedido.subject_type === "pessoa"
-          ? await this.pessoa(trx, pedido.subject_id)
-          : await this.lead(trx, pedido.subject_id);
+          ? await this.pessoa(trx, tenantContext.organizationId, pedido.subject_id, avisos)
+          : await this.lead(trx, tenantContext.organizationId, pedido.subject_id, avisos);
       const portabilidade = pedido.kind === "portabilidade";
       const titulo = portabilidade ? "Portabilidade dos seus dados" : "Seus dados pessoais";
       const conteudo = portabilidade
@@ -121,6 +131,7 @@ export class AtendimentoTitularService {
         conteudo,
         sha256,
         secoes,
+        avisos,
       };
     });
   }
@@ -152,15 +163,25 @@ export class AtendimentoTitularService {
     });
   }
 
+  /** A mesma regra do esquecimento: nunca entrega conversa achada por contato que não é só dele. */
   private async conversas(
     trx: Transaction<Database>,
-    pessoaId: string | null,
-    emails: string[],
-    telefones: string[],
+    organizationId: string,
+    titular: { id: string; nome: string | null; emails: string[]; telefones: string[] },
+    avisos: string[],
   ): Promise<SecaoDoTitular> {
-    if (!pessoaId && emails.length + telefones.length === 0) {
-      return { titulo: "Mensagens trocadas", registros: [] };
-    }
+    const so = await separarContatos(trx, organizationId, titular);
+    const ids = await conversasDoTitular(trx, organizationId, titular.id, so);
+    avisos.push(
+      ...(await avisosDasConversas(
+        trx,
+        organizationId,
+        { id: titular.id, conversas: ids },
+        so,
+        "exportar",
+      )),
+    );
+    if (ids.length === 0) return { titulo: "Mensagens trocadas", registros: [] };
     const linhas = await trx
       .selectFrom("communications")
       .innerJoin(
@@ -175,13 +196,7 @@ export class AtendimentoTitularService {
         "communication_messages.from_address",
         "communication_messages.body",
       ])
-      .where((eb) => {
-        const ou = [];
-        if (pessoaId) ou.push(eb("communications.person_id", "=", pessoaId));
-        if (emails.length > 0) ou.push(eb("communications.contact_email", "in", emails));
-        if (telefones.length > 0) ou.push(eb("communications.contact_phone", "in", telefones));
-        return eb.or(ou);
-      })
+      .where("communications.id", "in", ids)
       .orderBy("communication_messages.created_at")
       .execute();
     return secao("Mensagens trocadas", linhas, {
@@ -217,7 +232,12 @@ export class AtendimentoTitularService {
     };
   }
 
-  private async pessoa(trx: Transaction<Database>, id: string): Promise<SecaoDoTitular[]> {
+  private async pessoa(
+    trx: Transaction<Database>,
+    organizationId: string,
+    id: string,
+    avisos: string[],
+  ): Promise<SecaoDoTitular[]> {
     const p = await trx.selectFrom("people").selectAll().where("id", "=", id).executeTakeFirst();
     if (!p) throw new NotFoundException("pessoa não encontrada");
     if (p.anonymized_at) throw new BadRequestException("os dados desta pessoa já foram eliminados");
@@ -268,7 +288,12 @@ export class AtendimentoTitularService {
         is_current: "Vínculo atual",
       }),
       secao("Negócios", negocios, { name: "Negócio", role: "Papel" }),
-      await this.conversas(trx, id, p.emails ?? [], p.phones ?? []),
+      await this.conversas(
+        trx,
+        organizationId,
+        { id, nome: p.name, emails: p.emails ?? [], telefones: p.phones ?? [] },
+        avisos,
+      ),
       secao("Atividades", atividades, {
         occurred_at: "Quando",
         kind: "Tipo",
@@ -279,7 +304,12 @@ export class AtendimentoTitularService {
     ];
   }
 
-  private async lead(trx: Transaction<Database>, id: string): Promise<SecaoDoTitular[]> {
+  private async lead(
+    trx: Transaction<Database>,
+    organizationId: string,
+    id: string,
+    avisos: string[],
+  ): Promise<SecaoDoTitular[]> {
     const l = await trx.selectFrom("leads").selectAll().where("id", "=", id).executeTakeFirst();
     if (!l) throw new NotFoundException("lead não encontrado");
     if (l.anonymized_at)
@@ -292,7 +322,17 @@ export class AtendimentoTitularService {
         message: "Mensagem enviada",
         created_at: "Recebido em",
       }),
-      await this.conversas(trx, null, [l.channel_handle], [l.channel_handle]),
+      await this.conversas(
+        trx,
+        organizationId,
+        {
+          id,
+          nome: l.contact_name,
+          emails: l.channel_handle.includes("@") ? [l.channel_handle] : [],
+          telefones: l.channel_handle.includes("@") ? [] : [l.channel_handle],
+        },
+        avisos,
+      ),
       await this.campos(trx, "lead", id),
     ];
   }

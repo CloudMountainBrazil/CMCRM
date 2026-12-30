@@ -138,10 +138,16 @@ export function reactivateUser(userId: string): Promise<{ id: string; status: st
   return apiPost(`/users/${userId}/reactivate`, {});
 }
 
+export function previaDaRemocao(
+  userId: string,
+): Promise<{ podeFicar: string[]; recusa?: string | null }> {
+  return apiGet(`/users/${userId}/remove-preview`);
+}
+
 export function removeUser(
   userId: string,
   payload: { reassignToUserId?: string },
-): Promise<DeactivateUserResult & { credencialApagada: boolean }> {
+): Promise<DeactivateUserResult & { credencialApagada: boolean; textoJobId?: string | null }> {
   return apiPost(`/users/${userId}/remove`, payload);
 }
 

@@ -150,7 +150,9 @@ export function OpportunityQuickView({
             label={isClosed ? "Encerramento" : "Previsão de fechamento"}
             value={
               isClosed
-                ? (opportunity.outcomeReason ?? "—")
+                ? [formatCloseDate(opportunity.expectedCloseDate), opportunity.outcomeReason]
+                    .filter(Boolean)
+                    .join(" · ")
                 : formatCloseDate(opportunity.expectedCloseDate)
             }
           />

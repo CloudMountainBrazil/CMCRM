@@ -2,6 +2,40 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — o aviso do esquecimento e da exportação diz quantas conversas ficam (26/12/2026)
+
+- **Exportação dos dados do titular.** Deixa de buscar conversas por telefone em branco, ramal ou contato que outro cadastro também tem: o arquivo de uma pessoa podia levar a conversa de outra. Usa a mesma regra do esquecimento, e a tela diz quantas conversas ficaram de fora.
+- **Esquecimento.** O aviso conta também as conversas com contato em branco (antes dizia 0) e as de contato compartilhado, inclusive quando a troca roda em segundo plano. Item nulo na lista de contatos não derruba mais o pedido. O aviso não manda mais "decidir à mão": diz que as conversas ficam, porque não há tela para apagar uma.
+
+## Não publicado — o mês fecha no horário da organização (26/12/2026)
+
+- **Metas, relatórios de fechamento, atividade por vendedor, sugestões de análise e IA.** Mês, trimestre e ano começam e terminam no fuso da organização (padrão: São Paulo). Antes o corte era em UTC, e um ganho de 31/12 às 21h30 contava em janeiro.
+- **Relatórios.** "Atividade por vendedor" abre no mês corrente da organização também na última noite do mês.
+- **Meu Dia.** "Meta vigente" e "Minhas metas" viram o dia no fuso da organização, não mais no de São Paulo.
+- Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos. As sugestões de análise contavam pela data da última edição do negócio. Agora contam pela data em que ele foi ganho ou perdido; por isso o valor do mês anterior pode mudar bastante.
+
+## Não publicado — negócio reaberto conta no mês certo (26/12/2026)
+
+- **Metas, Meu Dia, relatórios de fechamento e análise de IA.** Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho (e o ganho, reaberto e perdido, no período da perda). Vale o dia do registro. Ganho, reaberto e ganho de novo continua contando no primeiro ganho.
+- **Ganho e perda não mudam mais de data quando o negócio é editado.** "Receita ganha no mês" e "Negócios perdidos" das sugestões de análise, o ganho 12m do ranking do Meu Dia, os ganhos e perdas em 12 meses da inteligência e da saúde da conta e o ranking de contas da IA usavam a data da última edição; agora usam a do fechamento.
+- **Ficha e painel do negócio.** O campo Encerramento mostra a data de fechamento, junto com o motivo quando houver.
+- **Menu do alto.** O clique logo depois de o menu abrir com o ponteiro não o fecha mais.
+
+## Não publicado — esquecimento de pessoa (26/12/2026)
+
+- A conta do programa não oculta nada na trilha: a ocultação do esquecimento é feita depois, só pelo papel de retenção.
+- Cadastro com contato compartilhado: o esquecimento não apaga conversas gravadas com contato em branco.
+- Telefone em branco, ramal curto ou e-mail incompleto não identifica uma pessoa só: o esquecimento (pessoa, lead ou usuário) não usa esse valor para apagar conversa, trocar texto nem decidir se um homônimo é o próprio titular. A prévia e o resultado dizem quantas conversas sem vínculo ficaram, para o administrador decidir.
+- O pedido de titular encontra a pessoa arquivada, marcada como "(arquivada)".
+- E-mail ou telefone que outro cadastro ativo também tem (telefone geral, contato@empresa) não é mais trocado nas anotações nem apaga conversas de outra pessoa: a tela conta e avisa. No cadastro da própria pessoa ele sai.
+- A tela do pedido diz que CPF e outros documentos em texto livre não são procurados.
+- **Nome parecido.** Esquecer "Maria Silva" não corta mais "Maria Silva Santos". Quando há dúvida se o nome é da mesma pessoa, o texto fica como está e a prévia lista onde, para alguém decidir.
+- **Demanda ainda não entregue ao CMPCP.** O conteúdo do envio não muda antes da entrega; a cópia guardada muda quando a entrega é confirmada.
+- **O resultado do pedido e a trilha não guardam o trecho com o nome.** Os trechos em dúvida aparecem só na prévia.
+- **Demandas não entregues.** O aviso conta só as que citam a pessoa, aparece também ao remover usuário, e a que falhou pode ser descartada.
+- **Desfazer ação da IA** (cargo ou telefone) não devolve dado a pessoa anonimizada nem apaga o que foi acrescentado depois.
+- **Muitos registros.** A troca dos textos roda sempre dentro do pedido, tudo ou nada. Acima de 5.000 registros que citam o titular, a prévia avisa e a execução é recusada sem mudar nada (pedido, anonimização direta, remoção de usuário e R19). Não há troca em segundo plano.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.
@@ -23,6 +57,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - Tarefa com prazo de hoje não nasce mais "Atrasada": prazo só com data vence no fim do dia, no fuso da empresa; prazo com hora vence na hora.
 - A mesma regra vale para Tarefas, Meu Dia, relatórios, saúde da conta e agente de IA.
+
+## Não publicado — eliminação de dados a pedido do titular (25/12/2026)
+
+- **O esquecimento alcança o resto do texto:** textos da IA, transcrição e resumo de reunião, copiloto, demanda guardada do CMPCP, título de tarefa e outros campos. A prévia e o resultado dizem onde houve troca, quantas vezes e onde o nome ainda pode ter ficado. A trilha de auditoria não é alterada.
+- **Homônimos:** quando há outra pessoa com o mesmo nome, só e-mail e telefone são trocados nos textos, e a tela avisa antes de confirmar.
 
 ## Não publicado — sessão antiga com a entrada só pelo CMIaM (25/12/2026)
 

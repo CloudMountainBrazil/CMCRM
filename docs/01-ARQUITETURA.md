@@ -132,3 +132,19 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 ## 9. Pendências técnicas no código
 
 **10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.
+
+## Esquecimento: troca no pedido, teto e trilha (26/12/2026)
+
+- A troca de texto roda sempre na requisição, numa transação. `recusaPorVolume` (`erasure-texto.ts`) conta antes: acima de `ERASURE_MAX_CITATIONS` (5.000) recusa com 400 e a transação volta inteira. O proxy corta a requisição em 120 s.
+- A trilha é ocultada pela requisição, depois do commit (`purgeSubjectAudit`, papel `cmcrm_retention`), como antes. Se ela falhar, o pedido fica `pendente` com a marca de fase e a repetição retoma a ocultação.
+- O worker não executa troca nem ocultação: `limparTextoDoEsquecimentoActivity` devolve sem tocar no banco. A tabela `erasure_text_jobs` (0184) e as rotas de trabalhos ficam sem uso.
+- A reaplicação pós-restore (linha de comando) não tem teto.
+- O envelope limpo de demanda ainda não entregue é aplicado por gatilho na entrega. A trilha de `presales_demands` não guarda `envelope`, `sheet` nem `objective` (0154).
+- Contato compartilhado: `separarContatos` procura cada e-mail e telefone em outra pessoa, usuário, lead de outro nome, dado enriquecido e campo personalizado. Se outro cadastro tem, o texto não é trocado, só contado e avisado, e a conversa sem vínculo com o titular não é apagada por esse contato.
+- CPF, CNPJ, RG e outros documentos em texto livre não são procurados; a tela do pedido diz isso.
+
+## Esquecimento: contato que identifica (26/12/2026)
+
+Só vira critério (apagar conversa, trocar texto, reconhecer o próprio titular) o e-mail com "@" ou o telefone com 8 dígitos ou mais que nenhum outro cadastro ativo tem. A regra é `identificaContato` (`packages/db/src/erasure-text-match.ts`), aplicada em `separarContatos` e `countNamesakes`. O que fica de fora entra em `podeFicar`, na prévia e no resultado, sem o valor.
+
+Quais conversas são do titular é uma função só, `conversasDoTitular` (`packages/db/src/erasure-alcance.ts`): as vinculadas a ele e as gravadas com contato que identifica. Eliminação, prévia e exportação (`atendimento-titular.service.ts`) usam a mesma. `avisosDasConversas` conta o que fica de fora, separando as sem vínculo das vinculadas a outro cadastro; na exportação vem em `avisos`, fora do arquivo entregue. Não há rota para apagar uma conversa.

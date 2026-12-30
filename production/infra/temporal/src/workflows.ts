@@ -269,6 +269,27 @@ export async function purgeSubjectAuditWorkflow(
   return purgeSubjectAuditActivity(input);
 }
 
+// Esquecimento com volume. O sinal de vida por lote faz o servidor passar o trabalho a outro
+// worker quando este cai; o cursor no banco garante que ele continua, sem repetir.
+const { limparTextoDoEsquecimentoActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 hours",
+  heartbeatTimeout: "1 minute",
+  retry: {
+    initialInterval: "5 seconds",
+    maximumInterval: "1 minute",
+    backoffCoefficient: 2,
+    maximumAttempts: 30,
+  },
+});
+
+/** Iniciado pela API (`erasure-texto-temporal.ts`), um por trabalho (`erasure-text-<id>`). */
+export async function erasureTextWorkflow(input: {
+  organizationId: string;
+  jobId: string;
+}): Promise<{ status: string | null }> {
+  return limparTextoDoEsquecimentoActivity(input);
+}
+
 /** AUD12 — grava a eliminação no livro-razão fora do banco (só ids). */
 export async function recordErasureLedgerWorkflow(
   input: activities.RecordErasureInput,

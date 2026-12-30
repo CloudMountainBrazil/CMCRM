@@ -240,6 +240,7 @@ export class AiActionsService {
           "entity_id as entityId",
           "undo_payload as undoPayload",
           "undone_at as undoneAt",
+          "created_at as createdAt",
         ])
         .where("id", "=", id);
       // Fora do recorte = a mesma resposta de id inexistente, antes até do 409 de "já desfeita".
@@ -280,6 +281,7 @@ export class AiActionsService {
             personId: String(payload.personId ?? entry.entityId),
             field: payload.field,
             payload,
+            recordedAt: entry.createdAt,
           });
           break;
         }
@@ -499,7 +501,12 @@ export class AiActionsService {
    */
   private async undoContactFieldMerge(
     tenantContext: TenantContext,
-    params: { personId: string; field: string; payload: Record<string, unknown> },
+    params: {
+      personId: string;
+      field: string;
+      payload: Record<string, unknown>;
+      recordedAt: Date;
+    },
   ): Promise<void> {
     if (params.field !== "phone" && params.field !== "title") {
       throw new ConflictException(
@@ -518,6 +525,9 @@ export class AiActionsService {
       previousPhones: hasPhones ? (params.payload.previousPhones as string[]) : null,
       previousTitle:
         typeof params.payload.previousTitle === "string" ? params.payload.previousTitle : null,
+      appliedValue:
+        typeof params.payload.appliedValue === "string" ? params.payload.appliedValue : null,
+      recordedAt: params.recordedAt,
     });
   }
 
@@ -559,6 +569,16 @@ export class AiActionsService {
       typeof params.previousValue === "string" && params.previousValue.length > 0
         ? params.previousValue
         : null;
+    const lead = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("leads")
+        .select("anonymized_at")
+        .where("id", "=", params.leadId)
+        .executeTakeFirst(),
+    );
+    if (lead?.anonymized_at) {
+      throw new ConflictException("este lead foi anonimizado; não há o que devolver");
+    }
     await this.leads.update(tenantContext, viewerEmail, params.leadId, {
       contactName: previousValue,
     });

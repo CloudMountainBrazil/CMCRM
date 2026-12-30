@@ -1,14 +1,30 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  Logger,
+  ConflictException,
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   findRetentionDataType,
   RETENTION_DATA_TYPES,
-  scrubSubjectFreeText,
+  lerTrabalhoDeTexto,
+  listarTrabalhosDeTexto,
+  conversasDoTitular,
+  nomesDoTitular,
+  descartarDemandaRetida,
+  listarDemandasRetidas,
+  repetirTrabalhoDeTexto,
   withTenant,
   type Database,
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { alcanceNoTexto } from "./erasure-avisos.js";
+import { idsDaTroca, limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
+import { iniciarLimpezaDeTexto } from "./erasure-texto-temporal.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
@@ -17,6 +33,26 @@ import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.
 /** AUD14: no lugar do nome do titular em pedido concluído (a linha guarda só o `subject_id`). */
 export const ERASED_SUBJECT_LABEL = "[removido]";
 const ANONYMIZED_LABEL = "Titular anonimizado (LGPD)";
+
+export interface OpcoesDaAnonimizacao {
+  /** Reaplicação pós-restore: troca tudo na transação, sem segundo plano. */
+  textosNaHora?: boolean;
+}
+
+/** O que a troca de texto disse, no formato do resultado do pedido: só o conferido. */
+function relato(limpeza: LimpezaDeTexto) {
+  return {
+    freeTextScrubbed: limpeza.report,
+    trocas: limpeza.trocas,
+    podeFicar: [
+      ...(limpeza.alcance?.podeFicar ?? []),
+      ...limpeza.restam.map(
+        (m) => `${m.lugar}: ${m.vezes} registro(s) ainda citam depois da troca.`,
+      ),
+    ],
+    ...(limpeza.textoJobId ? { textoJobId: limpeza.textoJobId } : {}),
+  };
+}
 
 /**
  * Fase 1 do doc 14 — LGPD, a área que o §4.1 registrou como **zero linhas** no repositório
@@ -41,6 +77,7 @@ const FASE_ANONIMIZADO = "anonimizado-purga-pendente";
 function lerFaseAnonimizado(valor: unknown):
   | (Record<string, unknown> & {
       auditEntityIds?: string[];
+      textoJobId?: string;
     })
   | null {
   let obj: unknown = valor;
@@ -56,9 +93,10 @@ function lerFaseAnonimizado(valor: unknown):
   if (o.fase !== FASE_ANONIMIZADO) return null;
   const resto = { ...o };
   delete resto.fase;
-  return resto as Record<string, unknown> & { auditEntityIds?: string[] };
+  return resto as Record<string, unknown> & { auditEntityIds?: string[]; textoJobId?: string };
 }
 
+/** O que a troca procura: o que é só do titular sai; o compartilhado só é contado. */
 @Injectable()
 export class PrivacyService {
   constructor(
@@ -310,10 +348,10 @@ export class PrivacyService {
       // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
       // como concluído sem que a remoção tivesse acontecido — achado ALTO da revisão de
       // segurança desta fase.
-      const trail = await this.temporal.purgeSubjectAudit(
-        tenantContext.organizationId,
-        result.auditEntityIds ?? [],
-      );
+      // Com volume, a trilha é ocultada pelo worker, antes da troca: a requisição só enfileira.
+      const trail = (result as { textoJobId?: string }).textoJobId
+        ? { auditEntriesDeleted: 0 }
+        : await this.ocultarTrilha(tenantContext.organizationId, result.auditEntityIds ?? []);
       // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
@@ -322,8 +360,29 @@ export class PrivacyService {
         requestId,
       });
       const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
+      const jobId = (result as { textoJobId?: string }).textoJobId;
+      const andando = jobId ? await this.limpezaPendente(tenantContext, jobId) : false;
 
-      return withTenant(this.db, tenantContext, async (trx) => {
+      const atualizado = await withTenant(this.db, tenantContext, async (trx) => {
+        if (andando) {
+          // Texto ainda por trocar: o pedido NÃO está concluído. Quem conclui é o fim do trabalho.
+          return trx
+            .updateTable("data_subject_requests")
+            .set({
+              subject_label: ERASED_SUBJECT_LABEL,
+              executed_by_user_id: tenantContext.actorUserId ?? null,
+              result: JSON.stringify({ ...fullResult, fase: FASE_ANONIMIZADO }),
+            })
+            .where("id", "=", requestId)
+            .returning([
+              "id",
+              "status",
+              "executed_at as executedAt",
+              "result",
+              "subject_label as subjectLabel",
+            ])
+            .executeTakeFirstOrThrow();
+        }
         return trx
           .updateTable("data_subject_requests")
           .set({
@@ -344,6 +403,42 @@ export class PrivacyService {
           ])
           .executeTakeFirstOrThrow();
       });
+      // Só depois de gravar: o trabalho conclui o pedido ao terminar e não pode ser sobrescrito.
+      if (andando) await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId!);
+      return atualizado;
+    });
+  }
+
+  listarDemandasRetidas(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) => listarDemandasRetidas(trx));
+  }
+
+  async descartarDemanda(tenantContext: TenantContext, demandId: string) {
+    const ok = await withTenant(this.db, tenantContext, (trx) =>
+      descartarDemandaRetida(trx, demandId),
+    );
+    if (!ok) throw new NotFoundException("Não há demanda que falhou para descartar.");
+    return { descartada: true as const };
+  }
+
+  listarTrocas(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) => listarTrabalhosDeTexto(trx));
+  }
+
+  async continuarTroca(tenantContext: TenantContext, jobId: string) {
+    if (!(await this.limpezaPendente(tenantContext, jobId))) {
+      throw new NotFoundException("Não há troca pendente com este identificador.");
+    }
+    await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId);
+    return withTenant(this.db, tenantContext, (trx) => lerTrabalhoDeTexto(trx, jobId));
+  }
+
+  /** Ainda há texto por trocar? Um trabalho `incompleto` volta para a fila. */
+  private limpezaPendente(tenantContext: TenantContext, jobId: string): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await repetirTrabalhoDeTexto(trx, jobId);
+      const job = await lerTrabalhoDeTexto(trx, jobId);
+      return job !== null && job.status !== "concluido";
     });
   }
 
@@ -390,7 +485,7 @@ export class PrivacyService {
         .select(["id", "result"])
         .where("subject_id", "=", subjectId)
         .where("kind", "=", "esquecimento")
-        .where("status", "=", "concluido")
+        .where("status", "in", ["concluido", "pendente"])
         .orderBy("executed_at", "desc")
         .execute()
         .then((rows) => {
@@ -428,7 +523,7 @@ export class PrivacyService {
           subject_type: subjectType,
           subject_id: subjectId,
           subject_label: ERASED_SUBJECT_LABEL, // AUD14: concluído nasce sem o nome do titular
-          status: "concluido",
+          status: "textoJobId" in result ? "pendente" : "concluido",
           requested_by_user_id: tenantContext.actorUserId ?? null,
           executed_by_user_id: tenantContext.actorUserId ?? null,
           executed_at: new Date().toISOString(),
@@ -441,10 +536,12 @@ export class PrivacyService {
 
       return { subjectLabel, requestId: inserido.id, result };
     }).then(async ({ subjectLabel, requestId, result }) => {
-      const trail = await this.temporal.purgeSubjectAudit(
-        tenantContext.organizationId,
-        (result.auditEntityIds as string[] | undefined) ?? [],
-      );
+      const trail = (result as { textoJobId?: string }).textoJobId
+        ? { auditEntriesDeleted: 0 }
+        : await this.ocultarTrilha(
+            tenantContext.organizationId,
+            (result.auditEntityIds as string[] | undefined) ?? [],
+          );
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
         kind: subjectType,
@@ -456,12 +553,39 @@ export class PrivacyService {
       await withTenant(this.db, tenantContext, (trx) =>
         trx
           .updateTable("data_subject_requests")
-          .set({ result: JSON.stringify(completo) })
+          .set({
+            result: JSON.stringify(
+              completo.textoJobId ? { ...completo, fase: FASE_ANONIMIZADO } : completo,
+            ),
+          })
           .where("id", "=", requestId)
+          .where("status", "=", completo.textoJobId ? "pendente" : "concluido")
           .execute(),
       );
+      const jobId = completo.textoJobId as string | undefined;
+      if (jobId && (await this.limpezaPendente(tenantContext, jobId))) {
+        await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId);
+      }
       return { subjectType, subjectId, subjectLabel, ...completo };
     });
+  }
+
+  /**
+   * A ocultação roda depois do commit, numa transação própria: se falhar, nada dela fica pela
+   * metade, o cadastro já está anonimizado e repetir a ação retoma daqui. A tela diz isso.
+   */
+  private async ocultarTrilha(organizationId: string, entityIds: string[]) {
+    try {
+      return await this.temporal.purgeSubjectAudit(organizationId, entityIds);
+    } catch (erro) {
+      // Só o tipo do erro: a mensagem pode citar o dado do titular.
+      new Logger(PrivacyService.name).error(
+        `ocultação da trilha falhou (${erro instanceof Error ? erro.name : "desconhecido"})`,
+      );
+      throw new ConflictException(
+        "O cadastro já foi anonimizado, mas a ocultação na trilha de auditoria não terminou: o nome ainda pode aparecer nela. Repita a execução para concluir.",
+      );
+    }
   }
 
   /** A resposta dada em pedidos anteriores é texto livre e pode citar o titular eliminado. */
@@ -516,7 +640,11 @@ export class PrivacyService {
    * `stance`, `decision_level`, `preferred_channel`, `language` e `timezone` **ficam**, pelo
    * mesmo critério de cargo/departamento: sozinhos não identificam e sustentam o histórico.
    */
-  async anonymizePerson(trx: Transaction<Database>, personId: string) {
+  async anonymizePerson(
+    trx: Transaction<Database>,
+    personId: string,
+    opts: OpcoesDaAnonimizacao = {},
+  ) {
     const person = await trx
       .selectFrom("people")
       .select(["id", "organization_id", "name", "anonymized_at", "emails", "phones"])
@@ -530,37 +658,30 @@ export class PrivacyService {
 
     // AUD12, item 1: o texto livre da organização que cita o titular (e-mail, telefone, nome
     // completo) é varrido AQUI, enquanto os identificadores ainda estão na linha.
-    const scrubbed = await scrubSubjectFreeText(trx, person.organization_id, {
-      emails,
-      phones,
-      names: [person.name],
-    });
+    // As conversas do titular saem ANTES da contagem e da troca: o que some não conta como trocado.
 
+    const titular = { id: personId, nome: person.name, emails, telefones: phones };
+    const nomes = await nomesDoTitular(trx, person.organization_id, titular);
+    // Contato que outro cadastro também tem não leva conversa junto: pode ser a da outra pessoa.
     // Apagar só por `person_id` não basta: `communications` guarda `contact_email`/
     // `contact_phone` próprios e uma thread pode ter chegado sem nunca ter sido vinculada ao
     // cadastro (e-mail de remetente desconhecido, WhatsApp de número novo). Deixar essas
     // threads para trás manteria o e-mail e o telefone do titular no sistema depois de um
     // pedido de esquecimento — ou seja, o pedido não teria sido atendido.
-    const communications = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) => {
-        const conditions = [eb("person_id", "=", personId)];
-        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
-        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
-        return eb.or(conditions);
-      })
-      .execute();
+    const communications = await conversasDoTitular(trx, person.organization_id, personId, nomes);
+    if (communications.length > 0) {
+      await trx.deleteFrom("communications").where("id", "in", communications).execute();
+    }
 
-    await trx
-      .deleteFrom("communications")
-      .where((eb) => {
-        const conditions = [eb("person_id", "=", personId)];
-        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
-        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
-        return eb.or(conditions);
-      })
-      .execute();
+    const limpeza = await limparTextos(trx, person.organization_id, {
+      kind: "pessoa",
+      subjectId: personId,
+      actorUserId: null,
+      ids: idsDaTroca(nomes),
+      alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
+      purga: { entityIds: [personId, ...communications] },
+      naHora: opts.textosNaHora,
+    });
 
     await trx
       .updateTable("people")
@@ -598,10 +719,10 @@ export class PrivacyService {
       anonymized: "pessoa",
       communicationsDeleted: communications.length,
       matchedByContact: emails.length + phones.length > 0,
-      freeTextScrubbed: scrubbed,
+      ...relato(limpeza),
       // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
-      auditEntityIds: [personId, ...communications.map((c) => c.id)],
+      auditEntityIds: [personId, ...communications],
     };
   }
 
@@ -618,7 +739,7 @@ export class PrivacyService {
       .execute();
   }
 
-  async anonymizeLead(trx: Transaction<Database>, leadId: string) {
+  async anonymizeLead(trx: Transaction<Database>, leadId: string, opts: OpcoesDaAnonimizacao = {}) {
     const lead = await trx
       .selectFrom("leads")
       .select(["id", "organization_id", "anonymized_at", "channel_handle", "contact_name"])
@@ -634,21 +755,29 @@ export class PrivacyService {
     // última mensagem e todas as mensagens acessíveis em Comunicações.
     const handle = lead.channel_handle;
     // AUD12, item 1: o handle é e-mail ou telefone; o nome do contato só vale se for completo.
-    const scrubbed = await scrubSubjectFreeText(trx, lead.organization_id, {
-      emails: [handle],
-      phones: [handle],
-      names: [lead.contact_name],
-    });
-    const communications = await trx
-      .selectFrom("communications")
-      .select("id")
-      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
-      .execute();
+    const titular = {
+      id: leadId,
+      nome: lead.contact_name,
+      emails: handle.includes("@") ? [handle] : [],
+      telefones: handle.includes("@") ? [] : [handle],
+    };
+    const nomes = await nomesDoTitular(trx, lead.organization_id, titular);
+    // O lead é limpo antes da troca: a mensagem dele sai inteira, não conta como citação.
+    // Compartilhado com outro cadastro: a conversa pode ser da outra pessoa, não se apaga.
+    const communications = await conversasDoTitular(trx, lead.organization_id, leadId, nomes);
+    if (communications.length > 0) {
+      await trx.deleteFrom("communications").where("id", "in", communications).execute();
+    }
 
-    await trx
-      .deleteFrom("communications")
-      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
-      .execute();
+    const limpeza = await limparTextos(trx, lead.organization_id, {
+      kind: "lead",
+      subjectId: leadId,
+      actorUserId: null,
+      ids: idsDaTroca(nomes),
+      alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
+      purga: { entityIds: [leadId, ...communications] },
+      naHora: opts.textosNaHora,
+    });
 
     await trx
       .updateTable("leads")
@@ -674,8 +803,8 @@ export class PrivacyService {
     return {
       anonymized: "lead",
       communicationsDeleted: communications.length,
-      freeTextScrubbed: scrubbed,
-      auditEntityIds: [leadId, ...communications.map((c) => c.id)],
+      ...relato(limpeza),
+      auditEntityIds: [leadId, ...communications],
     };
   }
 }

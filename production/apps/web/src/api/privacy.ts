@@ -135,6 +135,8 @@ export interface PreviaDoEsquecimentoDto {
   elimina: ItemDaPreviaDto[];
   anonimiza: ItemDaPreviaDto[];
   guarda: ItemDaPreviaDto[];
+  podeFicar?: string[];
+  recusa?: string | null;
 }
 
 export interface PreviaDoExpurgoDto {
@@ -148,6 +150,8 @@ export interface ArquivoDoTitularDto {
   conteudo: string;
   sha256: string;
   secoes: Array<{ titulo: string; registros: Array<Array<{ campo: string; valor: string }>> }>;
+  /** O que ficou de fora do arquivo e por quê; é para quem atende, não vai ao titular. */
+  avisos?: string[];
 }
 
 export type FormaDeEntrega = "email" | "pessoalmente" | "correio" | "outro";
@@ -173,4 +177,47 @@ export function registrarEntrega(
   payload: { forma: FormaDeEntrega; resposta: string },
 ): Promise<unknown> {
   return apiPost(`/privacy/data-subject-requests/${id}/deliver`, payload);
+}
+
+export interface TrocaDeTextoDto {
+  id: string;
+  subjectKind: "pessoa" | "lead" | "usuario";
+  status: "pendente" | "andando" | "concluido" | "incompleto" | "falhou";
+  passo: number;
+  total: number;
+  trocas: { lugar: string; vezes: number }[];
+  restam: { lugar: string; vezes: number }[];
+  duvidas: { lugar: string; vezes: number }[];
+  aguardandoEntrega: number;
+  feitos: number;
+  registros: number;
+  parado: boolean;
+  pedidoId: string | null;
+  avisos: string[];
+  criadoEm: string;
+  concluidoEm: string | null;
+}
+
+export function listarTrocasDeTexto(): Promise<TrocaDeTextoDto[]> {
+  return apiGet("/privacy/erasure-jobs");
+}
+
+export function continuarTrocaDeTexto(id: string): Promise<TrocaDeTextoDto> {
+  return apiPost(`/privacy/erasure-jobs/${id}/resume`, {});
+}
+
+export interface DemandaRetidaDto {
+  id: string;
+  demandRef: string;
+  status: string;
+  opportunityId: string;
+  podeDescartar: boolean;
+}
+
+export function listarDemandasRetidas(): Promise<DemandaRetidaDto[]> {
+  return apiGet("/privacy/erasure-demands");
+}
+
+export function descartarDemandaRetida(id: string): Promise<{ descartada: true }> {
+  return apiPost(`/privacy/erasure-demands/${id}/discard`, {});
 }

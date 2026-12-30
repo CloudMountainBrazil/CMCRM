@@ -610,7 +610,7 @@ A meta nova (1) aparece ao lado da de dezembro (2), que mostra o atingimento de 
 
 **[PRINT: p6-meta-na-lista.png | Lista de metas com a de janeiro e a de dezembro de Diego]**
 
-**Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
+**Receita ganha** soma o valor dos negócios que entraram em etapa ganha dentro do período. Um negócio perdido, reaberto e depois ganho conta no período em que foi ganho. Só pode haver uma meta da mesma métrica para o mesmo alvo e período.
 
 ### Passo 6: conferir o resultado {#p5-resultado}
 
@@ -1639,6 +1639,8 @@ Meta oficial:
 
 **Depois:** a tabela mostra meta, realizado e quanto foi atingido.
 
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
+
 **O que pode dar errado:**
 
 - *A meta superior é recusada.* Ela precisa usar a mesma métrica.
@@ -1665,6 +1667,8 @@ Meta oficial:
 | Origem de leads | De onde vêm os leads que viram venda |
 | Estimativa × realidade | Quanto o valor previsto acertou |
 | Relatório manual | Um relatório montado por você |
+
+Meses já fechados podem mostrar outro número: o negócio reaberto e o ganho da última noite passam a contar no mês em que foram ganhos.
 
 **O que pode dar errado:** a aba está vazia? Confira o período em **De** e **Até**.
 

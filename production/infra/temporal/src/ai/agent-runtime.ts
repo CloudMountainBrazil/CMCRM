@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1696,19 +1696,20 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
   });
 }
 
-async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+export async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
     const rows = await trx
       .selectFrom("opportunities")
       .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .leftJoin(closingDates(trx).as("fechamento"), "fechamento.opportunity_id", "opportunities.id")
       .select([
         "companies.id",
         "companies.name",
         sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'aberta'), 0)`.as("openValue"),
         sql<number>`count(*) filter (where opportunities.status = 'aberta')`.as("openCount"),
-        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
-        sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
+        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and fechamento.closed_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
+        sql<number>`count(*) filter (where opportunities.status = 'ganha' and fechamento.closed_at >= now() - interval '365 days')`.as("wonCount12m"),
       ])
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no ranking de contas do agente de IA.
       .where("companies.archived_at", "is", null)
@@ -1930,7 +1931,7 @@ async function executeReadToolListAssignableUsers(db: Kysely<Database>, input: R
   });
 }
 
-async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+export async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
   const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
@@ -1943,30 +1944,23 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
   // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
   // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
   // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
-  // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
-  // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
+  // tudo. Agora o recorte de período, a data real de fechamento (`closingDates`, a mesma da API) e o agrupamento por mês/trimestre/ano acontecem no SQL.
   return withTenant(db, { organizationId }, async (trx) => {
-    const startIso = startDate.toISOString();
-    const endIso = endDate.toISOString();
+    const fuso = await fusoDaOrganizacao(trx, organizationId);
+    const startIso = inicioDoPeriodo(periodStart!, fuso).toISOString();
+    const endIso = fimDoPeriodo(periodEnd!, fuso).toISOString();
     const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
-    const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
+    const rows = await sql<{ bucketStart: string; won: string; lost: string }>`
       with fechadas as (
         select o.id, s.type as stage_type
         from opportunities o
         join stages s on s.id = o.stage_id
         where o.status in ('ganha', 'perdida') and o.kind = 'standard'
       ),
-      fechamento as (
-        select osh.opportunity_id, min(osh.changed_at) as closed_at
-        from opportunity_stage_history osh
-        join stages closing_stage on closing_stage.id = osh.to_stage_id
-        join fechadas f on f.id = osh.opportunity_id
-        where closing_stage.type in ('ganha', 'perdida')
-        group by osh.opportunity_id
-      )
+      fechamento as ${closingDates(trx)}
       select
-        date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
+        to_char(date_trunc(${truncUnit}, fechamento.closed_at at time zone ${fuso}), 'YYYY-MM-DD') as "bucketStart",
         count(*) filter (where fechadas.stage_type = 'ganha') as won,
         count(*) filter (where fechadas.stage_type = 'perdida') as lost
       from fechamento
@@ -1988,7 +1982,7 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
       buckets: rows.rows.map((row) => {
         const won = Number(row.won);
         const lost = Number(row.lost);
-        return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
+        return { bucketKey: bucketKeyOf(new Date(`${row.bucketStart}T00:00:00.000Z`)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
       }),
     };
   });

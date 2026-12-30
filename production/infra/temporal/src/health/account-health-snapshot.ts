@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import { withScheduler, withTenant, situacaoDoPrazo, type Database } from "db";
+import { closingDates, withScheduler, withTenant, situacaoDoPrazo, type Database } from "db";
 
 /**
  * Snapshot diário de saúde POR CONTA (doc 14 §2 Fase 6, escopo 1 e 2).
@@ -78,8 +78,8 @@ export async function captureAccountHealthSnapshots(
             count(o.id) filter (where o.status = 'aberta' and (o.next_action is null or o.next_action = '')) as open_without_next_action,
             count(o.id) filter (where o.status = 'aberta' and o.expected_close_date < current_date) as open_overdue_close,
             count(o.id) filter (where o.status = 'aberta' and o.updated_at < now() - interval '21 days') as open_stale_21d,
-            count(o.id) filter (where o.status = 'ganha' and o.updated_at >= now() - interval '365 days') as won_12m,
-            count(o.id) filter (where o.status = 'perdida' and o.updated_at >= now() - interval '365 days') as lost_12m,
+            count(o.id) filter (where o.status = 'ganha' and fechamento.closed_at >= now() - interval '365 days') as won_12m,
+            count(o.id) filter (where o.status = 'perdida' and fechamento.closed_at >= now() - interval '365 days') as lost_12m,
             (select count(*) from company_people cp join people p on p.id = cp.person_id where cp.company_id = c.id and p.status = 'ativo') as contacts_total,
             (select count(*) from company_people cp join people p on p.id = cp.person_id where cp.company_id = c.id and p.status = 'ativo' and p.decision_role is not null) as contacts_with_decision_role,
             (select count(*) from company_people cp join people p on p.id = cp.person_id
@@ -95,6 +95,7 @@ export async function captureAccountHealthSnapshots(
             (select count(*) from meetings m where m.company_id = c.id and m.scheduled_at >= now() - interval '90 days') as meetings_90d
           from companies c
           left join opportunities o on o.company_id = c.id and o.deleted_at is null and o.kind = 'standard'
+          left join ${closingDates(trx)} as fechamento on fechamento.opportunity_id = o.id
           group by c.id
           having
             count(o.id) filter (where o.status = 'aberta') > 0

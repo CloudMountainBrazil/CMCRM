@@ -213,3 +213,16 @@ Executivo Comercial e Visualizador (`row-scope.ts`); os demais perfis continuam 
 Grupo econômico da empresa (25/12/2026): em `POST /api/companies` e `PATCH /api/companies/:id`, quem só vê a própria carteira só põe a empresa em grupo que enxerga ou em grupo vazio sem responsável nem controladora alheios; fora disso, 400 `grupo econômico não encontrado`, igual ao grupo inexistente. Tirar do grupo segue permitido. Em `POST /api/economic-groups/from-cnpj`, se a holding já tem grupo fora dessa regra, a empresa é criada sem grupo e a resposta traz `group: null`. Se a própria holding já é empresa fora da carteira de quem cadastra (de outro responsável ou sem responsável), ela não é alterada e a resposta traz `group: null`, `holdingCompanyId: null` e `holdingAlreadyExisted: false`. O grupo vazio aparece para quem o criou (autor lido da trilha).
 
 Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pessoa não lê pela carteira. `POST /api/companies/cnpj-analysis` não a lista, não a conta e devolve `holding.existingCompanyId` nulo; se só ela tem a mesma raiz, a resposta é "Já existe empresa com esta raiz de CNPJ, fora da sua carteira; fale com o gestor." No 409 de `POST` e `PATCH /api/companies` e na linha ignorada de `POST /api/companies/import`, saem o nome e o `existingCompanyId`.
+
+### Troca de texto do esquecimento (administrador da organização)
+
+- `GET /privacy/erasure-jobs` (sem uso: não há mais troca em segundo plano; devolve lista vazia): trabalhos, com etapa (`passo`/`total`), `feitos`/`registros`, `parado`, `trocas`, `duvidas`, `restam`, `aguardandoEntrega`, `pedidoId` e `avisos`.
+- `POST /privacy/erasure-jobs/:id/resume`: sem uso; o worker não executa trabalho.
+- `GET /privacy/erasure-demands`: demandas não entregues que ainda guardam o nome (`demandRef`, `status`, `opportunityId`, `podeDescartar`).
+- `POST /privacy/erasure-demands/:id/discard`: só para demanda que `falhou`; aplica a cópia sem o nome, marca `discarded_at` (0184) e bloqueia o reenvio (409). Vai à trilha (`privacy.erasure_demand_discarded`).
+
+**Volume.** A troca roda sempre na requisição. Acima de `ERASURE_MAX_CITATIONS` (5.000 registros) a execução do pedido, a anonimização direta, a remoção de usuário e o R19 respondem 400 sem mudar nada. `GET .../preview` e `GET /users/:id/remove-preview` trazem a frase em `recusa` (`null` quando cabe).
+
+**Desfazer cargo ou telefone.** 409 se o contato foi anonimizado ou se o que a ação gravou já não está como ela deixou; só sai o telefone que a ação somou. Lead anonimizado: 409.
+
+**Prazo da demanda não entregue:** decisão pendente; define-se só em `PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS` (`packages/db/src/erasure-demands.ts`).

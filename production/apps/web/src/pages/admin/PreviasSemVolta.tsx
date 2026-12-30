@@ -5,9 +5,10 @@ import {
   type PreviaDoEsquecimentoDto,
   type PreviaDoExpurgoDto,
 } from "../../api/privacy.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { AcaoSemVolta } from "./AcaoSemVolta.js";
 
-function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
+export function Grupo({ titulo, itens }: { titulo: string; itens: ItemDaPreviaDto[] }) {
   return (
     <section className="flex flex-col gap-1">
       <h3 className="font-mono text-xs font-bold text-text">{titulo}</h3>
@@ -38,10 +39,12 @@ export function EsquecimentoDialog({
       titulo="Executar esquecimento"
       rotulo="Eliminar e anonimizar (irreversível)"
       carregar={() => previaDoEsquecimento(pedidoId)}
+      podeExecutar={(p) => !p.recusa}
       executar={executar}
       onFechar={onFechar}
       resumo={(p) => (
         <>
+          {p.recusa ? <InlineError message={p.recusa} /> : null}
           <p className="type-body text-text">
             <strong>{p.titular}</strong>
             {p.contato ? <span className="block type-aux text-text-muted">{p.contato}</span> : null}
@@ -49,6 +52,12 @@ export function EsquecimentoDialog({
           <Grupo titulo="Será eliminado" itens={p.elimina} />
           <Grupo titulo="Será anonimizado" itens={p.anonimiza} />
           <Grupo titulo="Fica guardado, e por quê" itens={p.guarda} />
+          {p.podeFicar?.length ? (
+            <Grupo
+              titulo="Pode continuar aparecendo"
+              itens={p.podeFicar.map((item) => ({ item, quantidade: null }))}
+            />
+          ) : null}
         </>
       )}
     />

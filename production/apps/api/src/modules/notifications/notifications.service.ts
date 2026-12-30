@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { avisarTrocasParadas, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { tituloComNomeAtual } from "./titulo-atual.js";
 import { avisoForaDeArquivado } from "../permissions/fora-de-arquivado.js";
@@ -102,6 +102,7 @@ export class NotificationsService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewerId = await this.resolveViewerId(trx, viewerEmail);
+      await avisarTrocasParadas(trx, tenantContext.organizationId);
       const avisos = await trx
         .selectFrom("notifications")
         .select(NOTIFICATION_COLUMNS)

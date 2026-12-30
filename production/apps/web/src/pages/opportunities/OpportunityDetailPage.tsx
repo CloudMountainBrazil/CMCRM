@@ -1039,7 +1039,10 @@ function OverviewTab({
       </AccountCard>
       <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
         {isClosed ? (
-          <ListRow name={opportunity.outcomeReason ?? "—"} />
+          <ListRow
+            name={formatCloseDate(opportunity.expectedCloseDate)}
+            meta={opportunity.outcomeReason ?? undefined}
+          />
         ) : opportunity.nextAction ? (
           <ListRow name={opportunity.nextAction} meta={opportunity.ownerName ?? undefined} />
         ) : (

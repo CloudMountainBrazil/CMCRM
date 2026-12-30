@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, diaNoFuso, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, mesNoFuso } from "db";
 import { searchProductHelp } from "./product-help-articles.js";
 
 /**
@@ -315,10 +315,10 @@ export async function copilotSellerPerformance(db: Kysely<Database>, orgId: stri
     }
 
     const now = new Date();
-    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-    const start = args.periodStart ? new Date(args.periodStart) : defaultStart;
-    const end = args.periodEnd ? new Date(`${args.periodEnd}T23:59:59.999Z`) : defaultEnd;
+    const fuso = await fusoDaOrganizacao(trx, orgId);
+    const mesCorrente = mesNoFuso(now, fuso);
+    const start = inicioDoPeriodo(args.periodStart || mesCorrente.primeiroDia, fuso);
+    const end = fimDoPeriodo(args.periodEnd || mesCorrente.ultimoDia, fuso);
     const inPeriod = (value: Date | string | null) => value !== null && new Date(value) >= start && new Date(value) <= end;
     const inScope = (userId: string | null) => userId !== null && (scopedUserIds === null || scopedUserIds.includes(userId));
 
@@ -352,8 +352,8 @@ export async function copilotSellerPerformance(db: Kysely<Database>, orgId: stri
       .sort((a, b) => b.totalActivity - a.totalActivity);
 
     return {
-      periodStart: start.toISOString().slice(0, 10),
-      periodEnd: end.toISOString().slice(0, 10),
+      periodStart: diaNoFuso(start, fuso),
+      periodEnd: diaNoFuso(end, fuso),
       ranking,
       best: ranking[0] ?? null,
       worst: ranking.length > 0 ? ranking[ranking.length - 1] : null,

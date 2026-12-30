@@ -6,6 +6,8 @@ export {
   MIGRATION_STATEMENT_TIMEOUT_MS,
 } from "./migrate-limits.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
+export { closingDates } from "./closing-date.js";
+export { fusoDaOrganizacao, inicioDoPeriodo, fimDoPeriodo, mesNoFuso } from "./periodo.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
@@ -98,13 +100,54 @@ export type {
   PlatformOperatorsTable,
 } from "./types.js";
 export {
+  avisoDeDemandas,
+  descartarDemandaRetida,
+  listarDemandasRetidas,
+  PRAZO_MAXIMO_DEMANDA_NAO_ENTREGUE_DIAS,
+  type DemandaRetida,
+} from "./erasure-demands.js";
+export { contarDemandasQueCitam, passaDoLimite } from "./erasure-text-scrub.js";
+export {
+  alcanceNoTexto,
+  alcancePorNomes,
+  nomesDoTitular,
+  separarContatos,
+  conversasDoTitular,
+  avisosDasConversas,
+  type AlcanceNoTexto,
+} from "./erasure-alcance.js";
+export {
   buildSubjectPatterns,
+  identificaContato,
   scrubSubjectFreeText,
+  scrubAndCheck,
+  SCRUB_STEPS,
+  buildMatcher,
+  findSubjectMentions,
+  countNamesakes,
+  OTHER_PLACES,
   applyValueTrailScrub,
   FREE_TEXT_TARGETS,
+  FORA_DO_ESQUECIMENTO,
   REMOVED_MARK,
 } from "./erasure-text-scrub.js";
-export type { SubjectIdentifiers, ScrubReport } from "./erasure-text-scrub.js";
+export type {
+  SubjectIdentifiers,
+  ScrubReport,
+  SubjectMentions,
+  Mention,
+  ScrubOutcome,
+} from "./erasure-text-scrub.js";
+export {
+  criarTrabalhoDeTexto,
+  rodarTrabalhoDeTexto,
+  lerTrabalhoDeTexto,
+  listarTrabalhosDeTexto,
+  repetirTrabalhoDeTexto,
+  avisarTrocasParadas,
+} from "./erasure-text-job.js";
+export type { PurgaPendente, TrabalhoDeTexto } from "./erasure-text-job.js";
+export { concluirPurga, alvoDaPurga, marcarAvisoDeParada } from "./erasure-text-job.js";
 export {
   appendErasure,
   readErasuresSince,

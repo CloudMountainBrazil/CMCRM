@@ -644,6 +644,18 @@ export async function purgeSubjectAuditActivity(
   return { auditEntriesDeleted: result.auditEntriesDeleted, valueTrailScrubbed };
 }
 
+/**
+ * A troca de texto do esquecimento roda SEMPRE dentro do pedido da API. O workflow segue registrado,
+ * mas não executa trabalho nenhum: linha em `erasure_text_jobs` é gravável pela conta do programa e
+ * o worker tem o papel de retenção.
+ */
+export async function limparTextoDoEsquecimentoActivity(_input: {
+  organizationId: string;
+  jobId: string;
+}): Promise<{ status: string | null }> {
+  return { status: null };
+}
+
 export interface RecordErasureInput {
   organizationId: string;
   kind: ErasureKind;

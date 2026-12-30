@@ -123,6 +123,7 @@ export async function entregarDemanda(
         "delivery_status",
         "delivery_attempts",
         "opportunity_id",
+        "discarded_at",
       ])
       .where("id", "=", input.demandId)
       .executeTakeFirst(),
@@ -145,6 +146,17 @@ export async function entregarDemanda(
       desfecho: "ja_existia",
       demandRef: demanda.demand_ref,
       detalhe: "já entregue",
+    };
+  }
+
+  // Descartada no esquecimento: não vai mais ao CMPCP.
+  if (demanda.discarded_at) {
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      demandRef: demanda.demand_ref,
+      detalhe: "demanda descartada",
     };
   }
 

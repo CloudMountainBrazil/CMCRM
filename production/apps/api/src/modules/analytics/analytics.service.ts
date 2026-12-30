@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import type { TenantContext } from "db";
+import { fimDoPeriodo, inicioDoPeriodo, mesNoFuso, type TenantContext } from "db";
 import { toDateOnly } from "../../common/date-only.js";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { CommunicationsService } from "../communications/communications.service.js";
@@ -586,8 +586,9 @@ export class AnalyticsService {
   ) {
     const allClosed = await this.opportunities.listClosed(tenantContext, viewerEmail);
 
-    const start = periodStart ? new Date(periodStart) : null;
-    const end = periodEnd ? new Date(`${periodEnd}T23:59:59.999Z`) : null;
+    const fuso = await this.opportunities.fusoDaOrganizacao(tenantContext);
+    const start = periodStart ? inicioDoPeriodo(periodStart, fuso) : null;
+    const end = periodEnd ? fimDoPeriodo(periodEnd, fuso) : null;
     const closed = allClosed.filter((o) => {
       const closedAt = new Date(o.closedAt);
       if (start && closedAt < start) return false;
@@ -662,15 +663,10 @@ export class AnalyticsService {
     periodStart?: string,
     periodEnd?: string,
   ) {
-    const now = new Date();
-    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-      .toISOString()
-      .slice(0, 10);
-    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
-      .toISOString()
-      .slice(0, 10);
-    const start = new Date(periodStart ?? defaultStart);
-    const end = new Date(`${periodEnd ?? defaultEnd}T23:59:59.999Z`);
+    const fuso = await this.opportunities.fusoDaOrganizacao(tenantContext);
+    const mesCorrente = mesNoFuso(new Date(), fuso);
+    const start = inicioDoPeriodo(periodStart ?? mesCorrente.primeiroDia, fuso);
+    const end = fimDoPeriodo(periodEnd ?? mesCorrente.ultimoDia, fuso);
     const inPeriod = (value: Date | string | null) =>
       value !== null && new Date(value) >= start && new Date(value) <= end;
 
@@ -811,10 +807,11 @@ export class AnalyticsService {
 
     // Uma única consulta de tempo de resposta cobrindo o intervalo de TODAS as metas — medir
     // por meta faria N consultas com janelas sobrepostas.
-    const periodStarts = targets.map((t) => new Date(t.periodStart).getTime());
-    const periodEnds = targets.map((t) =>
-      new Date(`${toDateOnly(t.periodEnd)}T23:59:59.999Z`).getTime(),
+    const fuso = await this.opportunities.fusoDaOrganizacao(tenantContext);
+    const periodStarts = targets.map((t) =>
+      inicioDoPeriodo(toDateOnly(t.periodStart), fuso).getTime(),
     );
+    const periodEnds = targets.map((t) => fimDoPeriodo(toDateOnly(t.periodEnd), fuso).getTime());
     const responseHours = await this.communications.firstResponseHours(
       tenantContext,
       new Date(Math.min(...periodStarts)),
@@ -872,8 +869,8 @@ export class AnalyticsService {
           : target.teamId !== null
             ? (teamMembersByTeamId.get(target.teamId) ?? [])
             : null; // organização inteira
-      const periodStart = new Date(target.periodStart);
-      const periodEnd = new Date(`${toDateOnly(target.periodEnd)}T23:59:59.999Z`);
+      const periodStart = inicioDoPeriodo(toDateOnly(target.periodStart), fuso);
+      const periodEnd = fimDoPeriodo(toDateOnly(target.periodEnd), fuso);
       const measurementInput = { ownerIds, periodStart, periodEnd };
 
       const targetValue = Number(target.targetValue);
@@ -954,10 +951,7 @@ export class AnalyticsService {
         actualValue: progress.actual,
         attainmentRatio: progress.attainment,
         // Período que ainda não começou não está "no caminho" nem "em risco".
-        status:
-          new Date(target.periodStart).getTime() > Date.now()
-            ? ("nao_iniciada" as const)
-            : progress.status,
+        status: periodStart.getTime() > Date.now() ? ("nao_iniciada" as const) : progress.status,
         isSnapshot: progress.snapshot,
         sourceNote: metric?.sourceNote ?? null,
         childrenCount: children.length,

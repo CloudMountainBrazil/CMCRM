@@ -96,6 +96,8 @@ Antes de salvar ou ativar um prazo, a tela mostra quantos registros passariam a 
 
 Ao registrar um pedido de titular, escolha o tipo. A lista mostra o protocolo, quem registrou, quem concluiu, o que foi feito e o prazo (15 dias para acesso e portabilidade; os demais tipos não têm prazo definido). Exportar os dados da organização leva os dados pessoais de usuários, contatos e leads: a tela pede confirmação e a trilha registra. O arquivo é preparado em segundo plano: você pode sair da tela, o sino avisa quando ficar pronto e o download fica disponível por 24 horas. Só há uma exportação em preparo por vez, e dá para cancelar.
 
+A busca do titular também traz pessoas arquivadas, marcadas como "(arquivada)": arquivar não tira o direito de pedir.
+
 **Atualizações** mostra a versão no ar, a mesma do rodapé e da Saúde do Sistema. A versão nova só aparece quando existe uma publicada depois dela.
 
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
@@ -143,3 +145,13 @@ Quem vê a **Administração** tem no rodapé o link **Manual de administração
 ## Responsável pelo pedido de titular
 
 Em Administração, Dados e retenção, Pedidos de titular: escolha o responsável ao registrar o pedido, ou na coluna Responsável enquanto ele estiver pendente.
+
+## Esquecimento: o que conferir antes e depois
+
+A prévia e o resultado do pedido dizem onde o nome, o e-mail ou o telefone são trocados por `[removido]`, quantas vezes, e onde podem continuar aparecendo. Arquivos anexados, PDFs e cópias já enviadas (inclusive ao CMPCP) não mudam: peça a eliminação a quem recebeu. Desfazer uma ação da IA não devolve cargo nem telefone a quem foi esquecido. Se houver outra pessoa com o mesmo nome, o nome não é trocado nos textos; revise à mão. O mesmo vale ao remover um usuário, e a janela de remoção avisa antes de confirmar.
+
+Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria Silva Santos" quando o pedido é de "Maria Silva"): a prévia mostra onde. Com mais de 5.000 registros que citam a pessoa, a prévia avisa e o pedido não é executado: nada muda. Nesse caso, acione o suporte da CloudMountain.
+
+### Demandas que não chegaram ao CMPCP
+
+A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.

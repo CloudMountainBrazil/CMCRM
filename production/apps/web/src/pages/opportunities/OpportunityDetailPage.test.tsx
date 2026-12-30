@@ -656,6 +656,21 @@ describe("OpportunityDetailPage", () => {
     );
   });
 
+  it("negócio ganho: o cartão Encerramento mostra a data de encerramento", async () => {
+    getOpportunityMock.mockReset().mockResolvedValue(
+      buildOpportunity({
+        stageId: "stage-ganha",
+        stageName: "Ganha",
+        status: "ganha",
+        stageType: "ganha",
+        expectedCloseDate: "2026-12-01T00:00:00.000Z",
+      }),
+    );
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    render(<OpportunityDetailPage />);
+    expect(await screen.findByText("01/12/2026")).toBeInTheDocument();
+  });
+
   it("CMPCP item 3: ?ganhar=1 abre o diálogo de ganho sem mover a etapa; só o Confirmar move", async () => {
     const user = userEvent.setup();
     mockSearchGanhar = true;

@@ -1371,7 +1371,8 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 ## Achados em defeitos-admin-2412 (24/12/2026)
 
 - Read.ai: "Janela de comparação" e "Fonte de análise preferida" são gravadas e nenhum código as lê.
-- Esquecimento: a resposta espera a ocultação na trilha (3 a 6 min com 148 mil linhas). Cresce com a trilha.
+- Esquecimento acima de 5.000 citações é recusado e não há hoje outro caminho para executá-lo (o comando de reaplicação pós-restore só repete o livro). Precisa de decisão: comando de suporte fora da tela.
+- Publicar o esquecimento: migração 0184, API e worker juntos.
 - CMPEX: não conferido se o receptor aceita a revisão que falta depois de uma desistência.
 - Junção com `crm-completo-2412`: manter `InputDeNumero` e `InputNumero` de lá.
 

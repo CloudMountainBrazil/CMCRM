@@ -329,7 +329,12 @@ export function AppBar({
   // gaveta mora noutro) -- sem isso o Radix não sabe para onde devolver o foco ao fechar.
   const abrirMenuButtonRef = useRef<HTMLButtonElement | null>(null);
 
+  // O menu abre com o ponteiro; o clique que vem depois não pode fechá-lo. Guarda o grupo cujo
+  // menu já recebeu clique: só o clique seguinte nele (ou o segundo Enter) fecha.
+  const clicadoRef = useRef("");
+
   function abrirEAlinhar(valor: string) {
+    if (valor !== clicadoRef.current) clicadoRef.current = "";
     setOpenValue(valor);
     const trigger = triggersRef.current.get(valor);
     const root = rootRef.current;
@@ -402,6 +407,11 @@ export function AppBar({
                     ref={(el) => {
                       if (el) triggersRef.current.set(valorDoGrupo, el);
                       else triggersRef.current.delete(valorDoGrupo);
+                    }}
+                    onClick={(event) => {
+                      if (openValue === valorDoGrupo && clicadoRef.current !== valorDoGrupo)
+                        event.preventDefault();
+                      clicadoRef.current = valorDoGrupo;
                     }}
                     className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
                   >

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { AccountHealthMetrics, Database, TenantContext } from "db";
-import { situacaoDoPrazo, withTenant } from "db";
+import { closingDates, situacaoDoPrazo, withTenant } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   assessOpportunityRisk,
@@ -296,7 +296,13 @@ export class AccountFactsService {
               .as("history"),
           (join) => join.onRef("history.opportunityId", "=", "opportunities.id"),
         )
+        .leftJoin(
+          closingDates(trx).as("fechamento"),
+          "fechamento.opportunity_id",
+          "opportunities.id",
+        )
         .select([
+          "fechamento.closed_at as closedAt",
           "opportunities.id",
           "opportunities.status",
           "opportunities.value",
@@ -401,10 +407,12 @@ export class AccountFactsService {
         return reference !== null && new Date(reference) < staleCutoff;
       }).length,
       wonOpportunities12m: opportunities.filter(
-        (o) => o.status === "ganha" && new Date(o.updatedAt) >= twelveMonthsAgo,
+        (o) =>
+          o.status === "ganha" && o.closedAt !== null && new Date(o.closedAt) >= twelveMonthsAgo,
       ).length,
       lostOpportunities12m: opportunities.filter(
-        (o) => o.status === "perdida" && new Date(o.updatedAt) >= twelveMonthsAgo,
+        (o) =>
+          o.status === "perdida" && o.closedAt !== null && new Date(o.closedAt) >= twelveMonthsAgo,
       ).length,
       contactsTotal: contacts.length,
       contactsWithDecisionRole: contacts.filter((c) => c.decisionRole !== null).length,

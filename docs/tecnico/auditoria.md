@@ -94,6 +94,15 @@ Consequência: um titular eliminado continua legível em backup por até 14 dias
 
 **Regra: a eliminação vale também quando um backup é restaurado (AUD12).** Restaurar um dump anterior a uma eliminação devolve o titular. O produto agora guarda cada eliminação num **livro-razão fora do Postgres** e tem um comando que reaplica, depois do restore, as eliminações posteriores ao dump.
 
+### Troca de texto no esquecimento (26/12/2026)
+
+- **Regra do nome** (`packages/db/src/erasure-text-match.ts`, a mesma na prévia, na troca e na conferência): e-mail e telefone saem sempre; o nome só sai inteiro. Não sai se outro cadastro tem o mesmo nome ou um nome que o contém, ou se a palavra ao lado parece sobrenome ou prenome.
+- **Volume:** a troca roda sempre na requisição, numa transação. Acima de `ERASURE_MAX_CITATIONS` (5.000 registros) é recusada antes de começar.
+- **Trilha:** as linhas que a troca grava nascem inteiras; a requisição as oculta depois do commit (`audit_log_subject_mask`, só `cmcrm_retention`). Não há ocultação pelo worker nem gatilho na inserção. Se a ocultação falhar, o cadastro já está anonimizado, a trilha ainda guarda o nome, o pedido fica pendente, a tela avisa (409) e a repetição conclui.
+- **Medida (26/12, banco em memória, pedido inteiro):** 1.000 citações em 6,9 s; 10.000 em 66,5 s. O teto de 5.000 não foi medido em disco.
+- **Demanda não entregue ao CMPCP:** a versão sem o nome fica em `erasure_demand_envelopes` e o gatilho `presales_demands_erasure_envelope` a aplica quando `delivery_status` vira `entregue`.
+- **Limite:** o que for salvo depois da conferência não é procurado.
+
 ### Livro-razão das eliminações (AUD12)
 
 - **O que grava:** uma linha por eliminação de pessoa, lead ou usuário (tela, pedido LGPD e R19): `seq`, `ts`, `org`, `tipo` (`pessoa`/`lead`/`usuario`), `id` do titular, `pedido` (id do pedido, quando há), `origem` (`eliminacao` ou `reaplicacao`), `prev` e `hash`. **Só ids**: nenhum e-mail, telefone nem nome. Repetir a eliminação não duplica a linha.
@@ -126,7 +135,9 @@ Dois casos não são `UPDATE` da aplicação: `economic_group_key_people` não d
 
 **Pedido de eliminação sem o nome (AUD14).** Ao concluir (e em `anonymizeContact`), `data_subject_requests.subject_label` vira `[removido]` em todos os pedidos do mesmo titular; os já concluídos foram limpos pela 0142. Pedido pendente mostra o nome até ser concluído. O pedido guarda `subject_id`.
 
-**Texto livre que existe e NÃO é varrido (lista para decisão do dono):**
+**Resto do texto (25/12/2026, consertado, não conferido):** a lista completa, coluna a coluna, é `OTHER_PLACES` em `packages/db/src/erasure-text-scrub.ts` (texto, lista e JSON). `ai_analysis_turns`, `ai_saved_analyses` e `copilot_messages` não aceitam UPDATE: a linha é apagada e reinserida com o mesmo id. Colunas `aviso` só são contadas (outro cadastro de pessoa, quadro societário, enriquecimento de empresa, `sla_events.detail`, `opportunity_stage_history`, arquivos e texto extraído deles). Homônimo (pessoa, usuário ou lead com o mesmo nome) desliga a troca pelo nome; primeiro nome sozinho só vira aviso. **A auditoria de várias dessas tabelas guarda o valor anterior da troca**; a trilha não é tocada e só a retenção por prazo a anonimiza. Omitir esses valores exigiria migração de gatilhos (não feita).
+
+**Texto livre que existe e NÃO é varrido (lista para decisão do dono; ver o parágrafo acima, que prevalece):**
 - (Fechado no AUD14: `activities.notes`, `tasks.description`, `opportunities.description`, `economic_groups.notes`, `economic_group_key_people.note`, `people.notes`, `companies.last_interaction_summary` e `opportunity_value_trail.note` agora são varridos e a auditoria omite o valor.)
 - Conteúdo extenso gerado ou importado: `meetings.transcript_text`/`briefing_summary`, `readai_meetings.summary`, `document_chunks.text`, `copilot_messages.content`, `opportunity_messages.body`, `communication_messages.body` (as comunicações do titular são apagadas), `ai_*`, `presales_demand_*`, `custom_field_values.value_text`.
 - (Fechado no AUD14: `data_subject_requests.subject_label` vira `[removido]` ao concluir.)
@@ -195,3 +206,5 @@ Estimativa de crescimento para **100 usuários ativos** (premissas a conferir na
 
 ## Eliminação LGPD interrompida depois do commit (15/12/2026)
 Se a purga da trilha ou o livro-razão falha depois de a anonimização ter commitado, o pedido guarda a marca `fase: anonimizado-purga-pendente` com os ids a purgar. A retentativa (`executeForgetRequest` ou nova anonimização direta do mesmo titular) retoma da purga, sem anonimizar de novo, e só então conclui o pedido e grava o livro. Nenhum caminho novo apaga trilha: a purga é a mesma de antes, por titular.
+
+Homônimo vale também para a eliminação de usuário (`countNamesakes`): com outro cadastro de mesmo nome, só e-mail e telefone são trocados. A janela de remoção avisa antes de confirmar (`GET /users/:id/remove-preview`, só administrador). A prévia do esquecimento ignora as conversas que o próprio pedido apaga.

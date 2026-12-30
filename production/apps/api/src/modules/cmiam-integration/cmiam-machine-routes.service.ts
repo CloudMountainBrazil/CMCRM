@@ -24,7 +24,7 @@ import {
   OFFBOARD_PREPARING_FEATURE,
   IDENTITY_FEATURE,
 } from "@cmiam/product-sdk";
-import { withTenant, type Database } from "db";
+import { repetirTrabalhoDeTexto, withTenant, type Database } from "db";
 import { lockEmail } from "./email-lock.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -64,6 +64,7 @@ import {
   eraseUserAccount,
   wasLocallyDeactivated,
 } from "../users-teams/erase-user.js";
+import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
 import { USER_AUDIT_PURGER, type UserAuditPurger } from "../users-teams/user-audit-purger.js";
 import {
   permissionProfileEntryVersion,
@@ -3012,6 +3013,7 @@ export class CmiamMachineRoutesService {
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
 
     return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      let textoJobId: string | null = null;
       const done = await withTenant(
         this.db,
         this.writeContext(req, organizationId),
@@ -3096,12 +3098,13 @@ export class CmiamMachineRoutesService {
             throw new MachineRequestError("LAST_ADMIN_PROTECTED");
           }
 
-          await eraseUserAccount(trx, {
+          ({ textoJobId } = await eraseUserAccount(trx, {
             organizationId,
             userId: user.id,
             actorUserId: adminUserId,
             replacementManagerId: null,
-          });
+            manterNaTrilha: [R19_ACTION],
+          }));
           const result = {
             external_id: externalId,
             local_user_id: user.id,
@@ -3122,13 +3125,36 @@ export class CmiamMachineRoutesService {
       );
       // Depois do commit: a conta já não entra. Falhar aqui libera a chave e a repetição refaz.
       await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_ELIMINACAO);
+      // Com volume a troca do nome roda no worker. Enquanto não acabar, R19 NÃO diz "eliminado": a
+      // conta já não entra, a chave fica livre e a repetição do CMIaM confere de novo.
+      const pendentes = await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
+        trx
+          .selectFrom("erasure_text_jobs")
+          .select("id")
+          .where("subject_kind", "=", "usuario")
+          .where("subject_id", "=", done.userId)
+          .where("status", "<>", "concluido")
+          .execute(),
+      );
+      for (const { id } of textoJobId ? [{ id: textoJobId }] : pendentes) {
+        // Trabalho `incompleto` volta para a fila; sem isto a repetição do CMIaM nunca avançaria.
+        await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
+          repetirTrabalhoDeTexto(trx, id),
+        );
+        await iniciarLimpezaDeTexto(organizationId, id);
+      }
       // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
       // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
       await this.auditPurger.purge(organizationId, done.userId, {
         accountLinkId: done.accountLinkId,
         externalId,
         keepActions: [R19_ACTION],
+        // Troca ainda aberta: ocultar agora apagaria os identificadores que o worker usa no fim.
+        ...(textoJobId || pendentes.length > 0 ? { adiada: true } : {}),
       });
+      if (pendentes.length > 0) {
+        throw new MachineRequestError("DEPENDENCY_UNAVAILABLE", {}, false);
+      }
       return done.result;
     });
   }

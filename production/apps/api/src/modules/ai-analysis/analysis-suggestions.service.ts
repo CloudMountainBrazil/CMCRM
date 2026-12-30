@@ -1,6 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
+import {
+  closingDates,
+  fusoDaOrganizacao,
+  inicioDoPeriodo,
+  mesNoFuso,
+  whereOpportunityNotDeleted,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   resolveOpportunityScopeCondition,
@@ -47,16 +56,23 @@ export class AnalysisSuggestionsService {
     viewerEmail: string,
     now = new Date(),
   ): Promise<AnalysisSuggestion[]> {
-    const currentStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const previousStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
       // Os números são da organização inteira: quem tem recorte de linhas não os recebe.
       const viewer = await resolveOpportunityViewer(trx, viewerEmail);
       if (await resolveOpportunityScopeCondition(trx, viewer)) return null;
 
+      const fuso = await fusoDaOrganizacao(trx, tenantContext.organizationId);
+      const currentStart = inicioDoPeriodo(mesNoFuso(now, fuso).primeiroDia, fuso);
+      const previousStart = inicioDoPeriodo(mesNoFuso(now, fuso, -1).primeiroDia, fuso);
+
       const opportunities = await trx
         .selectFrom("opportunities")
+        // Ganho e perda contam no mês do fechamento (`closingDates`), nunca no da última edição.
+        .leftJoin(
+          closingDates(trx).as("fechamento"),
+          "fechamento.opportunity_id",
+          "opportunities.id",
+        )
         .$call(whereOpportunityNotDeleted)
         // CMPEX F7 (L7): aditivo fora de contagem e de ganho; entra só na receita líquida.
         .where("kind", "=", "standard")
@@ -67,16 +83,16 @@ export class AnalysisSuggestionsService {
           sql<number>`count(*) filter (where created_at >= ${previousStart.toISOString()} and created_at < ${currentStart.toISOString()})`.as(
             "createdPrevious",
           ),
-          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and updated_at >= ${currentStart.toISOString()}), 0)`.as(
+          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and fechamento.closed_at >= ${currentStart.toISOString()}), 0)`.as(
             "wonValueCurrent",
           ),
-          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and updated_at >= ${previousStart.toISOString()} and updated_at < ${currentStart.toISOString()}), 0)`.as(
+          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and fechamento.closed_at >= ${previousStart.toISOString()} and fechamento.closed_at < ${currentStart.toISOString()}), 0)`.as(
             "wonValuePrevious",
           ),
-          sql<number>`count(*) filter (where status = 'perdida' and updated_at >= ${currentStart.toISOString()})`.as(
+          sql<number>`count(*) filter (where status = 'perdida' and fechamento.closed_at >= ${currentStart.toISOString()})`.as(
             "lostCurrent",
           ),
-          sql<number>`count(*) filter (where status = 'perdida' and updated_at >= ${previousStart.toISOString()} and updated_at < ${currentStart.toISOString()})`.as(
+          sql<number>`count(*) filter (where status = 'perdida' and fechamento.closed_at >= ${previousStart.toISOString()} and fechamento.closed_at < ${currentStart.toISOString()})`.as(
             "lostPrevious",
           ),
           eb.val(1).as("one"),

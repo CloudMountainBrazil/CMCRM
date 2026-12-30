@@ -22,6 +22,7 @@ import {
 } from "../../api/privacy.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { ExportacaoCard } from "./ExportacaoCard.js";
+import { TrocasDeTexto } from "./TrocasDeTexto.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -52,6 +53,12 @@ const REQUEST_STATUS_BADGE: Record<
 function formatDate(value: string | null): string {
   if (!value) return "—";
   return formatEventTimestamp(value);
+}
+
+/** Já executado, com a troca de texto ainda aberta: não se executa nem se recusa de novo. */
+function trocaEmCurso(request: DataSubjectRequestDto): boolean {
+  const r = request.result as { textoJobId?: string } | null;
+  return request.status === "pendente" && Boolean(r?.textoJobId);
 }
 
 /**
@@ -223,6 +230,8 @@ export function AdminDataRetentionPage() {
           onRetry={policies.length === 0 ? recarregar : undefined}
         />
       ) : null}
+
+      <TrocasDeTexto versao={generation} onMudou={refetch} />
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
@@ -428,7 +437,11 @@ export function AdminDataRetentionPage() {
                                 <AndamentoDoPedido pedido={request} />
                               </td>
                               <td className="w-px whitespace-nowrap px-3 py-2 align-top">
-                                {request.status === "pendente" ? (
+                                {trocaEmCurso(request) ? (
+                                  <span className="block text-right type-aux text-text-muted">
+                                    Ver o andamento acima
+                                  </span>
+                                ) : request.status === "pendente" ? (
                                   <div className="flex justify-end gap-1.5">
                                     {request.kind === "esquecimento" ? (
                                       <Button
