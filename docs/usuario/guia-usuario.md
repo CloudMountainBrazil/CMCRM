@@ -48,7 +48,7 @@ Se o CNPJ indicar uma empresa-mãe e o grupo não puder ser montado com a sua ca
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.
 2. Abra a oportunidade. As abas são: Visão geral, Stakeholders, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales e Histórico.
-3. Registre quem decide e quem influencia em **Stakeholders**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito.
+3. Registre quem decide e quem influencia em **Stakeholders**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito. Os sócios trazidos pela consulta do CNPJ aparecem como candidatos para quem é responsável por eles, com a qualificação societária separada do cargo; confirme só quem participa do negócio.
 4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa. Uma oportunidade ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo da oportunidade, e a aba **Histórico** passa a mostrar, em "Reaberturas", como ela estava (ganha ou perdida, com o motivo da perda), quem reabriu e quando. Mover para a etapa em que ela já está não é aceito. A aba Histórico mostra, a todo perfil que vê a oportunidade, a **Linha do tempo do negócio**: criação (inclusive pelo Pré-vendas), mudança de etapa, proposta enviada, aprovações, aceite ou recusa do cliente, ganho ou perda e troca de responsável, cada uma com data e quem agiu. A trilha técnica de alterações, campo a campo, é só do Administrador da Organização; sem linha do tempo para mostrar, os demais perfis veem o aviso "Restrito ao Administrador da Organização" (acesso restrito).
 5. Acompanhe o valor em **Visão geral**: a Trilha de valor registra quem mudou, quando e de quanto.
 
@@ -61,7 +61,7 @@ Se o CNPJ indicar uma empresa-mãe e o grupo não puder ser montado com a sua ca
 1. No computador, clique no cartão e arraste até a etapa. Pelo teclado, selecione o cartão e use as setas para a esquerda e para a direita.
 2. No celular, segure o cartão por um instante e arraste. Deslizar o dedo só rola o quadro.
 3. Se a etapa pedir dados, preencha na janela e clique em **Salvar e avançar**.
-4. Ao ganhar ou perder, a data de fechamento vem com o dia de hoje. Confira antes de salvar.
+4. Ao ganhar, confirme a **Data em que a venda foi fechada**: é nela que a venda conta nas metas, no painel e nos relatórios, mesmo que você a lance depois. A data não pode ser futura. Se for de um mês anterior, escreva a justificativa; o gestor é avisado. Para corrigir depois, use **Corrigir data** na faixa da oportunidade ganha. Ao perder, a data de fechamento vem com o dia de hoje.
 5. Ao perder, escolha o **Motivo da perda** na lista (a mesma no quadro e na ficha). Se escolher **Outro**, escreva a explicação. Se a lista ainda não foi cadastrada, o campo é de texto livre.
 
 ## Tarefas, agenda e reuniões
@@ -124,7 +124,7 @@ Ao criar uma empresa com CNPJ (ou trocar o CNPJ), a ficha já mostra os dados da
 
 Se o CNPJ, ou a raiz dele, já for de uma empresa fora da sua carteira, a tela avisa sem dizer qual é. Fale com o gestor.
 
-**Cliente aceitou a proposta.** O aviso "O cliente aceitou a proposta de …" traz o item **Marcar como ganha** (alcançável pelas setas do teclado e acionado com Enter) (para quem pode editar). Ele abre a oportunidade já com o diálogo de ganho: confira valor e data de fechamento e clique em **Confirmar**. A oportunidade só vira ganha quando você confirma; fechar o diálogo (Esc ou Cancelar) deixa tudo como estava, inclusive o aviso, que continua não lido com o botão **Marcar como ganha** (ele só sai da lista de não lidos quando você confirma o ganho, ou se você usar **Marcar como lido**), e devolve o foco a quem o abriu. O foco entra no diálogo ao abrir e fica preso nele enquanto aberto; leitores de tela o anunciam como diálogo "Confirmar mudança para Ganha?".
+**Cliente aceitou a proposta.** O aviso "O cliente aceitou a proposta de …" traz o item **Marcar como ganha** (alcançável pelas setas do teclado e acionado com Enter) (para quem pode editar). Ele abre a oportunidade já com o diálogo de ganho: confira o valor e a data em que a venda foi fechada e clique em **Confirmar**. A oportunidade só vira ganha quando você confirma; fechar o diálogo (Esc ou Cancelar) deixa tudo como estava, inclusive o aviso, que continua não lido com o botão **Marcar como ganha** (ele só sai da lista de não lidos quando você confirma o ganho, ou se você usar **Marcar como lido**), e devolve o foco a quem o abriu. O foco entra no diálogo ao abrir e fica preso nele enquanto aberto; leitores de tela o anunciam como diálogo "Confirmar mudança para Ganha?".
 
 
 ## Digitar valores e quantidades

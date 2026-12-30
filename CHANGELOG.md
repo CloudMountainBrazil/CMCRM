@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — data da venda, cargo e sócio (30/12/2026)
+
+- **Meta, painel, relatórios, Meu Dia, IA e exportação.** A venda ganha conta na data em que foi fechada, confirmada no ganho, e não no dia do lançamento. Sem data confirmada, vale o registro, como antes.
+- **Mês anterior.** Pede justificativa e avisa o gestor. Data futura é recusada. A correção recalcula os dois períodos e fica na trilha (migração 0210).
+- **Cargo.** A qualificação societária aparece em campo próprio, com fonte e data, e não vira cargo. A consulta automática não refaz o cargo que uma pessoa escreveu ou apagou (migração 0211).
+- **Sócio.** Entra com o responsável da conta. A lista de candidatos mostra só quem pode ser confirmado.
+
 ## Não publicado — anexo no lead, e a IA lê só o que foi marcado (30/12/2026)
 
 - **Lead.** Anexos no próprio lead; na conversão passam à oportunidade sem novo envio, com o mesmo antivírus, permissão, carteira e trilha (migração 0195).
