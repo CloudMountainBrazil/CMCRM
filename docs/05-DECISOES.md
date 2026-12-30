@@ -4858,3 +4858,7 @@ Botão de decisão que o servidor recusaria não é oferecido. A tela pergunta �
 ## 25/12/2026 — uma regra só para "tarefa atrasada"
 
 `situacaoDoPrazo` (`production/packages/db/src/task-due.ts`) é a única regra. Prazo gravado ao meio-dia exato de Brasília é a marca de "só data" (é o que a tela grava) e vence no fim do dia, no fuso de `organizations.timezone` (Brasília quando não houver ou for inválido). Outro instante vence na hora. A API devolve `overdue` em cada tarefa; a web só lê. Sem migração. Consequência: um prazo com hora marcado exatamente às 12h00 de Brasília é tratado como "só data".
+
+## Limite de chamadas de IA por execução (DIRETOR, 26/12/2026)
+
+Cada execução (um workflow do Temporal) pode fazer 10 chamadas de IA, contando as repetições. O contador é reservado antes de a chamada sair, no banco (`ai_execution_calls`), e por isso sobrevive à repetição da Activity. Fica num só ponto: o gancho `antesDeChamar` do `ai-gateway`, ligado em `opcoesDoGateway` do worker. No limite, o agente encerra como `truncado` com o texto já escrito; o documento grande grava os lotes prontos e falha com o aviso. Chamadas diretas da API (lead, ficha de pré-vendas, CNPJ) são uma por pedido e não usam o contador.

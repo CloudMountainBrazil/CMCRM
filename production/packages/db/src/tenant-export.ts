@@ -410,6 +410,8 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  ai_execution_calls:
+    "contador de chamadas de IA por execução do Temporal (migration 0185): a execução pertence à instalação de origem e não continua num restore",
   tenant_exports:
     "controle dos pedidos de exportação desta instalação (migration 0181); aponta para arquivo temporário que não viaja",
   vertical_catalog_state:

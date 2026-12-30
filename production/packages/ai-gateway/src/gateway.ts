@@ -53,6 +53,8 @@ import { createHash, randomUUID } from "node:crypto";
 export type NaturezaDaChamada = "sincrono" | "assincrono";
 
 export interface GatewayOptions {
+  /** Chamado antes de CADA ida ao proxy; lança para barrar a chamada (limite por execução). */
+  antesDeChamar?: () => Promise<void>;
   baseUrl: string;
   apiKey: string;
   natureza: NaturezaDaChamada;
@@ -214,6 +216,20 @@ interface RespostaBruta {
   corpo: CorpoDaResposta;
 }
 
+/** Decisão do DIRETOR, 26/12/2026: teto de chamadas de IA por execução, contando as repetições. */
+export const LIMITE_DE_CHAMADAS_DE_IA = 10;
+
+export class LimiteDeChamadasDeIaError extends Error {
+  constructor() {
+    super(
+      `Esta execução chegou ao limite de ${LIMITE_DE_CHAMADAS_DE_IA} chamadas de IA e parou. ` +
+        "O que já foi processado continua salvo. Para continuar, rode de novo com um pedido menor: " +
+        "um assunto por vez, ou o documento dividido em partes.",
+    );
+    this.name = "LimiteDeChamadasDeIaError";
+  }
+}
+
 async function postar(
   opts: GatewayOptions,
   caminho: string,
@@ -251,6 +267,8 @@ async function chamar<T>(
   corpo: unknown,
   extrair: (c: CorpoDaResposta) => T,
 ): Promise<ResultadoDoGateway<T>> {
+  // Fora do `try`: o limite não é falha de rede.
+  await opts.antesDeChamar?.();
   let resposta: RespostaBruta;
   try {
     resposta = await postar(opts, caminho, corpo);
