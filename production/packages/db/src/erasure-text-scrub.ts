@@ -269,7 +269,7 @@ export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   ),
   ...foraDaTroca(
     "registro técnico, indicador ou integração: não é varrida",
-    "account_health_snapshots ai_budget_reservations ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports bid_origins bid_doubts radar_tracks radar_pdf_imports bid_merges bid_reminders bid_lot_values",
+    "account_health_snapshots ai_budget_reservations ai_execution_calls audit_chain_tombstone cmpex_outbox enrichment_runs opportunity_addendum_ledger opportunity_cmpex_projects owner_backfill_log pipeline_health_snapshots presales_demand_documents presales_inbound_idempotency presales_proposal_document_history tenant_exports bid_origins bid_doubts radar_tracks radar_pdf_imports bid_merges bid_reminders bid_lot_values bid_forecasts supplier_isolated",
   ),
   ...foraDaTroca(
     "vínculo de pessoa com conta ou negócio (cargo, área, papel): o texto não é trocado",

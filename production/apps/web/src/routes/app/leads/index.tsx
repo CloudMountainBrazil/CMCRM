@@ -37,6 +37,15 @@ export const bidDetailRoute = createRoute({
   ),
 });
 
+export const supplierQueueRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/fornecedores",
+  component: lazyRouteComponent(
+    () => import("../../../pages/licitacoes/FornecedoresPage.js"),
+    "FornecedoresPage",
+  ),
+});
+
 export const leadsListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/leads",

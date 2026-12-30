@@ -20,7 +20,7 @@ import {
 } from "../helpers/test-db.js";
 
 /**
- * CRM-AUDIT48b — as 56 tabelas de tenant sem auditoria (migration 0154) passam a gravar em
+ * CRM-AUDIT48b — as 57 tabelas de tenant sem auditoria (migration 0154) passam a gravar em
  * `audit_log`: (a) uma amostra por tipo gera linha com ator; (b) coluna sensível fica fora de
  * `changes`; (c) escrita fora de tenant (login/backchannel, role `cmcrm_iam_admin`) não quebra;
  * (d) purga LGPD/retenção (`cmcrm_retention`, sem INSERT em audit_log) roda com os gatilhos ligados;
@@ -60,6 +60,8 @@ const TABELAS_AUDITADAS_L1 = [
   "bid_lot_values",
   // 0280 — previsão derivada do edital.
   "bid_forecasts",
+  // 0281 — o que a caixa de fornecedores isolou.
+  "supplier_isolated",
   "document_reviews",
   "team_letters",
 ];

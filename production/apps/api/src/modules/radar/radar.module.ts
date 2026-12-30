@@ -14,9 +14,12 @@ import { RadarController } from "./radar.controller.js";
 import { RadarJob } from "./radar.job.js";
 import { RadarService } from "./radar.service.js";
 
+import { SupplierController } from "./supplier-inlet.js";
+import { SupplierService } from "./supplier.service.js";
+
 @Module({
   imports: [IdentityModule, PermissionsModule, LeadsModule, DocumentsModule, ValueTrailModule],
-  controllers: [RadarController, BidsController],
+  controllers: [RadarController, BidsController, SupplierController],
   // Fonte nova (L8E): implementar `Fonte` e incluir nesta lista.
   providers: [
     RadarService,
@@ -25,6 +28,7 @@ import { RadarService } from "./radar.service.js";
     ParesService,
     NoticeFiles,
     { provide: FONTES, useFactory: () => [new FontePncp()] },
+    SupplierService,
   ],
 })
 export class RadarModule {}

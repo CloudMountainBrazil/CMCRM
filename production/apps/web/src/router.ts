@@ -46,6 +46,7 @@ import { aiAnalysisRoute } from "./routes/app/intelligence/index.js";
 import {
   bidDetailRoute,
   bidPairsRoute,
+  supplierQueueRoute,
   bidsListRoute,
   leadDetailRoute,
   leadsListRoute,
@@ -133,6 +134,7 @@ const routeTree = rootRoute.addChildren([
     leadsListRoute,
     bidsListRoute,
     bidPairsRoute,
+    supplierQueueRoute,
     bidDetailRoute,
     leadDetailRoute,
     todayRoute,

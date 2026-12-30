@@ -3544,9 +3544,21 @@ export interface SupplierInboxTable {
   enabled: Generated<boolean>;
   updated_by: string;
   updated_at: Gravado;
+  connector_key_encrypted: Opcional<string>;
+  connector_key_at: Momento;
+}
+
+export interface SupplierIsolatedTable {
+  id: Generated<string>;
+  organization_id: string;
+  message_hash: string;
+  reason: string;
+  domain: Generated<string>;
+  created_at: Criado;
 }
 
 export interface SupplierEventsTable {
+  assigned_by: Opcional<string>;
   id: Generated<string>;
   organization_id: string;
   dedupe: string;
@@ -3606,6 +3618,7 @@ export interface Database {
   radar_pdf_imports: RadarPdfImportsTable;
   supplier_inbox: SupplierInboxTable;
   supplier_events: SupplierEventsTable;
+  supplier_isolated: SupplierIsolatedTable;
   document_reviews: DocumentReviewsTable;
   team_letters: TeamLettersTable;
   organizations: OrganizationsTable;

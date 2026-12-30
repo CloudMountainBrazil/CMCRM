@@ -372,6 +372,12 @@ export function LeadsPage() {
         >
           Licitações
         </Link>
+        <Link
+          to="/app/leads/fornecedores"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+        >
+          Fornecedores
+        </Link>
         <ExportarCsvDaLista
           base="leads"
           filtros={{
