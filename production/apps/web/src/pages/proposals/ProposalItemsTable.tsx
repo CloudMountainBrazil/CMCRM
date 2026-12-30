@@ -165,8 +165,8 @@ export function ProposalItemsTable({
           </tr>
         </tfoot>
       </table>
-      {/* R2-07: três situações diferentes; `undefined` = proposta que não veio do CMPCP. */}
-      {impostoIncluso !== undefined ? (
+      {/* R2-07: três situações; `undefined` = não veio do CMPCP, e sem item não há preço a qualificar. */}
+      {impostoIncluso !== undefined && items.length > 0 ? (
         <p
           data-testid="proposta-preco-com-impostos"
           className="border-t border-border px-2.5 py-2 font-sans text-xs text-text-muted"
