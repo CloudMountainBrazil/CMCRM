@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — contador de chamadas de IA entra na trilha (30/12/2026)
+
+- **Para quem opera.** A migração 0185 passa a registrar na trilha de auditoria a criação e cada soma do contador de chamadas de IA por execução.
+
 ## Não publicado — o aviso do esquecimento e da exportação diz quantas conversas ficam (26/12/2026)
 
 - **Exportação dos dados do titular.** Deixa de buscar conversas por telefone em branco, ramal ou contato que outro cadastro também tem: o arquivo de uma pessoa podia levar a conversa de outra. Usa a mesma regra do esquecimento, e a tela diz quantas conversas ficaram de fora.

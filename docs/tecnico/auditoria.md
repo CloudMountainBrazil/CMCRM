@@ -208,3 +208,7 @@ Estimativa de crescimento para **100 usuários ativos** (premissas a conferir na
 Se a purga da trilha ou o livro-razão falha depois de a anonimização ter commitado, o pedido guarda a marca `fase: anonimizado-purga-pendente` com os ids a purgar. A retentativa (`executeForgetRequest` ou nova anonimização direta do mesmo titular) retoma da purga, sem anonimizar de novo, e só então conclui o pedido e grava o livro. Nenhum caminho novo apaga trilha: a purga é a mesma de antes, por titular.
 
 Homônimo vale também para a eliminação de usuário (`countNamesakes`): com outro cadastro de mesmo nome, só e-mail e telefone são trocados. A janela de remoção avisa antes de confirmar (`GET /users/:id/remove-preview`, só administrador). A prévia do esquecimento ignora as conversas que o próprio pedido apaga.
+
+## Contador de chamadas de IA por execução (0185)
+
+`ai_execution_calls` deixa linha em `audit_log` (`insert`, `update` e `delete`) pelo `audit_log_capture_ext`, com `entity_id` sintético da chave (`organization_id`, `execution_id`). A tabela não guarda conteúdo nem dado pessoal.

@@ -38,6 +38,8 @@ const TABELAS_AUDITADAS_CMPEX = ["opportunity_cmpex_projects", "opportunity_adde
 const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catalog_state"];
 /** 0181 — controle da exportação da organização. */
 const TABELAS_AUDITADAS_EXPORTACAO = ["tenant_exports"];
+/** 0185 — contador de chamadas de IA por execução. */
+const TABELAS_AUDITADAS_IA = ["ai_execution_calls"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -127,6 +129,7 @@ describe("0154: cobertura das 55 tabelas", () => {
         ...TABELAS_AUDITADAS_CMPEX,
         ...TABELAS_AUDITADAS_EXPORTACAO,
         ...TABELAS_AUDITADAS_VERTICAL,
+        ...TABELAS_AUDITADAS_IA,
       ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
@@ -142,6 +145,30 @@ describe("0154: cobertura das 55 tabelas", () => {
                             and p.proname like 'audit_log_capture%')
        order by 1`.execute(db);
     expect(sem.rows.map((x) => x.tabela)).toEqual([]);
+  });
+
+  it("0185: criar, somar e apagar o contador de chamadas de IA deixa trilha com o ator", async () => {
+    const execucao = `exec-${randomUUID()}`;
+    await comAtor(async (trx) => {
+      await sql`insert into ai_execution_calls (organization_id, execution_id)
+        values (${org.id}, ${execucao})`.execute(trx);
+      await sql`update ai_execution_calls set calls = calls + 1
+        where organization_id = ${org.id} and execution_id = ${execucao}`.execute(trx);
+      await sql`delete from ai_execution_calls
+        where organization_id = ${org.id} and execution_id = ${execucao}`.execute(trx);
+    });
+    const linhas = await trilha(
+      "ai_execution_calls",
+      uuidV5("ai_execution_calls", [org.id, execucao]),
+    );
+    expect(linhas.map((l) => l.action).sort()).toEqual(["delete", "insert", "update"]);
+    expect(linhas.every((l) => l.actor_user_id === user.id && l.organization_id === org.id)).toBe(
+      true,
+    );
+    expect(linhas.find((l) => l.action === "update")?.changes).toMatchObject({
+      old: { calls: 1 },
+      new: { calls: 2 },
+    });
   });
 
   it("(b) toda coluna de nome sensível das 55 está na lista de omitidas", async () => {

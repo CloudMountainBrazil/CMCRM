@@ -23,6 +23,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     db,
   );
   await sql`grant select, insert, update on ai_execution_calls to cmcrm_app`.execute(db);
+  // Trilha (R5-05): a tabela não tem `id`; o `entity_id` sintético sai da chave (ver 0154).
+  await sql`create trigger audit_ai_execution_calls after insert or update or delete on ai_execution_calls for each row execute function audit_log_capture_ext('', 'organization_id,execution_id', 'slim')`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
