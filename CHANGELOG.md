@@ -39,6 +39,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Demandas não entregues.** O aviso conta só as que citam a pessoa, aparece também ao remover usuário, e a que falhou pode ser descartada.
 - **Desfazer ação da IA** (cargo ou telefone) não devolve dado a pessoa anonimizada nem apaga o que foi acrescentado depois.
 
+## Não publicado — limite de chamadas de IA por execução (26/12/2026)
+
+- **Limite de 10 chamadas por execução**, contando as repetições. Ao chegar nele, a execução para, o que já foi processado fica salvo e a tela avisa como continuar. Os limites por dia, por mês e da assinatura continuam valendo.
+- **Para quem opera.** Migração 0185 (`ai_execution_calls`): um contador por execução, sem conteúdo nem dado pessoal.
+
 ## Não publicado — cada pessoa vê só o que o perfil permite (25/12/2026)
 
 - **Inteligência da conta.** Números, riscos e novidades contam só as oportunidades, tarefas, conversas, reuniões e documentos que você já vê. A análise escrita pela IA reúne a conta inteira e aparece só para quem vê todas as oportunidades dela.

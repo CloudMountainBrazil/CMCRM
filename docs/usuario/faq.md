@@ -51,3 +51,7 @@ No [CHANGELOG](../../CHANGELOG.md).
 ## Por que o total das oportunidades é maior que a soma do Kanban?
 
 O Kanban e o gráfico de funil mostram só o funil padrão. Os totais no topo de Oportunidades e de Relatórios somam todos os funis. Na visão Tabela aparecem os negócios de todos eles.
+
+## A IA parou dizendo que chegou ao limite. O que faço?
+
+Cada execução pode fazer até 10 chamadas de IA, contando as tentativas repetidas. O que já foi processado continua salvo. Peça um assunto por vez, ou envie o documento dividido em partes menores.

@@ -7,6 +7,8 @@ export {
   GatewayIndisponivelError,
   GatewayConflitoDeIdempotenciaError,
   chaveDoPasso,
+  LimiteDeChamadasDeIaError,
+  LIMITE_DE_CHAMADAS_DE_IA,
 } from "./gateway.js";
 export type {
   NaturezaDaChamada,
