@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { redactData, redactText } from "integrations-security";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import {
   withTenant,
   resolvePairKey,
@@ -8,7 +8,6 @@ import {
   impressaoDaChaveDoPar,
   arquivoLiberado,
   type Database,
-  arquivoLiberado,
 } from "db";
 import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
 import { readStoredObject } from "../storage/filesystem-storage.js";
@@ -658,7 +657,7 @@ export async function reconciliarDemanda(
   const demanda = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
     trx
       .selectFrom("presales_demands")
-      .select(["id", "demand_ref"])
+      .select(["id", "demand_ref", sql<string | null>`remote_state_at::text`.as("estadoEm")])
       .where("id", "=", input.demandId)
       .executeTakeFirst(),
   );
@@ -683,6 +682,8 @@ export async function reconciliarDemanda(
         remote_state_at: new Date().toISOString(),
       })
       .where("id", "=", input.demandId)
+      // CMCRM-REV-A: se um evento chegou enquanto a leitura estava no ar, a resposta é atrasada.
+      .where(sql<boolean>`remote_state_at::text is not distinct from ${demanda.estadoEm}`)
       .execute();
   });
   return { ok: true, status: r.status, remoteStatus: r.corpo.status };

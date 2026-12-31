@@ -26,6 +26,10 @@ import { presalesBaseUrl } from "db";
 
 export const CAMINHO_DA_PORTA = "/api/external/crm/v1";
 
+/** Tempo limite de cada chamada; o envio de arquivo tem mais folga. */
+const TEMPO_LIMITE_MS = 30_000;
+const TEMPO_LIMITE_DO_ARQUIVO_MS = 120_000;
+
 export class PortaIndisponivelError extends Error {
   constructor(mensagem: string) {
     super(mensagem);
@@ -70,12 +74,17 @@ async function chamar<T>(
   }
 
   let resposta: Response;
+  let bruto: string;
   try {
     resposta = await fetch(`${baseDaPorta()}${caminho}`, {
       method: metodo,
       headers: cabecalhos,
       body: body as never,
+      // Redirecionamento é erro: segui-lo levaria a `X-Pair-Key` para outro endereço.
+      redirect: "error",
+      signal: AbortSignal.timeout(opcoes.binario ? TEMPO_LIMITE_DO_ARQUIVO_MS : TEMPO_LIMITE_MS),
     });
+    bruto = await resposta.text();
   } catch (erro) {
     // Falha de transporte vira exceção de propósito: é o que o retry do Temporal existe para
     // tratar, e engoli-la aqui faria uma queda de rede virar "entrega falhou" definitivo.
@@ -83,7 +92,6 @@ async function chamar<T>(
       `não foi possível falar com o CMPCP: ${erro instanceof Error ? erro.message : String(erro)}`,
     );
   }
-  const bruto = await resposta.text();
   let corpo: T | null;
   try {
     corpo = bruto ? (JSON.parse(bruto) as T) : null;

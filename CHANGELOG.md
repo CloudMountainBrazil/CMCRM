@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — ordem de chegada do CMPCP (REV-A, 30/12/2026)
+
+- Proposta, prazo ou valor em formação entregues com atraso ou repetidos não rebaixam estado nem trocam valor, itens ou previsão.
+- A conexão com o CMPCP ganhou tempo limite e não segue redirecionamento.
+
 ## Não publicado — licitações: repetidas, suspensão e proposta (P0F, 30/12/2026)
 
 - Mesma compra publicada em dois sistemas, mesmo com números de processo diferentes, fica "Pode ser repetida": o segundo lead não nasce, o lead que já existe é avisado e uma pessoa compara e junta.
