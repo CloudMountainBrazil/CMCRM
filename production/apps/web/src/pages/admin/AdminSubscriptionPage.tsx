@@ -332,7 +332,10 @@ function badgeDeAck(ackOk: boolean | null): {
 }
 
 function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
-  const ack = badgeDeAck(comando.ackOk);
+  const ack =
+    comando.outcome === "recusado_assinatura"
+      ? { variant: "danger" as const, texto: "Recusado: assinatura não conferiu" }
+      : badgeDeAck(comando.ackOk);
   return (
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -564,7 +567,7 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
     );
     if (inbox.comandosRecebidos > 0 && !inbox.commandsSignatureOk) {
       partes.push(
-        "ATENÇÃO: a assinatura dos comandos não conferiu — nenhum comando foi registrado nem confirmado.",
+        "ATENÇÃO: a assinatura dos comandos não conferiu — nada foi executado nem confirmado. Veja os comandos recusados abaixo.",
       );
     }
   }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Kysely } from "kysely";
-import type { Database } from "db";
+import { sql, type Kysely } from "kysely";
+import { withScheduler, type Database } from "db";
 import {
   verifyCommandsSignature,
   verifyMessagesSignature,
@@ -24,11 +24,12 @@ import {
  *
  * | | comando | mensagem |
  * |---|---|---|
- * | assinatura inválida | **nada é registrado, nada é confirmado** | **é persistida assim mesmo**, marcada |
+ * | assinatura inválida | **nada é executado nem confirmado**; fica registrado como recusado | **é persistida assim mesmo**, marcada |
  *
  * Não é inconsistência. Um comando manda a instalação FAZER algo (`apply_update` faz checkout,
- * build e restart): recusar é gratuito, porque sem ack o CMSaaS reenvia no heartbeat seguinte, e
- * um problema transitório se autocorrige. Uma mensagem é dado, e o CMSaaS grava a entrega no
+ * build e restart), então sem assinatura nada roda. Mas recusar NÃO é gratuito: o CMSaaS marca o
+ * comando como entregue no envio e não o reenvia sozinho. Por isso a recusa fica gravada em
+ * `platform_commands` e na trilha, para alguém pedir o comando de novo. Uma mensagem é dado, e o CMSaaS grava a entrega no
  * instante em que a coloca no corpo da resposta — **a entrega é única**. Recusar uma mensagem
  * destrói o dado para sempre, sem ninguém saber. Então ela é gravada e o veredito da assinatura
  * vai gravado junto: quem decide se pode ser MOSTRADA é a camada de exibição.
@@ -115,6 +116,65 @@ export interface InboxResult {
    * e depois gravar o desfecho real — ver `registrarDesfechoDoForcamento`.
    */
   forcamentos: { idLocal: string; tipo: string }[];
+}
+
+export const DESFECHO_RECUSADO = "recusado_assinatura";
+
+const DETALHE_RECUSADO =
+  "Recusado: a assinatura do CMSaaS não conferiu. Nada foi executado nem confirmado, e o CMSaaS não reenvia este comando sozinho: peça o envio de novo por lá.";
+
+/** O conteúdo não foi verificado: só estes nomes chegam à tela; o resto vira `desconhecido`. */
+const TIPOS_CONHECIDOS = new Set<string>([...TIPOS_COM_EXECUTOR, "force_kb_sync"]);
+
+const MAXIMO_DE_RECUSADOS_POR_RODADA = 50;
+
+/**
+ * Grava o comando recusado (sem o `payload`, que não é confiável) e um evento na trilha de cada
+ * organização, numa transação só. O mesmo id entregue de novo não repete nenhum dos dois.
+ */
+async function registrarRecusados(
+  db: Kysely<Database>,
+  comandos: HeartbeatCommand[],
+  novoId: () => string,
+): Promise<void> {
+  if (comandos.length === 0) return;
+  const organizacoes = await withScheduler(db, (trx) =>
+    trx.selectFrom("organizations").select("id").execute(),
+  );
+  await db.transaction().execute(async (trx) => {
+    for (const comando of comandos.slice(0, MAXIMO_DE_RECUSADOS_POR_RODADA)) {
+      const tipo = TIPOS_CONHECIDOS.has(comando.type) ? comando.type : "desconhecido";
+      const gravado = await trx
+        .insertInto("platform_commands")
+        .values({
+          id: novoId(),
+          cmsaas_command_id: String(comando.id).slice(0, 200),
+          type: tipo,
+          payload: null,
+          outcome: DESFECHO_RECUSADO,
+          outcome_detail: DETALHE_RECUSADO,
+          started_at: null,
+        })
+        .onConflict((oc) => oc.column("cmsaas_command_id").doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      if (!gravado) continue;
+      for (const organizacao of organizacoes) {
+        await sql`select set_config('app.current_org_id', ${organizacao.id}, true)`.execute(trx);
+        await trx
+          .insertInto("audit_log")
+          .values({
+            organization_id: organizacao.id,
+            actor_user_id: null,
+            action: "platform.command.rejected",
+            entity_table: "platform_commands",
+            entity_id: gravado.id,
+            changes: JSON.stringify({ evento: { type: tipo, motivo: "assinatura_nao_conferiu" } }),
+          })
+          .execute();
+      }
+    }
+  });
 }
 
 /** O que o CMCRM faz hoje com cada tipo de comando, e a partir de quando fará mais. */
@@ -243,7 +303,10 @@ export async function processarEntradaDoHeartbeat(
   }
 
   // --- Comandos: falha fechada -----------------------------------------------------------------
-  if (!resultado.commandsSignatureOk) return resultado;
+  if (!resultado.commandsSignatureOk) {
+    await registrarRecusados(db, comandos, novoId);
+    return resultado;
+  }
 
   for (const comando of comandos) {
     const jaRegistrado = await db
@@ -268,7 +331,10 @@ export async function processarEntradaDoHeartbeat(
     let outcomeAtual: string;
     let outcomeDetailAtual: string | null;
 
-    if (jaRegistrado) {
+    // Recusado antes e agora assinado corretamente: vale como comando novo, na mesma linha.
+    const recusadoAntes = jaRegistrado?.outcome === DESFECHO_RECUSADO ? jaRegistrado.id : null;
+
+    if (jaRegistrado && !recusadoAntes) {
       // Reentrega. Não duplica a linha.
       if (jaRegistrado.ack_ok === true) continue;
       idLocal = jaRegistrado.id;
@@ -295,25 +361,28 @@ export async function processarEntradaDoHeartbeat(
         [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor!, comando, idLocal, resultado);
       }
     } else {
-      idLocal = novoId();
+      idLocal = recusadoAntes ?? novoId();
       const detalheInicial = executor ? DETALHE_EM_EXECUCAO : (DETALHE_POR_TIPO[comando.type] ?? DETALHE_DESCONHECIDO);
-      await db
-        .insertInto("platform_commands")
-        .values({
-          id: idLocal,
-          cmsaas_command_id: comando.id,
-          type: comando.type,
-          payload: comando.payload === undefined ? null : JSON.stringify(comando.payload),
-          // `em_execucao` é um estado transitório real, não um enfeite: o executor roda logo
-          // abaixo e o desfeito final é gravado depois do reenvio do heartbeat. Se o processo
-          // morrer no meio, a linha fica dizendo "estava executando quando parei" — que é a
-          // verdade, e é melhor do que `executado` gravado antes da hora ou `sem_executor`
-          // gravado sobre algo que começou.
-          outcome: executor ? "em_execucao" : "registrado_sem_executor",
-          outcome_detail: detalheInicial,
-          started_at: executor ? new Date().toISOString() : null,
-        })
-        .execute();
+      const linha = {
+        type: comando.type,
+        payload: comando.payload === undefined ? null : JSON.stringify(comando.payload),
+        // `em_execucao` é um estado transitório real, não um enfeite: o executor roda logo
+        // abaixo e o desfeito final é gravado depois do reenvio do heartbeat. Se o processo
+        // morrer no meio, a linha fica dizendo "estava executando quando parei" — que é a
+        // verdade, e é melhor do que `executado` gravado antes da hora ou `sem_executor`
+        // gravado sobre algo que começou.
+        outcome: executor ? "em_execucao" : "registrado_sem_executor",
+        outcome_detail: detalheInicial,
+        started_at: executor ? new Date().toISOString() : null,
+      };
+      if (recusadoAntes) {
+        await db.updateTable("platform_commands").set(linha).where("id", "=", idLocal).execute();
+      } else {
+        await db
+          .insertInto("platform_commands")
+          .values({ id: idLocal, cmsaas_command_id: comando.id, ...linha })
+          .execute();
+      }
       resultado.comandosRegistrados += 1;
 
       if (executor) {

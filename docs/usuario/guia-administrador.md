@@ -120,6 +120,8 @@ A busca do titular também traz pessoas arquivadas, marcadas como "(arquivada)":
 
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
 
+**Comandos recebidos do CMSaaS.** A lista mostra cada comando que a plataforma mandou e o que a instalação fez com ele. **Recusado: assinatura não conferiu** quer dizer que nada foi executado. O CMSaaS não reenvia esse comando sozinho: peça à CloudMountain que envie de novo. A recusa também entra na auditoria como "Comando do CMSaaS recusado". A suspensão da licença não depende desses comandos.
+
 ## Quando a verificação da licença falha
 
 O sistema verifica a licença no CMSaaS sozinho, a cada intervalo configurado (30 minutos por padrão). Em Administração > Assinatura aparecem a hora da última verificação, o resultado e, quando falha, o motivo e desde quando vem falhando. Na terceira falha seguida, cada administrador recebe um aviso no sino, um só por sequência. Uma verificação bem-sucedida zera a contagem. O botão "Enviar sinal de vida agora" tenta na hora.

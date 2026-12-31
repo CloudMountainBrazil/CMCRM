@@ -981,6 +981,8 @@ Todas ficam em **Auditoria e Diagnóstico**. A trilha de auditoria não se edita
 4. Para trocar a chave, cole em **Nova chave** e clique em **Gravar chave**. A chave vem da CloudMountain.
 5. Teste a conexão outra vez.
 
+Na lista **Comandos recebidos do CMSaaS**, o selo **Recusado: assinatura não conferiu** indica um pedido da CloudMountain que não foi executado. Peça a ela que envie de novo.
+
 <!-- IMAGEM: admin-licenca.png | contrato e licença, sem a chave -->
 
 **Como desfazer:** grave a chave anterior de novo.

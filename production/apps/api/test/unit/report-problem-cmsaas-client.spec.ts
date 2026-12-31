@@ -63,6 +63,31 @@ describe("sendCmsaasBugReport — cliente da ingestão do CMSaaS (B4a, PEÇA 2)"
 
     expect(resultado).toEqual({ ok: true, confirmationCode: "CONF-2" });
     const corpoDoRelato = JSON.parse(String(fetchMock.mock.calls[1][1].body));
+    // Contrato de nomes: `CreateBugReportSchema` do CMSaaS (`server/routes/bugReports.ts`, retrato de 31/12/2026).
+    const doCmsaas = [
+      "title",
+      "what_happened",
+      "expected_behavior",
+      "steps_to_reproduce",
+      "reported_severity",
+      "route",
+      "sanitized_url",
+      "application_version",
+      "build_identifier",
+      "session_id",
+      "correlation_id",
+      "reporter_user_id_hash",
+      "reporter_name",
+      "reporter_email",
+      "screenshot_reference",
+      "diagnostic_context",
+    ];
+    expect(Object.keys(corpoDoRelato).filter((campo) => !doCmsaas.includes(campo))).toEqual([]);
+    expect(corpoDoRelato).toMatchObject({
+      title: "descrição já redigida",
+      what_happened: "descrição já redigida",
+    });
+    expect(Object.values(corpoDoRelato)).not.toContain(null);
     expect(corpoDoRelato.screenshot_reference).toBe("ref-xyz-789");
   });
 

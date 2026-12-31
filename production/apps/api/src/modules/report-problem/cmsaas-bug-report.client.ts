@@ -186,10 +186,14 @@ async function enviarRelato(
   screenshotReference: string | undefined,
 ): Promise<CmsaasBugReportResult> {
   const timestamp = Date.now();
+  // Nomes do `CreateBugReportSchema` do CMSaaS (`server/routes/bugReports.ts`). Ele recusa `null`
+  // nos campos opcionais: o que não existe fica de fora.
+  const relato = payload.description.trim() || "Relato de problema sem descrição";
   const corpo = JSON.stringify({
-    description: payload.description,
-    context: payload.context ?? null,
-    screenshot_reference: screenshotReference ?? null,
+    title: relato.split("\n")[0]!.slice(0, 200),
+    what_happened: relato,
+    ...(payload.context ? { diagnostic_context: payload.context } : {}),
+    ...(screenshotReference ? { screenshot_reference: screenshotReference } : {}),
   });
   const signature = assinar(opts.apiKey, `${timestamp}.${corpo}`);
 

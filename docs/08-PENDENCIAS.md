@@ -1310,6 +1310,10 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 `MyDayTasksDto`, que perderam o único consumidor; restos de "Keycloak" em outros comentários (`InviteUserDialog`,
 `PasswordPolicyPanel`, `LoginPage`, `users-teams.service`, `packages/db`, `e2e`, `contracts/generated`).
 
+## `latest_release` é gravado sem conferir a assinatura — 31/12/2026
+
+`runCmsaasHeartbeat` chama `registrarReleaseOferecida` com a resposta do heartbeat sem olhar `commandsSignatureOk`. A tela de Atualizações pode mostrar uma versão que não passou pela assinatura (protegida só por TLS e chave da instalação). Nada é aplicado sem comando assinado. Anterior a esta entrega; não alterado nela.
+
 ## IAcache (D17) e keyset (D18, 05/12/2026) — o que a entrega do CMCRM deixa em aberto
 
 - **Raízes reais (F3)**: `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` estão vazias no código; a cerimônia da Fase 3 informa as duas como `--build-arg` do `Dockerfile.worker`. Enquanto vazias, o worker não aceita keyset algum e segue pela chave de licença atual.

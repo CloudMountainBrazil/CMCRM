@@ -64,10 +64,12 @@ describe("ReportProblemService.report", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const corpoEnviado = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-    expect(corpoEnviado.description).toBe(
+    expect(corpoEnviado.what_happened).toBe(
       "resposta trazia um cabeçalho com Bearer [REDACTED] colado na mensagem",
     );
-    expect(corpoEnviado.context.lastErrorMessage).toBe("ECONNREFUSED postgres://[REDACTED]");
+    expect(corpoEnviado.diagnostic_context.lastErrorMessage).toBe(
+      "ECONNREFUSED postgres://[REDACTED]",
+    );
     expect(JSON.stringify(corpoEnviado)).not.toContain("s3nh4");
     expect(JSON.stringify(corpoEnviado)).not.toContain("abc123xyz");
     // A chave da instalação assina o cabeçalho, mas nunca viaja no CORPO.
@@ -102,8 +104,8 @@ describe("ReportProblemService.report", () => {
     });
 
     const corpoEnviado = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-    expect(corpoEnviado.context.organizationId).toBe("org-1");
-    expect(corpoEnviado.context.userId).toBe("user-1");
+    expect(corpoEnviado.diagnostic_context.organizationId).toBe("org-1");
+    expect(corpoEnviado.diagnostic_context.userId).toBe("user-1");
     expect(JSON.stringify(corpoEnviado)).not.toContain("org-B-ataque");
     expect(JSON.stringify(corpoEnviado)).not.toContain("user-invasor");
   });

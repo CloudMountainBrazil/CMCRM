@@ -41,6 +41,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "platform.credential.updated": "Chave do CMSaaS alterada",
   "platform.connection.tested": "Conexão com o CMSaaS testada",
   "platform.heartbeat.forced": "Verificação com o CMSaaS forçada",
+  "platform.command.rejected": "Comando do CMSaaS recusado",
   "platform.update.apply_now": "Atualização solicitada",
   "platform.update.scheduled": "Atualização agendada",
   "platform.update.schedule_cancelled": "Agendamento de atualização cancelado",
@@ -320,6 +321,7 @@ export const ACTION_OPTIONS = [
     label: ACTION_LABEL["auth.local.refresh_reuse_detected"]!,
   },
   { value: "platform.credential.updated", label: ACTION_LABEL["platform.credential.updated"]! },
+  { value: "platform.command.rejected", label: ACTION_LABEL["platform.command.rejected"]! },
   { value: "platform.update.apply_now", label: ACTION_LABEL["platform.update.apply_now"]! },
 ];
 

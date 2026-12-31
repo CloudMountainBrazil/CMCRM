@@ -109,7 +109,7 @@ describe("verificador real de assinatura (chave pública do CMSaaS embutida)", (
 });
 
 describe("processamento da entrada do heartbeat", () => {
-  it("assinatura de comando INVÁLIDA: nada é registrado, nada é confirmado", async () => {
+  it("assinatura de comando INVÁLIDA: nada executa nem é confirmado, e a recusa fica na tela e na trilha", async () => {
     const commandId = `cmd_teste_${randomUUID()}`;
     idsCriados.push(commandId);
     const ackCommand = vi.fn(async () => ({ ok: true }));
@@ -122,12 +122,37 @@ describe("processamento da entrada do heartbeat", () => {
     expect(resultado.commandsSignatureOk).toBe(false);
     expect(resultado.comandosRegistrados).toBe(0);
     expect(resultado.comandosConfirmados).toBe(0);
-    // A prova que importa: o ack nunca foi chamado. Sem ack, o CMSaaS reenvia o comando no
-    // heartbeat seguinte — uma falha transitória se autocorrige, uma adulteração nunca progride.
     expect(ackCommand).not.toHaveBeenCalled();
 
-    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
-    expect(gravado).toBeUndefined();
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirstOrThrow();
+    expect(gravado).toMatchObject({ outcome: "recusado_assinatura", type: "apply_update", payload: null, acked_at: null });
+  });
+
+  it("recusado repetido não duplica linha nem trilha; assinado depois, executa como novo", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+    const executar = vi.fn(async () => "feito");
+    const resposta: HeartbeatResponse = { success: true, commands: [{ id: commandId, type: "force_vulnerability_scan" }], messages: [] };
+    const orgId = randomUUID();
+    await dbMigrator.insertInto("organizations").values({ id: orgId, name: `Org teste ${orgId.slice(0, 8)}`, slug: `org-${orgId}` }).execute();
+    const trilha = (id: string) =>
+      dbMigrator.selectFrom("audit_log").select(["action", "organization_id"]).where("entity_id", "=", id).where("organization_id", "=", orgId).execute();
+
+    const recusar = () => processarEntradaDoHeartbeat(db, resposta, { ackCommand, verifyCommands: () => false, executores: { forcarScanDeVulnerabilidade: executar } });
+    await recusar();
+    await recusar();
+    const linhas = await db.selectFrom("platform_commands").select("id").where("cmsaas_command_id", "=", commandId).execute();
+    expect(linhas).toHaveLength(1);
+    expect(await trilha(linhas[0]!.id)).toEqual([{ action: "platform.command.rejected", organization_id: orgId }]);
+    expect(executar).not.toHaveBeenCalled();
+
+    const aceito = await processarEntradaDoHeartbeat(db, resposta, { ackCommand, verifyCommands: () => true, executores: { forcarScanDeVulnerabilidade: executar } });
+    expect(executar).toHaveBeenCalledTimes(1);
+    expect(aceito.comandosConfirmados).toBe(1);
+    const depois = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).execute();
+    expect(depois).toHaveLength(1);
+    expect(depois[0]).toMatchObject({ id: linhas[0]!.id, outcome: "executado", ack_ok: true });
   });
 
   it("assinatura de comando VÁLIDA: registra, confirma e diz que não executou", async () => {
