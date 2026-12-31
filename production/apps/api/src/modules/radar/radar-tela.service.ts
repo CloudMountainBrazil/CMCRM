@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, type Database, type TenantContext, oportunidadeDireta } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { vincularLeadAoCertame, type LicitacaoInformada } from "../leads/bid-link.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -341,6 +341,22 @@ export class RadarTelaService {
           .execute();
         return { leadId: null, criado: false };
       }
+      const direta = await oportunidadeDireta(trx, l.bidId);
+      if (direta)
+        throw new ConflictException(
+          direta === "mesmo"
+            ? {
+                code: "BID_HAS_OPPORTUNITY",
+                message: "Esta licitação já está registrada numa oportunidade. Não abra um lead.",
+                candidates: [],
+              }
+            : {
+                code: "BID_SIMILAR",
+                message:
+                  "Pode ser a mesma compra de uma oportunidade em andamento. Resolva o par antes.",
+                candidates: [],
+              },
+        );
       const owner = (await eligible(trx, l.responsavelId)) ?? (await eligible(trx, quem.userId));
       if (!owner)
         throw new ConflictException({

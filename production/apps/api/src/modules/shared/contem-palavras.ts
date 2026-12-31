@@ -1,5 +1,7 @@
 import { sql, type RawBuilder } from "kysely";
 
+export const MAXIMO_DE_PALAVRAS = 12;
+
 /**
  * Trecho do nome, sem acento: "Sanea" acha "Companhia de Saneamento". Cada palavra digitada
  * precisa aparecer em alguma das colunas. O texto integral (`@@`) e a semelhança (`%`) só casam
@@ -10,6 +12,8 @@ export function contemPalavras(q: string, ...colunas: RawBuilder<unknown>[]): Ra
   const cada = q
     .split(/\s+/)
     .filter(Boolean)
+    // Teto: cada palavra é um `ilike` a mais por linha.
+    .slice(0, MAXIMO_DE_PALAVRAS)
     .map((palavra) => {
       // `%`, `_` e `\` do usuário são texto, não curinga.
       const literal = palavra.replace(/[\\%_]/g, "\\$&");

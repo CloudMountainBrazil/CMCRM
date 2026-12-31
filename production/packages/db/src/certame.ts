@@ -1,4 +1,4 @@
-import { sql, type Transaction } from "kysely";
+import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 
 export type FonteDoCertame =
@@ -85,4 +85,41 @@ export async function registrarCertame(
     .limit(1)
     .executeTakeFirst();
   return { bidId, novo, temDuvida: Boolean(duvida) };
+}
+
+/**
+ * Ponto único do vínculo DIRETO entre licitação e oportunidade: evento de fornecedor registrado numa
+ * oportunidade, sem lead. Quem cria lead, escolhe destino de evento ou apaga por retenção consulta
+ * aqui; `bid_leads` sozinho não enxerga esse vínculo. Vale com a oportunidade ganha ou perdida, não
+ * com a excluída. `bid` e `lot` são expressões SQL; com `lot`, o mesmo lote vem primeiro.
+ */
+export const oportunidadesDiretas = (bid: RawBuilder<unknown>, lot?: RawBuilder<unknown>) => {
+  const mesmoLote = lot ? sql`(s.proposal->>'lot' = ${lot}) desc,` : sql``;
+  return sql`
+  select s.id as event_id, s.opportunity_id
+    from supplier_events s
+    join opportunities x on x.id = s.opportunity_id and x.deleted_at is null
+   where s.bid_id = ${bid} and s.state = 'approved' and s.lead_id is null
+     and s.opportunity_id is not null
+   order by ${mesmoLote} s.decided_at desc, s.id desc`;
+};
+
+/**
+ * Este certame (`mesmo`) ou um par dele que ninguém declarou diferente (`parecido`) já está numa
+ * oportunidade sem lead? Nos dois casos não se abre lead.
+ */
+export async function oportunidadeDireta(
+  trx: Transaction<Database>,
+  bidId: string,
+): Promise<"mesmo" | "parecido" | null> {
+  const doPar = sql`b.id`;
+  const r = await sql<{ mesmo: boolean }>`
+    select b.id = ${bidId}::uuid as mesmo from bids b
+     where b.merged_into is null and (b.id = ${bidId}::uuid or exists (
+       select 1 from bid_doubts d where d.state <> 'diferente'
+          and ${bidId}::uuid in (d.bid_id, d.other_bid_id) and b.id in (d.bid_id, d.other_bid_id)))
+       and exists (${oportunidadesDiretas(doPar)})
+     order by 1 desc limit 1`.execute(trx);
+  const achado = r.rows[0];
+  return achado ? (achado.mesmo ? "mesmo" : "parecido") : null;
 }

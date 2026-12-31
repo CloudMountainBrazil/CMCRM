@@ -196,6 +196,7 @@ interface Resultado {
   communicationsDeleted?: number;
   trocas?: { lugar: string; vezes: number }[];
   podeFicar?: string[];
+  preparado?: { ilegiveis?: number };
 }
 
 const resultadoDe = (pedido: DataSubjectRequestDto): Resultado =>
@@ -223,8 +224,15 @@ export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto })
   if (pedido.status === "rejeitado") {
     return <span className="block type-aux text-text-muted">Recusado. Nenhum dado mudou.</span>;
   }
-  if (pedido.status !== "concluido") return null;
   const r = resultadoDe(pedido);
+  if (pedido.status === "pendente" && r.entrega && r.preparado?.ilegiveis) {
+    return (
+      <span className="block max-w-xs whitespace-normal type-aux text-text-muted">
+        Entrega registrada. O pedido segue aberto: {r.preparado.ilegiveis} registro(s) ilegível(is).
+      </span>
+    );
+  }
+  if (pedido.status !== "concluido") return null;
   let texto: string | null = null;
   if (pedido.kind === "esquecimento") {
     const conversas = r.communicationsDeleted;

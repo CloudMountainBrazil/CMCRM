@@ -106,8 +106,14 @@ function Falha({
   continuando: boolean;
   continuar: () => void;
 }) {
-  const falta = troca.restam.length
-    ? troca.restam.map((r) => `${r.lugar} (${numero(r.vezes)} registro(s) ainda citam)`).join("; ")
+  const conferir = [
+    ...troca.restam.map((r) => `${r.lugar} (${numero(r.vezes)} registro(s) ainda citam)`),
+    ...(troca.ilegiveis ?? []).map(
+      (r) => `${r.lugar} (${numero(r.vezes)} registro(s) ilegível(is), sem conferência)`,
+    ),
+  ];
+  const falta = conferir.length
+    ? conferir.join("; ")
     : ETAPAS.slice(etapasFeitas(troca)).join(", ").toLowerCase();
   return (
     <div className="flex flex-col items-start gap-2">

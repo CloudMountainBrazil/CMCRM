@@ -8,7 +8,7 @@ import {
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   cifrarTexto,
-  decifrarTexto,
+  lerTexto,
   REMOVED_MARK,
   withTenant,
   type Database,
@@ -178,14 +178,15 @@ export class PairErasureService {
         .orderBy("created_at", "desc")
         .limit(1)
         .executeTakeFirst();
-      const texto =
-        decifrarTexto(
-          organizationId,
-          "opportunity_messages.body",
-          ultima?.id ?? "",
-          ultima?.body ?? null,
-          ultima?.chave ?? null,
-        ) ?? "";
+      const lido = lerTexto(
+        organizationId,
+        "opportunity_messages.body",
+        ultima?.id ?? "",
+        ultima?.body ?? null,
+        ultima?.chave ?? null,
+      );
+      // Última mensagem que não abre: a prévia fica vazia, sem repetir o texto anterior.
+      const texto = lido.ilegivel ? "" : (lido.texto ?? "");
       const previa = cifrarTexto(
         organizationId,
         "opportunity_message_threads.preview",

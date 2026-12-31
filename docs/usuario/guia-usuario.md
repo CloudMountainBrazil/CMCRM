@@ -264,7 +264,7 @@ O gestor pode **Separar lote** para outro responsável, com justificativa. Se a 
 
 ## Fornecedores
 
-Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram dos portais e são seus: objeto, órgão, processo, lote, prazo, portal e versão. Em **Texto da mensagem** você lê o texto que o portal mandou. Imagens e anexos não são carregados.
+Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram dos portais e são seus: objeto, órgão, processo, lote, prazo, portal e versão. Em **Texto da mensagem** você lê o texto que o portal mandou. Imagens e anexos não são carregados. Passado o prazo de retenção, o texto sai e o registro do evento fica. Se a licitação já está numa oportunidade sua ou de um colega, o CRM não abre lead para ela e avisa.
 
 - **Criar lead e tarefa** (convite de licitação ainda sem lead) ou **Criar tarefa**: registra o evento, com o prazo do portal, e abre a tarefa criada. O lead leva a empresa quando há uma só com aquele CNPJ.
 - **Vincular a uma oportunidade**: quando já existe um negócio aberto seu para a licitação. Os próximos avisos do mesmo lote vão para ele.

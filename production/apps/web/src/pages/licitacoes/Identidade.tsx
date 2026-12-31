@@ -102,7 +102,8 @@ export function CandidatosDaLicitacao({
       <ul className="flex flex-col gap-1">
         {candidatos.map((c) => (
           <li key={c.bidId}>
-            <strong>{c.orgao}</strong> · {identificacao(c)} · lead de {c.responsavel ?? "ninguém"}
+            <strong>{c.orgao}</strong> · {identificacao(c)} ·{" "}
+            {c.naOportunidade ? "oportunidade" : "lead"} de {c.responsavel ?? "ninguém"}
             {c.leadId ? (
               <>
                 {" · "}

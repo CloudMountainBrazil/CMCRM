@@ -3,9 +3,11 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   avisosDasConversas,
+  buildSubjectPatterns,
   contarMensagensDeNegocioQueCitam,
+  countNamesakes,
+  lerTexto,
   conversasDoTitular,
-  decifrarTexto,
   findSubjectMentions,
   separarContatos,
   withTenant,
@@ -113,6 +115,9 @@ export function paginaDoTitular(titulo: string, secoes: SecaoDoTitular[]): strin
 export class AtendimentoTitularService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
+  /** Quantos registros ilegíveis entraram no arquivo em preparo (chave: os avisos daquele preparo). */
+  private readonly ilegiveisPorAviso = new WeakMap<string[], number>();
+
   private async pedidoAberto(trx: Transaction<Database>, id: string) {
     const pedido = await trx
       .selectFrom("data_subject_requests")
@@ -154,7 +159,14 @@ export class AtendimentoTitularService {
       await trx
         .updateTable("data_subject_requests")
         .set({
-          result: JSON.stringify({ preparado: { em: agora.toISOString(), arquivo: nome, sha256 } }),
+          result: JSON.stringify({
+            preparado: {
+              em: agora.toISOString(),
+              arquivo: nome,
+              sha256,
+              ilegiveis: this.ilegiveisPorAviso.get(avisos) ?? 0,
+            },
+          }),
         })
         .where("id", "=", pedidoId)
         .execute();
@@ -174,7 +186,7 @@ export class AtendimentoTitularService {
       const pedido = await this.pedidoAberto(trx, pedidoId);
       const anterior = (
         typeof pedido.result === "string" ? JSON.parse(pedido.result) : pedido.result
-      ) as { preparado?: unknown } | null;
+      ) as { preparado?: { ilegiveis?: number } } | null;
       if (!anterior?.preparado) {
         throw new BadRequestException("prepare e confira o arquivo antes de registrar a entrega");
       }
@@ -182,9 +194,14 @@ export class AtendimentoTitularService {
       return trx
         .updateTable("data_subject_requests")
         .set({
-          status: "concluido",
-          executed_at: agora,
-          executed_by_user_id: tenantContext.actorUserId ?? null,
+          // Com registro ilegível a entrega fica registrada, mas o pedido segue aberto.
+          ...(anterior.preparado.ilegiveis
+            ? {}
+            : {
+                status: "concluido" as const,
+                executed_at: agora,
+                executed_by_user_id: tenantContext.actorUserId ?? null,
+              }),
           result: JSON.stringify({
             preparado: anterior.preparado,
             entrega: { em: agora, forma: dto.forma, resposta: dto.resposta.trim() },
@@ -259,9 +276,14 @@ export class AtendimentoTitularService {
       emails: ids.emails,
       phones: ids.telefones,
     });
-    if (n > 0) {
+    if (n.citam > 0) {
       avisos.push(
-        `${n} mensagem(ns) de conversas de negócio citam o titular e não entraram no arquivo: revise antes de entregar.`,
+        `${n.citam} mensagem(ns) de conversas de negócio citam o titular e não entraram no arquivo: revise antes de entregar.`,
+      );
+    }
+    if (n.ilegiveis > 0) {
+      avisos.push(
+        `${n.ilegiveis} mensagem(ns) de conversas de negócio não puderam ser abertas e não foram conferidas.`,
       );
     }
   }
@@ -272,9 +294,11 @@ export class AtendimentoTitularService {
    */
   private async reunioesComONome(
     trx: Transaction<Database>,
-    nome: string | null,
+    organizationId: string,
+    titular: { id: string; nome: string | null; contatos: string[] },
     avisos: string[],
   ): Promise<SecaoDoTitular> {
+    const nome = titular.nome;
     const titulo = "Reuniões em que você consta como participante";
     const alvo = nome?.trim().toLowerCase();
     if (!alvo) return { titulo, registros: [] };
@@ -287,10 +311,12 @@ export class AtendimentoTitularService {
       .orderBy("scheduled_at")
       .execute();
     if (linhas.length === 0) return { titulo, registros: [] };
-    const { rows } = await sql<{ n: string }>`
-      select count(*)::text as n from people
-       where anonymized_at is null and lower(btrim(name)) = ${alvo}`.execute(trx);
-    if (Number(rows[0]?.n ?? 0) > 1) {
+    const outros = await countNamesakes(trx, organizationId, {
+      id: titular.id,
+      name: nome,
+      contacts: titular.contatos,
+    });
+    if (outros > 0) {
       avisos.push(
         `${linhas.length} reunião(ões) citam um participante com o mesmo nome de mais de um cadastro e não entraram: revise antes de entregar.`,
       );
@@ -309,26 +335,35 @@ export class AtendimentoTitularService {
    */
   private async tarefasEAgenda(
     trx: Transaction<Database>,
-    t: { nome: string | null; emails: string[]; personId?: string; avisos: string[] },
+    organizationId: string,
+    t: {
+      id: string;
+      nome: string | null;
+      emails: string[];
+      contatos: string[];
+      personId?: string;
+      avisos: string[];
+    },
   ): Promise<SecaoDoTitular[]> {
-    const nome = t.nome?.trim().toLowerCase() ?? "";
-    const { rows } = await sql<{ n: string }>`
-      select count(*)::text as n from people
-       where anonymized_at is null and lower(btrim(name)) = ${nome}`.execute(trx);
-    const homonimo = Number(rows[0]?.n ?? 0) > 1;
-    // Nome de uma palavra só casaria gente demais.
-    const termos = [...t.emails, ...(!homonimo && nome.includes(" ") ? [nome] : [])]
-      .map((v) => v.trim().toLowerCase())
-      .filter(Boolean);
+    const homonimo =
+      (await countNamesakes(trx, organizationId, {
+        id: t.id,
+        name: t.nome,
+        contacts: t.contatos,
+      })) > 0;
+    // E-mail inteiro e nome por palavras inteiras; nome de uma palavra só não entra.
+    const padroes = buildSubjectPatterns({
+      emails: t.emails,
+      names: homonimo ? [] : [t.nome],
+    });
     if (homonimo)
       t.avisos.push(
         "Há mais de um cadastro com o mesmo nome: tarefas e compromissos que só citam o nome não entraram. Revise antes de entregar.",
       );
-    // `strpos`, não `like`: o e-mail pode ter `_` e `%`.
     const cita = (coluna: string) =>
-      termos.length
+      padroes.length
         ? sql<boolean>`(${sql.join(
-            termos.map((v) => sql`strpos(lower(coalesce(${sql.ref(coluna)}, '')), ${v}::text) > 0`),
+            padroes.map((p) => sql`coalesce(${sql.ref(coluna)}, '') ~* ${p}`),
             sql` or `,
           )})`
         : sql<boolean>`false`;
@@ -447,6 +482,26 @@ export class AtendimentoTitularService {
       .orderBy("scheduled_at")
       .execute();
     const doRadar = await this.registrosDoUsuario(trx, id);
+    let semAbrir = 0;
+    const abrir = (...args: Parameters<typeof lerTexto>) => {
+      const lido = lerTexto(...args);
+      if (lido.ilegivel) semAbrir += 1;
+      return lido.texto;
+    };
+    const doNegocio = mensagens.map((m) => ({
+      ...m,
+      body: abrir(organizationId, "opportunity_messages.body", m.id, m.body, m.cifra_chave),
+    }));
+    const paraEquipe = daEquipe.map((m) => ({
+      sent_at: m.sent_at,
+      body: abrir(organizationId, "team_letters.envelope", m.id, m.envelope, m.cifra_chave),
+    }));
+    if (semAbrir > 0) {
+      avisos.push(
+        `${semAbrir} mensagem(ns) suas não puderam ser abertas e estão marcadas no arquivo. O pedido não se conclui enquanto houver registro ilegível.`,
+      );
+      this.ilegiveisPorAviso.set(avisos, semAbrir);
+    }
     const acessos = await sql<Linha>`
       select created_at, last_used_at, ip, user_agent from user_sessions
        where user_id = ${id} order by created_at`.execute(trx);
@@ -466,34 +521,15 @@ export class AtendimentoTitularService {
         status: "Situação",
         created_at: "Cadastrado em",
       }),
-      secao(
-        "Mensagens que você escreveu nos negócios",
-        mensagens.map((m) => ({
-          ...m,
-          body: decifrarTexto(
-            organizationId,
-            "opportunity_messages.body",
-            m.id,
-            m.body,
-            m.cifra_chave,
-          ),
-        })),
-        { created_at: "Quando", negocio: "Negócio", body: "Texto" },
-      ),
-      secao(
-        "Mensagens que você escreveu para a equipe",
-        daEquipe.map((m) => ({
-          sent_at: m.sent_at,
-          body: decifrarTexto(
-            organizationId,
-            "team_letters.envelope",
-            m.id,
-            m.envelope,
-            m.cifra_chave,
-          ),
-        })),
-        { sent_at: "Quando", body: "Texto" },
-      ),
+      secao("Mensagens que você escreveu nos negócios", doNegocio, {
+        created_at: "Quando",
+        negocio: "Negócio",
+        body: "Texto",
+      }),
+      secao("Mensagens que você escreveu para a equipe", paraEquipe, {
+        sent_at: "Quando",
+        body: "Texto",
+      }),
       secao("Perguntas que você fez ao copiloto", perguntas, {
         created_at: "Quando",
         content: "Texto",
@@ -706,10 +742,17 @@ export class AtendimentoTitularService {
         subject: "Assunto",
         notes: "Anotações",
       }),
-      await this.reunioesComONome(trx, p.name, avisos),
-      ...(await this.tarefasEAgenda(trx, {
+      await this.reunioesComONome(
+        trx,
+        organizationId,
+        { id, nome: p.name, contatos: [...(p.emails ?? []), ...(p.phones ?? [])] },
+        avisos,
+      ),
+      ...(await this.tarefasEAgenda(trx, organizationId, {
+        id,
         nome: p.name,
         emails: p.emails ?? [],
+        contatos: [...(p.emails ?? []), ...(p.phones ?? [])],
         personId: id,
         avisos,
       })),
@@ -767,10 +810,17 @@ export class AtendimentoTitularService {
         },
         avisos,
       ),
-      await this.reunioesComONome(trx, l.contact_name, avisos),
-      ...(await this.tarefasEAgenda(trx, {
+      await this.reunioesComONome(
+        trx,
+        organizationId,
+        { id, nome: l.contact_name, contatos: [l.channel_handle] },
+        avisos,
+      ),
+      ...(await this.tarefasEAgenda(trx, organizationId, {
+        id,
         nome: l.contact_name,
         emails: porEmail ? [l.channel_handle] : [],
+        contatos: [l.channel_handle],
         avisos,
       })),
       await this.campos(trx, "lead", id),

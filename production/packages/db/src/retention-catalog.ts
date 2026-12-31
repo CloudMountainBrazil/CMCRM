@@ -156,7 +156,7 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     key: "supplier_events",
     label: "Mensagens de portais de fornecedores",
     description:
-      "Eventos já decididos e o registro das mensagens isoladas. O que ainda espera decisão fica.",
+      "Eventos já decididos e o registro das mensagens isoladas. Do que sustenta o certame fica o registro, sem o texto da mensagem. O que ainda espera decisão fica.",
     defaultDays: null,
   },
   {

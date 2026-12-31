@@ -6,7 +6,13 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { registrarCertame, withTenant, type Database, type TenantContext } from "db";
+import {
+  registrarCertame,
+  withTenant,
+  type Database,
+  type TenantContext,
+  oportunidadeDireta,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import type { Aviso, FonteId, Situacao } from "./fonte.js";
@@ -339,6 +345,7 @@ export class RadarService {
       .executeTakeFirst();
     // Qualquer dúvida não resolvida como "diferente" com um certame que já tem lead segura o novo.
     const held = !existing && (await this.doubtWithLead(trx, bidId));
+    const emOportunidade = existing ? null : await oportunidadeDireta(trx, bidId);
 
     const fingerprint = hash({ ...n, atualizadoEm: null, fonte: undefined });
     const changed = old?.fingerprint !== fingerprint;
@@ -354,6 +361,14 @@ export class RadarService {
     if (held || (temDuvida && !existing)) {
       if (evidence.eligible) evidence.group = "revisao";
       evidence.reasons.push("Pode ser a mesma licitação de outra já cadastrada: confira");
+    }
+    if (emOportunidade) {
+      if (evidence.eligible) evidence.group = "revisao";
+      evidence.reasons.push(
+        emOportunidade === "mesmo"
+          ? "Já registrada numa oportunidade: não abre lead"
+          : "Pode ser a mesma compra de uma oportunidade em andamento: confira",
+      );
     }
     if (old?.decision === "recusar") evidence.group = "arquivo";
     if (existing) evidence.group = "lead";
@@ -398,8 +413,9 @@ export class RadarService {
         });
     }
 
-    if (existing) return { certameNovo: certame.novo, lead: "ja-existia" };
-    if (held) return { certameNovo: certame.novo, lead: "retido-por-duvida" };
+    if (existing || emOportunidade === "mesmo")
+      return { certameNovo: certame.novo, lead: "ja-existia" };
+    if (held || emOportunidade) return { certameNovo: certame.novo, lead: "retido-por-duvida" };
     if (!owner || evidence.group !== "lead" || old?.decision)
       return { certameNovo: certame.novo, lead: "nao" };
     const lead = await this.leads.createInTransaction(trx, c, {

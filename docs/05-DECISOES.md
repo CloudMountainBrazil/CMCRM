@@ -4959,3 +4959,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - **Vínculo direto do evento a uma oportunidade** exige que ela esteja aberta e na carteira de quem decide.
 - **Retenção de fornecedores** preserva só o aprovado de situação e prazo, com ou sem lead (REVISAO-4).
 - **Pedido de esquecimento continua sem prazo:** a política aprovada define 15 dias só para acesso e portabilidade (seção do prazo do pedido, LGPD art. 19, II).
+
+## 31/12/2026 — quinta revisão (FECHAREV5)
+
+- **A mesma licitação tem um lead ou uma oportunidade** (regra do dono: não criar leads duplicados). A leitura do vínculo direto fica num ponto só, `packages/db/src/certame.ts`.
+- **O corpo da mensagem de fornecedor é cifrado dentro de `supplier_events.proposal`**, como as conversas. Voltar para um código anterior a esta mudança mostra o texto cifrado na fila de Fornecedores.
+- **Registro ilegível não conclui nada.** A trilha é ocultada no próprio pedido; a troca que sobrou é retomada pelo administrador e roda na API, com a conta do programa.
+- **Retenção** segue a política existente: nenhum prazo novo.

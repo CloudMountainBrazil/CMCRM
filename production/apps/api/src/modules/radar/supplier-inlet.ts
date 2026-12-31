@@ -61,7 +61,9 @@ export function textoLimpo(bruto: string | undefined): string | undefined {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .slice(0, LIMITE_DO_CORPO);
+    .slice(0, LIMITE_DO_CORPO)
+    // O corte pode partir um emoji ao meio; o banco recusa a metade solta.
+    .replace(/\p{Cs}/gu, "\uFFFD");
   return t || undefined;
 }
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { COLUNAS_CIFRADAS, decifrarTexto } from "./message-crypto.js";
+import { abrirCampo, COLUNAS_CIFRADAS, lerTexto } from "./message-crypto.js";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 /**
@@ -781,6 +781,8 @@ export interface TenantExportManifest {
    * uma promessa — o importador recusa o arquivo se o hash não bater.
    */
   checksumSha256: string;
+  /** Registros que não abriram e saíram cifrados. Presente só quando houve algum. */
+  ilegiveis?: Record<string, number>;
 }
 
 export interface TenantExportFile {
@@ -810,6 +812,8 @@ export function canonicalizeExportData(data: Record<string, Record<string, unkno
 export function linhaExportavel(
   table: string,
   row: Record<string, unknown>,
+  /** Conta, por tabela, o que não abriu: sai cifrado como está gravado, e o manifesto diz. */
+  ilegiveis: Record<string, number> = {},
 ): Record<string, unknown> {
   let saida = row;
   const excluded = EXCLUDED_COLUMNS[table];
@@ -820,14 +824,31 @@ export function linhaExportavel(
   const cifrada = COLUNAS_CIFRADAS.find((c) => c.table === table);
   if (cifrada && typeof saida.cifra_chave === "string") {
     // O arquivo da organização sai legível e sem a versão da chave, que não vale em outra instalação.
-    const texto = decifrarTexto(
+    const lido = lerTexto(
       String(saida.organization_id),
       cifrada.coluna,
       String(saida.id),
       saida[cifrada.column] as string | null,
       saida.cifra_chave,
     );
-    return { ...saida, [cifrada.column]: texto, cifra_chave: null };
+    if (lido.ilegivel) {
+      ilegiveis[table] = (ilegiveis[table] ?? 0) + 1;
+      return saida;
+    }
+    return { ...saida, [cifrada.column]: lido.texto, cifra_chave: null };
+  }
+  if (table === "supplier_events" && saida.proposal && typeof saida.proposal === "object") {
+    const aberto = abrirCampo(
+      String(saida.organization_id),
+      table,
+      String(saida.id),
+      saida.proposal as Record<string, unknown>,
+    );
+    if (aberto.ilegivel) {
+      ilegiveis[table] = (ilegiveis[table] ?? 0) + 1;
+      return saida;
+    }
+    return { ...saida, proposal: aberto.json };
   }
   if (table === "audit_log") return redactAuditLogRow(saida);
   if (table === "automation_rules") return redactAutomationRuleRow(saida);
@@ -857,6 +878,7 @@ export async function escreverExportacao(
   };
   const rowCounts: Record<string, number> = {};
   let totalRows = 0;
+  const ilegiveis: Record<string, number> = {};
   let organizationName = "organização";
   await escrever('{"data":');
   await dado("{");
@@ -872,7 +894,7 @@ export async function escreverExportacao(
       if (lote.rows.length === 0) break;
       let trecho = "";
       for (const row of lote.rows) {
-        const linha = linhaExportavel(table, row);
+        const linha = linhaExportavel(table, row, ilegiveis);
         if (table === "organizations" && typeof linha.name === "string") {
           organizationName = linha.name;
         }
@@ -901,6 +923,7 @@ export async function escreverExportacao(
     totalRows,
     excludedTables: EXCLUDED_TABLES_REASON,
     checksumSha256: hash.digest("hex"),
+    ...(Object.keys(ilegiveis).length ? { ilegiveis } : {}),
   };
   await escrever(`,"manifest":${JSON.stringify(manifest)}}`);
   return manifest;

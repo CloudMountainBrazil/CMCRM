@@ -144,6 +144,7 @@ export interface CandidatoDeLicitacao {
   responsavel: string | null;
   /** Só vem quando quem pediu alcança o lead. */
   leadId?: string;
+  naOportunidade?: boolean;
 }
 
 export function candidatosDoErro(

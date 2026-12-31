@@ -29,6 +29,8 @@ export interface TrabalhoDeTexto {
   trocas: Mention[];
   restam: Mention[];
   duvidas: Mention[];
+  /** Registros que não abriram: enquanto houver, o trabalho não conclui. */
+  ilegiveis: Mention[];
   /** Demandas não entregues ao CMPCP cuja cópia só muda depois da entrega. */
   aguardandoEntrega: number;
   /** Registros já trocados e quantos havia na contagem feita ao pedir. */
@@ -47,6 +49,8 @@ interface Estado {
   trocas: Record<string, number>;
   restam: Record<string, number>;
   duvidas: Record<string, number>;
+  /** Registros que não abriram, por lugar. Ausente em trabalho criado antes. */
+  ilegiveis?: Record<string, number>;
   volta: number;
   /** Demandas não entregues cuja cópia limpa este trabalho guardou. */
   demandas?: string[];
@@ -69,7 +73,7 @@ export interface PurgaPendente {
 
 const TOTAL = SCRUB_STEPS.length * 2;
 const VOLTAS = 3;
-const zerado = (): Estado => ({ trocas: {}, restam: {}, duvidas: {}, volta: 1 });
+const zerado = (): Estado => ({ trocas: {}, restam: {}, duvidas: {}, ilegiveis: {}, volta: 1 });
 const lista = (m: Record<string, number>): Mention[] =>
   Object.entries(m).map(([lugar, vezes]) => ({ lugar, vezes }));
 
@@ -82,13 +86,25 @@ export async function criarTrabalhoDeTexto(
     actorUserId: string | null;
     ids: SubjectIdentifiers;
     purga?: PurgaPendente;
+    /**
+     * A troca já rodou no pedido e sobrou registro que não abre: o trabalho nasce `incompleto`, com o
+     * que não abriu, o que foi trocado e o que pode ficar. Só roda de novo por "Continuar a troca".
+     */
+    conferido?: { ilegiveis: Mention[]; trocas: Mention[]; avisos: string[] };
   },
 ): Promise<string> {
+  const mapa = (l: Mention[]) => Object.fromEntries(l.map((m) => [m.lugar, m.vezes]));
+  const c = input.conferido;
+  const estado = c
+    ? { ...zerado(), ilegiveis: mapa(c.ilegiveis), trocas: mapa(c.trocas), avisos: c.avisos }
+    : { ...zerado(), contar: true, purga: input.purga };
+  const status = c ? "incompleto" : "pendente";
   const r = await sql<{ id: string }>`
     insert into erasure_text_jobs
-      (organization_id, subject_kind, subject_id, actor_user_id, spec, state)
+      (organization_id, subject_kind, subject_id, actor_user_id, spec, state, status, finished_at)
     values (${organizationId}, ${input.kind}, ${input.subjectId}, ${input.actorUserId},
-      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify({ ...zerado(), contar: true, purga: input.purga })}::jsonb)
+      ${JSON.stringify(input.ids)}::jsonb, ${JSON.stringify(estado)}::jsonb, ${status},
+      case when ${status} = 'incompleto' then now() end)
     returning id`.execute(trx);
   return r.rows[0]!.id;
 }
@@ -140,6 +156,7 @@ const publico = (l: Linha, aguardandoEntrega: number, pedido?: Pedido): Trabalho
   trocas: lista(l.state.trocas),
   restam: lista(l.state.restam),
   duvidas: lista(l.state.duvidas),
+  ilegiveis: lista(l.state.ilegiveis ?? {}),
   aguardandoEntrega,
   feitos: l.state.feitos ?? 0,
   registros: l.state.registros ?? 0,
@@ -295,7 +312,7 @@ export async function repetirTrabalhoDeTexto(
     where id = ${jobId} and status <> 'concluido' and state ? 'avisado'`.execute(trx);
   await sql`
     update erasure_text_jobs set status = 'pendente', step = 0, after_id = null,
-      state = state || '{"restam":{},"duvidas":{},"volta":1}'::jsonb, updated_at = now()
+      state = state || '{"restam":{},"duvidas":{},"ilegiveis":{},"volta":1}'::jsonb, updated_at = now()
     where id = ${jobId} and status = 'incompleto'`.execute(trx);
 }
 
@@ -359,6 +376,8 @@ async function avancar(
     const c = await checkStep(trx, organizationId, matcher, step);
     soma(estado.restam, step.lugar, c.restam);
     soma(estado.duvidas, step.lugar, c.duvidas);
+    estado.ilegiveis ??= {};
+    soma(estado.ilegiveis, step.lugar, c.ilegiveis);
     passo++;
   }
 
@@ -370,14 +389,20 @@ async function avancar(
       estado.volta++;
       estado.restam = {};
       estado.duvidas = {};
+      estado.ilegiveis = {};
       passo = 0;
     } else {
-      status = sobrou ? "incompleto" : "concluido";
+      // Registro que não abre não deixa concluir, mas não segura a ocultação da trilha.
+      const semAbrir = Object.keys(estado.ilegiveis ?? {}).length > 0;
+      status = sobrou || (semAbrir && !estado.purga) ? "incompleto" : "concluido";
+      if (status === "concluido" && semAbrir) status = "andando";
     }
   }
   // A trilha é ocultada DEPOIS da troca (alcança o que a troca gravou) e ANTES de concluir: a
   // ocultação lê os identificadores das linhas do titular, então roda uma vez só, no fim.
-  const purgar = status === "concluido" && Boolean(estado.purga);
+  const soIlegiveis = passo >= TOTAL && Object.keys(estado.restam).length === 0;
+  const purgar =
+    Boolean(estado.purga) && (status === "concluido" || (soIlegiveis && status === "andando"));
   if (purgar) status = "andando";
   await sql`
     update erasure_text_jobs set status = ${status}, step = ${passo}, after_id = ${depois},
@@ -394,7 +419,8 @@ async function avancar(
           'trocas', ${JSON.stringify(lista(estado.trocas))}::jsonb,
           'podeFicar', ${JSON.stringify(estado.avisos ?? [])}::jsonb,
           'conferidoEm', to_jsonb(now()))
-      where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
+      where status = 'pendente' and result->>'textoJobId' = ${jobId}
+        and not coalesce(result->'falta' ?| array['trilha', 'livro'], false)`.execute(trx);
   }
   return purgar ? "purgar" : status === "andando";
 }
@@ -418,7 +444,9 @@ export async function rodarTrabalhoDeTexto(
       );
       if (!r) break;
       if (r === "purgar") {
-        await opts.purgar?.();
+        // Sem quem oculte a trilha, falha: marcar como feita perderia a ocultação.
+        if (!opts.purgar) throw new Error("trabalho com ocultação pendente da trilha");
+        await opts.purgar();
         await withTenant(db, ctx, (trx) => concluirPurga(trx, jobId));
       }
       await opts.aCadaLote?.();

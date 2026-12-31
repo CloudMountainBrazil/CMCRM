@@ -97,7 +97,7 @@ async function entregar() {
     messageHash: createHash("sha256").update(bruto).digest("hex"),
     fields: campos(msg.text ?? ""),
     // Só a parte de texto; o HTML (e com ele as imagens externas) não sai daqui.
-    body: (msg.text ?? "").slice(0, 20_000),
+    body: (msg.text ?? "").slice(0, 20_000).replace(/\p{Cs}/gu, "\uFFFD"),
     attachments: msg.attachments.map((a) => a.content.toString("base64")),
   });
   const carimbo = String(Math.floor(Date.now() / 1000));

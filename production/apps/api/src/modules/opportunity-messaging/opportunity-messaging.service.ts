@@ -17,7 +17,7 @@ import {
   avaliarEstadoDoPar,
   ChaveDeMensagensError,
   cifrarTexto,
-  decifrarTexto,
+  lerTexto,
   lerEstadoDoPar,
   whereOpportunityNotDeleted,
   withTenant,
@@ -118,8 +118,9 @@ const lerPrevia = (
   valor: string | null,
   chave: string | null,
 ) =>
-  comChave(() =>
-    decifrarTexto(organizationId, "opportunity_message_threads.preview", threadId, valor, chave),
+  comChave(
+    () =>
+      lerTexto(organizationId, "opportunity_message_threads.preview", threadId, valor, chave).texto,
   );
 
 /** A mensagem com o código da demanda, para o histórico identificar cada uma. */
@@ -530,8 +531,9 @@ export class OpportunityMessagingService {
       senderSide: lado,
       senderUserId: m.senderUserId,
       senderDisplayName: m.senderDisplayName,
-      body: comChave(() =>
-        decifrarTexto(organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave),
+      body: comChave(
+        () =>
+          lerTexto(organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave).texto,
       ),
       createdAt: new Date(m.createdAt).toISOString(),
       demandId: m.demandId,
@@ -642,14 +644,10 @@ export class OpportunityMessagingService {
         .where("sender_side", "=", "presales")
         .executeTakeFirst();
       if (!m) return null;
-      const texto = comChave(() =>
-        decifrarTexto(
-          params.organizationId,
-          "opportunity_messages.body",
-          m.id,
-          m.body,
-          m.cifraChave,
-        ),
+      const texto = comChave(
+        () =>
+          lerTexto(params.organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave)
+            .texto,
       );
       // Depois de uma decisão de privacidade só o id do autor vale: repetir não restaura nada.
       return m.autor === params.authorId &&

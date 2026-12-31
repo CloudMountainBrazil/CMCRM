@@ -2,6 +2,15 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — quinta revisão (FECHAREV5, 31/12/2026)
+
+- **Um lead ou uma oportunidade por licitação:** a compra registrada numa oportunidade não ganha lead pelo portal, pelo Radar nem à mão; a retenção mantém esse vínculo.
+- **Mensagem de fornecedor:** o texto passa a ser guardado cifrado e sai, pela retenção, também dos eventos preservados. Texto antigo em claro é cifrado pelo mesmo roteiro das conversas.
+- **Registro ilegível:** aparece marcado, é contado e não impede os demais. O pedido de titular e o esquecimento ficam abertos até ele abrir; **Continuar a troca** passa a executar a troca.
+- **Arquivo do titular:** nome e e-mail casam por inteiro; com homônimo em contato, lead ou usuário, o nome sozinho não basta.
+- **Empresa do lead de fornecedor** só é preenchida se estiver na carteira do responsável. Corpo cortado no meio de um caractere não trava mais o envio do servidor de e-mail.
+- Migração `0296` (índice do vínculo direto).
+
 ## Não publicado — prova pela tela e quarta revisão (FECHAREV4, 31/12/2026)
 
 - **Licitação que já tem lead:** o aviso traz **Abrir o lead** a quem o alcança; aos demais, diz com quem falar.

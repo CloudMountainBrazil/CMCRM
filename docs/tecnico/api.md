@@ -218,8 +218,8 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 
 ### Troca de texto do esquecimento (administrador da organização)
 
-- `GET /privacy/erasure-jobs` (sem uso: não há mais troca em segundo plano; devolve lista vazia): trabalhos, com etapa (`passo`/`total`), `feitos`/`registros`, `parado`, `trocas`, `duvidas`, `restam`, `aguardandoEntrega`, `pedidoId` e `avisos`.
-- `POST /privacy/erasure-jobs/:id/resume`: sem uso; o worker não executa trabalho.
+- `GET /privacy/erasure-jobs`: trocas que ficaram abertas por registro ilegível (`ilegiveis`), com etapa (`passo`/`total`), `feitos`/`registros`, `parado`, `trocas`, `duvidas`, `restam`, `aguardandoEntrega`, `pedidoId` e `avisos`.
+- `POST /privacy/erasure-jobs/:id/resume`: executa a troca na própria requisição; o worker não executa trabalho. Com registro ainda ilegível, volta a `incompleto`.
 - `GET /privacy/erasure-demands`: demandas não entregues que ainda guardam o nome (`demandRef`, `status`, `opportunityId`, `podeDescartar`).
 - `POST /privacy/erasure-demands/:id/discard`: só para demanda que `falhou`; aplica a cópia sem o nome, marca `discarded_at` (0184) e bloqueia o reenvio (409). Vai à trilha (`privacy.erasure_demand_discarded`).
 

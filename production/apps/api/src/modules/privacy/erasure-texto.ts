@@ -1,13 +1,13 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Transaction } from "kysely";
 import {
+  criarTrabalhoDeTexto,
   nomesDoTitular,
   passaDoLimite,
   scrubAndCheck,
   type Database,
   type AlcanceNoTexto,
   type Mention,
-  type PurgaPendente,
   type ScrubReport,
 } from "db";
 
@@ -40,13 +40,14 @@ export async function recusaPorVolume(
 }
 
 export interface LimpezaDeTexto {
-  /** Sempre nulo: não há mais troca em segundo plano. */
+  /** Preenchido quando algum registro não abriu: o trabalho fica aberto até todos serem conferidos. */
   textoJobId: string | null;
   /** O que pode ficar; `null` quando o chamador não pediu. */
   alcance: AlcanceNoTexto | null;
   report: ScrubReport;
   trocas: Mention[];
   restam: Mention[];
+  ilegiveis: Mention[];
 }
 
 export async function limparTextos(
@@ -59,7 +60,6 @@ export async function limparTextos(
     ids: Ids;
     /** Conta o que pode ficar, ANTES da troca. */
     alcance?: () => Promise<AlcanceNoTexto>;
-    purga?: PurgaPendente;
     /** Reaplicação pós-restore (linha de comando): sem prazo de requisição, sem teto. */
     naHora?: boolean;
   },
@@ -70,5 +70,22 @@ export async function limparTextos(
     if (recusa) throw new BadRequestException(recusa);
   }
   const alcance = input.alcance ? await input.alcance() : null;
-  return { textoJobId: null, alcance, ...(await scrubAndCheck(trx, organizationId, input.ids)) };
+  const feito = await scrubAndCheck(trx, organizationId, input.ids);
+  // Registro que não abre pode citar o titular: nada de concluído. O que abriu já foi trocado; o
+  // trabalho guarda o que se procura, para conferir de novo quando a chave voltar. A trilha é
+  // ocultada pelo próprio pedido, como sempre.
+  const textoJobId = feito.ilegiveis.length
+    ? await criarTrabalhoDeTexto(trx, organizationId, {
+        kind: input.kind,
+        subjectId: input.subjectId,
+        actorUserId: input.actorUserId,
+        ids: input.ids,
+        conferido: {
+          ilegiveis: feito.ilegiveis,
+          trocas: feito.trocas,
+          avisos: alcance?.podeFicar ?? [],
+        },
+      })
+    : null;
+  return { textoJobId, alcance, ...feito };
 }

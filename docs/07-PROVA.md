@@ -1196,3 +1196,7 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 ## 31/12/2026 — FECHAREV4
 
 `rev4-3112.spec.ts` (9 casos) e os arquivos de área da API, do worker e do web. A suíte inteira e os 124 cenários em três motores não rodaram: são a etapa seguinte.
+
+## 31/12/2026 — FECHAREV5
+
+`rev5-3112.spec.ts` (22 casos, entre eles 360 sequências de convite, documentos, status, aprovação e retenção) e prova pela tela em 1850 e 390 (capturas em `evidencias/rev5` do dossiê da conferência). Mapa de quem grava, lê, apaga e exporta: `entrega/MAPA-DADO-FORNECEDOR.md`, no mesmo dossiê.

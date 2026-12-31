@@ -7,7 +7,14 @@ import {
   type Matcher,
   type SubjectIdentifiers,
 } from "./erasure-text-match.js";
-import { cifrarTexto, colunaCifrada, decifrarTexto } from "./message-crypto.js";
+import {
+  abrirCampo,
+  campoCifrado,
+  cifrarTexto,
+  colunaCifrada,
+  fecharCampo,
+  lerTexto,
+} from "./message-crypto.js";
 
 export * from "./erasure-text-match.js";
 
@@ -336,6 +343,8 @@ interface Row {
   id: string;
   v: unknown;
   entregue?: boolean;
+  /** JSON com campo que não abriu: o que está gravado, para não ser trocado pela marca. */
+  intacto?: Record<string, unknown>;
 }
 
 /** Tabelas que o dono da linha lê (0189, 0192): a ocultação só as alcança declarando a operação. */
@@ -358,9 +367,21 @@ async function selectBatch(
   lock: boolean,
   fora: RawBuilder<unknown> = sql``,
   cita?: (valor: unknown) => boolean,
+  semAbrir?: Set<string>,
 ): Promise<Row[]> {
-  if (colunaCifrada(table, column)) {
-    return selectCifradas(trx, organizationId, patterns, table, column, after, limit, lock, cita);
+  if (colunaCifrada(table, column) || campoCifrado(table, column)) {
+    return selectCifradas(
+      trx,
+      organizationId,
+      patterns,
+      table,
+      column,
+      after,
+      limit,
+      lock,
+      cita,
+      semAbrir,
+    );
   }
   const depois = after === null ? sql`` : sql`and t.id > ${after}`;
   const forUpdate = lock ? sql`for update of t` : sql``;
@@ -402,23 +423,41 @@ async function selectCifradas(
   limit: number,
   lock: boolean,
   cita?: (valor: unknown) => boolean,
+  semAbrir?: Set<string>,
 ): Promise<Row[]> {
-  const { coluna } = colunaCifrada(table, column)!;
+  const texto = colunaCifrada(table, column);
+  const json = campoCifrado(table, column);
   await operacaoDePrivacidade(trx, table);
   const achadas: Row[] = [];
   let depois = after;
   const pagina = 500;
   for (;;) {
-    const res = await sql<{ id: string; v: string; chave: string | null }>`
-      select t.id::text as id, t.${sql.ref(column)} as v, t.cifra_chave as chave
+    const res = await sql<{ id: string; v: unknown; chave: string | null }>`
+      select t.id::text as id, t.${sql.ref(column)} as v,
+             ${texto ? sql`t.cifra_chave` : sql`null`} as chave
       from ${sql.table(table)} t
       where t.organization_id = ${organizationId} and t.${sql.ref(column)} is not null
         ${depois === null ? sql`` : sql`and t.id > ${depois}`}
       order by t.id limit ${pagina} ${lock ? sql`for update of t` : sql``}
     `.execute(trx);
     for (const r of res.rows) {
-      const texto = decifrarTexto(organizationId, coluna, r.id, r.v, r.chave);
-      if (patterns.length > 0 && cita!(texto)) achadas.push({ id: r.id, v: texto });
+      const row: Row = { id: r.id, v: r.v };
+      let ilegivel: boolean;
+      if (json) {
+        const gravado = r.v as Record<string, unknown>;
+        const aberto = abrirCampo(organizationId, table, r.id, gravado);
+        ilegivel = aberto.ilegivel;
+        row.v = aberto.json;
+        if (ilegivel) row.intacto = gravado;
+      } else {
+        const lido = lerTexto(organizationId, texto!.coluna, r.id, r.v as string, r.chave);
+        ilegivel = lido.ilegivel;
+        row.v = lido.texto;
+      }
+      if (ilegivel) semAbrir?.add(r.id);
+      // Coluna que não abre não se troca: não há o que procurar na marca.
+      if (ilegivel && !json) continue;
+      if (patterns.length > 0 && cita!(row.v)) achadas.push(row);
       if (achadas.length >= limit) return achadas;
     }
     if (res.rows.length < pagina) return achadas;
@@ -511,6 +550,21 @@ export async function scrubBatch(
       select ${organizationId}, x.trail_id, x.new_note
       from jsonb_to_recordset(${novos}::jsonb) as x(trail_id uuid, new_note text)`.execute(trx);
     exactly(res.numAffectedRows, changed.length, step.table);
+    return { next, rows: changed.length, hits };
+  }
+  if (campoCifrado(step.table, step.column)) {
+    // Volta cifrado; o campo que não abriu volta como estava.
+    for (const c of changed) {
+      const novo = { ...(c.novo as Record<string, unknown>) };
+      if (c.intacto) {
+        novo.body = c.intacto.body;
+        novo.bodyKey = c.intacto.bodyKey;
+      }
+      const fechado = JSON.stringify(fecharCampo(organizationId, step.table, c.id, novo));
+      const res = await sql`update ${t} set ${col} = ${fechado}::jsonb
+        where id = ${c.id} and organization_id = ${organizationId}`.execute(trx);
+      exactly(res.numAffectedRows, 1, step.table);
+    }
     return { next, rows: changed.length, hits };
   }
   const cifrada = colunaCifrada(step.table, step.column);
@@ -620,9 +674,10 @@ export async function contarMensagensDeNegocioQueCitam(
   trx: Db,
   organizationId: string,
   ids: SubjectIdentifiers,
-): Promise<number> {
+): Promise<{ citam: number; ilegiveis: number }> {
   const matcher = buildMatcher(ids);
-  if (matcher.sqlPatterns.length === 0) return 0;
+  if (matcher.sqlPatterns.length === 0) return { citam: 0, ilegiveis: 0 };
+  const semAbrir = new Set<string>();
   const linhas = await selectCifradas(
     trx,
     organizationId,
@@ -633,8 +688,9 @@ export async function contarMensagensDeNegocioQueCitam(
     Number.MAX_SAFE_INTEGER,
     false,
     citaPor(matcher),
+    semAbrir,
   );
-  return linhas.length;
+  return { citam: linhas.length, ilegiveis: semAbrir.size };
 }
 
 /** Só lê: o que ainda cita o titular numa coluna, depois da troca. */
@@ -644,11 +700,12 @@ export async function checkStep(
   matcher: Matcher,
   step: Step,
   limit = 1000,
-): Promise<{ restam: number; duvidas: number; formas: string[] }> {
+): Promise<{ restam: number; duvidas: number; formas: string[]; ilegiveis: number }> {
+  const semAbrir = new Set<string>();
   let restam = 0;
   let duvidas = 0;
   const formas = new Set<string>();
-  if (matcher.sqlPatterns.length === 0) return { restam, duvidas, formas: [] };
+  if (matcher.sqlPatterns.length === 0) return { restam, duvidas, formas: [], ilegiveis: 0 };
   let after: string | null = null;
   do {
     const rows: Row[] = await selectBatch(
@@ -661,6 +718,7 @@ export async function checkStep(
       false,
       sql``,
       citaPor(matcher),
+      semAbrir,
     );
     for (const row of rows) {
       const r = matcher.apply(row.v);
@@ -670,7 +728,7 @@ export async function checkStep(
     }
     after = rows.length < limit ? null : rows[rows.length - 1]!.id;
   } while (after !== null);
-  return { restam, duvidas, formas: [...formas] };
+  return { restam, duvidas, formas: [...formas], ilegiveis: semAbrir.size };
 }
 
 export interface ScrubOutcome {
@@ -679,6 +737,8 @@ export interface ScrubOutcome {
   trocas: Mention[];
   /** Registros que ainda citam depois da troca. */
   restam: Mention[];
+  /** Registros que não abriram: não dá para dizer que não citam o titular. */
+  ilegiveis: Mention[];
 }
 
 const toList = (m: Map<string, number>): Mention[] =>
@@ -694,7 +754,8 @@ export async function scrubAndCheck(
   const report: ScrubReport = {};
   const trocas = new Map<string, number>();
   const restam = new Map<string, number>();
-  if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [] };
+  const ilegiveis = new Map<string, number>();
+  if (matcher.sqlPatterns.length === 0) return { report, trocas: [], restam: [], ilegiveis: [] };
   // Linha salva no meio, numa coluna já percorrida: a conferência acha e há mais uma volta.
   for (let volta = 1; volta <= 3; volta++) {
     for (const step of SCRUB_STEPS) {
@@ -710,13 +771,16 @@ export async function scrubAndCheck(
       report[chave] = (report[chave] ?? 0) + rows;
     }
     restam.clear();
+    ilegiveis.clear();
     for (const step of SCRUB_STEPS) {
       const c = await checkStep(trx, organizationId, matcher, step);
+      if (c.ilegiveis > 0)
+        ilegiveis.set(step.lugar, (ilegiveis.get(step.lugar) ?? 0) + c.ilegiveis);
       if (c.restam > 0) restam.set(step.lugar, (restam.get(step.lugar) ?? 0) + c.restam);
     }
     if (restam.size === 0) break;
   }
-  return { report, trocas: toList(trocas), restam: toList(restam) };
+  return { report, trocas: toList(trocas), restam: toList(restam), ilegiveis: toList(ilegiveis) };
 }
 
 export async function scrubSubjectFreeText(

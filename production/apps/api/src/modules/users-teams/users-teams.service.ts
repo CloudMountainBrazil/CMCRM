@@ -32,7 +32,6 @@ import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
 import { recusaPorVolume } from "../privacy/erasure-texto.js";
-import { iniciarLimpezaDeTexto } from "../privacy/erasure-texto-temporal.js";
 import {
   clearLocalDeactivation,
   contarHomonimosDoUsuario,
@@ -1053,8 +1052,7 @@ export class UsersTeamsService {
           .where("status", "<>", "concluido")
           .executeTakeFirst(),
       );
-      if (aberta) await iniciarLimpezaDeTexto(target.organization_id, aberta.id);
-      // Com a troca aberta, a ocultação é do worker: repetir responde logo e não abre outro trabalho.
+      // Com a troca aberta, repetir responde logo e não abre outro trabalho.
       return {
         ...(await this.erasureUnchanged(target, Boolean(aberta))),
         textoJobId: aberta?.id ?? null,
@@ -1106,7 +1104,7 @@ export class UsersTeamsService {
       return { already: false as const, row, reassigned };
     });
     if (outcome.already) {
-      // Perdeu a corrida: com a troca aberta, a ocultação é do worker, no fim dela.
+      // Perdeu a corrida: com a troca aberta, não se abre outro trabalho.
       const aberta = await withTenant(this.db, tenantContext, (trx) =>
         trx
           .selectFrom("erasure_text_jobs")
@@ -1123,11 +1121,9 @@ export class UsersTeamsService {
     // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
     // SEC-2, achado 5: eliminação completa — o vínculo que saiu entra na purga da trilha.
     const { accountLinkId, externalId, textoJobId, ...row } = outcome.row;
-    if (textoJobId) await iniciarLimpezaDeTexto(target.organization_id, textoJobId);
     const trail = await this.purgeTrail(target.organization_id, userId, {
       accountLinkId,
       externalId,
-      ...(textoJobId ? { adiada: true } : {}),
     });
 
     return {

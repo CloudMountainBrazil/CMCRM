@@ -193,6 +193,8 @@ export interface TrocaDeTextoDto {
   trocas: { lugar: string; vezes: number }[];
   restam: { lugar: string; vezes: number }[];
   duvidas: { lugar: string; vezes: number }[];
+  /** Registros que não abriram: enquanto houver, a troca não conclui. */
+  ilegiveis?: { lugar: string; vezes: number }[];
   aguardandoEntrega: number;
   feitos: number;
   registros: number;

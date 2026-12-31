@@ -7,9 +7,13 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
+  abrirCampo,
+  fecharCampo,
+  oportunidadeDireta,
+  oportunidadesDiretas,
   registrarCertame,
   scanWithClamav,
   withTenant,
@@ -56,8 +60,9 @@ interface Proposta {
   revision: number;
   title: string;
   deadline: string;
-  /** Ausente nos eventos recebidos antes de o corpo ser guardado. */
+  /** Ausente nos eventos recebidos antes de o corpo ser guardado. Cifrado no banco. */
   body?: string;
+  bodyKey?: string;
 }
 
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -70,7 +75,8 @@ const MUDOU = "A situação mudou. Atualize a fila antes de decidir.";
  */
 const destinos = sql`
   select e.id, e.proposal, e.state, e.bid_id as "bidId", e.created_at as "createdAt",
-         d.lead_id as "leadId", o.id as "opportunityId", u.id as "ownerId", u.name as "ownerName",
+         d.lead_id as "leadId", coalesce(o.id, v.opp) as "opportunityId",
+         u.id as "ownerId", u.name as "ownerName",
          case when u.id is not null then null
               when d.lead_id is null and duvida.tem then 'parecida'
               when d.lead_id is null and coalesce(conta.total, 0) > 1 then 'contas'
@@ -84,10 +90,9 @@ const destinos = sql`
        order by (bl.lot_id is null) limit 1) d on true
     -- Registrado direto numa oportunidade (sem lead): as mensagens seguintes vão para ela.
     left join lateral (
-      select s.opportunity_id as opp from supplier_events s
-       where d.lead_id is null and s.bid_id = e.bid_id and s.proposal->>'lot' = e.proposal->>'lot'
-         and s.state = 'approved' and s.lead_id is null and s.opportunity_id is not null
-       order by s.decided_at desc limit 1) v on true
+      select z.opportunity_id as opp
+        from (${oportunidadesDiretas(sql`e.bid_id`, sql`e.proposal->>'lot'`)}) z
+       where d.lead_id is null limit 1) v on true
     left join opportunities o on o.id = coalesce(d.opp, v.opp) and o.status = 'aberta' and o.deleted_at is null
     left join lateral (
       select count(*) as total, (array_agg(owner_user_id))[1] as owner from companies
@@ -359,18 +364,20 @@ export class SupplierService {
           objeto: p.title,
           prazo: p.deadline,
         });
-      const { id } = await trx
+      // O id vem antes: o corpo cifrado é preso à linha.
+      const id = randomUUID();
+      await trx
         .insertInto("supplier_events")
         .values({
+          id,
           organization_id: org,
           dedupe,
           fingerprint,
-          proposal: JSON.stringify(p),
+          proposal: JSON.stringify(fecharCampo(org, "supplier_events", id, p)),
           bid_id: certame.bidId,
           message_hash: messageHash,
         })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+        .execute();
       const destino = (await destinoDe(trx, id))!;
       await trx
         .updateTable("supplier_events")
@@ -394,7 +401,7 @@ export class SupplierService {
       return {
         canTriage: ehGestor(q),
         items: rows.map((r) => {
-          const p = r.proposal;
+          const p = abrirCampo(c.organizationId, "supplier_events", r.id, r.proposal).json;
           return {
             id: r.id,
             domain: p.domain,
@@ -450,6 +457,9 @@ export class SupplierService {
   decide(c: TenantContext, id: string, approve: boolean, opportunityId?: string) {
     return withTenant(this.db, c, async (trx) => {
       const q = await quemE(trx, c);
+      // Mesma trava de quem cria lead pelo Radar ou à mão, ANTES da linha (a entrada trava nesta ordem).
+      await sql`select bid_lock(${c.organizationId}, b.year) from supplier_events e
+          join bids b on b.id = e.bid_id where e.id = ${id}`.execute(trx);
       const d = await this.travar(trx, q, id);
       const state = approve ? "approved" : "rejected";
       if (d.state === state) {
@@ -529,6 +539,13 @@ export class SupplierService {
   private async criarLead(trx: Tx, c: TenantContext, d: Destino, owner: string) {
     const p = d.proposal;
     if (Date.parse(p.deadline) <= Date.now()) throw new ConflictException("Convite expirado.");
+    // Outro certame, ainda não declarado diferente deste, já está numa oportunidade.
+    if (await oportunidadeDireta(trx, d.bidId!))
+      throw new ConflictException({
+        code: "BID_SIMILAR",
+        message: "Pode ser a mesma compra de uma oportunidade em andamento. Resolva o par antes.",
+        candidates: [],
+      });
     const lead = await this.leads.createInTransaction(trx, c, {
       origin: "licitacao",
       ownerUserId: owner,
@@ -549,12 +566,15 @@ export class SupplierService {
         candidates: [],
       });
     }
-    // A empresa que a caixa já conhece (uma só com o CNPJ) vai junto: não se procura de novo.
+    // A empresa que a caixa já conhece (uma só com o CNPJ) vai junto, se o responsável a alcança.
+    const dono = await quemE(trx, { ...c, actorUserId: owner });
+    const donoDaConta = sql`c.owner_user_id`;
     await sql`update leads set converted_company_id = c.id
-        from (select (array_agg(id))[1] as id from companies
+        from (select (array_agg(id))[1] as id, (array_agg(owner_user_id))[1] as owner_user_id
+                from companies
                where archived_at is null and regexp_replace(tax_id, '[^0-9]', '', 'g') = ${p.cnpj}
               having count(*) = 1) c
-       where leads.id = ${lead.id}`.execute(trx);
+       where leads.id = ${lead.id} and ${naCarteira(dono, donoDaConta)}`.execute(trx);
     return lead.id;
   }
 }

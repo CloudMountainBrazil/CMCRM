@@ -12,7 +12,7 @@ import { type Kysely, sql, type Transaction } from "kysely";
 import {
   ChaveDeMensagensError,
   cifrarTexto,
-  decifrarTexto,
+  lerTexto,
   withTenant,
   type Database,
   type TenantContext,
@@ -190,7 +190,7 @@ async function scan(
 }
 
 function open(org: string, me: string, row: StoredLetter): TeamLetter {
-  const text = withKey(() => decifrarTexto(org, COLUMN, row.id, row.envelope, row.cifra_chave))!;
+  const text = withKey(() => lerTexto(org, COLUMN, row.id, row.envelope, row.cifra_chave).texto)!;
   return {
     id: row.seq,
     mine: row.sender === me,
@@ -329,8 +329,8 @@ export class TeamInboxService {
       ).rows[0];
       if (
         !previous ||
-        withKey(() =>
-          decifrarTexto(org, COLUMN, previous.id, previous.envelope, previous.cifra_chave),
+        withKey(
+          () => lerTexto(org, COLUMN, previous.id, previous.envelope, previous.cifra_chave).texto,
         ) !== body
       ) {
         throw new ConflictException("Pedido de envio já utilizado.");

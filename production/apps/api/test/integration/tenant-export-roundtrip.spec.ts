@@ -5,7 +5,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
-import { createDb, createPool } from "db";
+import { createDb, createPool, decifrarTexto } from "db";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
@@ -209,6 +209,42 @@ describe("exportação do tenant: íntegra e reimportável", () => {
            classification, profile_revision) values ($1, $2, 'c-1', '{}', '{}', 'f', 'radar', 1)`,
         [organizationId, bid],
       );
+
+      // Conversa de negócio e mensagem de fornecedor em claro: a importação cifra as duas (rev5).
+      const um = async (texto: string, valores: unknown[]) =>
+        (await client.query(texto, valores)).rows[0].id as string;
+      const empresa = await um("select id from companies where organization_id = $1", [
+        organizationId,
+      ]);
+      const funil = await um(
+        "insert into pipelines (organization_id, name, is_default) values ($1, 'F', true) returning id",
+        [organizationId],
+      );
+      const etapa = await um(
+        `insert into stages (organization_id, pipeline_id, key, name, stage_order, type)
+         values ($1, $2, 'negociacao', 'N', 1, 'aberta') returning id`,
+        [organizationId, funil],
+      );
+      const negocio = await um(
+        `insert into opportunities (organization_id, name, company_id, pipeline_id, stage_id, value)
+         values ($1, 'N', $2, $3, $4, 1) returning id`,
+        [organizationId, empresa, funil, etapa],
+      );
+      const conversa = await um(
+        `insert into opportunity_message_threads (organization_id, opportunity_id)
+         values ($1, $2) returning id`,
+        [organizationId, negocio],
+      );
+      await client.query(
+        `insert into opportunity_messages (organization_id, thread_id, opportunity_id, sender_side,
+           sender_display_name, body) values ($1, $2, $3, 'comercial', 'V', 'mensagem de ida e volta')`,
+        [organizationId, conversa, negocio],
+      );
+      await client.query(
+        `insert into supplier_events (organization_id, bid_id, dedupe, fingerprint, proposal)
+         values ($1, $2, 'd', 'f', '{"kind":"convite","body":"corpo de ida e volta"}')`,
+        [organizationId, bid],
+      );
     } finally {
       await client.end();
     }
@@ -316,6 +352,30 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       expect(rule.rows).toHaveLength(1);
       const importedPayload = rule.rows[0].action_payload as Record<string, unknown>;
       expect(importedPayload).not.toHaveProperty("secretEncrypted");
+
+      const [mensagem] = (
+        await target.query("select id, body, cifra_chave from opportunity_messages")
+      ).rows;
+      expect(mensagem.cifra_chave).toBeTruthy();
+      expect(
+        decifrarTexto(
+          organizationId,
+          "opportunity_messages.body",
+          mensagem.id,
+          mensagem.body,
+          mensagem.cifra_chave,
+        ),
+      ).toBe("mensagem de ida e volta");
+      const [evento] = (await target.query("select id, proposal from supplier_events")).rows;
+      expect(
+        decifrarTexto(
+          organizationId,
+          "supplier_events.body",
+          evento.id,
+          evento.proposal.body,
+          evento.proposal.bodyKey,
+        ),
+      ).toBe("corpo de ida e volta");
       expect(importedPayload.url).toBe("https://erp.exemplo.com/webhooks/cmcrm");
       expect(rule.rows[0].enabled).toBe(false);
     } finally {

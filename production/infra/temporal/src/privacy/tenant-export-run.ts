@@ -163,8 +163,19 @@ export async function runTenantExport(params: {
       await rm(destino, { force: true });
       return "cancelado";
     }
-    await registrar(db, input, "privacy.export.completed", { registros: manifest.totalRows });
-    await avisar(db, input, "A exportação está pronta", "Baixe em até 24 horas.");
+    const ilegiveis = Object.values(manifest.ilegiveis ?? {}).reduce((a, b) => a + b, 0);
+    await registrar(db, input, "privacy.export.completed", {
+      registros: manifest.totalRows,
+      ...(ilegiveis ? { ilegiveis } : {}),
+    });
+    await avisar(
+      db,
+      input,
+      ilegiveis ? "A exportação está pronta, com registros ilegíveis" : "A exportação está pronta",
+      ilegiveis
+        ? `${ilegiveis} registro(s) não puderam ser abertos e saíram cifrados. Baixe em até 24 horas.`
+        : "Baixe em até 24 horas.",
+    );
     return "pronto";
   } catch (erro) {
     arquivo.destroy();

@@ -16,7 +16,9 @@ import {
   nomesDoTitular,
   descartarDemandaRetida,
   listarDemandasRetidas,
+  alvoDaPurga,
   repetirTrabalhoDeTexto,
+  rodarTrabalhoDeTexto,
   withTenant,
   type Database,
   type TenantContext,
@@ -24,7 +26,6 @@ import {
 import { KYSELY_DB } from "../../db/db.module.js";
 import { alcanceNoTexto } from "./erasure-avisos.js";
 import { idsDaTroca, limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
-import { iniciarLimpezaDeTexto } from "./erasure-texto-temporal.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
@@ -48,6 +49,9 @@ function relato(limpeza: LimpezaDeTexto) {
       ...(limpeza.alcance?.podeFicar ?? []),
       ...limpeza.restam.map(
         (m) => `${m.lugar}: ${m.vezes} registro(s) ainda citam depois da troca.`,
+      ),
+      ...limpeza.ilegiveis.map(
+        (m) => `${m.lugar}: ${m.vezes} registro(s) ilegível(is), sem conferência.`,
       ),
     ],
     ...(limpeza.textoJobId ? { textoJobId: limpeza.textoJobId } : {}),
@@ -74,7 +78,8 @@ const FASE_ANONIMIZADO = "anonimizado-purga-pendente";
 type Falta = "trilha" | "livro" | "texto";
 
 function emAndamento(result: object) {
-  const falta: Falta[] = "textoJobId" in result ? ["livro", "texto"] : ["trilha", "livro"];
+  const falta: Falta[] =
+    "textoJobId" in result ? ["trilha", "livro", "texto"] : ["trilha", "livro"];
   return JSON.stringify({ ...result, fase: FASE_ANONIMIZADO, falta });
 }
 
@@ -366,7 +371,7 @@ export class PrivacyService {
         requestId,
       });
       const jobId = (result as { textoJobId?: string }).textoJobId;
-      const andando = jobId ? await this.limpezaPendente(tenantContext, jobId) : false;
+      const andando = Boolean(jobId);
 
       const atualizado = await withTenant(this.db, tenantContext, async (trx) => {
         if (andando) {
@@ -408,8 +413,6 @@ export class PrivacyService {
           ])
           .executeTakeFirstOrThrow();
       });
-      // Só depois de gravar: o trabalho conclui o pedido ao terminar e não pode ser sobrescrito.
-      if (andando) await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId!);
       return atualizado;
     });
   }
@@ -434,8 +437,17 @@ export class PrivacyService {
     if (!(await this.limpezaPendente(tenantContext, jobId))) {
       throw new NotFoundException("Não há troca pendente com este identificador.");
     }
-    await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId);
-    return withTenant(this.db, tenantContext, (trx) => lerTrabalhoDeTexto(trx, jobId));
+    // A troca roda aqui, com a conta do programa; o workflow não executa trabalho nenhum.
+    const org = tenantContext.organizationId;
+    return rodarTrabalhoDeTexto(this.db, org, jobId, {
+      purgar: async () => {
+        const alvo = await withTenant(this.db, tenantContext, (trx) => alvoDaPurga(trx, jobId));
+        if (!alvo)
+          throw new ConflictException("A ocultação na trilha desta troca não pôde ser conferida.");
+        const { entityIds, ...extra } = alvo;
+        await this.temporal.purgeSubjectAudit(org, entityIds, extra);
+      },
+    });
   }
 
   /** Ainda há texto por trocar? Um trabalho `incompleto` volta para a fila. */
@@ -570,10 +582,6 @@ export class PrivacyService {
           .where("status", "=", "pendente")
           .execute(),
       );
-      const jobId = completo.textoJobId as string | undefined;
-      if (jobId && (await this.limpezaPendente(tenantContext, jobId))) {
-        await iniciarLimpezaDeTexto(tenantContext.organizationId, jobId);
-      }
       return { subjectType, subjectId, subjectLabel, ...completo };
     });
   }
@@ -595,9 +603,8 @@ export class PrivacyService {
   ) {
     const textoJobId = result.textoJobId as string | undefined;
     let trilha = result.auditEntriesDeleted as number | undefined;
-    // As linhas de `audit_log` só existem depois que o trigger commitou. Com volume, quem oculta a
-    // trilha é o worker, antes da troca: aqui não há o que fazer.
-    if (trilha === undefined && !textoJobId) {
+    // As linhas de `audit_log` só existem depois que o trigger commitou.
+    if (trilha === undefined) {
       const feito = await this.ocultarTrilha(
         tenantContext.organizationId,
         (result.auditEntityIds as string[] | undefined) ?? [],
@@ -611,7 +618,7 @@ export class PrivacyService {
               ...result,
               auditEntriesDeleted: trilha,
               fase: FASE_ANONIMIZADO,
-              falta: ["livro"],
+              falta: textoJobId ? ["livro", "texto"] : ["livro"],
             }),
           })
           .where("id", "=", requestId)
@@ -754,7 +761,6 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, person.organization_id, titular),
-      purga: { entityIds: [personId, ...communications] },
       naHora: opts.textosNaHora,
     });
 
@@ -858,7 +864,6 @@ export class PrivacyService {
       actorUserId: null,
       ids: idsDaTroca(nomes),
       alcance: () => alcanceNoTexto(trx, lead.organization_id, titular),
-      purga: { entityIds: [leadId, ...communications] },
       naHora: opts.textosNaHora,
     });
 

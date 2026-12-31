@@ -19,7 +19,9 @@ import { RadarJob } from "../../src/modules/radar/radar.job.js";
 import { RadarService } from "../../src/modules/radar/radar.service.js";
 import {
   closeTestDbConnections,
+  createSyntheticOpportunity,
   createSyntheticOrg,
+  createSyntheticPipelineStage,
   createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
@@ -229,6 +231,43 @@ const recusa = (code: string) =>
   expect.objectContaining({ response: expect.objectContaining({ code }) });
 
 describe("sem lead duplicado", () => {
+  type Cenario = Awaited<ReturnType<typeof cenario>>;
+  /** Evento de fornecedor aprovado direto numa oportunidade, no certame pedido (rev5, M2). */
+  const registrarDireto = async (t: Cenario, bidId: string) => {
+    const opp = await createSyntheticOpportunity(
+      t.org,
+      await t.empresa(),
+      await createSyntheticPipelineStage(t.org),
+      "Negócio direto",
+    );
+    await sql`insert into supplier_events
+        (organization_id, bid_id, dedupe, fingerprint, proposal, state, decided_at, opportunity_id)
+      values (${t.org.id}, ${bidId}, ${randomUUID()}, 'f', '{"kind":"documentos","lot":"1"}', 'approved',
+        now(), ${opp})`.execute(getMigratorDb());
+  };
+  const certame = async () =>
+    (
+      await sql<{ id: string }>`select id from bids order by created_at desc limit 1`.execute(
+        getMigratorDb(),
+      )
+    ).rows[0]!.id;
+
+  it("já registrada numa oportunidade: o Radar não abre lead e o aceite é recusado", async () => {
+    const t = await cenario({ automatic: false });
+    t.portal.editais = [edital("saeb")];
+    await t.passar();
+    await registrarDireto(t, await certame());
+    const [e] = await t.item();
+    await expect(tela.decide(t.ctx, e!.id, e!.sequence, true)).rejects.toEqual(
+      recusa("BID_HAS_OPPORTUNITY"),
+    );
+    expect(await t.contar("leads")).toBe(0);
+    await radar.save(t.ctx, perfil(t.dona), true, 1);
+    t.portal.editais = [edital("saeb", { dataAtualizacao: "2030-01-01T00:00:00" })];
+    expect(await t.passar()).toEqual([{ certameNovo: false, lead: "ja-existia" }]);
+    expect(await t.contar("leads")).toBe(0);
+  });
+
   it("lead à mão primeiro, Radar depois: um lead", async () => {
     const t = await cenario();
     await t.manual(t.dona, {});

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
-import { COLUNAS_CIFRADAS, cifrarTexto } from "../src/message-crypto.js";
+import { COLUNAS_CIFRADAS, cifrarTexto, fecharCampo } from "../src/message-crypto.js";
 
 /**
  * Reimportação do arquivo gerado por `GET /privacy/export` (Fase 1 do doc 14 §2 item 5 — o
@@ -449,14 +449,34 @@ async function main() {
         // R11-03: o arquivo traz a conversa legível; com a chave desta instalação ela entra cifrada.
         const cifrada = COLUNAS_CIFRADAS.find((c) => c.table === table);
         const texto = cifrada ? payload[cifrada.column] : null;
-        if (cifrada && typeof texto === "string" && process.env.MESSAGE_ENCRYPTION_KEYS) {
+        // Linha que já veio cifrada (não abria na origem) entra como está.
+        if (
+          cifrada &&
+          typeof texto === "string" &&
+          typeof payload.cifra_chave !== "string" &&
+          process.env.MESSAGE_ENCRYPTION_KEYS
+        ) {
           const { valor, chave } = cifrarTexto(
             String(payload.organization_id),
             cifrada.coluna,
+            String(payload.id),
             texto,
           );
           payload[cifrada.column] = valor;
           payload.cifra_chave = chave;
+        }
+        if (
+          table === "supplier_events" &&
+          payload.proposal &&
+          typeof payload.proposal === "object" &&
+          process.env.MESSAGE_ENCRYPTION_KEYS
+        ) {
+          payload.proposal = fecharCampo(
+            String(payload.organization_id),
+            table,
+            String(payload.id),
+            payload.proposal as Record<string, unknown>,
+          );
         }
         // Export anterior à migration 0122 não tem `data_scope`: sem a chave o default do banco
         // (`own`) restringiria todos os perfis, inclusive os 5 de sistema. Perfil antigo é legacy.

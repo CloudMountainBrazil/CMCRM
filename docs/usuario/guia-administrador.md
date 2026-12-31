@@ -86,6 +86,8 @@ Também há prazo para **editais do Radar sem lead**, **mensagens de portais de 
 
 Se a execução de um esquecimento parar no meio, o pedido fica **Em andamento**, diz o que falta e oferece **Retomar**. Corrija a causa (worker parado ou volume do livro de eliminações não montado) e retome: o que já foi feito não se repete.
 
+Registro que não abre (chave de cifra que falta ou dado danificado) aparece como **registro ilegível**. Ele não trava os outros, mas o pedido não se conclui: o arquivo do titular é entregue com o aviso e o pedido segue pendente; no esquecimento, o quadro diz quantos registros faltam. Reponha a chave ou o dado, por meio do suporte, e use **Continuar a troca** (esquecimento) ou **Atender** de novo (acesso).
+
 A trilha de auditoria não tem prazo de retenção e não é apagada. No esquecimento, o dado pessoal da pessoa é ocultado nela (`[oculto]`), e o registro de quem fez o quê e quando permanece.
 
 Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedido: a lista passa a mostrar `[removido]` e guarda só o identificador. Pedidos ainda pendentes mostram o nome até serem concluídos. A eliminação também limpa o e-mail, o telefone e o nome completo do titular das anotações de atividades, tarefas, oportunidades, grupos econômicos, pessoas, empresas e do histórico de valor da oportunidade. O que for de outra pessoa no mesmo texto fica como estava. Pessoa ou lead eliminado não aparece mais nas listas nem na busca global; a linha, o histórico e o pedido de titular ficam guardados, e o texto livre dos campos personalizados é limpo.

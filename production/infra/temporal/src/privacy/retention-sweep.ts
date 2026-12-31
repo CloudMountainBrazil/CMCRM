@@ -1,5 +1,11 @@
 import { sql, type Kysely, type Transaction } from "kysely";
-import { RETENTION_DATA_TYPES, withScheduler, withTenant, type Database } from "db";
+import {
+  oportunidadesDiretas,
+  RETENTION_DATA_TYPES,
+  withScheduler,
+  withTenant,
+  type Database,
+} from "db";
 import { deleteObject } from "../storage/filesystem-storage.js";
 
 /**
@@ -331,23 +337,39 @@ async function purgeTenantData(
       }
       case "radar_entries": {
         // Edital que virou lead é histórico comercial e fica. Versões e PDFs caem por cascata.
+        const doEdital = sql`e.bid_id`;
         const editais = await sql`delete from radar_entries e where e.checked_at < ${limit}
-            and not exists (select 1 from bid_leads l where l.bid_id = e.bid_id)`.execute(trx);
+            and not exists (select 1 from bid_leads l where l.bid_id = e.bid_id)
+            and not exists (${oportunidadesDiretas(doEdital)})`.execute(trx);
         const fila = await sql`delete from radar_pending where created_at < ${limit}`.execute(trx);
         return Number(editais.numAffectedRows ?? 0) + Number(fila.numAffectedRows ?? 0);
       }
       case "supplier_events": {
         // Só o evento aprovado de situação ou prazo sustenta o estado do certame (lembretes.ts),
         // com ou sem lead. Os demais decididos saem, inclusive os rejeitados e os substituídos.
+        // Fica também o registro mais novo que liga a licitação a uma oportunidade sem lead: sem ele,
+        // o próximo convite abriria um lead ao lado dela.
         const eventos = await sql`delete from supplier_events e
             where e.state <> 'pending' and coalesce(e.decided_at, e.created_at) < ${limit}
               and not (e.state = 'approved'
-                and e.proposal->>'kind' in ('suspensao', 'cancelamento', 'prazo', 'convite'))`.execute(
-          trx,
-        );
+                and e.proposal->>'kind' in ('suspensao', 'cancelamento', 'prazo', 'convite'))
+              and e.id not in (
+                select k.event_id from supplier_events b
+                  cross join lateral (select z.event_id from
+                    (${oportunidadesDiretas(sql`b.bid_id`, sql`b.proposal->>'lot'`)}) z limit 1) k
+                 where b.id = e.id)`.execute(trx);
+        // Do que fica, o texto da mensagem sai no mesmo prazo; o resto sustenta o certame.
+        const semCorpo = await sql`update supplier_events
+            set proposal = proposal - 'body' - 'bodyKey'
+            where state <> 'pending' and coalesce(decided_at, created_at) < ${limit}
+              and proposal->>'body' is not null`.execute(trx);
         const isoladas =
           await sql`delete from supplier_isolated where created_at < ${limit}`.execute(trx);
-        return Number(eventos.numAffectedRows ?? 0) + Number(isoladas.numAffectedRows ?? 0);
+        return (
+          Number(eventos.numAffectedRows ?? 0) +
+          Number(semCorpo.numAffectedRows ?? 0) +
+          Number(isoladas.numAffectedRows ?? 0)
+        );
       }
       case "document_reviews": {
         // A revisão é privada do autor: o RLS só deixa apagar com a operação declarada (0294).
