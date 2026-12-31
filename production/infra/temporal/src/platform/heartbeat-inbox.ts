@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
-import { withScheduler, type Database } from "db";
+import type { Database } from "db";
+import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import {
   verifyCommandsSignature,
   verifyMessagesSignature,
@@ -138,9 +139,7 @@ async function registrarRecusados(
   novoId: () => string,
 ): Promise<void> {
   if (comandos.length === 0) return;
-  const organizacoes = await withScheduler(db, (trx) =>
-    trx.selectFrom("organizations").select("id").execute(),
-  );
+  const organizacoes = await organizacoesAgendadas(db);
   await db.transaction().execute(async (trx) => {
     for (const comando of comandos.slice(0, MAXIMO_DE_RECUSADOS_POR_RODADA)) {
       const tipo = TIPOS_CONHECIDOS.has(comando.type) ? comando.type : "desconhecido";
