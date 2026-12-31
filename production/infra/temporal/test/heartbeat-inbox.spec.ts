@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
@@ -8,7 +9,9 @@ import { createDb, createPool, type Database } from "db";
 import type { Kysely } from "kysely";
 import { processarEntradaDoHeartbeat, LIMITE_EM_EXECUCAO_MINUTOS } from "../src/platform/heartbeat-inbox.js";
 import {
+  avaliarKeyset,
   canonicalJsonDeep,
+  definirEstadoDoKeyset,
   verifyCommandsSignature,
   verifyMessagesSignature,
   type HeartbeatResponse,
@@ -523,5 +526,54 @@ describe("contrato 2/2 da idempotência de comando (ordem do dono, 10/10/2026)",
     expect(corpo.status).toBe("completed");
     expect(corpo.reason).toHaveLength(500);
     expect(corpo.reason).toBe(detalheGigante.slice(0, 500));
+  });
+});
+
+/** A resposta OFICIAL do CMSaaS (chaves de teste) passando pelo caminho real, sem verificador injetado. */
+describe("o `kid` vem da resposta do CMSaaS com o nome que ele usa", () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/cmsaas-f2/heartbeat-keyset-v1.json"),
+      "utf8",
+    ),
+  );
+
+  afterEach(() => definirEstadoDoKeyset({ tipo: "nenhum" }));
+
+  it("comandos assinados com `signing_kid` conferem; adulterado não", async () => {
+    const r = fixture.response as HeartbeatResponse;
+    const d = avaliarKeyset({
+      keyset: fixture.response.license_keyset,
+      signatureB64: fixture.response.license_keyset_signature,
+      raizes: [fixture.root.public_spki_b64],
+      atual: null,
+    });
+    if (!d.aplicar) throw new Error(d.motivo);
+    definirEstadoDoKeyset({ tipo: "aplicado", keyset: d.keyset, hash: d.hash });
+    idsCriados.push(...(r.commands ?? []).map((c) => c.id));
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const adulterada = { ...r, commands: [{ ...r.commands![0]!, type: "force_log_collection" }] };
+    const recusado = await processarEntradaDoHeartbeat(db, adulterada, { ackCommand });
+    expect(recusado.commandsSignatureOk).toBe(false);
+    expect(ackCommand).not.toHaveBeenCalled();
+
+    const aceito = await processarEntradaDoHeartbeat(db, r, { ackCommand });
+    expect(aceito.commandsSignatureOk).toBe(true);
+    expect(aceito.comandosConfirmados).toBe(r.commands!.length);
+  });
+
+  it("mensagens usam `messages_signing_kid`, e sem ele vão sem `kid`", async () => {
+    const verifyCommands = vi.fn(() => true);
+    const verifyMessages = vi.fn(() => true);
+    const deps = { ackCommand: vi.fn(async () => ({ ok: true })), verifyCommands, verifyMessages };
+    const base: HeartbeatResponse = { success: true, commands: [], messages: [], signing_kid: "k-comandos" };
+
+    await processarEntradaDoHeartbeat(db, base, deps);
+    expect(verifyCommands).toHaveBeenLastCalledWith([], null, undefined, "k-comandos");
+    expect(verifyMessages).toHaveBeenLastCalledWith([], undefined, undefined);
+
+    await processarEntradaDoHeartbeat(db, { ...base, messages_signing_kid: "k-mensagens" }, deps);
+    expect(verifyMessages).toHaveBeenLastCalledWith([], undefined, "k-mensagens");
   });
 });

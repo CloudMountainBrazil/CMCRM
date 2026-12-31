@@ -99,10 +99,12 @@ export interface HeartbeatResponse {
   license_keyset?: Record<string, unknown> | null;
   license_keyset_signature?: string;
   /**
-   * D18: `kid` da chave DIÁRIA que assinou `commands`/`messages` (entra no envelope assinado como
-   * `kid`). Nome do campo ASSUMIDO até o CMSaaS S1 fixá-lo — ver docs/08-PENDENCIAS.md.
+   * D18: `kid` da chave DIÁRIA que assinou `commands`. No envelope assinado ele entra com o nome
+   * `kid`; na resposta o CMSaaS o devolve como `signing_kid` (`server/routes/heartbeat.ts`).
    */
-  kid?: string;
+  signing_kid?: string;
+  /** `kid` das `messages`: só vem (e só entra nos bytes) para quem já reportou um keyset aplicado. */
+  messages_signing_kid?: string;
   message?: string;
 }
 

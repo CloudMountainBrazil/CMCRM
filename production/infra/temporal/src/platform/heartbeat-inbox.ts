@@ -205,8 +205,8 @@ export async function processarEntradaDoHeartbeat(
   const mensagens = data.messages ?? [];
 
   const resultado: InboxResult = {
-    commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2, data.kid),
-    messagesSignatureOk: verifyMsgs(mensagens, data.messages_signature, data.kid),
+    commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2, data.signing_kid),
+    messagesSignatureOk: verifyMsgs(mensagens, data.messages_signature, data.messages_signing_kid),
     comandosRecebidos: comandos.length,
     comandosRegistrados: 0,
     comandosConfirmados: 0,

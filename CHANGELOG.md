@@ -2,6 +2,11 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — assinatura dos comandos do CMSaaS (PAR4, 31/12/2026)
+
+- **Comandos do CMSaaS voltam a conferir:** o sinal de vida recusava toda assinatura de comando porque procurava o identificador da chave num campo que o CMSaaS não manda. Um comando recusado assim não é reenviado pelo CMSaaS.
+- Sem migração.
+
 ## Não publicado — oitava revisão (FECHAREV8, 31/12/2026)
 
 - **Chave perdida pede confirmação:** com o motivo "a chave se perdeu", o encerramento só segue com a caixa de confirmação marcada, também quando o servidor não acusa chave faltando (uma chave errada recolocada com o mesmo identificador não aparece como falta). Vale para a troca de texto e para o pedido de acesso ou portabilidade.
