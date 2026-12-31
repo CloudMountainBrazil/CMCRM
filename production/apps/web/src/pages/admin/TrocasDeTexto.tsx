@@ -4,6 +4,7 @@ import { Circle, CircleCheck } from "lucide-react";
 import {
   continuarTrocaDeTexto,
   descartarDemandaRetida,
+  encerrarTrocaDeTexto,
   listarDemandasRetidas,
   listarTrocasDeTexto,
   type TrocaDeTextoDto,
@@ -13,7 +14,8 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatDecimalBR } from "../../shared/number.js";
-import { Button, SectionCard } from "./ui.js";
+import { AcaoSemVolta } from "./AcaoSemVolta.js";
+import { Button, Field, SectionCard, Textarea } from "./ui.js";
 import { protocoloDoPedido } from "./AtenderPedidoDialog.js";
 
 const INTERVALO_MS = 3000;
@@ -97,15 +99,63 @@ function NaoTrocado({ troca }: { troca: TrocaDeTextoDto }) {
   );
 }
 
+/** Só para a troca presa em registro que não abre: fecha com motivo, sem conferir. */
+function Encerrar({ troca, onFeito }: { troca: TrocaDeTextoDto; onFeito: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const total = (troca.ilegiveis ?? []).reduce((n, r) => n + r.vezes, 0);
+  return (
+    <>
+      <Button type="button" onClick={() => setAberto(true)}>
+        Encerrar sem conferir
+      </Button>
+      {aberto ? (
+        <AcaoSemVolta
+          titulo="Encerrar sem conferir"
+          rotulo="Encerrar (irreversível)"
+          carregar={() => Promise.resolve(total)}
+          podeExecutar={() => motivo.trim().length >= 10}
+          executar={async (senha) => {
+            await encerrarTrocaDeTexto(troca.id, { motivo: motivo.trim(), senha });
+            onFeito();
+          }}
+          onFechar={() => setAberto(false)}
+          resumo={(n) => (
+            <>
+              <p className="type-body text-text">
+                Use só se a chave dos {numero(n)} registro(s) ilegível(is) não volta mais. Eles não
+                serão conferidos e podem citar o titular. O sistema apaga o nome, o e-mail e o
+                telefone que guardava para essa busca.
+              </p>
+              <Field label="Motivo (sem dados do titular)" htmlFor="motivo-encerrar">
+                <Textarea
+                  id="motivo-encerrar"
+                  maxLength={500}
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                />
+              </Field>
+            </>
+          )}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Falha({
   troca,
   continuando,
   continuar,
+  onFeito,
 }: {
   troca: TrocaDeTextoDto;
   continuando: boolean;
   continuar: () => void;
+  onFeito: () => void;
 }) {
+  const soIlegivel =
+    troca.status === "incompleto" && !troca.restam.length && Boolean(troca.ilegiveis?.length);
   const conferir = [
     ...troca.restam.map((r) => `${r.lugar} (${numero(r.vezes)} registro(s) ainda citam)`),
     ...(troca.ilegiveis ?? []).map(
@@ -118,9 +168,12 @@ function Falha({
   return (
     <div className="flex flex-col items-start gap-2">
       <InlineError message={`A troca não acabou. Falta: ${falta}.`} />
-      <Button type="button" onClick={continuar} disabled={continuando}>
-        {continuando ? "Continuando…" : "Continuar a troca"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={continuar} disabled={continuando}>
+          {continuando ? "Continuando…" : "Continuar a troca"}
+        </Button>
+        {soIlegivel ? <Encerrar troca={troca} onFeito={onFeito} /> : null}
+      </div>
     </div>
   );
 }
@@ -128,6 +181,13 @@ function Falha({
 function Resultado({ troca }: { troca: TrocaDeTextoDto }) {
   return (
     <>
+      {troca.encerrado ? (
+        <p>
+          Encerrada sem conferir{" "}
+          {(troca.ilegiveis ?? []).map((r) => `${r.lugar}: ${numero(r.vezes)}`).join("; ")}. Motivo:{" "}
+          {troca.encerrado.motivo}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1">
         <h4 className="font-semibold text-text">O que foi trocado e conferido</h4>
         {troca.trocas.length ? (
@@ -157,10 +217,12 @@ function Troca({
   troca,
   continuando,
   continuar,
+  onFeito,
 }: {
   troca: TrocaDeTextoDto;
   continuando: boolean;
   continuar: () => void;
+  onFeito: () => void;
 }) {
   const feitas = etapasFeitas(troca);
   const concluida = troca.status === "concluido";
@@ -218,7 +280,9 @@ function Troca({
       {!concluida && !falhou ? (
         <p>Você pode sair desta tela e voltar depois: a troca continua no servidor.</p>
       ) : null}
-      {falhou ? <Falha troca={troca} continuando={continuando} continuar={continuar} /> : null}
+      {falhou ? (
+        <Falha troca={troca} continuando={continuando} continuar={continuar} onFeito={onFeito} />
+      ) : null}
       {concluida ? <Resultado troca={troca} /> : null}
     </SectionCard>
   );
@@ -349,6 +413,10 @@ export function TrocasDeTexto({ versao, onMudou }: { versao: number; onMudou: ()
           troca={t}
           continuando={continuando === t.id}
           continuar={() => void continuar(t.id)}
+          onFeito={() => {
+            refetch();
+            onMudou();
+          }}
         />
       ))}
     </div>

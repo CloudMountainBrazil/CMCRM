@@ -43,6 +43,8 @@ export interface TrabalhoDeTexto {
   avisos: string[];
   criadoEm: string;
   concluidoEm: string | null;
+  /** Fechada por um administrador, com motivo, sem conferir os registros ilegíveis. */
+  encerrado: { em: string; motivo: string } | null;
 }
 
 interface Estado {
@@ -62,6 +64,10 @@ interface Estado {
   /** Ocultação da trilha que a requisição deixou para o worker. Só ids. */
   purga?: PurgaPendente;
   avisado?: boolean;
+  /** A ocultação a refazer quando a troca for continuada. Só ids. */
+  reocultar?: PurgaPendente;
+  /** Fechada por um administrador sem conferir o que não abre. */
+  encerrado?: { em: string; motivo: string };
 }
 
 export interface PurgaPendente {
@@ -95,9 +101,23 @@ export async function criarTrabalhoDeTexto(
 ): Promise<string> {
   const mapa = (l: Mention[]) => Object.fromEntries(l.map((m) => [m.lugar, m.vezes]));
   const c = input.conferido;
+  // Continuar a troca grava o valor antigo na trilha: a ocultação roda de novo ao fim de cada volta.
+  const doTitular: PurgaPendente = {
+    entityIds: [input.subjectId],
+    ...(input.kind === "usuario"
+      ? { localUserIds: [input.subjectId], keepActions: ["cmiam.user.erase"] }
+      : {}),
+  };
+  const reocultar = input.purga ?? (c ? doTitular : undefined);
   const estado = c
-    ? { ...zerado(), ilegiveis: mapa(c.ilegiveis), trocas: mapa(c.trocas), avisos: c.avisos }
-    : { ...zerado(), contar: true, purga: input.purga };
+    ? {
+        ...zerado(),
+        ilegiveis: mapa(c.ilegiveis),
+        trocas: mapa(c.trocas),
+        avisos: c.avisos,
+        reocultar,
+      }
+    : { ...zerado(), contar: true, purga: input.purga, reocultar };
   const status = c ? "incompleto" : "pendente";
   const r = await sql<{ id: string }>`
     insert into erasure_text_jobs
@@ -111,6 +131,7 @@ export async function criarTrabalhoDeTexto(
 
 interface Linha {
   id: string;
+  organization_id: string;
   subject_id: string;
   subject_kind: TrabalhoDeTexto["subjectKind"];
   status: TrabalhoDeTexto["status"];
@@ -168,6 +189,7 @@ const publico = (l: Linha, aguardandoEntrega: number, pedido?: Pedido): Trabalho
   avisos: pedido?.podeFicar ?? [],
   criadoEm: new Date(l.created_at).toISOString(),
   concluidoEm: l.finished_at ? new Date(l.finished_at).toISOString() : null,
+  encerrado: l.state.encerrado ?? null,
 });
 
 export async function lerTrabalhoDeTexto(
@@ -312,8 +334,69 @@ export async function repetirTrabalhoDeTexto(
     where id = ${jobId} and status <> 'concluido' and state ? 'avisado'`.execute(trx);
   await sql`
     update erasure_text_jobs set status = 'pendente', step = 0, after_id = null,
-      state = state || '{"restam":{},"duvidas":{},"ilegiveis":{},"volta":1}'::jsonb, updated_at = now()
+      state = state || '{"restam":{},"duvidas":{},"ilegiveis":{},"volta":1}'::jsonb
+        || case when state ? 'reocultar' then jsonb_build_object('purga', state->'reocultar')
+                else '{}'::jsonb end,
+      updated_at = now()
     where id = ${jobId} and status = 'incompleto'`.execute(trx);
+}
+
+/** O motivo digitado, sem o que a troca ainda sabe ser do titular. `null` = troca que não existe. */
+export async function motivoSemTitular(
+  trx: Transaction<Database>,
+  jobId: string,
+  motivo: string,
+): Promise<string | null> {
+  const r = await sql<Linha>`select * from erasure_text_jobs where id = ${jobId}`.execute(trx);
+  if (!r.rows[0]) return null;
+  const spec = r.rows[0].spec;
+  return spec ? String(buildMatcher(spec).apply(motivo.trim()).value) : motivo.trim();
+}
+
+/**
+ * Fecha a troca que só não conclui porque há registro que não abre (chave perdida): apaga o que se
+ * procurava (`spec`) e encerra o pedido, dizendo quantos ficaram sem conferir. Sem volta.
+ */
+export async function encerrarTrabalhoSemConferir(
+  trx: Transaction<Database>,
+  jobId: string,
+  input: { actorUserId: string | null; motivo: string },
+): Promise<"ok" | "nao-cabe" | "pedido-incompleto"> {
+  const r = await sql<Linha>`
+    select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
+  const job = r.rows[0];
+  if (!job?.spec || job.status !== "incompleto" || job.state.purga) return "nao-cabe";
+  // Confere AGORA: citação que sobrou, ou registro que voltou a abrir, ainda é trabalho da troca.
+  const matcher = buildMatcher(job.spec);
+  const ilegiveis: Record<string, number> = {};
+  for (const step of SCRUB_STEPS) {
+    const c = await checkStep(trx, job.organization_id, matcher, step);
+    if (c.restam > 0) return "nao-cabe";
+    if (c.ilegiveis > 0) ilegiveis[step.lugar] = (ilegiveis[step.lugar] ?? 0) + c.ilegiveis;
+  }
+  if (Object.keys(ilegiveis).length === 0) return "nao-cabe";
+  const aberto = await sql`
+    select 1 from data_subject_requests
+    where status = 'pendente' and result->>'textoJobId' = ${jobId}
+      and coalesce(result->'falta' ?| array['trilha', 'livro'], false)`.execute(trx);
+  if (aberto.rows.length > 0) return "pedido-incompleto";
+  const encerrado = { em: new Date().toISOString(), motivo: input.motivo };
+  const semConferir = lista(ilegiveis).map(
+    (m) => `${m.lugar}: ${m.vezes} registro(s) encerrado(s) sem conferência.`,
+  );
+  await sql`
+    update erasure_text_jobs set status = 'concluido', spec = null, finished_at = now(),
+      updated_at = now(), state = state || ${JSON.stringify({ encerrado, ilegiveis })}::jsonb
+    where id = ${jobId}`.execute(trx);
+  await sql`
+    update data_subject_requests set status = 'concluido', executed_at = now(),
+      executed_by_user_id = ${input.actorUserId},
+      result = (result - 'fase' - 'falta') || jsonb_build_object(
+        'encerradoSemConferir', ${JSON.stringify(encerrado)}::jsonb,
+        'podeFicar', coalesce(result->'podeFicar', '[]'::jsonb)
+          || ${JSON.stringify(semConferir)}::jsonb)
+    where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
+  return "ok";
 }
 
 /** Um lote (ou a conferência de uma coluna). Devolve `true` enquanto houver o que fazer. */

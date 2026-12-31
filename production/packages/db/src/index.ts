@@ -148,6 +148,8 @@ export type {
 } from "./erasure-text-scrub.js";
 export {
   criarTrabalhoDeTexto,
+  encerrarTrabalhoSemConferir,
+  motivoSemTitular,
   rodarTrabalhoDeTexto,
   lerTrabalhoDeTexto,
   listarTrabalhosDeTexto,

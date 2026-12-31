@@ -116,7 +116,15 @@ export class AtendimentoTitularService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   /** Quantos registros ilegíveis entraram no arquivo em preparo (chave: os avisos daquele preparo). */
-  private readonly ilegiveisPorAviso = new WeakMap<string[], number>();
+  private readonly ilegiveisPorAviso = new WeakMap<string[], Set<string>>();
+
+  /** Por id: a mesma mensagem vista por dois caminhos conta uma vez. */
+  private marcarIlegiveis(avisos: string[], ids: string[]): void {
+    this.ilegiveisPorAviso.set(
+      avisos,
+      new Set([...(this.ilegiveisPorAviso.get(avisos) ?? []), ...ids]),
+    );
+  }
 
   private async pedidoAberto(trx: Transaction<Database>, id: string) {
     const pedido = await trx
@@ -164,7 +172,7 @@ export class AtendimentoTitularService {
               em: agora.toISOString(),
               arquivo: nome,
               sha256,
-              ilegiveis: this.ilegiveisPorAviso.get(avisos) ?? 0,
+              ilegiveis: this.ilegiveisPorAviso.get(avisos)?.size ?? 0,
             },
           }),
         })
@@ -281,9 +289,10 @@ export class AtendimentoTitularService {
         `${n.citam} mensagem(ns) de conversas de negócio citam o titular e não entraram no arquivo: revise antes de entregar.`,
       );
     }
-    if (n.ilegiveis > 0) {
+    if (n.semAbrir.length > 0) {
+      this.marcarIlegiveis(avisos, n.semAbrir);
       avisos.push(
-        `${n.ilegiveis} mensagem(ns) de conversas de negócio não puderam ser abertas e não foram conferidas.`,
+        `${n.semAbrir.length} mensagem(ns) de conversas de negócio não puderam ser abertas e não foram conferidas. O pedido não se conclui enquanto houver registro ilegível.`,
       );
     }
   }
@@ -482,10 +491,10 @@ export class AtendimentoTitularService {
       .orderBy("scheduled_at")
       .execute();
     const doRadar = await this.registrosDoUsuario(trx, id);
-    let semAbrir = 0;
+    const semAbrir: string[] = [];
     const abrir = (...args: Parameters<typeof lerTexto>) => {
       const lido = lerTexto(...args);
-      if (lido.ilegivel) semAbrir += 1;
+      if (lido.ilegivel) semAbrir.push(args[2]);
       return lido.texto;
     };
     const doNegocio = mensagens.map((m) => ({
@@ -496,11 +505,11 @@ export class AtendimentoTitularService {
       sent_at: m.sent_at,
       body: abrir(organizationId, "team_letters.envelope", m.id, m.envelope, m.cifra_chave),
     }));
-    if (semAbrir > 0) {
+    if (semAbrir.length > 0) {
       avisos.push(
-        `${semAbrir} mensagem(ns) suas não puderam ser abertas e estão marcadas no arquivo. O pedido não se conclui enquanto houver registro ilegível.`,
+        `${semAbrir.length} mensagem(ns) suas não puderam ser abertas e estão marcadas no arquivo. O pedido não se conclui enquanto houver registro ilegível.`,
       );
-      this.ilegiveisPorAviso.set(avisos, semAbrir);
+      this.marcarIlegiveis(avisos, semAbrir);
     }
     const acessos = await sql<Linha>`
       select created_at, last_used_at, ip, user_agent from user_sessions

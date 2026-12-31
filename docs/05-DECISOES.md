@@ -4966,3 +4966,9 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - **O corpo da mensagem de fornecedor é cifrado dentro de `supplier_events.proposal`**, como as conversas. Voltar para um código anterior a esta mudança mostra o texto cifrado na fila de Fornecedores.
 - **Registro ilegível não conclui nada.** A trilha é ocultada no próprio pedido; a troca que sobrou é retomada pelo administrador e roda na API, com a conta do programa.
 - **Retenção** segue a política existente: nenhum prazo novo.
+
+## 31/12/2026 — sexta revisão (FECHAREV6)
+
+- Troca presa só em registro ilegível: o administrador encerra, com motivo, senha e trilha; o `spec` é apagado.
+- A ocultação da trilha precisa se repetir, e não há de onde reler os identificadores depois da primeira. A própria `audit_log_subject_mask` guarda o que leu em `erasure_mask_terms` (sem GRANT ao programa nem à retenção) enquanto há troca aberta. Alternativa descartada: passar identificadores por parâmetro, que deixaria o programa mandar ocultar qualquer texto da trilha.
+- Sem volta de código para versão anterior à cifra (decisão de roteiro, `docs/tecnico/operacao.md`).

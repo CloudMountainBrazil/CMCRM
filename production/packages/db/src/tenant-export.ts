@@ -464,6 +464,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "lápides de eliminação por retenção/titular da cadeia da trilha (CRM-CADEIA, migration 0158): rastro da instalação de origem, sem dado do cliente",
   owner_backfill_log:
     "registro da correção única de donos (CRM-B3, migration 0146): ids para desfazer, sem dado do cliente; não se restaura",
+  erasure_mask_terms:
+    "o que a ocultação da trilha procura enquanto há troca aberta (0297); identificadores que se está apagando",
   erasure_text_jobs:
     "estado do esquecimento em andamento; guarda por pouco tempo os identificadores que se está apagando",
   erasure_demand_envelopes:

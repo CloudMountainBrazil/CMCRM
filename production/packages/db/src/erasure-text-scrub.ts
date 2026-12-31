@@ -265,6 +265,10 @@ const foraDaTroca = (motivo: string, tabelas: string): Record<string, string> =>
 export const FORA_DO_ESQUECIMENTO: Readonly<Record<string, string>> = {
   record_photos: "imagem de cadastro; a do titular é apagada pela anonimização da pessoa",
   ...foraDaTroca(
+    "o que a ocultação da trilha procura (0297): só a função lê; sai quando a troca fecha",
+    "erasure_mask_terms",
+  ),
+  ...foraDaTroca(
     "aviso de esquecimento entre as pontas (0290): identificadores e a decisão, prova do atendimento",
     "pair_erasure_notices",
   ),
@@ -674,9 +678,9 @@ export async function contarMensagensDeNegocioQueCitam(
   trx: Db,
   organizationId: string,
   ids: SubjectIdentifiers,
-): Promise<{ citam: number; ilegiveis: number }> {
+): Promise<{ citam: number; semAbrir: string[] }> {
   const matcher = buildMatcher(ids);
-  if (matcher.sqlPatterns.length === 0) return { citam: 0, ilegiveis: 0 };
+  if (matcher.sqlPatterns.length === 0) return { citam: 0, semAbrir: [] };
   const semAbrir = new Set<string>();
   const linhas = await selectCifradas(
     trx,
@@ -690,7 +694,7 @@ export async function contarMensagensDeNegocioQueCitam(
     citaPor(matcher),
     semAbrir,
   );
-  return { citam: linhas.length, ilegiveis: semAbrir.size };
+  return { citam: linhas.length, semAbrir: [...semAbrir] };
 }
 
 /** Só lê: o que ainda cita o titular numa coluna, depois da troca. */

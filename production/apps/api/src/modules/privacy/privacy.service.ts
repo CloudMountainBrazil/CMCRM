@@ -19,6 +19,8 @@ import {
   alvoDaPurga,
   repetirTrabalhoDeTexto,
   rodarTrabalhoDeTexto,
+  encerrarTrabalhoSemConferir,
+  motivoSemTitular,
   withTenant,
   type Database,
   type TenantContext,
@@ -448,6 +450,35 @@ export class PrivacyService {
         await this.temporal.purgeSubjectAudit(org, entityIds, extra);
       },
     });
+  }
+
+  /** O motivo como vai para a trilha: sem o que se sabe ser do titular. */
+  async motivoDoEncerramento(tenantContext: TenantContext, jobId: string, motivo: string) {
+    const limpo = await withTenant(this.db, tenantContext, (trx) =>
+      motivoSemTitular(trx, jobId, motivo),
+    );
+    if (limpo === null) throw new NotFoundException("Não há troca com este identificador.");
+    return limpo;
+  }
+
+  async encerrarTroca(tenantContext: TenantContext, jobId: string, motivo: string) {
+    const feito = await withTenant(this.db, tenantContext, (trx) =>
+      encerrarTrabalhoSemConferir(trx, jobId, {
+        actorUserId: tenantContext.actorUserId ?? null,
+        motivo,
+      }),
+    );
+    if (feito === "nao-cabe") {
+      throw new ConflictException(
+        "Só se encerra a troca que parou apenas por registro ilegível. Use Continuar a troca.",
+      );
+    }
+    if (feito === "pedido-incompleto") {
+      throw new ConflictException(
+        "O pedido deste esquecimento ainda não terminou. Execute o pedido de novo antes de encerrar.",
+      );
+    }
+    return { encerrada: true as const };
   }
 
   /** Ainda há texto por trocar? Um trabalho `incompleto` volta para a fila. */

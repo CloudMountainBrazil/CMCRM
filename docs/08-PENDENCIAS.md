@@ -1459,3 +1459,8 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 ## Cifra das mensagens sem o id da linha (B8, 30/12/2026)
 
 O dado autenticado é organização, coluna e versão da chave. Quem já escreve direto no banco pode copiar o texto cifrado de uma linha para outra da mesma organização e coluna, e o aplicativo o mostra a quem lê a linha de destino. Corrigir pede mudar os pontos que cifram e decifram e recifrar o que existe.
+
+## 31/12/2026 — FECHAREV6
+
+- Troca de texto criada antes da 0297 não tem os termos guardados: se continuar, o que ela gravar na trilha não é ocultado de novo.
+- Chave perdida de vez: pedido de acesso ou portabilidade com mensagem de negócio ilegível não se conclui; o encerramento vale só para o esquecimento.

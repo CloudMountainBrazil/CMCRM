@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -275,5 +275,18 @@ describe("R10: mensagens com o CMPCP", () => {
     expect(await mensagens.marcarLidas(tenant(), bdm.email, oportunidade)).toEqual({ lidas: 1 });
     expect(entregas).toHaveBeenCalledTimes(1);
     expect(await mensagens.marcarLidas(tenant(), bdm.email, oportunidade)).toEqual({ lidas: 0 });
+  });
+
+  it("recebida que não abre: reenvio não é conflito, é 503 até a chave voltar", async () => {
+    const corpo = doCmpcp("dem-r10-b");
+    expect((await receber("dem-r10-b", corpo)).status).toBe(201);
+    const [linha] = (await linhas()).filter((l) => l.remote_message_id === corpo.message_id);
+    const trocar = (body: string | null) =>
+      db().updateTable("opportunity_messages").set({ body: body! }).where("id", "=", linha!.id);
+    await trocar(randomBytes(60).toString("base64")).execute();
+    await expect(receber("dem-r10-b", corpo)).rejects.toMatchObject({ status: 503 });
+    await trocar(linha!.body).execute();
+    expect((await receber("dem-r10-b", corpo)).status).toBe(201);
+    expect((await receber("dem-r10-b", { ...corpo, body: "outra" })).status).toBe(409);
   });
 });

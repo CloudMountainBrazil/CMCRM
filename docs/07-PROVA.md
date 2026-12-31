@@ -1200,3 +1200,7 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 ## 31/12/2026 — FECHAREV5
 
 `rev5-3112.spec.ts` (22 casos, entre eles 360 sequências de convite, documentos, status, aprovação e retenção) e prova pela tela em 1850 e 390 (capturas em `evidencias/rev5` do dossiê da conferência). Mapa de quem grava, lê, apaga e exporta: `entrega/MAPA-DADO-FORNECEDOR.md`, no mesmo dossiê.
+
+## 31/12/2026 — sexta revisão (FECHAREV6)
+
+`apps/api/test/integration/rev6-3112.spec.ts` (ocultação repetida com o papel de retenção, encerramento, B1, B3) e o caso 503 em `r10-mensagens-cmpcp.spec.ts`.

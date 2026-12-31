@@ -644,11 +644,15 @@ export class OpportunityMessagingService {
         .where("sender_side", "=", "presales")
         .executeTakeFirst();
       if (!m) return null;
-      const texto = comChave(
-        () =>
-          lerTexto(params.organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave)
-            .texto,
+      const { texto, ilegivel } = comChave(() =>
+        lerTexto(params.organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave),
       );
+      // Sem abrir não se sabe se é a mesma: nem conflito, nem recibo. 503, e o CMPCP reenvia.
+      if (ilegivel && m.ocultada === null && m.autor === params.authorId) {
+        throw new ServiceUnavailableException(
+          "A mensagem já recebida não pôde ser aberta para comparação. Tente novamente.",
+        );
+      }
       // Depois de uma decisão de privacidade só o id do autor vale: repetir não restaura nada.
       return m.autor === params.authorId &&
         (m.ocultada !== null || (texto === params.body && m.nome === params.senderDisplayName))

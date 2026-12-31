@@ -3142,7 +3142,16 @@ export class CmiamMachineRoutesService {
         await withTenant(this.db, this.writeContext(req, organizationId), (trx) =>
           repetirTrabalhoDeTexto(trx, id),
         );
-        await rodarTrabalhoDeTexto(this.db, organizationId, id);
+        await rodarTrabalhoDeTexto(this.db, organizationId, id, {
+          // Antes de a troca fechar: o que a ocultação procura só existe enquanto ela está aberta.
+          purgar: async () => {
+            await this.auditPurger.purge(organizationId, done.userId, {
+              accountLinkId: done.accountLinkId,
+              externalId,
+              keepActions: [R19_ACTION],
+            });
+          },
+        });
       }
       const pendentes = await abertas();
       // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em

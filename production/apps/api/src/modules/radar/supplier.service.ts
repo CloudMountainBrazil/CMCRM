@@ -75,7 +75,8 @@ const MUDOU = "A situação mudou. Atualize a fila antes de decidir.";
  */
 const destinos = sql`
   select e.id, e.proposal, e.state, e.bid_id as "bidId", e.created_at as "createdAt",
-         d.lead_id as "leadId", coalesce(o.id, v.opp) as "opportunityId",
+         d.lead_id as "leadId",
+         coalesce(case when o.status = 'aberta' then o.id end, v.opp) as "opportunityId",
          u.id as "ownerId", u.name as "ownerName",
          case when u.id is not null then null
               when d.lead_id is null and duvida.tem then 'parecida'
@@ -93,7 +94,8 @@ const destinos = sql`
       select z.opportunity_id as opp
         from (${oportunidadesDiretas(sql`e.bid_id`, sql`e.proposal->>'lot'`)}) z
        where d.lead_id is null limit 1) v on true
-    left join opportunities o on o.id = coalesce(d.opp, v.opp) and o.status = 'aberta' and o.deleted_at is null
+    -- Fechada também: o dono dela segue sendo quem atende o certame.
+    left join opportunities o on o.id = coalesce(d.opp, v.opp) and o.deleted_at is null
     left join lateral (
       select count(*) as total, (array_agg(owner_user_id))[1] as owner from companies
        where archived_at is null and regexp_replace(tax_id, '[^0-9]', '', 'g') = e.proposal->>'cnpj') conta on true

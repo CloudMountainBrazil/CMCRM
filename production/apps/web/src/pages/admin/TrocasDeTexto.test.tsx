@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   listarDemandasRetidas: vi.fn().mockResolvedValue([]),
   descartarDemandaRetida: vi.fn(),
   continuarTrocaDeTexto: vi.fn().mockResolvedValue({}),
+  encerrarTrocaDeTexto: vi.fn().mockResolvedValue({}),
+  getConfirmacao: vi.fn().mockResolvedValue({ modo: "senha" }),
 }));
 vi.mock("../../api/privacy.js", () => api);
 
@@ -46,6 +48,36 @@ describe("andamento do esquecimento", () => {
     expect(screen.getByText("600 de 1.500 registros trocados.")).toBeInTheDocument();
     expect(screen.getByText(/pode sair desta tela e voltar depois/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continuar a troca" })).not.toBeInTheDocument();
+  });
+
+  it("parada só por registro ilegível: encerra com motivo e senha", async () => {
+    mostrar({
+      status: "incompleto",
+      parado: true,
+      ilegiveis: [{ lugar: "Mensagens da equipe", vezes: 1 }],
+    });
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole("button", { name: "Encerrar sem conferir" }));
+    const botao = await screen.findByRole("button", { name: "Encerrar (irreversível)" });
+    await u.type(screen.getByLabelText(/Sua senha/), "senha-de-teste");
+    expect(botao).toBeDisabled();
+    await u.type(screen.getByLabelText(/Motivo/), "Chave perdida de vez.");
+    await u.click(botao);
+    expect(api.encerrarTrocaDeTexto).toHaveBeenCalledWith("j1", {
+      motivo: "Chave perdida de vez.",
+      senha: "senha-de-teste",
+    });
+  });
+
+  it("com citação sobrando não oferece encerrar", async () => {
+    mostrar({
+      status: "incompleto",
+      parado: true,
+      restam: [{ lugar: "Tarefas", vezes: 1 }],
+      ilegiveis: [{ lugar: "Mensagens da equipe", vezes: 1 }],
+    });
+    await screen.findByRole("button", { name: "Continuar a troca" });
+    expect(screen.queryByRole("button", { name: "Encerrar sem conferir" })).not.toBeInTheDocument();
   });
 
   it("2. fim: o trocado, o não trocado, o motivo e o caminho", async () => {

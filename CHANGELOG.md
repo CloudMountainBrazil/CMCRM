@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — sexta revisão (FECHAREV6, 31/12/2026)
+
+- **Encerrar sem conferir:** a troca de texto presa só em registro ilegível pode ser fechada pelo administrador, com motivo e senha. Fica na trilha, e o nome, o e-mail e o telefone guardados para a busca são apagados.
+- **Trilha:** cada volta da troca de texto oculta de novo o que gravou nela.
+- **Pedido de acesso:** mensagem de conversa de negócio que não abre também impede a conclusão.
+- **CMPCP:** reenvio de mensagem já recebida que não abre responde 503, e não mais conflito.
+- **Fornecedores:** com a oportunidade fechada, o evento seguinte continua indo ao dono dela.
+- **Volta de versão:** depois de publicada a cifra, o código não volta a uma versão anterior a ela (ver `docs/tecnico/operacao.md`).
+- Migração `0297` (termos da ocultação, sem acesso pelo programa).
+
 ## Não publicado — quinta revisão (FECHAREV5, 31/12/2026)
 
 - **Um lead ou uma oportunidade por licitação:** a compra registrada numa oportunidade não ganha lead pelo portal, pelo Radar nem à mão; a retenção mantém esse vínculo.

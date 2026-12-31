@@ -39,6 +39,7 @@ import { AtendimentoTitularService } from "./atendimento-titular.service.js";
 import {
   AnonymizeConfirmadoDto,
   ConfirmacaoDto,
+  EncerrarTrocaDto,
   EntregarPedidoDto,
 } from "./dto/confirmacao.dto.js";
 
@@ -222,6 +223,30 @@ export class PrivacyController {
   ) {
     await this.registrar(tenantContext, "privacy.erasure_resumed", "erasure_text_jobs", id);
     return this.privacy.continuarTroca(tenantContext, id);
+  }
+
+  @Post("erasure-jobs/:id/close")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Encerra a troca presa em registro ilegível, com motivo. Sem volta e auditado.",
+  })
+  async encerrarTroca(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: { sid?: string },
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: EncerrarTrocaDto,
+  ) {
+    await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
+    const motivo = await this.privacy.motivoDoEncerramento(tenantContext, id, dto.motivo);
+    await this.registrar(
+      tenantContext,
+      "privacy.erasure_closed_unchecked",
+      "erasure_text_jobs",
+      id,
+      { motivo },
+    );
+    return this.privacy.encerrarTroca(tenantContext, id, motivo);
   }
 
   @Get("erasure-demands")

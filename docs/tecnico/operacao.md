@@ -172,3 +172,8 @@ Saída HTTPS para `sistemas.tcepe.tc.br`, `api.dados.pb.gov.br`, `dados.tce.rs.g
 ## Migração `0291` (P0F)
 
 Aditiva: três colunas em `proposals`.
+
+## Volta de versão com texto cifrado: proibida
+
+Depois que uma versão com a cifra das mensagens (0200 em diante, incluindo o texto da mensagem de fornecedor) gravar dado, **não volte o código para uma versão anterior a ela**. O código antigo não decifra: o esquecimento não acha o nome dentro do texto cifrado e conclui como se não houvesse citação, e a exportação leva o texto cifrado. A migração 0200 recusa a volta quando há mensagem cifrada, mas voltar só a imagem não passa por ela, e a coluna do fornecedor não entra nessa conferência. A falha se corrige para a frente, com uma versão nova.
+

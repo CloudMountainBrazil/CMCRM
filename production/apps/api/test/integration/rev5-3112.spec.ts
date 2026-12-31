@@ -463,7 +463,9 @@ describe("M4: registro ilegível", () => {
     expect(
       decifrarTexto(org.id, "team_letters.envelope", ruim, linha.envelope, linha.cifra_chave),
     ).not.toContain("Doralice");
-    expect(ocultadas).toEqual([[pessoa]]);
+    // Revisão 6: cada volta da troca oculta a trilha de novo, só com o id do titular.
+    expect(ocultadas.length).toBeGreaterThan(1);
+    for (const ids of ocultadas) expect(ids).toEqual([pessoa]);
     await rodar(sql`delete from team_letters where id = ${ruim}`);
   });
 });

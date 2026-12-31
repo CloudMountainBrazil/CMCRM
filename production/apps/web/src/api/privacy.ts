@@ -203,6 +203,15 @@ export interface TrocaDeTextoDto {
   avisos: string[];
   criadoEm: string;
   concluidoEm: string | null;
+  /** Fechada por um administrador sem conferir os registros ilegíveis. */
+  encerrado?: { em: string; motivo: string } | null;
+}
+
+export function encerrarTrocaDeTexto(
+  id: string,
+  payload: { motivo: string; senha?: string },
+): Promise<unknown> {
+  return apiPost(`/privacy/erasure-jobs/${id}/close`, payload);
 }
 
 export function listarTrocasDeTexto(): Promise<TrocaDeTextoDto[]> {

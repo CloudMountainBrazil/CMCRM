@@ -246,7 +246,7 @@ describe("R11-05 e R5-04: ocultação alcança a conversa cifrada", () => {
       await withTenant(getAppDb(), tenantOf(m.org), (trx) =>
         contarMensagensDeNegocioQueCitam(trx, m.org.id, { names: [NOME], emails: [EMAIL] }),
       ),
-    ).toEqual({ citam: 2, ilegiveis: 0 });
+    ).toEqual({ citam: 2, semAbrir: [] });
     await withTenant(getAppDb(), tenantOf(m.org), (trx) =>
       new PrivacyService(getAppDb(), {} as never).anonymizePerson(trx, pessoa),
     );
