@@ -495,8 +495,11 @@ function CartaoConexao({
         />
         <DataPanel
           label="Resultado do último sinal de vida"
-          value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
-          tone={platform?.last_heartbeat_ok === false ? "perigo" : "neutro"}
+          // Respondido mas com assinatura recusada também é falha: há erro gravado.
+          value={rotuloDeHeartbeat(
+            platform?.last_heartbeat_error ? false : platform?.last_heartbeat_ok,
+          )}
+          tone={platform?.last_heartbeat_error ? "perigo" : "neutro"}
         />
         {platform?.last_heartbeat_error ? (
           /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
