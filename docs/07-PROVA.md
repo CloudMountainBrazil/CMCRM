@@ -1232,3 +1232,9 @@ No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, 
 - Suíte inteira em `3cacc28d`: API 3070 passaram, 4 puladas (16 partes); web 974; worker 415; db 46; integrations-security 62; ai-gateway 30; update-plan 10. Nenhuma falha.
 - DEV (base fictícia, sem migração): API, worker e web em `3cacc28d`; IA desligada antes e depois. Diálogo de encerramento em 1850 e 390, sem rolagem lateral; o botão só libera com a confirmação (respostas de privacidade simuladas, nada gravado).
 - Não provado: par real com o CMPCP, IA, e-mail, CMIaM na instalação nova. Os 124 cenários em três motores não rodaram; o comando está no dossiê da conferência (`entrega/BATERIA-124.md`).
+
+## JUNTA8: comando recusado e nomes trocados com o CMSaaS (31/12/2026, código `5a0e285d`, não publicado)
+
+- Suíte em partes, em contêineres descartáveis, sobre `e5a430ea`: API 3067 verdes e 3 vermelhos (lista de permissão do `withScheduler` e 2 do antivírus, ausente no laboratório), 4 pulados; worker 420/420; web 974/974; `ai-gateway`, `integrations-security` e `update-plan` 102/102. Em `5a0e285d`: os 3 repetidos verdes (arquivos com 15/15), banco limpo 46/46, área do worker 26/26, `typecheck`, `format:check`, `lint` (0 erros) e `build` verdes. Duas partes da API (10 e 11) só encerraram no limite de tempo, depois do resumo.
+- Tela de Subscrição aberta em 1850 e 390, cheia e vazia, com a API simulada.
+- Não provado: troca real com um CMSaaS no ar (os nomes vêm do código dele), e2e (BATERIA-124) e o relato de problema contra o CMSaaS real.
