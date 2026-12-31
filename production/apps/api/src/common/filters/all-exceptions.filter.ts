@@ -14,6 +14,7 @@ import {
   isCmiamMachinePath,
   sendCmiamEnvelope,
 } from "../../modules/cmiam-integration/cmiam-error-envelope.js";
+import { CODIGO_CHAVE_AUSENTE } from "../../modules/privacy/chave-ausente.js";
 
 const CODIGO_TROCA_DE_SENHA = "PASSWORD_CHANGE_REQUIRED";
 const PRESALES_INBOUND_PREFIX = "/api/external/presales/v1";
@@ -159,7 +160,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         codigo.startsWith("VERTICAL_") ||
         // Licitação: a tela precisa do motivo e dos certames parecidos para a pessoa decidir.
         codigo.startsWith("BID_") ||
-        codigo === CODIGO_TROCA_DE_SENHA)
+        codigo === CODIGO_TROCA_DE_SENHA ||
+        codigo === CODIGO_CHAVE_AUSENTE)
         ? codigo
         : undefined;
     void response.status(status).send({

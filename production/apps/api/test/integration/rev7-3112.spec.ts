@@ -9,6 +9,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import { completarTrocasAntigas } from "../../../../packages/db/migrations/0298_resposta_fora_da_trilha_e_trocas_antigas.js";
+import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
@@ -107,6 +108,9 @@ beforeAll(async () => {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
+  // O mesmo filtro do main.ts: é ele que decide o que do erro chega à tela.
+  const logger = { setContext() {}, warn() {}, error() {} };
+  app.useGlobalFilters(new AllExceptionsFilter(logger as never));
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   quem = admin;
