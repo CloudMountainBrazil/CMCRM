@@ -51,6 +51,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "privacy.pair_erasure_received": "Aviso de esquecimento recebido do par",
   "privacy.pair_erasure_decided": "Aviso de esquecimento do par decidido",
   "privacy.erasure_resumed": "Ocultação retomada",
+  "privacy.erasure_closed_unchecked": "Ocultação encerrada sem conferir",
   "privacy.mailbox_password_erased": "Senhas de caixa pessoal apagadas",
   "privacy.erasure_demand_discarded": "Solicitação de ocultação descartada",
   "privacy.anonymize": "Anonimização de contato",
