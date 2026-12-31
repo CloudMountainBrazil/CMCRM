@@ -96,10 +96,29 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
     return Number(linha.value);
   }
 
-  it("proposta COMERCIAL aprovada move o valor da oportunidade", async () => {
+  it("proposta COMERCIAL só move o valor quando liberada; a aprovação interna não (R2-07)", async () => {
     const opportunityId = await createSyntheticOpportunity(org, companyId, stage, "Comercial move");
     const ref = "dem-comercial-move";
     await criarDemanda(opportunityId, ref);
+
+    const valorInicial = await valorDaOportunidade(opportunityId);
+    const aprovada = await service.registrarProposta(
+      novoParVazio(),
+      ref,
+      "idem-key-comercial-aprovada",
+      {
+        presales_proposal_id: "prop_comercial_move",
+        version: 1,
+        status: "approved",
+        proposal_type: "commercial",
+        total_value: 500000,
+        currency: "BRL",
+        items: [],
+      },
+    );
+    expect(aprovada.status).toBe(201);
+    expect((aprovada.corpo as Record<string, unknown>).value_trail_entry_id).toBeUndefined();
+    expect(await valorDaOportunidade(opportunityId)).toBe(valorInicial);
 
     const resposta = await service.registrarProposta(
       novoParVazio(),
@@ -108,7 +127,7 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
       {
         presales_proposal_id: "prop_comercial_move",
         version: 1,
-        status: "approved",
+        status: "sent",
         proposal_type: "commercial",
         total_value: 500000,
         currency: "BRL",
@@ -121,7 +140,7 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
     expect(await valorDaOportunidade(opportunityId)).toBe(500000);
   });
 
-  it("proposta TÉCNICA aprovada NÃO move o valor da oportunidade", async () => {
+  it("proposta TÉCNICA liberada NÃO move o valor da oportunidade", async () => {
     const opportunityId = await createSyntheticOpportunity(
       org,
       companyId,
@@ -139,7 +158,7 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
       {
         presales_proposal_id: "prop_tecnica_nao_move",
         version: 1,
-        status: "approved",
+        status: "sent",
         proposal_type: "technical",
         total_value: 0,
         currency: "BRL",
@@ -170,7 +189,7 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
       {
         presales_proposal_id: "prop_seq_comercial",
         version: 1,
-        status: "approved",
+        status: "sent",
         proposal_type: "commercial",
         total_value: 750000,
         currency: "BRL",
@@ -185,7 +204,7 @@ describe("cdc16 F4 — o tipo da proposta decide O QUE o valor diz (alerta do do
     const tecnica = await service.registrarProposta(novoParVazio(), ref, "idem-key-seq-tecnica", {
       presales_proposal_id: "prop_seq_tecnica",
       version: 1,
-      status: "approved",
+      status: "sent",
       proposal_type: "technical",
       total_value: 0,
       currency: "BRL",

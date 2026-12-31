@@ -201,6 +201,19 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
     expect(cmpcp.leituras).toContain((await linha(recebida)).remote_message_id);
   });
 
+  it("uma mensagem que não se decifra fica anotada e não segura as outras", async () => {
+    const velha = new Date(Date.now() - 180_000).toISOString();
+    const ruim = await mensagem({ created_at: velha, cifra_chave: "vsumida" });
+    const boa = await mensagem({ created_at: new Date(Date.now() - 120_000).toISOString() });
+    await reenviarMensagensPendentes(db);
+    expect((await linha(boa)).delivery_status).toBe("entregue");
+    expect(await linha(ruim)).toMatchObject({
+      delivery_status: "pendente",
+      delivery_error: "Não foi possível preparar o envio. Avise quem administra.",
+    });
+    await migrator.deleteFrom("opportunity_messages").where("id", "=", ruim).execute();
+  });
+
   it("sem anúncio no CMPCP não envia; par desfeito falha com motivo", async () => {
     cmpcp.anuncia = false;
     await verificarParDoPresales(db);

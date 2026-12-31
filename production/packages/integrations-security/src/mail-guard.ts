@@ -19,6 +19,8 @@
  * exceção de host tem de ser tratada em decisão própria (não existe hoje). O bloqueio da saída
  * 25/465/587/2525 no host (infra, 07/12/2026) continua sendo a barreira de rede; esta é a do produto.
  */
+import { faltouProtecao, SEM_PROTECAO_DE_TRANSPORTE } from "./mail-transport.js";
+
 export const MAIL_ALLOWLIST_ENV = "CMCRM_MAIL_ALLOWED_RECIPIENT_DOMAINS";
 
 export class MailRecipientBlockedError extends Error {
@@ -144,5 +146,10 @@ export async function sendMail<M extends MailMessageLike>(
     [message.to, message.cc, message.bcc, message.envelope ? message.envelope.to : undefined],
     allowlist,
   );
-  return (await (transport.sendMail as (m: M) => Promise<MailSendResult>)(message)) ?? {};
+  try {
+    return (await (transport.sendMail as (m: M) => Promise<MailSendResult>)(message)) ?? {};
+  } catch (err) {
+    if (faltouProtecao(err)) throw new Error(SEM_PROTECAO_DE_TRANSPORTE, { cause: err });
+    throw err;
+  }
 }

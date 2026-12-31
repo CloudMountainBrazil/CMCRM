@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { registrarCertame, type Database } from "db";
+import { naCarteira, quemE } from "../radar/radar-scope.js";
 import { guardarEComparar, travarAnos } from "../radar/semelhantes.js";
 
 type Tx = Transaction<Database>;
@@ -57,6 +58,24 @@ const semMarca = ({ bidId, orgao, processo, numero, ano, responsavel }: Candidat
   responsavel,
 });
 
+async function naMinhaCarteira(
+  trx: Tx,
+  organizationId: string,
+  actorUserId: string,
+  bidIds: string[],
+): Promise<string[]> {
+  const quem = await quemE(trx, { organizationId, actorUserId });
+  const dono = sql`coalesce(o.owner_user_id, l.owner_user_id)`;
+  const { rows } = await sql<{ id: string }>`
+    select distinct bl.bid_id as id from bid_leads bl
+      join leads l on l.id = bl.lead_id
+      left join opportunities o on o.id = l.converted_opportunity_id and o.deleted_at is null
+     where bl.bid_id in (${sql.join(bidIds)})
+       and not ${naCarteira(quem, dono)}`.execute(trx);
+  const alheios = new Set(rows.map((r) => r.id));
+  return bidIds.filter((id) => !alheios.has(id));
+}
+
 /**
  * Lead criado à mão que é uma licitação entra pela mesma porta das fontes. Havendo lead do mesmo
  * certame, ou um parecido ainda não resolvido, recusa: não cria o segundo nem junta calado.
@@ -111,15 +130,20 @@ export async function vincularLeadAoCertame(
       objeto: dados.objeto || lead?.message || null,
     });
   }
-  if (dados.distinctFrom?.length && actorUserId) {
+  // Só declara "é outra" quem alcança o lead parecido; o de outra carteira fica para o gestor.
+  const outras =
+    dados.distinctFrom?.length && actorUserId
+      ? await naMinhaCarteira(trx, organizationId, actorUserId, dados.distinctFrom)
+      : [];
+  if (outras.length) {
     await trx
       .updateTable("bid_doubts")
       .set({ state: "diferente", decided_by: actorUserId, decided_at: new Date().toISOString() })
       .where("state", "=", "pendente")
       .where((eb) =>
         eb.or([
-          eb.and([eb("bid_id", "=", certame.bidId), eb("other_bid_id", "in", dados.distinctFrom!)]),
-          eb.and([eb("other_bid_id", "=", certame.bidId), eb("bid_id", "in", dados.distinctFrom!)]),
+          eb.and([eb("bid_id", "=", certame.bidId), eb("other_bid_id", "in", outras)]),
+          eb.and([eb("other_bid_id", "=", certame.bidId), eb("bid_id", "in", outras)]),
         ]),
       )
       .execute();
@@ -134,7 +158,10 @@ export async function vincularLeadAoCertame(
   if (parecidos.length)
     throw new ConflictException({
       code: "BID_SIMILAR",
-      message: "Pode ser a mesma licitação de um lead que já existe. Confira antes de criar.",
+      message:
+        outras.length < (dados.distinctFrom?.length ?? 0)
+          ? "Pode ser a mesma licitação de um lead de outra carteira. Peça ao gestor para decidir."
+          : "Pode ser a mesma licitação de um lead que já existe. Confira antes de criar.",
       candidates: parecidos.map(semMarca),
     });
   await trx

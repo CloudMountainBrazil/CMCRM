@@ -276,7 +276,7 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
       .set({ status: "processando", scan_verdict: null })
       .where("id", "=", arquivos[2]!.id)
       .execute();
-    await expect(enviar(escolha(2))).rejects.toThrow("ainda não aprovou");
+    await expect(enviar(escolha(2))).rejects.toThrow("aguardando a verificação do antivírus");
     await db()
       .updateTable("documents")
       .set({ uploaded_by_user_id: outro.id })

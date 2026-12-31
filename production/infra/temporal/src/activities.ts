@@ -1466,78 +1466,88 @@ export async function embedDocumentChunksActivity(input: {
   // vetor precisa continuar correspondendo ao pedaço certo do documento, senão a busca semântica
   // corrompe em silêncio.
   const TAMANHO_LOTE_EMBEDDINGS = 500;
-  const vectors: number[][] = [];
+  let indexados = 0;
   let inputTokensTotal = 0;
   let custoCobradoUsdTotal = 0;
   const chaveEfetiva = chaveDaTentativa(input.idempotencyKey);
   let limiteDeIa: unknown;
-  for (let inicio = 0; inicio < pendentes.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
-    const trechos = pendentes.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS);
-    const lote = trechos.map((c) => c.text);
-    const resultado = await comConflitoDefinitivo(async () =>
-      gerarEmbeddingsViaGateway(
-        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${trechos[0]!.index}`), input.organizationId),
-        { taskType: "sistema:embeddings-documento", texts: lote },
-        { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
-      ),
-    ).catch((err: unknown) => {
-      // Bateu no limite: os lotes já prontos são gravados abaixo e só então a falha sobe.
-      if (!(err instanceof ApplicationFailure && err.type === "LimiteDeChamadasDeIaError"))
-        throw err;
-      limiteDeIa = err;
-      return null;
+  // Cada lote é gravado assim que chega: a falha de um não faz pagar de novo os anteriores.
+  const gravarLote = (trechos: typeof pendentes, vectors: number[][]) =>
+    withTenant(db, escopo, async (trx) => {
+      for (let i = 0; i < vectors.length; i++) {
+        const chunk = trechos[i]!;
+        // Gravado aqui, na activity que gera o vetor (pgvector exige o cast explícito).
+        const vectorLiteral = `[${vectors[i]!.join(",")}]`;
+        const indice = {
+          embedding: sql<string>`${vectorLiteral}::vector`,
+          embedding_model: "text-embedding-3-small",
+        };
+        await trx
+          .insertInto("document_chunks")
+          .values({
+            organization_id: input.organizationId,
+            document_id: input.documentId,
+            chunk_index: chunk.index,
+            page: chunk.page,
+            start_offset: chunk.startOffset,
+            end_offset: chunk.endOffset,
+            text: chunk.text,
+            ...indice,
+          })
+          .onConflict((oc) => oc.columns(["document_id", "chunk_index"]).doUpdateSet(indice))
+          .execute();
+      }
     });
-    if (!resultado) break;
-    // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
-    // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
-    if (!resultado.ok) throw new Error(resultado.motivo);
-    vectors.push(...resultado.dados.vectors);
-    inputTokensTotal += resultado.dados.inputTokens;
-    custoCobradoUsdTotal += resultado.custoCobradoUsd;
-  }
-
-  // Grava aqui, na própria activity que gera o vetor (pgvector exige o cast explícito).
-  await withTenant(db, escopo, async (trx) => {
-    for (let i = 0; i < vectors.length; i++) {
-      const chunk = pendentes[i]!;
-      const vectorLiteral = `[${vectors[i]!.join(",")}]`;
-      const indice = {
-        embedding: sql<string>`${vectorLiteral}::vector`,
-        embedding_model: "text-embedding-3-small",
-      };
-      await trx
-        .insertInto("document_chunks")
-        .values({
-          organization_id: input.organizationId,
-          document_id: input.documentId,
-          chunk_index: chunk.index,
-          page: chunk.page,
-          start_offset: chunk.startOffset,
-          end_offset: chunk.endOffset,
-          text: chunk.text,
-          ...indice,
-        })
-        .onConflict((oc) => oc.columns(["document_id", "chunk_index"]).doUpdateSet(indice))
-        .execute();
+  try {
+    for (let inicio = 0; inicio < pendentes.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
+      const trechos = pendentes.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS);
+      const lote = trechos.map((c) => c.text);
+      const resultado = await comConflitoDefinitivo(async () =>
+        gerarEmbeddingsViaGateway(
+          await opcoesDoGateway(
+            "assincrono",
+            chaveDoPasso(chaveEfetiva, `lote-${trechos[0]!.index}`),
+            input.organizationId,
+          ),
+          { taskType: "sistema:embeddings-documento", texts: lote },
+          { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
+        ),
+      ).catch((err: unknown) => {
+        // Bateu no limite: os lotes prontos já estão gravados; a falha sobe no fim.
+        if (!(err instanceof ApplicationFailure && err.type === "LimiteDeChamadasDeIaError"))
+          throw err;
+        limiteDeIa = err;
+        return null;
+      });
+      if (!resultado) break;
+      // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
+      // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
+      if (!resultado.ok) throw new Error(resultado.motivo);
+      inputTokensTotal += resultado.dados.inputTokens;
+      custoCobradoUsdTotal += resultado.custoCobradoUsd;
+      await gravarLote(trechos, resultado.dados.vectors);
+      indexados += resultado.dados.vectors.length;
     }
-  });
-
-  await recordSystemAiRun(db, input.organizationId, {
-    task: "embeddings-documento",
-    targetType: "document",
-    targetId: input.documentId,
-    provider: EMBEDDING_PROVIDER,
-    model: EMBEDDING_MODEL,
-    tokensInput: inputTokensTotal,
-    // O custo gravado passa a ser o COBRADO pelo CMSaaS, não o estimado por nós: é o que a
-    // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
-    // daria dois números para a mesma chamada, e o do cliente seria o errado.
-    costUsd: custoCobradoUsdTotal,
-    summary: { chunks: vectors.length },
-  });
+  } finally {
+    // O que já foi cobrado entra no consumo mesmo que um lote seguinte falhe.
+    if (indexados || limiteDeIa)
+      await recordSystemAiRun(db, input.organizationId, {
+        task: "embeddings-documento",
+        targetType: "document",
+        targetId: input.documentId,
+        provider: EMBEDDING_PROVIDER,
+        model: EMBEDDING_MODEL,
+        tokensInput: inputTokensTotal,
+        // O custo gravado passa a ser o COBRADO pelo CMSaaS, não o estimado por nós: é o que a
+        // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
+        // daria dois números para a mesma chamada, e o do cliente seria o errado.
+        costUsd: custoCobradoUsdTotal,
+        summary: { chunks: indexados },
+      });
+  }
   if (limiteDeIa) throw limiteDeIa;
 
-  return { embeddedChunks: prontos + vectors.length, totalCostUsd: custoCobradoUsdTotal };
+  return { embeddedChunks: prontos + indexados, totalCostUsd: custoCobradoUsdTotal };
 }
 
 /**

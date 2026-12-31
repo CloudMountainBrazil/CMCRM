@@ -235,6 +235,8 @@ Se o arquivo tiver senha, macro, estiver danificado ou for grande demais, o docu
 4. Confira título, responsável e prazo, marque o que vale e clique em **Criar tarefa**.
 
 Promessa do cliente e ação já cumprida aparecem à parte e não viram tarefa. O prazo só vem preenchido quando o texto traz uma data. Criar de novo a mesma ação não gera outra tarefa. O que você digitou e não salvou continua lá se trocar de tela, mas se perde ao recarregar a página.
+A **nota de voz** e a leitura de arquivo para criar uma oportunidade usam IA. A tela mostra o custo máximo antes do clique; sem saldo, o botão fica desligado.
+
 ## Licitações
 
 **Pode ser repetida.** Quando duas publicações parecem a mesma compra, o CMCRM não cria o segundo lead. Abra **Comparar e juntar**, confira os dois lados e escolha. Juntar mantém o histórico e os documentos.

@@ -280,6 +280,9 @@ function DialogoDoServidor({
           label="Conexão segura desde o início (normalmente na porta 465)"
           {...register("smtpUseTls")}
         />
+        <p className="type-aux text-text-muted">
+          Desmarcada, o servidor precisa aceitar STARTTLS. Sem conexão protegida nada é enviado.
+        </p>
         <Grade>
           <Campo
             label="Usuário (também é o remetente)"

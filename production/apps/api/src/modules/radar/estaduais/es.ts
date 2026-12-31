@@ -38,10 +38,11 @@ export class FonteEs extends FonteEstadual {
     signal: AbortSignal,
   ) {
     if (!endereco) return { linhas: [] as Record<K, string>[], modificado: Number.NaN };
-    const r = await this.http.pedir(endereco, signal);
+    let resposta: Response | undefined;
+    const corpo = await this.http.bytes(endereco, signal, undefined, (r) => (resposta = r));
+    const r = resposta!;
     const modificado = Date.parse(r.headers.get("last-modified") ?? "");
     const linhas: Record<K, string>[] = [];
-    const corpo = new Uint8Array(await r.arrayBuffer());
     for await (const l of csv([corpo], { sigla: "ES", separador: ";", colunas })) linhas.push(l);
     return { linhas, modificado };
   }

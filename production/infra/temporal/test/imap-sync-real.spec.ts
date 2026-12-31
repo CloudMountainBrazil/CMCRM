@@ -7,6 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { createDb, createPool, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { ImapFlow } from "imapflow";
+import { connect } from "node:net";
+import { createServer as createTlsServer, type Server } from "node:tls";
+import { certificadoDeTeste } from "../../../apps/api/test/helpers/smtp-de-captura.js";
 import { encryptSecret } from "integrations-security";
 
 /**
@@ -100,7 +103,17 @@ let migratorDb: Kysely<Database>;
 let appDb: Kysely<Database>;
 const createdOrgIds: string[] = [];
 
-beforeAll(() => {
+const tunel = { porta: 0 } as { porta: number; servidor?: Server };
+
+beforeAll(async () => {
+  tunel.servidor = createTlsServer(certificadoDeTeste(), (cliente) => {
+    const alvo = connect(GREENMAIL_IMAP_PORT, GREENMAIL_HOST);
+    cliente.on("error", () => alvo.destroy());
+    alvo.on("error", () => cliente.destroy());
+    cliente.pipe(alvo).pipe(cliente);
+  });
+  await new Promise<void>((pronto) => tunel.servidor!.listen(0, "127.0.0.1", pronto));
+  tunel.porta = (tunel.servidor.address() as { port: number }).port;
   migratorDb = createDb(createPool(process.env.MIGRATOR_DATABASE_URL!, 2));
   appDb = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
 });
@@ -113,6 +126,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  tunel.servidor?.close();
   await migratorDb.destroy();
   await appDb.destroy();
 });
@@ -134,8 +148,9 @@ async function seedOrgWithConnection(namePrefix: string): Promise<{ orgId: strin
       organization_id: orgId,
       user_id: null,
       imap_host: GREENMAIL_HOST,
-      imap_port: GREENMAIL_IMAP_PORT,
-      imap_use_tls: false,
+      // O produto exige proteção: chega ao Greenmail por um túnel TLS do próprio teste.
+      imap_port: tunel.porta,
+      imap_use_tls: true,
       smtp_host: GREENMAIL_HOST,
       smtp_port: GREENMAIL_SMTP_PORT,
       smtp_use_tls: false,

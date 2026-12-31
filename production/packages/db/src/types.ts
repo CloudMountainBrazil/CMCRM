@@ -2428,6 +2428,8 @@ export interface PresalesDemandEventsTable {
  * vinculado, substituído por completo a cada `PUT`, como o contrato manda. Uma linha por demanda.
  */
 export interface PresalesDemandProjectStateTable {
+  /** 0293: instante do fato na origem. */
+  changed_at: ColumnType<Date | null, string | null | undefined, string | null>;
   id: Generated<string>;
   organization_id: string;
   demand_id: string;
@@ -2466,6 +2468,9 @@ export interface PresalesProposalDocumentHistoryTable {
 }
 
 export interface PresalesProposalProvenanceTable {
+  /** 0293: instante do fato na origem e cadeia da proposta. */
+  changed_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  chain_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<string>;
   organization_id: string;
   proposal_id: string;

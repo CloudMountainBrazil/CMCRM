@@ -242,3 +242,7 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Registro da reunião (migração `0260`, 30/12/2026)
 
 `meetings` ganha `situation` (`agendada`, `realizada`, `nao_realizada`, `cancelada`), `outcome`, `notes_text` e `suggestions`. `status` segue sendo o processamento da gravação. `documents.meeting_id` liga o arquivo à reunião, e quem não vê a reunião não vê o arquivo. `tasks.meeting_id` e `tasks.meeting_action_key` têm índice único por organização: a chave sai do trecho que sustenta a ação, não do título.
+
+## Ordem da origem (0293)
+
+`presales_proposal_provenance` guarda `changed_at` (instante do fato no CMPCP) e `chain_id` (cadeia da proposta); `presales_demand_project_state` guarda `changed_at`. Todos opcionais.

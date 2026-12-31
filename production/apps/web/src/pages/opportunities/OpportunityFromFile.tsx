@@ -4,6 +4,7 @@ import { listDrafts, startDraft, type OpportunityDraft } from "../../api/opportu
 import { updateDocument, downloadDocument } from "../../api/documents.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { ApiError } from "../../api/client.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 
 const labels: Record<string, string> = {
   name: "Nome",
@@ -123,6 +124,8 @@ export function OpportunityFromFile({
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [archiving, setArchiving] = useState<string>();
+  // R2-08/R2-09: a leitura do arquivo é paga; o custo máximo aparece antes e, sem ele, não há envio.
+  const custo = useCustoDeIa("documento");
   const inFlight = useRef(false);
   const review = useRef(onReview);
   useEffect(() => {
@@ -160,7 +163,7 @@ export function OpportunityFromFile({
     };
   }, [reload, selected]);
   async function upload(file: File) {
-    if (inFlight.current) return;
+    if (inFlight.current || custo.bloqueado) return;
     inFlight.current = true;
     setProgress(0);
     setSelected(undefined);
@@ -201,6 +204,7 @@ export function OpportunityFromFile({
       >
         <ArrowLeft size={14} /> Voltar ao formulário
       </button>
+      <AvisoDeCustoDeIa custo={custo}>A leitura do arquivo usa IA.</AvisoDeCustoDeIa>
       <label
         className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-accent bg-mist px-4 py-6 text-center focus-within:ring-2 focus-within:ring-accent"
         onDragOver={(e) => e.preventDefault()}
@@ -222,7 +226,7 @@ export function OpportunityFromFile({
           aria-label="Arquivo da oportunidade"
           className="sr-only"
           accept=".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.txt,.csv,.md"
-          disabled={progress !== null}
+          disabled={progress !== null || custo.bloqueado}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";

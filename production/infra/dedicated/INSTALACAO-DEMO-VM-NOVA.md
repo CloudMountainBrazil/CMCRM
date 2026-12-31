@@ -67,7 +67,7 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
 6. `POST /api/organizations/bootstrap` (1 vez) e login do admin (INSTALACAO.md §6). **A senha do
    admin exige 12+ caracteres, número e caractere especial** (política de fábrica); sem especial
    o bootstrap recusa.
-7. Os 16 `ensure-*-schedule` no worker (inclui `ensure-automation-sweep-schedule`, depois do `discard-automation-backlog`); `temporal schedule list` deve dar 16 (INSTALACAO.md §7).
+7. Os 16 `ensure-*-schedule` no worker (inclui `ensure-automation-sweep-schedule`, depois do `discard-automation-backlog`); `temporal schedule list` deve dar 17 (INSTALACAO.md §7).
 8. Caddy do host com o FQDN da demo → `127.0.0.1:8080`; provar `/api/health/readiness` 200 de fora.
 9. Só na F3, com a chave nova já embutida: `docker-compose.cmsaas-peer.yml` (`CMSAAS_PEER_HOST` =
    FQDN MagicDNS do CMSaaS demo, `CMSAAS_PEER_IP` = IP tailscale dele) e conferir `license_verified=t`.

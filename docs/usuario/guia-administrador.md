@@ -59,6 +59,8 @@ Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerencia
 
 Em **Integrações e APIs**: conecte Google Workspace, Microsoft 365 e Read.ai e informe o servidor de envio de e-mail (SMTP). Cada provedor precisa de credenciais configuradas na instalação pela equipe de operação. Enquanto elas não existem, o provedor aparece como não configurado. Para o Read.ai, a tela entrega a URL de webhook que você cola no painel do serviço.
 
+O servidor de e-mail precisa oferecer conexão protegida (TLS ou STARTTLS) com certificado válido. Sem isso, o CMCRM não envia nada e mostra o motivo.
+
 A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
 **Servidor de envio de e-mail.** Clique em **Configurar**, informe servidor, porta, usuário e senha e salve. Depois use **Enviar teste**: a mensagem chega no seu próprio e-mail. Por ele saem avisos de marco, resumo diário, automações, convite e recuperação de senha. O CMCRM não lê caixas de e-mail nem usa conta pessoal.

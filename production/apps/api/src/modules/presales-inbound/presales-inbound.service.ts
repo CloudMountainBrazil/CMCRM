@@ -121,6 +121,22 @@ const VALOR_VALE: ReadonlySet<StatusDeProposta> = new Set<StatusDeProposta>([
   "expired",
 ]);
 
+/**
+ * CMCRM-REV-A: a ordem dos estados DENTRO de uma versão. O envelope do CMPCP não traz revisão nem
+ * instante do fato; o que ordena é `version` e o estado. Estado anterior chegando depois é entrega
+ * atrasada: não rebaixa nem troca nada. `accepted` acima de `expired`: aceite não vira vencida.
+ */
+const ORDEM_DO_ESTADO: Record<StatusDeProposta, number> = {
+  draft: 0,
+  in_approval: 1,
+  rejected: 2,
+  revised: 3,
+  approved: 4,
+  sent: 5,
+  expired: 6,
+  accepted: 7,
+};
+
 /** O número desta proposta pode valer como valor da oportunidade? (ver `propostaSemPreco`) */
 function carregaPreco(proposta: {
   proposal_type?: string | null;
@@ -508,7 +524,18 @@ export class PresalesInboundService {
         // atrasada. A ordem está garantida do outro lado: a fila de saída entrega uma demanda por
         // vez, em ordem, e para no primeiro item que falha; o último `due_at` a chegar é o mais
         // novo.
-        if (evento.due_at !== undefined) mudanca.remote_due_at = evento.due_at;
+        // CMCRM-REV-A: fora de ordem (reentrega), o prazo de um fato anterior não troca o de um
+        // posterior já recebido. O `due_at` de cada evento fica na resposta idempotente dele.
+        if (evento.due_at !== undefined) {
+          const posterior = await sql`
+            select 1 from presales_demand_events e
+              join presales_inbound_idempotency i on i.organization_id = e.organization_id
+                and i.scope = ${ESCOPO_EVENTO} and i.idempotency_key = e.idempotency_key
+             where e.demand_id = ${demanda.id} and e.occurred_at > ${evento.occurred_at}
+               and i.response::jsonb ->> 'due_at' is not null
+             limit 1`.execute(trx);
+          if (posterior.rows.length === 0) mudanca.remote_due_at = evento.due_at;
+        }
 
         if (Object.keys(mudanca).length > 0) {
           // Guardado contra objeto vazio: sem esta condição, um evento de
@@ -634,6 +661,7 @@ export class PresalesInboundService {
             aplicaTransicao && alvo && evento.event !== "reassigned" ? alvo : demanda.remoteStatus,
           // CRM-DISC: `false` = versão inexistente ou já descartada (aceito e ignorado, 2xx).
           ...(descarte ? { discarded: propostaDescartada } : {}),
+          ...(evento.due_at !== undefined ? { due_at: evento.due_at } : {}),
         };
         await concluirIdempotencia(
           trx,
@@ -964,6 +992,8 @@ export class PresalesInboundService {
           working_value: estado.working_value ? JSON.stringify(estado.working_value) : null,
           link: estado.link ?? null,
           applied_at: new Date().toISOString(),
+          // Quem não manda o instante não apaga o que já se sabia.
+          ...(estado.changed_at ? { changed_at: estado.changed_at } : {}),
         };
 
         // Select-then-write explícito, como a 0074 e a `platform_installation_status` já fazem —
@@ -972,9 +1002,39 @@ export class PresalesInboundService {
         // técnico antigo sobrevivendo a um retrato que já não o menciona.
         const existente = await trx
           .selectFrom("presales_demand_project_state")
-          .select("id")
+          .select(["id", "working_value", "changed_at", "status", "presales_project_id"])
           .where("demand_id", "=", demanda.id)
+          .forUpdate()
           .executeTakeFirst();
+        // Retrato de um fato anterior ao gravado: aceito (um erro pararia a fila) e nada muda.
+        const anterior = existente?.changed_at as Date | null | undefined;
+        if (anterior && estado.changed_at && Date.parse(estado.changed_at) < anterior.getTime()) {
+          const atrasado: Record<string, unknown> = {
+            demand_ref: demanda.demandRef,
+            presales_project_id: existente!.presales_project_id,
+            status: existente!.status,
+            technical_risks: estado.technical_risks.length,
+            working_value_recorded: false,
+            working_value_applied: false,
+            stale: true,
+          };
+          await concluirIdempotencia(
+            trx,
+            demanda.organizationId,
+            ESCOPO_PROJETO,
+            chave,
+            200,
+            atrasado,
+          );
+          return { status: 200, corpo: atrasado };
+        }
+
+        // CMCRM-REV-A: retrato atrasado não troca o valor em formação por um cálculo anterior.
+        const gravado = existente?.working_value as { computed_at?: string } | null | undefined;
+        const chegou = estado.working_value?.computed_at;
+        if (gravado?.computed_at && chegou && chegou < gravado.computed_at) {
+          valores.working_value = JSON.stringify(gravado);
+        }
         if (existente) {
           await trx
             .updateTable("presales_demand_project_state")
@@ -1094,6 +1154,14 @@ export class PresalesInboundService {
     let resposta: RespostaDaPorta;
     try {
       resposta = await withTenant(this.db, tenant, async (trx) => {
+        // CMCRM-REV-A: duas entregas da mesma oportunidade ao mesmo tempo liam o mesmo retrato.
+        await trx
+          .selectFrom("opportunities")
+          .select("id")
+          .where("id", "=", demanda.opportunityId)
+          .forUpdate()
+          .execute();
+
         // O 409 do contrato: "versão já registrada com conteúdo diferente". A mesma versão com o
         // MESMO conteúdo é uma reentrega — e ela já teria sido resolvida pela idempotência acima,
         // a menos que o outro lado tenha gerado uma chave nova para o mesmo fato. Comparar o
@@ -1117,6 +1185,7 @@ export class PresalesInboundService {
             "proposals.currency as crm_currency",
             "presales_proposal_provenance.document_size_bytes as document_size_bytes",
             "presales_proposal_provenance.document_storage_key as document_storage_key",
+            "presales_proposal_provenance.changed_at as changed_at",
           ])
           .where("presales_proposal_provenance.demand_id", "=", demanda.id)
           .where(
@@ -1127,7 +1196,125 @@ export class PresalesInboundService {
           .where("presales_proposal_provenance.presales_version", "=", proposta.version)
           .executeTakeFirst();
 
+        // Com o instante do fato dos dois lados, ele manda; sem, vale a ordem dos estados.
+        const gravadoEm = jaExiste?.changed_at as Date | null | undefined;
+        const distancia =
+          gravadoEm && proposta.changed_at
+            ? Date.parse(proposta.changed_at) - gravadoEm.getTime()
+            : 0;
+        const rebaixa =
+          !!jaExiste &&
+          ORDEM_DO_ESTADO[proposta.status] <
+            ORDEM_DO_ESTADO[jaExiste.presales_status as StatusDeProposta];
+        // Aceite não vira vencida, venha quando vier.
+        const desfazAceite =
+          jaExiste?.presales_status === "accepted" && proposta.status === "expired";
+
+        if (
+          jaExiste &&
+          (distancia < 0 ||
+            (distancia === 0 && rebaixa) ||
+            desfazAceite ||
+            (await this.corpoJaAceito(trx, demanda.organizationId, hash, jaExiste.proposal_id)))
+        ) {
+          // Atrasada ou repetida: 201 (um erro pararia a fila do CMPCP) e nada muda.
+          if (proposta.document?.sha256 && proposta.document.sha256 !== jaExiste.document_sha256) {
+            await this.anotarDocumentoAtrasado(
+              trx,
+              demanda.organizationId,
+              jaExiste,
+              proposta.document,
+            );
+          }
+          const atrasada: RespostaDaPorta = {
+            status: 201,
+            corpo: {
+              crm_proposal_id: jaExiste.proposal_id,
+              version: jaExiste.presales_version,
+              items_matched: jaExiste.items_matched,
+              items_unmatched: jaExiste.items_unmatched,
+              status_updated: false,
+              stale: true,
+            },
+          };
+          await concluirIdempotencia(
+            trx,
+            demanda.organizationId,
+            ESCOPO_PROPOSTA,
+            chave,
+            201,
+            atrasada.corpo,
+          );
+          return atrasada;
+        }
+
+        // A mesma cadeia: pelo identificador, quando vem; senão (e no que foi gravado sem ele), o tipo.
+        const cadeia = proposta.proposal_chain_id ?? null;
+        const tipo = proposta.proposal_type ?? null;
+        const daCadeia = cadeia
+          ? sql<boolean>`(ppp.chain_id = ${cadeia} or (ppp.chain_id is null and ppp.proposal_type is not distinct from ${tipo}))`
+          : sql<boolean>`ppp.proposal_type is not distinct from ${tipo}`;
+
+        // Versões maiores da mesma cadeia (demanda + tipo) já registradas: mandam no vigente.
+        const superiores = await trx
+          .selectFrom("presales_proposal_provenance as ppp")
+          .innerJoin("proposals", "proposals.id", "ppp.proposal_id")
+          .select([
+            "proposals.id as id",
+            "proposals.version as crmVersion",
+            "proposals.total_value as total",
+            "ppp.presales_status as estado",
+            sql<number>`(select count(*)::int from proposal_items i where i.proposal_id = proposals.id)`.as(
+              "itens",
+            ),
+          ])
+          .where("ppp.demand_id", "=", demanda.id)
+          .where("ppp.presales_version", ">", proposta.version)
+          .where(daCadeia)
+          .where("proposals.presales_discarded_at", "is", null)
+          .orderBy("ppp.presales_version")
+          .execute();
+        // Outra cadeia com fato mais novo: o vigente é dela, qualquer que seja a ordem de chegada.
+        const maisNovas = proposta.changed_at
+          ? await trx
+              .selectFrom("presales_proposal_provenance as ppp")
+              .innerJoin("proposals", "proposals.id", "ppp.proposal_id")
+              .select([
+                "proposals.total_value as total",
+                "ppp.presales_status as estado",
+                "ppp.proposal_type as tipo",
+                sql<number>`(select count(*)::int from proposal_items i where i.proposal_id = proposals.id)`.as(
+                  "itens",
+                ),
+              ])
+              .where("ppp.demand_id", "=", demanda.id)
+              .where(sql<boolean>`not ${daCadeia}`)
+              .where(sql<boolean>`ppp.changed_at > ${proposta.changed_at}::timestamptz`)
+              .where("proposals.presales_discarded_at", "is", null)
+              .execute()
+          : [];
+        const haSuperior = superiores.length > 0;
+        const resumoEDeOutra = haSuperior || maisNovas.length > 0;
+        const superiorQueVale = [
+          ...superiores.map((s) => ({ ...s, tipo: proposta.proposal_type })),
+          ...maisNovas,
+        ].some(
+          (s) =>
+            VALOR_VALE.has(s.estado as StatusDeProposta) &&
+            !propostaSemPreco(s.tipo, Number(s.total), s.itens),
+        );
+
         if (jaExiste) {
+          if (proposta.changed_at || cadeia) {
+            await trx
+              .updateTable("presales_proposal_provenance")
+              .set({
+                ...(proposta.changed_at ? { changed_at: proposta.changed_at } : {}),
+                ...(cadeia ? { chain_id: cadeia } : {}),
+              } as never)
+              .where("id", "=", jaExiste.id)
+              .execute();
+          }
           // CRM-FINAL3: sem `currency` no envelope, vale a moeda já gravada (e não BRL).
           if (proposta.currency_ausente)
             proposta = { ...proposta, currency: jaExiste.crm_currency };
@@ -1225,8 +1412,10 @@ export class PresalesInboundService {
               .updateTable("proposals")
               .set({
                 status: STATUS_NO_CRM[proposta.status],
+                // Vencida ou aceita que chega antes da enviada também foi ao cliente.
                 sent_at:
-                  proposta.status === "sent" ? new Date().toISOString() : jaExiste.sent_at_atual,
+                  jaExiste.sent_at_atual ??
+                  (VALOR_VALE.has(proposta.status) ? new Date().toISOString() : null),
               } as never)
               .where("id", "=", jaExiste.proposal_id)
               .execute();
@@ -1254,6 +1443,7 @@ export class PresalesInboundService {
           const valorPassaAValer =
             ((estadoNovo && !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta)) ||
               valorMudou) &&
+            !superiorQueVale &&
             VALOR_VALE.has(proposta.status) &&
             carregaPreco(proposta);
           const trilhaDoEstado = valorPassaAValer
@@ -1269,7 +1459,7 @@ export class PresalesInboundService {
               })
             : null;
 
-          if (estadoNovo || valorMudou) {
+          if ((estadoNovo || valorMudou) && !resumoEDeOutra) {
             await trx
               .updateTable("opportunities")
               .set({
@@ -1317,7 +1507,34 @@ export class PresalesInboundService {
           .select((eb) => eb.fn.countAll<number>().as("count"))
           .where("opportunity_id", "=", demanda.opportunityId)
           .executeTakeFirstOrThrow();
-        const versaoNoCrm = Number(contagem.count) + 1;
+        let versaoNoCrm = Number(contagem.count) + 1;
+        // Versão antiga chegando depois da nova entra ANTES dela: a lista, o BOM e o descarte leem
+        // "a mais recente" por `created_at` e `version`, que não podem seguir a ordem de chegada.
+        let criadaEm: string | null = null;
+        if (haSuperior) {
+          const primeira = await trx
+            .selectFrom("proposals")
+            .select(sql<string>`(min(created_at) - interval '1 millisecond')::text`.as("antes"))
+            .where(
+              "id",
+              "in",
+              superiores.map((s) => s.id),
+            )
+            .executeTakeFirstOrThrow();
+          criadaEm = primeira.antes;
+          const lugares = [
+            ...superiores.map((s) => s.crmVersion).sort((a, b) => a - b),
+            versaoNoCrm,
+          ];
+          for (let i = superiores.length - 1; i >= 0; i--) {
+            await trx
+              .updateTable("proposals")
+              .set({ version: lugares[i + 1]! })
+              .where("id", "=", superiores[i]!.id)
+              .execute();
+          }
+          versaoNoCrm = lugares[0]!;
+        }
 
         const criada = await trx
           .insertInto("proposals")
@@ -1341,8 +1558,9 @@ export class PresalesInboundService {
             // proveniência, que é onde ele é verdade.
             responsible_user_id: null,
             created_by_user_id: null,
-            sent_at: proposta.status === "sent" ? new Date().toISOString() : null,
+            sent_at: VALOR_VALE.has(proposta.status) ? new Date().toISOString() : null,
             origin: "presales",
+            ...(criadaEm ? { created_at: criadaEm } : {}),
           } as never)
           .returning("id")
           .executeTakeFirstOrThrow();
@@ -1364,6 +1582,8 @@ export class PresalesInboundService {
             presales_version: proposta.version,
             presales_status: proposta.status,
             proposal_type: proposta.proposal_type ?? null,
+            changed_at: proposta.changed_at ?? null,
+            chain_id: cadeia,
             payment_terms: proposta.payment_terms ?? null,
             delivery_terms: proposta.delivery_terms ?? null,
             link: proposta.link ?? null,
@@ -1393,7 +1613,13 @@ export class PresalesInboundService {
               promoted_at: new Date().toISOString(),
             } as never)
             .where("opportunity_id", "=", demanda.opportunityId)
-            .where("promoted_proposal_id", "is", null)
+            // A versão antiga que chega depois retoma os itens que a nova tinha marcado.
+            .where((eb) =>
+              eb.or([
+                eb("promoted_proposal_id", "is", null),
+                ...superiores.map((s) => eb("promoted_proposal_id", "=", s.id)),
+              ]),
+            )
             .where("product_id", "in", produtoIds)
             .execute();
         }
@@ -1402,7 +1628,8 @@ export class PresalesInboundService {
         // origem `proposal`. Um rascunho não sobrescreve nada: uma proposta em elaboração do outro
         // lado não é um compromisso de preço, e deixar um rascunho mexer no pipeline do vendedor
         // faria o funil dançar a cada salvamento lá.
-        const valorVale = VALOR_VALE.has(proposta.status) && carregaPreco(proposta);
+        const valorVale =
+          !superiorQueVale && VALOR_VALE.has(proposta.status) && carregaPreco(proposta);
         const trilhaId = valorVale
           ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
               opportunityId: demanda.opportunityId,
@@ -1418,20 +1645,22 @@ export class PresalesInboundService {
 
         // O resumo que a oportunidade mostra sem abrir a aba. Mesmo formatador que
         // `ProposalsService` usa, para as duas espécies de proposta lerem igual.
-        await trx
-          .updateTable("opportunities")
-          .set({
-            latest_proposal_summary: buildPresalesProposalSummary(
-              proposta.version,
-              STATUS_NO_CRM[proposta.status],
-              proposta.currency,
-              proposta.total_value,
-              proposta.proposal_type,
-              !carregaPreco(proposta),
-            ),
-          })
-          .where("id", "=", demanda.opportunityId)
-          .execute();
+        if (!resumoEDeOutra) {
+          await trx
+            .updateTable("opportunities")
+            .set({
+              latest_proposal_summary: buildPresalesProposalSummary(
+                proposta.version,
+                STATUS_NO_CRM[proposta.status],
+                proposta.currency,
+                proposta.total_value,
+                proposta.proposal_type,
+                !carregaPreco(proposta),
+              ),
+            })
+            .where("id", "=", demanda.opportunityId)
+            .execute();
+        }
 
         // CRM-ENT: a proposta que chega é uma ENTREGA do PreSales. Quem recebe o aviso é o dono da
         // oportunidade (e quem enviou a demanda, se for outra pessoa); administradores só quando
@@ -1823,6 +2052,59 @@ export class PresalesInboundService {
    * diz o preço de REFERÊNCIA; a proposta diz o preço acordado, e sobrepor um ao outro reescreveria
    * um compromisso comercial com um número de tabela.
    */
+  /** O mesmo corpo, byte a byte, já foi aceito para esta proposta (com outra chave)? */
+  private async corpoJaAceito(
+    trx: Transaction<Database>,
+    organizationId: string,
+    hash: string,
+    proposalId: string,
+  ): Promise<boolean> {
+    const antes = await trx
+      .selectFrom("presales_inbound_idempotency")
+      .select("id")
+      .where("organization_id", "=", organizationId)
+      .where("scope", "=", ESCOPO_PROPOSTA)
+      .where("request_hash", "=", hash)
+      .where("state", "=", "concluida")
+      .where("status_code", "=", 201)
+      .where(sql<boolean>`response::jsonb ->> 'crm_proposal_id' = ${proposalId}`)
+      .limit(1)
+      .executeTakeFirst();
+    return !!antes;
+  }
+
+  /**
+   * O envelope atrasado declarou um documento que nunca foi o vigente. Fica no histórico, para o
+   * `PUT .../document` dele responder 200 em vez de travar a fila do CMPCP com 422.
+   */
+  private async anotarDocumentoAtrasado(
+    trx: Transaction<Database>,
+    organizationId: string,
+    atual: { id: string; document_sha256: string | null },
+    atrasado: NonNullable<PropostaValidada["document"]>,
+  ): Promise<void> {
+    const ja = await trx
+      .selectFrom("presales_proposal_document_history")
+      .select("id")
+      .where("provenance_id", "=", atual.id)
+      .where("document_sha256", "=", atrasado.sha256)
+      .executeTakeFirst();
+    if (ja) return;
+    await trx
+      .insertInto("presales_proposal_document_history")
+      .values({
+        organization_id: organizationId,
+        provenance_id: atual.id,
+        document_filename: atrasado.filename,
+        document_mime_type: atrasado.mime_type,
+        document_size_bytes: atrasado.size_bytes ?? null,
+        document_sha256: atrasado.sha256,
+        document_storage_key: null,
+        replaced_by_sha256: atual.document_sha256 ?? atrasado.sha256,
+      } as never)
+      .execute();
+  }
+
   private async gravarItens(
     trx: Transaction<Database>,
     organizationId: string,
@@ -2252,6 +2534,29 @@ export class PresalesInboundService {
         message: "Nenhuma proposta com esta versão foi registrada para esta demanda.",
       });
     }
+    const sha = createHash("sha256").update(conteudo).digest("hex");
+    if (sha !== registro.document_sha256) {
+      // Documento de versão já superada que nunca chegou a subir: aceito e não gravado.
+      const superado = await withTenant(this.db, tenant, (trx) =>
+        trx
+          .selectFrom("presales_proposal_document_history")
+          .select("id")
+          .where("provenance_id", "=", registro.id)
+          .where("document_sha256", "=", sha)
+          .where("document_storage_key", "is", null)
+          .executeTakeFirst(),
+      );
+      if (superado) {
+        return {
+          status: 200,
+          corpo: {
+            stored: false,
+            sha256: sha,
+            message: "Documento de um envio anterior ao vigente; nada foi trocado.",
+          },
+        };
+      }
+    }
     if (!registro.document_sha256) {
       return erro(422, {
         error: "document_not_declared",
@@ -2259,7 +2564,6 @@ export class PresalesInboundService {
       });
     }
 
-    const sha = createHash("sha256").update(conteudo).digest("hex");
     if (sha !== registro.document_sha256) {
       return erro(422, {
         error: "sha256_mismatch",

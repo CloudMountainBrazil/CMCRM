@@ -89,8 +89,14 @@ export class Cliente {
     throw new FonteErro(`${this.p.sigla}_REDIRECT`);
   }
 
-  async bytes(url: string, signal: AbortSignal, faixa?: [number, number]): Promise<Buffer> {
+  async bytes(
+    url: string,
+    signal: AbortSignal,
+    faixa?: [number, number],
+    ler?: (r: Response) => void,
+  ): Promise<Buffer> {
     const r = await this.pedir(url, signal, { faixa });
+    ler?.(r);
     const partes: Uint8Array[] = [];
     let total = 0;
     for await (const parte of corpo(r, this.p.sigla)) {
@@ -133,6 +139,8 @@ export interface Zip {
   abrir(nome: string, signal: AbortSignal): AsyncGenerator<Uint8Array>;
 }
 
+const MAX_DESCOMPACTADO = 2 * 1024 ** 3;
+
 /** Lê só o índice e os arquivos pedidos de um ZIP remoto, por faixa de bytes. */
 export async function abrirZip(c: Cliente, url: string, sigla: string, signal: AbortSignal) {
   const erro = () => new FonteErro(`${sigla}_ZIP`);
@@ -171,7 +179,13 @@ export async function abrirZip(c: Cliente, url: string, sigla: string, signal: A
       origem.on("error", (err) => inflar.destroy(err));
       origem.pipe(inflar);
       try {
-        for await (const parte of inflar) yield parte as Buffer;
+        let total = 0;
+        for await (const parte of inflar) {
+          total += (parte as Buffer).length;
+          // Teto do descompactado: um ZIP que se expande sem fim não passa.
+          if (total > MAX_DESCOMPACTADO) throw new FonteErro(`${sigla}_TAMANHO`);
+          yield parte as Buffer;
+        }
       } catch (err) {
         throw err instanceof FonteErro ? err : erro();
       } finally {

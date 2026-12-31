@@ -30,6 +30,7 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
   const recebidos: Array<{ chave: unknown; corpo: unknown }> = [];
   const org = randomUUID();
   const pessoa = randomUUID();
+  let recusada = "";
   const linha = () =>
     migrator
       .selectFrom("pair_erasure_notices")
@@ -54,6 +55,7 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
         if (typeof modo === "number") return responder(modo, { error: "x" });
         if (modo === "sem_recibo") return responder(201, {});
         const corpo = JSON.parse(texto) as { user_id: string };
+        if (corpo.user_id === recusada) return responder(422, { error: "x" });
         recebidos.push({ chave: req.headers["idempotency-key"], corpo });
         responder(201, { schema_version: 1, user_id: corpo.user_id, receipt_id: "r-1" });
       });
@@ -96,6 +98,45 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
     }
     expect(await reenviarAvisosPendentes(db)).toBe(0);
     expect(recebidos).toEqual([]);
+  });
+
+  it("um aviso recusado não segura os demais", async () => {
+    recusada = randomUUID();
+    const seguinte = randomUUID();
+    for (const [user_id, erased_at] of [
+      [recusada, "2026-01-01T00:00:00.000Z"],
+      [seguinte, "2026-02-01T00:00:00.000Z"],
+    ] as const)
+      await migrator
+        .insertInto("pair_erasure_notices")
+        .values({
+          organization_id: org,
+          origin: "cmcrm",
+          user_id,
+          erased_at,
+          created_at: erased_at,
+        } as never)
+        .execute();
+    await migrator
+      .updateTable("pair_erasure_notices")
+      .set({ delivered_at: new Date().toISOString() })
+      .where("organization_id", "=", org)
+      .where("user_id", "=", pessoa)
+      .execute();
+    modo = "normal";
+    expect(await reenviarAvisosPendentes(db)).toBe(1);
+    expect(recebidos.at(-1)?.chave).toBe(`erasure:${seguinte}`);
+    await migrator
+      .deleteFrom("pair_erasure_notices")
+      .where("organization_id", "=", org)
+      .where("user_id", "!=", pessoa)
+      .execute();
+    await migrator
+      .updateTable("pair_erasure_notices")
+      .set({ delivered_at: null })
+      .where("organization_id", "=", org)
+      .execute();
+    recebidos.length = 0;
   });
 
   it("quando o outro lado responde com recibo, sai sozinho, uma vez, só id e instante", async () => {

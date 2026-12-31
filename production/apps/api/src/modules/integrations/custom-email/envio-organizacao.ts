@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { withTenant, type Database } from "db";
-import { decryptSecret, resolvePublicHost, sendMail } from "integrations-security";
+import { decryptSecret, protecaoSmtp, resolvePublicHost, sendMail } from "integrations-security";
 import type { Kysely } from "kysely";
 
 /** A linha do servidor de envio da organização (`user_id` nulo). */
@@ -41,8 +41,7 @@ export async function enviarPelaOrganizacao(
   const transporte = nodemailer.createTransport({
     host: ip,
     port: servidor.smtp_port,
-    secure: servidor.smtp_use_tls,
-    tls: servidor.smtp_use_tls ? { servername: servidor.smtp_host } : undefined,
+    ...protecaoSmtp(servidor.smtp_host, servidor.smtp_use_tls),
     auth: { user: servidor.username, pass: decryptSecret(servidor.password_encrypted) },
   });
   try {

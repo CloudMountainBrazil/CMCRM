@@ -180,8 +180,19 @@ export async function reenviarMensagensPendentes(db: Kysely<Database>): Promise<
       try {
         if ((await entregarMensagem(db, { organizationId, messageId })) !== "nada") feitas++;
       } catch (err) {
-        if (!(err instanceof PortaIndisponivelError)) throw err;
-        return feitas; // CMPCP fora: o próximo heartbeat tenta.
+        if (err instanceof PortaIndisponivelError) return feitas; // CMPCP fora: o próximo heartbeat tenta.
+        // Falha só desta mensagem (ex.: chave de cifra): anota na linha e segue para as outras.
+        console.error(
+          `mensagem ${messageId} não enviada: ${err instanceof Error ? err.name : "erro"}`,
+        );
+        await withTenant(db, { organizationId }, (trx) =>
+          trx
+            .updateTable("opportunity_messages")
+            .set({ delivery_error: "Não foi possível preparar o envio. Avise quem administra." })
+            .where("id", "=", messageId)
+            .where("delivery_status", "=", "pendente")
+            .execute(),
+        );
       }
     }
   }

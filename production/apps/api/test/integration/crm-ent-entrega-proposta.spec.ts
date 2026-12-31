@@ -191,7 +191,8 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
       .sort();
     expect(corpos).toHaveLength(3);
     expect(corpos).toContain("Versão 1 · proposta técnica");
-    expect(corpos).toContain("Versão 2");
+    // R2-07: total zero e sem item é "sem preço", nunca R$ 0,00.
+    expect(corpos).toContain("Versão 2 · sem preço");
     expect(corpos.some((c) => /^Versão 3 · US\$\s1\.000,00$/u.test(c ?? ""))).toBe(true);
     expect(corpos.join("|")).not.toMatch(/R\$\s0,00|BRL|0\.00/u);
 

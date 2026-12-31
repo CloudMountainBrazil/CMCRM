@@ -255,7 +255,7 @@ docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/d
 docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
 ```
 
-Idempotente — não recria organização nem usuário existente. Os 16 agendadores (INSTALACAO.md
+Idempotente — não recria organização nem usuário existente. Os 17 agendadores (INSTALACAO.md
 §7) só precisam ser reprovisionados se a imagem nova mudou algum deles; rodar de novo não
 duplica (`ensure-*` é idempotente).
 

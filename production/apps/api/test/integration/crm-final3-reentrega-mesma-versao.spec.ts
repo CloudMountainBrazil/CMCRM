@@ -200,22 +200,23 @@ describe("CRM-FINAL3 — reentrega da mesma versão atualiza valor, moeda, itens
     expect((await inbound.guardarDocumentoDaProposta(par, ref, "2", DOC_A)).status).toBe(422);
     expect((await inbound.guardarDocumentoDaProposta(par, ref, "2", DOC_B)).status).toBe(201);
 
-    // v2 aprovada, 1800 / USD: o valor que vale entra.
+    // v2 aprovada, 1800 / USD: aprovação interna atualiza a proposta, não o valor (R2-07).
     const r3 = await enviar(
       ref,
       envelope({ status: "approved", total: 1800, currency: "USD", doc: DOC_B }),
     );
     expect(r3.status).toBe(201);
-    expect((r3.corpo as { value_trail_entry_id?: string }).value_trail_entry_id).toBeTruthy();
+    expect((r3.corpo as { value_trail_entry_id?: string }).value_trail_entry_id).toBeUndefined();
+    const valorAntes = Number((await lido(op)).o.value);
 
     const e = await lido(op);
     expect(Number(e.p.total_value)).toBe(1800);
     expect(e.p.currency).toBe("USD");
     expect(e.itens.map((i) => Number(i.line_total))).toEqual([1800]);
     expect(e.o.resumo).toMatch(/US\$\s?1\.800,00/);
-    expect(Number(e.o.value)).toBe(1800);
-    expect(e.o.currency).toBe("USD");
-    expect(e.trilha.map((t) => Number(t.novo))).toEqual([1800]);
+    expect(Number(e.o.value)).toBe(valorAntes);
+    expect(valorAntes).not.toBe(1800);
+    expect(e.trilha).toHaveLength(0);
     expect(e.historico).toEqual([{ sha: sha(DOC_A), por: sha(DOC_B) }]);
 
     const bom = (await produtos.approvedBom(tenantOf(org, dono), dono.email, op)) as {
@@ -237,7 +238,7 @@ describe("CRM-FINAL3 — reentrega da mesma versão atualiza valor, moeda, itens
     expect((r4.corpo as { fields_updated?: string[] }).fields_updated).toBeUndefined();
     expect((r4.corpo as { value_trail_entry_id?: string }).value_trail_entry_id).toBeUndefined();
     const depoisDeC = await lido(op);
-    expect(depoisDeC.trilha).toHaveLength(1);
+    expect(depoisDeC.trilha).toHaveLength(0);
     expect(depoisDeC.historico).toHaveLength(1);
 
     // moeda ausente na reentrega: mantém a gravada (USD), não vira BRL.
@@ -250,7 +251,12 @@ describe("CRM-FINAL3 — reentrega da mesma versão atualiza valor, moeda, itens
       (await enviar(ref, envelope({ status: "sent", total: 1800, currency: "USD", doc: DOC_B })))
         .status,
     ).toBe(201);
-    expect((await lido(op)).p.status).toBe("enviada");
+    const liberada = await lido(op);
+    expect(liberada.p.status).toBe("enviada");
+    // Liberada: agora o valor da oportunidade muda, uma vez.
+    expect(Number(liberada.o.value)).toBe(1800);
+    expect(liberada.o.currency).toBe("USD");
+    expect(liberada.trilha.map((t) => Number(t.novo))).toEqual([1800]);
     const valor = await enviar(
       ref,
       envelope({ status: "sent", total: 2500, currency: "USD", doc: DOC_B }),

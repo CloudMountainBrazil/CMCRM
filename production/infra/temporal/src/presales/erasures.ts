@@ -12,6 +12,9 @@ export interface AvisoInput {
   userId: string;
 }
 
+/** O CMPCP respondeu e recusou ESTE aviso: os demais podem sair. */
+class AvisoRecusadoError extends PortaIndisponivelError {}
+
 async function enviar(pairKey: string, userId: string, erasedAt: string): Promise<string | null> {
   const par = await verificarPar(pairKey);
   if (par.status !== 200) return `O CMPCP respondeu ${par.status}.`;
@@ -26,7 +29,10 @@ async function enviar(pairKey: string, userId: string, erasedAt: string): Promis
     r.corpo?.user_id === userId &&
     typeof r.corpo.receipt_id === "string" &&
     r.corpo.receipt_id !== "";
-  return valido ? null : `O CMPCP respondeu ${r.status} sem recibo válido.`;
+  if (valido) return null;
+  const motivo = `O CMPCP respondeu ${r.status} sem recibo válido.`;
+  if (r.status === 429 || r.status >= 500) return motivo;
+  throw new AvisoRecusadoError(motivo);
 }
 
 export async function entregarAvisoDeEsquecimento(
@@ -46,6 +52,7 @@ export async function entregarAvisoDeEsquecimento(
   if (!aviso) return "nada";
 
   let motivo: string | null;
+  let recusado = false;
   try {
     const pairKey = await resolvePairKey(db);
     motivo = pairKey
@@ -53,7 +60,8 @@ export async function entregarAvisoDeEsquecimento(
       : "Sem ligação ativa com o CMPCP.";
   } catch (erro) {
     if (!(erro instanceof PortaIndisponivelError)) throw erro;
-    motivo = "O CMPCP está fora do ar ou sem endereço configurado.";
+    recusado = erro instanceof AvisoRecusadoError;
+    motivo = recusado ? erro.message : "O CMPCP está fora do ar ou sem endereço configurado.";
   }
   await withTenant(db, tenant, (trx) =>
     trx
@@ -67,7 +75,7 @@ export async function entregarAvisoDeEsquecimento(
       .where("delivered_at", "is", null)
       .execute(),
   );
-  if (motivo) throw new PortaIndisponivelError(motivo);
+  if (motivo) throw new (recusado ? AvisoRecusadoError : PortaIndisponivelError)(motivo);
   return "entregue";
 }
 
@@ -94,6 +102,7 @@ export async function reenviarAvisosPendentes(db: Kysely<Database>): Promise<num
           entregues++;
         }
       } catch (erro) {
+        if (erro instanceof AvisoRecusadoError) continue;
         if (!(erro instanceof PortaIndisponivelError)) throw erro;
         return entregues;
       }

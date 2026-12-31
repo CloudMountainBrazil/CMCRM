@@ -790,6 +790,7 @@ export interface RiscoTecnico {
 }
 
 export interface EstadoDoProjetoValidado {
+  changed_at?: string;
   presales_project_id: string;
   status: (typeof STATUS_DE_PROJETO)[number];
   owner?: AtorRef;
@@ -905,6 +906,8 @@ export function validarEstadoDoProjeto(corpo: unknown): Validacao<EstadoDoProjet
     }
   }
 
+  const mudouEm = instanteOpcional(corpo.changed_at, erros);
+
   if (erros.length > 0 || !projeto) {
     return {
       ok: false,
@@ -927,6 +930,7 @@ export function validarEstadoDoProjeto(corpo: unknown): Validacao<EstadoDoProjet
       poc,
       working_value: valorEmTrabalho,
       link,
+      changed_at: mudouEm,
     },
   };
 }
@@ -1096,6 +1100,8 @@ export interface DocumentoDeProposta {
 }
 
 export interface PropostaValidada {
+  changed_at?: string;
+  proposal_chain_id?: string;
   presales_proposal_id: string;
   version: number;
   status: StatusDeProposta;
@@ -1299,6 +1305,12 @@ function documentoDeProposta(
   };
 }
 
+/** `changed_at`: quando o fato aconteceu na origem. Ausente é aceito. */
+function instanteOpcional(v: unknown, erros: string[]): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  return instanteObrigatorio(v, "changed_at", erros) ?? undefined;
+}
+
 export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const erros: string[] = [];
   if (!ehObjeto(corpo)) {
@@ -1410,6 +1422,9 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
     erros.push(`bom_source deve ser um de: ${FONTES_DO_BOM.join(", ")}`);
   }
 
+  const mudouEm = instanteOpcional(corpo.changed_at, erros);
+  const cadeia = textoOpcional(corpo.proposal_chain_id, "proposal_chain_id", erros);
+
   if (erros.length > 0 || !presalesId || versao === undefined || total === null) {
     return {
       ok: false,
@@ -1446,6 +1461,8 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       commercial_assumptions: premissas,
       exclusions: exclusoes,
       bom_source: origemDoBom as FonteDoBom | undefined,
+      changed_at: mudouEm,
+      proposal_chain_id: cadeia,
     },
   };
 }

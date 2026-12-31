@@ -3,7 +3,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject, type Attachment } from "mailparser";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database } from "db";
-import { decryptSecret, resolvePublicHost } from "integrations-security";
+import { decryptSecret, resolvePublicHost, protecaoImap, faltouProtecao, SEM_PROTECAO_DE_TRANSPORTE } from "integrations-security";
 import { sanitizeEmailHtml } from "./email-sanitize.js";
 import { putObject } from "../storage/filesystem-storage.js";
 import { scanWithClamav } from "../scan/clamav-network-scan.js";
@@ -313,8 +313,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
   const client = new ImapFlow({
     host: resolvedIp,
     port: connection.imap_port,
-    secure: connection.imap_use_tls,
-    tls: connection.imap_use_tls ? { servername: connection.imap_host } : undefined,
+    ...protecaoImap(connection.imap_host, connection.imap_use_tls),
     auth: { user: connection.username, pass: decryptSecret(connection.password_encrypted) },
     logger: false,
   });
@@ -583,6 +582,6 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         // melhor-esforço — a sessão pode degradar entre a checagem e a chamada.
       }
     }
-    return { connectionId: connection.id, messagesIngested, status: "erro", errorMessage: err instanceof Error ? err.message : "falha desconhecida ao sincronizar." };
+    return { connectionId: connection.id, messagesIngested, status: "erro", errorMessage: faltouProtecao(err) ? SEM_PROTECAO_DE_TRANSPORTE : err instanceof Error ? err.message : "falha desconhecida ao sincronizar." };
   }
 }

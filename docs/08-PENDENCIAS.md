@@ -1447,3 +1447,11 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - Lead digitado ou vindo de e-mail de portal só é comparado pela identidade (órgão, processo, número): não traz objeto, valor nem datas para a comparação por semelhança.
 - Evento de suspensão do e-mail de portal cala os lembretes só depois de aprovado por uma pessoa.
 - Falta a suíte inteira, o e2e e a prova com o par CMPCP real.
+
+## REV-B (30/12/2026): o que ficou como está
+
+- **B7:** o arquivo é apagado depois de gravar o banco. A ordem inversa trocaria uma linha sem arquivo, que se resolve sozinha, por um arquivo órfão permanente.
+- **B8:** a cifra não amarra o id da linha. Mudar exige trocar a cifra em cerca de 16 pontos, inclusive exportação e esquecimento; explorar exige escrita no banco.
+- **B9:** migrações que se recusam a voltar com dado (a 0212 é irreversível por ordem do dono).
+- **CMPCP:** falta mandar `changed_at` e `proposal_chain_id` (`CONTRATO-ORDEM.md`, no dossiê da conferência).
+- Fontes estaduais não leem `robots.txt`.

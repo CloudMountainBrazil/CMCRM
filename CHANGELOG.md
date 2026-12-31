@@ -2,6 +2,17 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — consertos das revisões (REV-B, 30/12/2026)
+
+- **Juntar licitações** nunca deixa a licitação sem lead ativo, leva os eventos de fornecedor e os lembretes ajustados à mão, e o desfazer devolve o que mudou. A decisão relê os dois lados com trava.
+- **Lead criado à mão:** decisão anterior de "não é a mesma" só vale para quem alcança o lead. Para os outros, pede o gestor.
+- **Custo de IA** aparece antes do clique também na leitura de arquivo para nova oportunidade e na nota de voz; sem saldo, o botão fica desligado.
+- **E-mail** só sai e só é lido com conexão protegida (TLS ou STARTTLS). Servidor sem proteção dá mensagem clara e nada vai em claro.
+- **CMPCP:** passa a aceitar `changed_at` (proposta e projeto) e `proposal_chain_id` (proposta), opcionais. Retrato antigo não rebaixa status nem riscos.
+- Indexação grava cada lote assim que chega e registra o consumo mesmo se falhar; aviso de esquecimento recusado não fica repetindo; mensagem que não dá para preparar não trava a fila.
+- Coleta do ES com limite de tamanho no download e na descompactação.
+- Atualização: exige a migração `0293`. Quem usa servidor de e-mail sem STARTTLS para de enviar até o servidor oferecer conexão protegida.
+
 ## Não publicado — repetidas com número diferente (L13, 30/12/2026)
 
 - **Lead digitado, rascunho por arquivo e e-mail de portal** passam pela mesma regra "Pode ser repetida" do Radar (órgão, objeto, valor e datas), mesmo com número diferente. Nada é juntado sozinho: quem digita ou confirma vê o aviso antes de gravar e decide; o evento do portal vai à triagem.
@@ -10,6 +21,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Remover um usuário** descarta a exportação pronta ou em preparo, como o esquecimento.
 - **Trilha:** passa a registrar os domínios confiáveis e o perfil do Radar; endereço da caixa e chave do conector continuam fora.
 - Atualização: exige a migração `0292`.
+## Não publicado — ordem de chegada do CMPCP (REV-A, 30/12/2026)
+
+- Proposta, prazo ou valor em formação entregues com atraso ou repetidos não rebaixam estado nem trocam valor, itens ou previsão.
+- A conexão com o CMPCP ganhou tempo limite e não segue redirecionamento.
 
 ## Não publicado — licitações: repetidas, suspensão e proposta (P0F, 30/12/2026)
 

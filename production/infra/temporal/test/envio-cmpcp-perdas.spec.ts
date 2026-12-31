@@ -164,6 +164,9 @@ describe("envio ao CMPCP que não se perde", () => {
         opportunity_id: opportunityId,
         file_name: "edital.pdf",
         storage_key: "edital.pdf",
+        // Só sai o que o antivírus aprovou.
+        status: "processado",
+        scan_verdict: "clean",
         declared_mime_type: "application/pdf",
         size_bytes: conteudo.length,
         checksum_sha256: sha,

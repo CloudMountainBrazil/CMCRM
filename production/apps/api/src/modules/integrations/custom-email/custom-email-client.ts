@@ -1,6 +1,12 @@
 import nodemailer from "nodemailer";
 import type { OrganizationSmtpDto } from "./dto/custom-email-connection.dto.js";
-import { resolvePublicHost, UnsafeHostError } from "integrations-security";
+import {
+  faltouProtecao,
+  protecaoSmtp,
+  resolvePublicHost,
+  SEM_PROTECAO_DE_TRANSPORTE,
+  UnsafeHostError,
+} from "integrations-security";
 
 export class CustomEmailConnectionError extends Error {
   constructor(message: string) {
@@ -17,6 +23,7 @@ export function describeError(err: unknown): string {
   const code = (err as { code?: string } | undefined)?.code;
   const authFailed = (err as { authenticationFailed?: boolean } | undefined)?.authenticationFailed;
   const responseText = (err as { responseText?: string } | undefined)?.responseText;
+  if (faltouProtecao(err)) return SEM_PROTECAO_DE_TRANSPORTE;
   if (authFailed || code === "EAUTH" || (responseText && /invalid|auth/i.test(responseText))) {
     return "credenciais inválidas (usuário ou senha incorretos).";
   }
@@ -51,8 +58,7 @@ export async function testSmtpConnection(
   const transport = nodemailer.createTransport({
     host: resolvedIp,
     port: dto.smtpPort,
-    secure: dto.smtpUseTls,
-    tls: dto.smtpUseTls ? { servername: dto.smtpHost } : undefined,
+    ...protecaoSmtp(dto.smtpHost, dto.smtpUseTls),
     auth: { user: dto.username, pass: dto.password },
   });
   try {

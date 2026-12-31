@@ -7,6 +7,12 @@ export {
   MailRecipientBlockedError,
   MAIL_ALLOWLIST_ENV,
 } from "./mail-guard.js";
+export {
+  protecaoSmtp,
+  protecaoImap,
+  faltouProtecao,
+  SEM_PROTECAO_DE_TRANSPORTE,
+} from "./mail-transport.js";
 export { encryptSecret, decryptSecret } from "./token-crypto.js";
 export { canonicalJsonDeep, derivarChaveDeUso, assinarUsageBatch } from "./iacache.js";
 

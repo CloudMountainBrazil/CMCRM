@@ -8,7 +8,13 @@ import {
   type EntidadeDaTarefa,
 } from "db";
 import nodemailer from "nodemailer";
-import { decryptSecret, resolvePublicHost, sendMail, UnsafeHostError } from "integrations-security";
+import {
+  decryptSecret,
+  resolvePublicHost,
+  sendMail,
+  UnsafeHostError,
+  protecaoSmtp,
+} from "integrations-security";
 import { sendWebhook } from "./webhook-client.js";
 
 /**
@@ -249,8 +255,7 @@ export async function executeEnviarEmail(
   const transport = nodemailer.createTransport({
     host: resolvedIp,
     port: connection.smtp_port,
-    secure: connection.smtp_use_tls,
-    tls: connection.smtp_use_tls ? { servername: connection.smtp_host } : undefined,
+    ...protecaoSmtp(connection.smtp_host, connection.smtp_use_tls),
     auth: { user: connection.username, pass: decryptSecret(connection.password_encrypted) },
   });
   try {

@@ -38,6 +38,18 @@ interface Movido {
   entradas: string[];
   redirecionados: string[];
   documentos: string[];
+  fornecedores?: string[];
+  lembretes?: LembreteHerdado[];
+  /** A junção arquivou o lead absorvido; o que já estava arquivado não volta no desfazer. */
+  arquivado?: boolean;
+  /** O lead de quem ficou estava arquivado e foi reaberto, porque o absorvido estava ativo. */
+  reativado?: { em: string; motivo: string | null };
+}
+
+interface LembreteHerdado {
+  kind: "proposta" | "abertura" | "sessao";
+  data: string;
+  antes: string | null;
 }
 
 const chave = (v: string | null) =>
@@ -92,7 +104,7 @@ export class ParesService {
                coalesce(e.notice->'orcamento'->>'valor', b.informed->>'valor')::float8 as valor,
                coalesce(e.notice->>'encerramento', b.informed->>'prazo') as prazo,
                array(select distinct g.source from bid_origins g where g.bid_id = b.id) as fontes,
-               l.id as "leadId", l.archived_at is not null as "leadArquivado", o.id as "oportunidadeId",
+               l.id as "leadId", coalesce(l.archived_at is not null or l.status = 'descartado', false) as "leadArquivado", o.id as "oportunidadeId",
                u.id as "responsavelId", u.name as responsavel, b.created_at as "criadoEm",
                (l.id is null or ${naCarteira(quem, sql`coalesce(o.owner_user_id, l.owner_user_id)`)}) as alcanca
           from bids b
@@ -169,10 +181,10 @@ export class ParesService {
           message: "Este par já foi decidido.",
           candidates: [],
         });
+      const absorvido = await this.travar(trx, c, [doubt.bid_id, doubt.other_bid_id]);
       let x = await this.lado(trx, quem, doubt.bid_id);
       let y = await this.lado(trx, quem, doubt.other_bid_id);
       if (!x.alcanca || !y.alcanca) throw new NotFoundException("par não encontrado");
-      await sql`select bid_lock(${c.organizationId}, ${x.ano})`.execute(trx);
       const marca = { decided_by: quem.userId, decided_at: new Date().toISOString() };
       if (!mesma) {
         await trx
@@ -182,8 +194,14 @@ export class ParesService {
           .execute();
         return { ok: true };
       }
-      // Fica o certame com oportunidade; senão o que tem lead; senão o mais antigo.
-      const peso = (l: Lado) => (l.oportunidadeId ? 2 : l.leadId ? 1 : 0);
+      if (absorvido)
+        throw new ConflictException({
+          code: "BID_PAIR_DECIDED",
+          message: "Uma destas licitações já foi juntada a outra. Atualize a lista.",
+          candidates: [],
+        });
+      // Fica o certame com oportunidade; senão o de lead ativo, o de lead arquivado, o mais antigo.
+      const peso = (l: Lado) => (l.oportunidadeId ? 3 : l.leadId ? (l.leadArquivado ? 1 : 2) : 0);
       if (peso(y) > peso(x) || (peso(y) === peso(x) && y.criadoEm < x.criadoEm)) [x, y] = [y, x];
       await this.juntar(trx, c, quem, doubtId, x, y);
       await trx
@@ -193,6 +211,25 @@ export class ParesService {
         .execute();
       return { ok: true };
     });
+  }
+
+  /**
+   * Trava os anos dos dois certames (e os vizinhos, como quem cria lead) e os leads deles, sempre em
+   * ordem, antes de qualquer leitura que decida. Devolve se algum deles já foi absorvido.
+   */
+  private async travar(trx: Tx, c: TenantContext, ids: string[]): Promise<boolean> {
+    const certames = await trx.selectFrom("bids").select("year").where("id", "in", ids).execute();
+    const anos = new Set(certames.flatMap((b) => [b.year - 1, b.year, b.year + 1]));
+    for (const ano of [...anos].sort((a, b) => a - b))
+      await sql`select bid_lock(${c.organizationId}, ${ano})`.execute(trx);
+    await sql`select 1 from leads where id in (select lead_id from bid_leads where bid_id in (${sql.join(ids)}))
+       order by id for update`.execute(trx);
+    const agora = await trx
+      .selectFrom("bids")
+      .select("merged_into")
+      .where("id", "in", ids)
+      .execute();
+    return agora.some((b) => b.merged_into !== null);
   }
 
   private async juntar(
@@ -248,6 +285,14 @@ export class ParesService {
         ),
       ),
       documentos: [],
+      // O que o portal disse do certame (convite, suspensão, cancelamento) acompanha quem fica.
+      fornecedores: ids(
+        await sql<{
+          id: string;
+        }>`update supplier_events set bid_id = ${fica.bidId} where bid_id = ${sai.bidId} returning id`.execute(
+          trx,
+        ),
+      ),
     };
     await trx
       .updateTable("bids")
@@ -264,7 +309,7 @@ export class ParesService {
             trx,
           ),
         );
-        await trx
+        const arquivou = await trx
           .updateTable("leads")
           .set({
             archived_at: new Date().toISOString(),
@@ -272,7 +317,27 @@ export class ParesService {
           })
           .where("id", "=", sai.leadId)
           .where("archived_at", "is", null)
-          .execute();
+          .executeTakeFirst();
+        movido.arquivado = arquivou.numUpdatedRows > 0n;
+        // Fica quem tem oportunidade; se o lead dele estava arquivado, a licitação não fica sem lead.
+        if (!sai.leadArquivado) {
+          const antes = await trx
+            .selectFrom("leads")
+            .select(["archived_at", "status_reason"])
+            .where("id", "=", fica.leadId)
+            .executeTakeFirst();
+          if (antes?.archived_at) {
+            movido.reativado = {
+              em: antes.archived_at.toISOString(),
+              motivo: antes.status_reason,
+            };
+            await trx
+              .updateTable("leads")
+              .set({ archived_at: null, status_reason: null })
+              .where("id", "=", fica.leadId)
+              .execute();
+          }
+        }
       }
     }
     // Dúvidas do absorvido com terceiros passam a valer para quem fica.
@@ -283,6 +348,7 @@ export class ParesService {
        where t.outro <> ${fica.bidId} and not exists (select 1 from bid_doubts d
           where ${fica.bidId}::uuid in (d.bid_id, d.other_bid_id) and t.outro in (d.bid_id, d.other_bid_id))
       on conflict do nothing`.execute(trx);
+    movido.lembretes = await this.herdarLembretes(trx, c, fica.bidId, sai.bidId);
     await trx
       .updateTable("bid_reminders")
       .set({ state: "cancelado" })
@@ -302,6 +368,51 @@ export class ParesService {
         merged_by: quem.userId,
       })
       .execute();
+  }
+
+  /** Data ajustada à mão no absorvido passa para quem fica, sem passar por cima de outra à mão. */
+  private async herdarLembretes(
+    trx: Tx,
+    c: TenantContext,
+    fica: string,
+    sai: string,
+  ): Promise<LembreteHerdado[]> {
+    const meus = await trx
+      .selectFrom("bid_reminders")
+      .selectAll()
+      .where("bid_id", "in", [fica, sai])
+      .execute();
+    const herdados: LembreteHerdado[] = [];
+    for (const m of meus.filter((l) => l.bid_id === sai && l.manual)) {
+      const atual = meus.find((l) => l.bid_id === fica && l.kind === m.kind);
+      if (atual?.manual) continue;
+      const valores = {
+        due_at: m.due_at,
+        manual: true,
+        notified_days: m.notified_days,
+        updated_by: m.updated_by,
+        updated_at: new Date().toISOString(),
+      };
+      if (atual)
+        await trx.updateTable("bid_reminders").set(valores).where("id", "=", atual.id).execute();
+      else
+        await trx
+          .insertInto("bid_reminders")
+          .values({
+            organization_id: c.organizationId,
+            bid_id: fica,
+            kind: m.kind,
+            state: "ativo",
+            ...valores,
+          })
+          .execute();
+      herdados.push({
+        kind: m.kind as LembreteHerdado["kind"],
+        data: m.due_at.toISOString(),
+        antes: atual ? atual.due_at.toISOString() : null,
+      });
+    }
+    return herdados;
   }
 
   /** Desfaz pela junção (`bid_merges`) ou pela decisão "são diferentes" (a própria dúvida). */
@@ -335,10 +446,10 @@ export class ParesService {
       }
       if (merge.undone_at || !merge.from_bid_id)
         throw new BadRequestException("esta junção já foi desfeita");
+      await this.travar(trx, c, [merge.into_bid_id, merge.from_bid_id]);
       const fica = await this.lado(trx, quem, merge.into_bid_id);
       const sai = await this.lado(trx, quem, merge.from_bid_id);
       if (!fica.alcanca || !sai.alcanca) throw new NotFoundException("decisão não encontrada");
-      await sql`select bid_lock(${c.organizationId}, ${fica.ano})`.execute(trx);
       const absorvido = await trx
         .selectFrom("bids")
         .select("merged_into")
@@ -378,11 +489,37 @@ export class ParesService {
           .where("id", "in", m.documentos)
           .where("lead_id", "=", merge.into_lead_id)
           .execute();
-      if (merge.from_lead_id && merge.into_lead_id)
+      // Junção antiga não anotava `arquivado`: vale o comportamento anterior.
+      if (merge.from_lead_id && merge.into_lead_id && m.arquivado !== false)
         await trx
           .updateTable("leads")
           .set({ archived_at: null, status_reason: null })
           .where("id", "=", merge.from_lead_id)
+          .execute();
+      if (m.reativado && merge.into_lead_id)
+        await trx
+          .updateTable("leads")
+          .set({ archived_at: m.reativado.em, status_reason: m.reativado.motivo })
+          .where("id", "=", merge.into_lead_id)
+          .execute();
+      if (m.fornecedores?.length)
+        await trx
+          .updateTable("supplier_events")
+          .set({ bid_id: de })
+          .where("id", "in", m.fornecedores)
+          .execute();
+      for (const h of m.lembretes ?? [])
+        await trx
+          .updateTable("bid_reminders")
+          .set({
+            manual: false,
+            notified_days: null,
+            ...(h.antes ? { due_at: h.antes } : {}),
+          })
+          .where("bid_id", "=", merge.into_bid_id)
+          .where("kind", "=", h.kind)
+          // Se alguém ajustou de novo depois da junção, o ajuste novo fica.
+          .where("due_at", "=", new Date(h.data))
           .execute();
       await sincronizarLembretes(trx, c.organizationId, de);
       await sincronizarLembretes(trx, c.organizationId, merge.into_bid_id);

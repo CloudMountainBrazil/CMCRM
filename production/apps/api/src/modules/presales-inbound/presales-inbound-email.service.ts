@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import nodemailer from "nodemailer";
 import type { Kysely } from "kysely";
 import { withTenant, type Database } from "db";
-import { decryptSecret, resolvePublicHost, sendMail } from "integrations-security";
+import { decryptSecret, resolvePublicHost, sendMail, protecaoSmtp } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 /**
@@ -113,8 +113,7 @@ export class PresalesInboundEmailService {
     const transporte = nodemailer.createTransport({
       host: ip,
       port: alvo.conexao.smtp_port,
-      secure: alvo.conexao.smtp_use_tls,
-      tls: alvo.conexao.smtp_use_tls ? { servername: alvo.conexao.smtp_host } : undefined,
+      ...protecaoSmtp(alvo.conexao.smtp_host, alvo.conexao.smtp_use_tls),
       auth: {
         user: alvo.conexao.username,
         pass: decryptSecret(alvo.conexao.password_encrypted),

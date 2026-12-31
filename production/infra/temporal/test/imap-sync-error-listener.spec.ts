@@ -55,7 +55,8 @@ class FakeImapFlow extends EventEmitter {
 
 vi.mock("imapflow", () => ({ ImapFlow: FakeImapFlow }));
 
-vi.mock("integrations-security", () => ({
+vi.mock("integrations-security", async (original) => ({
+  ...(await original<typeof import("integrations-security")>()),
   resolvePublicHost: vi.fn(async (host: string) => host),
   decryptSecret: vi.fn(() => "senha-fake-de-teste"),
 }));

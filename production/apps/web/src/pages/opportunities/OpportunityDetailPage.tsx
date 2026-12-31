@@ -127,6 +127,7 @@ import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { lerNumero } from "../../shared/numero.js";
 import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
+import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -1135,6 +1136,91 @@ function CommunicationsTab({
 }
 
 /** Aba "Reuniões" (nota de voz + lista) — extraída de `OpportunityDetailPage`. */
+function ResultadoDaNota({ meeting }: { meeting: MeetingDto | null }) {
+  if (!meeting) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-sans type-aux text-text-muted">{meeting.title}:</span>
+      <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+        {MEETING_STATUS_LABEL[meeting.status]}
+      </Badge>
+      {meeting.status === "processando" ? (
+        <span className="font-sans type-aux text-text-muted">
+          processando — esta aba pode ser fechada.
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */
+function NotaDeVoz({
+  canRecordAudio,
+  voiceNoteRecording,
+  voiceNoteBusy,
+  voiceNoteError,
+  voiceNoteResult,
+  onStartRecording,
+  onStopRecording,
+  onFileChange,
+  fileInputRef,
+}: {
+  canRecordAudio: boolean;
+  voiceNoteRecording: boolean;
+  voiceNoteBusy: boolean;
+  voiceNoteError: string | null;
+  voiceNoteResult: MeetingDto | null;
+  onStartRecording: () => void;
+  onStopRecording: () => void;
+  onFileChange: () => void;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  // A nota de voz é transcrita e resumida por IA paga, como a gravação da reunião.
+  const podeEscrever = usePodeEscrever();
+  const custo = useCustoDeIa(podeEscrever ? "gravacao" : null);
+  return (
+    <ComEscrita>
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
+        <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
+        <AvisoDeCustoDeIa custo={custo}>A transcrição e o resumo usam IA.</AvisoDeCustoDeIa>
+        <div className="flex flex-wrap items-center gap-2">
+          {canRecordAudio ? (
+            <Button
+              variant={voiceNoteRecording ? "danger" : "secondary"}
+              className="px-2.5 py-1 type-button-sm"
+              disabled={voiceNoteBusy || (custo.bloqueado && !voiceNoteRecording)}
+              onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
+            >
+              {voiceNoteRecording
+                ? "Parar gravação"
+                : voiceNoteBusy
+                  ? "Enviando…"
+                  : "Gravar nota de voz"}
+            </Button>
+          ) : null}
+          <span className="font-sans type-aux text-text-muted">
+            {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
+            áudio:
+          </span>
+          <BotaoArquivo
+            inputRef={fileInputRef}
+            accept="audio/*"
+            disabled={voiceNoteBusy || voiceNoteRecording || custo.bloqueado}
+            onChange={onFileChange}
+          />
+        </div>
+        {voiceNoteRecording ? (
+          <p className="font-sans type-aux text-warning">
+            Gravando… clique em "Parar gravação" quando terminar.
+          </p>
+        ) : null}
+        {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
+        <ResultadoDaNota meeting={voiceNoteResult} />
+      </div>
+    </ComEscrita>
+  );
+}
+
 function MeetingsTab({
   canRecordAudio,
   voiceNoteRecording,
@@ -1162,58 +1248,19 @@ function MeetingsTab({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
-      <ComEscrita>
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
-          <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
-          <div className="flex flex-wrap items-center gap-2">
-            {canRecordAudio ? (
-              <Button
-                variant={voiceNoteRecording ? "danger" : "secondary"}
-                className="px-2.5 py-1 type-button-sm"
-                disabled={voiceNoteBusy}
-                onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
-              >
-                {voiceNoteRecording
-                  ? "Parar gravação"
-                  : voiceNoteBusy
-                    ? "Enviando…"
-                    : "Gravar nota de voz"}
-              </Button>
-            ) : null}
-            <span className="font-sans type-aux text-text-muted">
-              {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo
-              de áudio:
-            </span>
-            <BotaoArquivo
-              inputRef={fileInputRef}
-
-              accept="audio/*"
-              disabled={voiceNoteBusy || voiceNoteRecording}
-              onChange={onFileChange}
-            />
-          </div>
-          {voiceNoteRecording ? (
-            <p className="font-sans type-aux text-warning">
-              Gravando… clique em "Parar gravação" quando terminar.
-            </p>
-          ) : null}
-          {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
-          {voiceNoteResult ? (
-            <div className="flex items-center gap-2">
-              <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
-              <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
-                {MEETING_STATUS_LABEL[voiceNoteResult.status]}
-              </Badge>
-              {voiceNoteResult.status === "processando" ? (
-                <span className="font-sans type-aux text-text-muted">
-                  processando — esta aba pode ser fechada.
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </ComEscrita>
+      <NotaDeVoz
+        {...{
+          canRecordAudio,
+          voiceNoteRecording,
+          voiceNoteBusy,
+          voiceNoteError,
+          voiceNoteResult,
+          onStartRecording,
+          onStopRecording,
+          onFileChange,
+          fileInputRef,
+        }}
+      />
 
       {meetings.length === 0 ? (
         <EmptyState

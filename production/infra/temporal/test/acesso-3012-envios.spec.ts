@@ -79,7 +79,8 @@ describe("envios da organização chegam à caixa de captura", () => {
       .values({
         organization_id: organizationId,
         user_id: userId,
-        briefing_date: new Date().toISOString().slice(0, 10),
+        // O resumo é do dia da organização, não do dia em UTC.
+        briefing_date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()),
         lines: JSON.stringify(["- prioridade"]),
         status: "concluido",
       })
@@ -98,5 +99,23 @@ describe("envios da organização chegam à caixa de captura", () => {
       executeEnviarEmail(trx, { to: "cliente@envios.test", subject: "Aviso", body: "Texto da regra" }),
     );
     expect(smtp.mensagens.at(-1)?.para).toEqual(["cliente@envios.test"]);
+  });
+
+  it("servidor sem STARTTLS: mensagem clara, e nem senha nem mensagem saem em claro", async () => {
+    smtp.semProtecao = true;
+    smtp.emClaro.length = 0;
+    const antes = smtp.mensagens.length;
+    try {
+      await expect(
+        withTenant(app, { organizationId }, (trx) =>
+          executeEnviarEmail(trx, { to: "cliente@envios.test", subject: "Aviso", body: "Texto" }),
+        ),
+      ).rejects.toThrow("não oferece conexão protegida");
+    } finally {
+      smtp.semProtecao = false;
+    }
+    expect(smtp.mensagens).toHaveLength(antes);
+    expect(smtp.emClaro).not.toContain("AUTH");
+    expect(smtp.emClaro).not.toContain("MAIL");
   });
 });

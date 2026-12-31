@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { decryptSecret, resolvePublicHost, sendMail } from "integrations-security";
+import { decryptSecret, resolvePublicHost, sendMail, protecaoSmtp } from "integrations-security";
 
 /**
  * Fase 7 do doc 14 — digest proativo por e-mail. Duplicado deliberadamente do ramo de envio
@@ -51,8 +51,7 @@ export async function sendDigestEmail(input: SendDigestEmailInput): Promise<{ me
   const transport = nodemailer.createTransport({
     host: resolvedIp,
     port: input.connection.smtpPort,
-    secure: input.connection.smtpUseTls,
-    tls: input.connection.smtpUseTls ? { servername: input.connection.smtpHost } : undefined,
+    ...protecaoSmtp(input.connection.smtpHost, input.connection.smtpUseTls),
     auth: { user: input.connection.username, pass: decryptSecret(input.connection.passwordEncrypted) },
   });
   const { text, html } = buildDigestBody(input.toName, input.lines);
