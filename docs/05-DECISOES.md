@@ -4992,3 +4992,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - **`chave_perdida` sempre exige confirmação.** O chaveiro só é comparado por identificador; chave errada com o mesmo identificador passaria por presente. A regra é `pedeConfirmacaoDePerda` (`packages/db/src/encerramento.ts`), usada pelos dois encerramentos, e `perdaConfirmada` na trilha é o resultado dela.
 - **Encerramento da troca oculta antes.** Havendo `reocultar`, a API roda a mesma ocultação auditada de "Continuar a troca" e só então encerra, reconferindo tudo na segunda transação. A ocultação fica fora da transação porque usa a conta de retenção, no worker.
 - **Expurgo à mão (B2):** sem mudança. O worker grava `retention_purge`, com o ator, para cada tipo em que apagou; a linha `privacy.retention_run` da API é complementar.
+
+## 31/12/2026 — DEV novo assume a instalação antiga no CMSaaS (PAR2)
+
+- A instalação nova do DEV usa a identidade `inst_bed57121b7635e0c` no CMSaaS DEV (decisão da gestão, só DEV, só dado fictício). O par existente com `inst_presales_dev` continua valendo, sem cadastro novo.
+- O histórico no CMSaaS passa a cobrir as duas bases. A pilha antiga e a nova não podem ficar no ar juntas (`voltar.sh` para a nova antes).
+- Teto de IA US$ 0 no CMSaaS e IA desligada na organização.
+- Alternativa descartada: instalação e par novos.
