@@ -84,7 +84,7 @@ describe("R10 §13: aviso de esquecimento", () => {
     ).map((m) => ({
       nome: m.sender_display_name,
       autor: m.remote_author_id,
-      texto: decifrarTexto(org.id, "opportunity_messages.body", m.body, m.cifra_chave),
+      texto: decifrarTexto(org.id, "opportunity_messages.body", m.id, m.body, m.cifra_chave),
     }));
   const trilha = (action: string) =>
     db()
@@ -206,6 +206,7 @@ describe("R10 §13: aviso de esquecimento", () => {
       decifrarTexto(
         org.id,
         "opportunity_message_threads.preview",
+        conversa.id,
         conversa.last_message_preview,
         conversa.cifra_chave,
       ),

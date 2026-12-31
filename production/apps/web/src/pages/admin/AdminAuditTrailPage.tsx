@@ -154,6 +154,7 @@ export const ENTITY_TABLE_OPTIONS = [
   { value: "pair_erasure_notices", label: "Aviso de esquecimento do par" },
   { value: "supplier_inbox", label: "Caixa de fornecedores" },
   { value: "supplier_events", label: "Mensagem de fornecedor" },
+  { value: "retention_file_queue", label: "Arquivo na fila de eliminação" },
   { value: "document_reviews", label: "Revisão de documento" },
   { value: "team_letters", label: "Mensagem da equipe" },
   { value: "team_groups", label: "Grupo da equipe" },
@@ -761,7 +762,7 @@ export const FIELD_LABEL: Record<string, string> = {
   related_lead_id: "Lead",
   related_opportunity_id: "Oportunidade",
   related_proposal_id: "Proposta",
-  converted_company_id: "Empresa criada",
+  converted_company_id: "Empresa vinculada",
   converted_opportunity_id: "Oportunidade criada",
   controlling_company_id: "Empresa controladora",
   origin_opportunity_id: "Oportunidade de origem",
@@ -937,6 +938,39 @@ function resumoDaEliminacao(dados: Record<string, unknown> | null): string | nul
   const anonimizados = typeof dados.anonymizedTotal === "number" ? dados.anonymizedTotal : null;
   if (eliminados === null && anonimizados === null) return "Eliminação de dados de um titular";
   return `${eliminados ?? 0} registro(s) de auditoria eliminado(s) e ${anonimizados ?? 0} anonimizado(s)`;
+}
+
+const FALTA_DO_ESQUECIMENTO: Record<string, string> = {
+  texto: "tirar o nome dos textos",
+  trilha: "limpar a trilha",
+  livro: "registrar no livro de eliminações",
+};
+
+/**
+ * `data_subject_requests.result` é o registro técnico do atendimento (fase, contagens, arquivo).
+ * A tela diz em que pé ficou; a linha gravada não muda.
+ */
+function resumoDoResultado(valor: unknown): string | null {
+  let r = valor;
+  if (typeof r === "string") {
+    try {
+      r = JSON.parse(r);
+    } catch {
+      return null;
+    }
+  }
+  if (!r || typeof r !== "object") return null;
+  const o = r as Record<string, unknown>;
+  if (o.fase === "anonimizado-purga-pendente") {
+    const falta = Array.isArray(o.falta)
+      ? o.falta.map((f) => FALTA_DO_ESQUECIMENTO[String(f)]).filter(Boolean)
+      : [];
+    return `Dados eliminados; falta ${falta.join(" e ") || "concluir"}`;
+  }
+  if (o.anonymized) return "Dados eliminados";
+  if (o.entrega) return "Arquivo entregue";
+  if (o.preparado) return "Arquivo preparado";
+  return null;
 }
 
 /** Lista os campos de um registro criado/excluído pelo rótulo (nunca pela chave de coluna). */
@@ -1254,6 +1288,8 @@ export function formatFieldValue(
 ): string {
   if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
+  const resultado = key === "result" ? resumoDoResultado(value) : null;
+  if (resultado) return resultado;
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   const numerico = formatNumericValue(key, value, moeda);
   if (numerico !== null) return numerico;

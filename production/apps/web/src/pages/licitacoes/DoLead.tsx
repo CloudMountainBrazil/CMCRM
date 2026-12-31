@@ -76,7 +76,13 @@ function InformarLicitacao({ leadId, aoLigar }: { leadId: string; aoLigar: () =>
   );
 }
 
-function VincularOportunidade({ leadId, aoVincular }: { leadId: string; aoVincular: () => void }) {
+export function VincularOportunidade({
+  vincular: executar,
+  descricao,
+}: {
+  vincular: (opportunityId: string) => unknown;
+  descricao: string;
+}) {
   const [aberto, setAberto] = useState(false);
   const [lista, setLista] = useState<OpportunityListItemDto[]>([]);
   const [escolhida, setEscolhida] = useState("");
@@ -99,9 +105,8 @@ function VincularOportunidade({ leadId, aoVincular }: { leadId: string; aoVincul
     if (enviando.current) return;
     enviando.current = true;
     try {
-      await linkLeadToOpportunity(leadId, escolhida);
+      await executar(escolhida);
       setAberto(false);
-      aoVincular();
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível vincular.");
     } finally {
@@ -117,7 +122,7 @@ function VincularOportunidade({ leadId, aoVincular }: { leadId: string; aoVincul
         </button>
       }
       title="Vincular a uma oportunidade que já existe"
-      description="O lead fica convertido nela. Nada novo entra na previsão."
+      description={descricao}
       open={aberto}
       onOpenChange={abrir}
     >
@@ -185,6 +190,9 @@ export function LicitacaoDoLeadSecao({ lead, aoMudar }: { lead: LeadDto; aoMudar
             </Link>
           </p>
         ) : null}
+        {lead.convertedCompanyId && !lead.convertedOpportunityId ? (
+          <p className="text-text-soft">Empresa: {lead.convertedCompanyName}</p>
+        ) : null}
         {lead.convertedCompanyId ? null : (
           <p className="text-warning">
             Sem empresa vinculada. Escolha a do órgão ao converter, ou vincule a uma oportunidade.
@@ -200,7 +208,15 @@ export function LicitacaoDoLeadSecao({ lead, aoMudar }: { lead: LeadDto; aoMudar
           Ver o edital
         </Link>
       ) : null}
-      {pode && aberto ? <VincularOportunidade leadId={lead.id} aoVincular={aoMudar} /> : null}
+      {pode && aberto ? (
+        <VincularOportunidade
+          descricao="O lead fica convertido nela. Nada novo entra na previsão."
+          vincular={async (opportunityId) => {
+            await linkLeadToOpportunity(lead.id, opportunityId);
+            aoMudar();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

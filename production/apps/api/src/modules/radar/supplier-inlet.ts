@@ -48,6 +48,23 @@ import { SupplierService } from "./supplier.service.js";
 /** Até 2 MiB de mensagem: os anexos chegam em base64 dentro do envelope assinado. */
 export const LIMITE_DO_ENVELOPE = 3 * 1024 * 1024;
 
+export const LIMITE_DO_CORPO = 20_000;
+
+/** Texto limpo para leitura: sem marcas de imagem embutida, caracteres de controle ou buracos. */
+export function textoLimpo(bruto: string | undefined): string | undefined {
+  const t = (bruto ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\[(?:cid|image|img):[^\]\n]*\]/gi, "")
+    .replace(/[^\P{Cc}\n\t]/gu, "")
+    .split("\n")
+    .map((linha) => linha.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, LIMITE_DO_CORPO);
+  return t || undefined;
+}
+
 export const TIPOS_DE_EVENTO = [
   "convite",
   "prazo",
@@ -90,11 +107,15 @@ export class Envelope {
   @IsString() @MaxLength(253) senderDomain!: string;
   @Matches(/^[a-f0-9]{64}$/) messageHash!: string;
   @IsOptional() @IsObject() fields?: Record<string, unknown>;
+  /** Parte de texto da mensagem. HTML, cabeçalhos e anexos não vêm. */
+  @IsOptional() @IsString() @MaxLength(LIMITE_DO_CORPO) body?: string;
   @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) attachments!: string[];
 }
 
 export class Decisao {
   @IsBoolean() approve!: boolean;
+  /** Registrar direto numa oportunidade em aberto, sem criar lead. */
+  @IsOptional() @IsUUID() opportunityId?: string;
 }
 export class Atribuicao {
   @IsUUID() ownerId!: string;
@@ -207,7 +228,7 @@ export class SupplierController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: Decisao,
   ) {
-    return this.supplier.decide(c, id, dto.approve);
+    return this.supplier.decide(c, id, dto.approve, dto.opportunityId);
   }
 
   @Post(":id/assign")

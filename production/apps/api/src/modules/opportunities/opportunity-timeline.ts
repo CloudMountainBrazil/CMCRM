@@ -71,7 +71,15 @@ function dinheiro(valor: unknown, moeda: unknown): string | null {
   const n = typeof valor === "string" ? Number(valor) : typeof valor === "number" ? valor : NaN;
   if (!Number.isFinite(n) || n <= 0) return null;
   const m = typeof moeda === "string" && moeda ? moeda : "BRL";
-  return `${m} ${MOEDA.format(n)}`;
+  try {
+    return new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: m,
+      maximumFractionDigits: 2,
+    }).format(n);
+  } catch {
+    return `${m} ${MOEDA.format(n)}`;
+  }
 }
 
 export function marcosDoNegocio(

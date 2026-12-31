@@ -155,6 +155,9 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // L8 (Radar): o coletor precisa saber quais organizações existem. Lê só `organizations.id`, pela
   // policy `organizations_select_scheduler` (0005); o resto é `withTenant()` por organização.
   "apps/api/src/modules/shared/scheduled-organizations.ts",
+  // R10 (mensagens e avisos de esquecimento ao CMPCP): o mesmo ponto único, do lado do worker. Lê
+  // só `organizations.id`, pela policy `organizations_select_scheduler` (0005).
+  "infra/temporal/src/shared/scheduled-organizations.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

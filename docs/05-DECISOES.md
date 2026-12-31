@@ -4952,3 +4952,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - **`sync_meeting_to_crm` nunca é automática** (decisão da gestão), nem por limiar nem por promoção, e nenhuma ação sem aprovação de pessoa leva a etapa a ganha ou perdida.
 - **Lote com proposta liberada** só se separa depois de proposta nova sem ele. O CMPCP não informa os lotes da proposta; o CRM exige uma liberada de total menor que a anterior e a confirmação do gestor presa a ela.
 - **Arquivo da retenção** sai depois do commit, pela fila `retention_file_queue` (0295).
+
+## 31/12/2026 — prova pela tela e quarta revisão (FECHAREV4)
+
+- **Texto da mensagem de fornecedor passa a ser guardado** (pedido do contrato): substitui a decisão do L10 de guardar só os campos. Só texto puro, até 20.000 caracteres.
+- **Vínculo direto do evento a uma oportunidade** exige que ela esteja aberta e na carteira de quem decide.
+- **Retenção de fornecedores** preserva só o aprovado de situação e prazo, com ou sem lead (REVISAO-4).
+- **Pedido de esquecimento continua sem prazo:** a política aprovada define 15 dias só para acesso e portabilidade (seção do prazo do pedido, LGPD art. 19, II).

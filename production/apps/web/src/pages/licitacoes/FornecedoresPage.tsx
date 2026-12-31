@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import {
@@ -13,6 +13,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { VincularOportunidade } from "./DoLead.js";
 import { BLOCO, BOTAO, BOTAO_PRINCIPAL, avisoDePrazo, quando } from "./comum.js";
 
 const EVENTO: Record<EventoDeFornecedor["kind"], string> = {
@@ -73,6 +74,19 @@ function Triagem({
   );
 }
 
+/** Texto puro: nada do remetente vira HTML, imagem ou link. */
+function TextoDaMensagem({ texto }: { texto: string | null }) {
+  if (!texto) return <p className="text-text-muted">O texto desta mensagem não foi guardado.</p>;
+  return (
+    <details>
+      <summary className="cursor-pointer py-1 font-semibold text-accent">Ler a mensagem</summary>
+      <p className="mt-1 max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-mist p-3 text-text">
+        {texto}
+      </p>
+    </details>
+  );
+}
+
 function Evento({
   e,
   usuarios,
@@ -87,7 +101,16 @@ function Evento({
   executar: (acao: () => Promise<unknown>) => void;
 }) {
   const pode = usePodeEscrever();
+  const navigate = useNavigate();
   const aviso = avisoDePrazo(e.deadline);
+
+  /** Registra e abre a tarefa criada; a confirmação aparece lá. */
+  function registrar(opportunityId?: string) {
+    return executar(async () => {
+      const { taskId } = await decidirEvento(e.id, true, opportunityId);
+      if (taskId) await navigate({ to: "/app/tasks", search: { tarefa: taskId } });
+    });
+  }
   return (
     <li className={`${BLOCO} flex flex-col gap-2 type-aux text-text`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -104,6 +127,7 @@ function Evento({
       <p className="text-text-soft">
         {e.agency} · CNPJ {e.cnpj}
       </p>
+      <TextoDaMensagem texto={e.body} />
       <dl className="grid gap-2 sm:grid-cols-3">
         <div>
           <dt className="text-text-muted">Prazo (Brasília)</dt>
@@ -157,10 +181,16 @@ function Evento({
             type="button"
             className={BOTAO_PRINCIPAL}
             disabled={ocupado}
-            onClick={() => executar(() => decidirEvento(e.id, true))}
+            onClick={() => registrar()}
           >
             {acao(e)}
           </button>
+        ) : null}
+        {pode && e.mine && !e.leadId && !e.opportunityId ? (
+          <VincularOportunidade
+            descricao="A tarefa fica nesta oportunidade. Nenhum lead é criado."
+            vincular={registrar}
+          />
         ) : null}
         {pode && (e.mine || triador) ? (
           <button
@@ -207,7 +237,7 @@ export function FornecedoresPage() {
 
   usePageChrome({
     title: "Fornecedores",
-    subtitle: dados ? `${dados.items.length} a tratar` : "Carregando…",
+    subtitle: consulta.error ? "" : dados ? `${dados.items.length} a tratar` : "Carregando…",
     actions: (
       <Link to="/app/leads" className={BOTAO}>
         Voltar aos leads

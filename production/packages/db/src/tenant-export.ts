@@ -823,6 +823,7 @@ export function linhaExportavel(
     const texto = decifrarTexto(
       String(saida.organization_id),
       cifrada.coluna,
+      String(saida.id),
       saida[cifrada.column] as string | null,
       saida.cifra_chave,
     );

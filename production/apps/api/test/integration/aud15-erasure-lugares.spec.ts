@@ -57,8 +57,14 @@ async function minimo(
 ): Promise<Record<string, unknown>> {
   if (table === "bids") return { year: 2026, number: "123/2026" };
   if (table === "team_letters" && column === "envelope") {
-    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", TEXTO);
-    return { envelope: valor, cifra_chave: chave, recipient: await semear(org, "users", "", "") };
+    const id = randomUUID();
+    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", id, TEXTO);
+    return {
+      id,
+      envelope: valor,
+      cifra_chave: chave,
+      recipient: await semear(org, "users", "", ""),
+    };
   }
   if (table === "bid_leads" && column === "separation_reason") {
     const bid = await semear(org, "bids", "", "");
@@ -134,7 +140,7 @@ async function semear(org: string, table: string, column: string, texto: string)
   }
   // A mensagem da equipe nasce cifrada (0192): `cifra_chave` não aceita nulo.
   if (table === "team_letters" && column === "envelope") {
-    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", texto);
+    const { valor, chave } = cifrarTexto(org, "team_letters.envelope", row.id as string, texto);
     Object.assign(row, { envelope: valor, cifra_chave: chave });
   }
   const names = sql.join(Object.keys(row).map((n) => sql.ref(n)));
@@ -152,10 +158,14 @@ async function ler(org: string, table: string, column: string): Promise<string> 
   // R11-03: a troca devolve a conversa cifrada; a leitura aqui decifra antes de comparar.
   const coluna = CIFRADAS[`${table}.${column}`];
   if (coluna) {
-    const c = await sql<{ v: string; k: string | null }>`select ${sql.ref(column)} as v,
+    const c = await sql<{
+      id: string;
+      v: string;
+      k: string | null;
+    }>`select id, ${sql.ref(column)} as v,
       cifra_chave as k from ${sql.table(table)}
       where organization_id = ${org} and ${sql.ref(column)} is not null`.execute(migrator);
-    return c.rows.map((x) => decifrarTexto(org, coluna, x.v, x.k)).join(" ");
+    return c.rows.map((x) => decifrarTexto(org, coluna, x.id, x.v, x.k)).join(" ");
   }
   const r = await sql<{ v: string }>`select to_jsonb(${sql.ref(column)})::text as v
     from ${sql.table(table)} where organization_id = ${org} and ${sql.ref(column)} is not null`.execute(

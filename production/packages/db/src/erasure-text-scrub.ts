@@ -417,7 +417,7 @@ async function selectCifradas(
       order by t.id limit ${pagina} ${lock ? sql`for update of t` : sql``}
     `.execute(trx);
     for (const r of res.rows) {
-      const texto = decifrarTexto(organizationId, coluna, r.v, r.chave);
+      const texto = decifrarTexto(organizationId, coluna, r.id, r.v, r.chave);
       if (patterns.length > 0 && cita!(texto)) achadas.push({ id: r.id, v: texto });
       if (achadas.length >= limit) return achadas;
     }
@@ -517,7 +517,7 @@ export async function scrubBatch(
   if (cifrada) {
     // O trecho sai do texto aberto e o resultado volta cifrado, com a chave ativa.
     for (const c of changed) {
-      const { valor, chave } = cifrarTexto(organizationId, cifrada.coluna, c.novo as string);
+      const { valor, chave } = cifrarTexto(organizationId, cifrada.coluna, c.id, c.novo as string);
       const res = await sql`update ${t} set ${col} = ${valor}, cifra_chave = ${chave}
         where id = ${c.id} and organization_id = ${organizationId}`.execute(trx);
       exactly(res.numAffectedRows, 1, step.table);

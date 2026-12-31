@@ -52,6 +52,7 @@ import {
   resolveOwnerRowCondition,
   resolveOwnRowsViewer,
 } from "../permissions/row-scope.js";
+import { contemPalavras } from "../shared/contem-palavras.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -288,9 +289,10 @@ export class PeopleService {
       const trimmed = query?.trim();
       if (trimmed) {
         // Mesmo padrão de FTS real + pg_trgm de `CompaniesService.list` (ADR 0002 §3.7).
+        const trechoDoNome = contemPalavras(trimmed, sql`people.name`);
         builder = builder
           .where(
-            sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(people.name) % f_unaccent(${trimmed})))`,
+            sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(people.name) % f_unaccent(${trimmed})) or ${trechoDoNome})`,
           )
           .orderBy(
             sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,

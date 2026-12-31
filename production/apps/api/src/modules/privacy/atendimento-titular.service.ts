@@ -13,6 +13,7 @@ import {
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { secoesLegiveis } from "./legivel.js";
 import type { EntregarPedidoDto } from "./dto/confirmacao.dto.js";
 
 export interface SecaoDoTitular {
@@ -141,8 +142,9 @@ export class AtendimentoTitularService {
         lead: () => this.lead(trx, tenantContext.organizationId, pedido.subject_id, avisos),
         usuario: () => this.usuario(trx, tenantContext.organizationId, pedido.subject_id, avisos),
       }[pedido.subject_type as "pessoa" | "lead" | "usuario"];
-      const secoes = await montar();
+      const gravadas = await montar();
       const portabilidade = pedido.kind === "portabilidade";
+      const secoes = portabilidade ? gravadas : secoesLegiveis(gravadas);
       const titulo = portabilidade ? "Portabilidade dos seus dados" : "Seus dados pessoais";
       const conteudo = portabilidade
         ? JSON.stringify({ formato: "cmcrm-titular", versao: 1, geradoEm: agora, secoes }, null, 2)
@@ -301,6 +303,89 @@ export class AtendimentoTitularService {
     });
   }
 
+  /**
+   * Tarefas e compromissos em que o titular consta: pelo vínculo, pelo e-mail ou pelo nome completo
+   * no título e na descrição. Só título, data e situação. Com homônimo, o nome não basta: avisa.
+   */
+  private async tarefasEAgenda(
+    trx: Transaction<Database>,
+    t: { nome: string | null; emails: string[]; personId?: string; avisos: string[] },
+  ): Promise<SecaoDoTitular[]> {
+    const nome = t.nome?.trim().toLowerCase() ?? "";
+    const { rows } = await sql<{ n: string }>`
+      select count(*)::text as n from people
+       where anonymized_at is null and lower(btrim(name)) = ${nome}`.execute(trx);
+    const homonimo = Number(rows[0]?.n ?? 0) > 1;
+    // Nome de uma palavra só casaria gente demais.
+    const termos = [...t.emails, ...(!homonimo && nome.includes(" ") ? [nome] : [])]
+      .map((v) => v.trim().toLowerCase())
+      .filter(Boolean);
+    if (homonimo)
+      t.avisos.push(
+        "Há mais de um cadastro com o mesmo nome: tarefas e compromissos que só citam o nome não entraram. Revise antes de entregar.",
+      );
+    // `strpos`, não `like`: o e-mail pode ter `_` e `%`.
+    const cita = (coluna: string) =>
+      termos.length
+        ? sql<boolean>`(${sql.join(
+            termos.map((v) => sql`strpos(lower(coalesce(${sql.ref(coluna)}, '')), ${v}::text) > 0`),
+            sql` or `,
+          )})`
+        : sql<boolean>`false`;
+    const tarefas = await sql<Linha>`
+      select title, due_at, status from tasks
+       where ${t.personId ? sql`person_id = ${t.personId}` : sql`false`}
+          or ${cita("title")} or ${cita("description")}
+       order by created_at`.execute(trx);
+    const agenda = await sql<Linha>`
+      select title, starts_at, status from calendar_events
+       where ${cita("title")} or ${cita("description")}
+       order by starts_at`.execute(trx);
+    return [
+      secao("Tarefas em que você consta", tarefas.rows, {
+        title: "Título",
+        due_at: "Prazo",
+        status: "Situação",
+      }),
+      secao("Compromissos da agenda em que você consta", agenda.rows, {
+        title: "Título",
+        starts_at: "Quando",
+        status: "Situação",
+      }),
+    ];
+  }
+
+  private async tarefasEAgendaDoUsuario(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<SecaoDoTitular[]> {
+    const tarefas = await sql<Linha>`
+      select title, due_at, status, (assignee_user_id = ${id}) as responsavel from tasks
+       where assignee_user_id = ${id} or created_by_user_id = ${id} order by created_at`.execute(
+      trx,
+    );
+    const agenda = await sql<Linha>`
+      select title, starts_at, ends_at, status, (owner_user_id = ${id}) as organizador
+        from calendar_events
+       where owner_user_id = ${id} or ${id}::uuid = any(attendee_user_ids)
+       order by starts_at`.execute(trx);
+    return [
+      secao("Tarefas suas ou que você criou", tarefas.rows, {
+        title: "Título",
+        due_at: "Prazo",
+        status: "Situação",
+        responsavel: "Sob sua responsabilidade",
+      }),
+      secao("Sua agenda", agenda.rows, {
+        title: "Título",
+        starts_at: "Início",
+        ends_at: "Fim",
+        status: "Situação",
+        organizador: "Organizado por você",
+      }),
+    ];
+  }
+
   /** O funcionário: o cadastro e o que ele mesmo escreveu, sem as mensagens dos outros. */
   private async usuario(
     trx: Transaction<Database>,
@@ -317,7 +402,7 @@ export class AtendimentoTitularService {
     const mensagens = await trx
       .selectFrom("opportunity_messages as m")
       .innerJoin("opportunities as o", "o.id", "m.opportunity_id")
-      .select(["m.created_at", "o.name as negocio", "m.body", "m.cifra_chave"])
+      .select(["m.id", "m.created_at", "o.name as negocio", "m.body", "m.cifra_chave"])
       .where("m.sender_user_id", "=", id)
       .orderBy("m.created_at")
       .execute();
@@ -349,7 +434,7 @@ export class AtendimentoTitularService {
     await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
     const daEquipe = await trx
       .selectFrom("team_letters")
-      .select(["sent_at", "envelope", "cifra_chave"])
+      .select(["id", "sent_at", "envelope", "cifra_chave"])
       .where("sender", "=", id)
       .orderBy("seq")
       .execute();
@@ -385,7 +470,13 @@ export class AtendimentoTitularService {
         "Mensagens que você escreveu nos negócios",
         mensagens.map((m) => ({
           ...m,
-          body: decifrarTexto(organizationId, "opportunity_messages.body", m.body, m.cifra_chave),
+          body: decifrarTexto(
+            organizationId,
+            "opportunity_messages.body",
+            m.id,
+            m.body,
+            m.cifra_chave,
+          ),
         })),
         { created_at: "Quando", negocio: "Negócio", body: "Texto" },
       ),
@@ -393,7 +484,13 @@ export class AtendimentoTitularService {
         "Mensagens que você escreveu para a equipe",
         daEquipe.map((m) => ({
           sent_at: m.sent_at,
-          body: decifrarTexto(organizationId, "team_letters.envelope", m.envelope, m.cifra_chave),
+          body: decifrarTexto(
+            organizationId,
+            "team_letters.envelope",
+            m.id,
+            m.envelope,
+            m.cifra_chave,
+          ),
         })),
         { sent_at: "Quando", body: "Texto" },
       ),
@@ -423,6 +520,7 @@ export class AtendimentoTitularService {
         outcome: "Resultado",
         notes_text: "Ata",
       }),
+      ...(await this.tarefasEAgendaDoUsuario(trx, id)),
       ...doRadar,
     ];
   }
@@ -609,6 +707,12 @@ export class AtendimentoTitularService {
         notes: "Anotações",
       }),
       await this.reunioesComONome(trx, p.name, avisos),
+      ...(await this.tarefasEAgenda(trx, {
+        nome: p.name,
+        emails: p.emails ?? [],
+        personId: id,
+        avisos,
+      })),
       await this.campos(trx, "person", id),
     ];
   }
@@ -664,6 +768,11 @@ export class AtendimentoTitularService {
         avisos,
       ),
       await this.reunioesComONome(trx, l.contact_name, avisos),
+      ...(await this.tarefasEAgenda(trx, {
+        nome: l.contact_name,
+        emails: porEmail ? [l.channel_handle] : [],
+        avisos,
+      })),
       await this.campos(trx, "lead", id),
       secao(
         "Eventos de portal de fornecedores deste contato",

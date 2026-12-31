@@ -228,6 +228,7 @@ describe("R10: mensagens com o CMPCP", () => {
       decifrarTexto(
         org.id,
         "opportunity_messages.body",
+        recebidas[0]!.id,
         recebidas[0]!.body,
         recebidas[0]!.cifra_chave,
       ),

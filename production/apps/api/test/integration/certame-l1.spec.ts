@@ -286,13 +286,15 @@ describe("certame: organizações e permissão", () => {
 
   it("mensagem e revisão: só quem participa lê; a ocultação do titular alcança sem abrir", async () => {
     const texto = JSON.stringify({ texto: "ligar para titular@l1.test amanhã" });
-    const { valor, chave } = cifrarTexto(a.id, "team_letters.envelope", texto);
+    const cartaId = randomUUID();
+    const { valor, chave } = cifrarTexto(a.id, "team_letters.envelope", cartaId, texto);
     await na(
       a,
       (trx) =>
         trx
           .insertInto("team_letters")
           .values({
+            id: cartaId,
             organization_id: a.id,
             sender: ana.id,
             recipient: bia.id,
@@ -362,12 +364,12 @@ describe("certame: organizações e permissão", () => {
     );
     const m = await getMigratorDb()
       .selectFrom("team_letters")
-      .select(["envelope", "cifra_chave"])
+      .select(["id", "envelope", "cifra_chave"])
       .where("organization_id", "=", a.id)
       .executeTakeFirstOrThrow();
-    expect(decifrarTexto(a.id, "team_letters.envelope", m.envelope, m.cifra_chave)).not.toContain(
-      "titular@l1.test",
-    );
+    expect(
+      decifrarTexto(a.id, "team_letters.envelope", m.id, m.envelope, m.cifra_chave),
+    ).not.toContain("titular@l1.test");
     const trilha = await sql<{ n: string }>`
       select count(*) as n from audit_log
        where organization_id = ${a.id} and entity_table = 'team_letters'

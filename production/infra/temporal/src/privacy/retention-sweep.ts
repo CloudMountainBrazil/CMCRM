@@ -92,7 +92,16 @@ export async function runRetentionSweep(params: {
     if (params.organizationId) query = query.where("organization_id", "=", params.organizationId);
     return query.execute();
   });
-  for (const p of pendentes) await apagarDaFila(db, storageRoot, p.organization_id, result);
+  // A falha numa organização não pode parar a fila nem a varredura das outras.
+  for (const p of pendentes) {
+    try {
+      await apagarDaFila(db, storageRoot, p.organization_id, result);
+    } catch (error) {
+      result.errors.push(
+        `${p.organization_id}/fila de arquivos: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   /** Ids de `documents` que tinham viajado ao PreSales e acabam de ser apagados daqui (D35). */
   const expurgosPendentes: string[] = result.presalesPurgeTargets;
@@ -328,12 +337,14 @@ async function purgeTenantData(
         return Number(editais.numAffectedRows ?? 0) + Number(fila.numAffectedRows ?? 0);
       }
       case "supplier_events": {
-        // Evento de certame com lead ou oportunidade é o que mantém a suspensão ou o cancelamento
-        // aprovado: apagado, o certame voltaria a "ativo".
+        // Só o evento aprovado de situação ou prazo sustenta o estado do certame (lembretes.ts),
+        // com ou sem lead. Os demais decididos saem, inclusive os rejeitados e os substituídos.
         const eventos = await sql`delete from supplier_events e
             where e.state <> 'pending' and coalesce(e.decided_at, e.created_at) < ${limit}
-              and e.lead_id is null and e.opportunity_id is null
-              and not exists (select 1 from bid_leads l where l.bid_id = e.bid_id)`.execute(trx);
+              and not (e.state = 'approved'
+                and e.proposal->>'kind' in ('suspensao', 'cancelamento', 'prazo', 'convite'))`.execute(
+          trx,
+        );
         const isoladas =
           await sql`delete from supplier_isolated where created_at < ${limit}`.execute(trx);
         return Number(eventos.numAffectedRows ?? 0) + Number(isoladas.numAffectedRows ?? 0);

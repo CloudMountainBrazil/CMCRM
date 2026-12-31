@@ -34,7 +34,7 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
 
   async function mensagem(extra: Record<string, unknown> = {}): Promise<string> {
     const id = randomUUID();
-    const { valor, chave } = cifrarTexto(org, "opportunity_messages.body", `texto ${id}`);
+    const { valor, chave } = cifrarTexto(org, "opportunity_messages.body", id, `texto ${id}`);
     await migrator
       .insertInto("opportunity_messages")
       .values({

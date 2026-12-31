@@ -48,7 +48,7 @@ function campos(texto) {
     if (nome in lidos) return undefined;
     lidos[nome] = linha.slice(i + 1).trim();
   }
-  if (lidos.cnpj) lidos.cnpj = lidos.cnpj.replace(/[.\/-]/g, "");
+  if (lidos.cnpj) lidos.cnpj = lidos.cnpj.replace(/[./-]/g, "");
   if (lidos.kind) lidos.kind = sem(lidos.kind);
   return Object.keys(lidos).length ? lidos : undefined;
 }
@@ -58,7 +58,9 @@ function dominioDoRemetente(msg) {
   const enderecos = msg.from?.value ?? [];
   const linhas = msg.headerLines.filter((h) => h.key === "from").length;
   const partes = enderecos[0]?.address?.split("@") ?? [];
-  return linhas === 1 && enderecos.length === 1 && partes.length === 2 ? partes[1].toLowerCase() : "";
+  return linhas === 1 && enderecos.length === 1 && partes.length === 2
+    ? partes[1].toLowerCase()
+    : "";
 }
 
 function destino() {
@@ -94,6 +96,8 @@ async function entregar() {
     senderDomain: dominioDoRemetente(msg),
     messageHash: createHash("sha256").update(bruto).digest("hex"),
     fields: campos(msg.text ?? ""),
+    // Só a parte de texto; o HTML (e com ele as imagens externas) não sai daqui.
+    body: (msg.text ?? "").slice(0, 20_000),
     attachments: msg.attachments.map((a) => a.content.toString("base64")),
   });
   const carimbo = String(Math.floor(Date.now() / 1000));

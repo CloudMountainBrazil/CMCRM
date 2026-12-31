@@ -275,8 +275,10 @@ describe("1.000 mensagens com busca", () => {
       .values(
         Array.from({ length: 1000 }, (_, i) => {
           const texto = `mensagem ${i}${i === 0 ? " agulha única" : ""}${i % 10 === 0 ? " dezena" : ""}`;
-          const { valor, chave } = cifrarTexto(org.id, "team_letters.envelope", texto);
+          const rowId = randomUUID();
+          const { valor, chave } = cifrarTexto(org.id, "team_letters.envelope", rowId, texto);
           return {
+            id: rowId,
             organization_id: org.id,
             sender: ana.id,
             group_id: id,

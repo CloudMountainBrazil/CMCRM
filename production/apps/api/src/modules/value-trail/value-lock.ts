@@ -46,6 +46,10 @@ export interface PropostaLiberada {
   total: number;
   /** Há uma liberada anterior de total maior: só então um lote pode ter saído dela. */
   menorQueAnterior: boolean;
+  /** Quanto ela baixou em relação à liberada anterior de maior total; 0 se não baixou. */
+  queda: number;
+  /** Lotes já separados depois que ela chegou: a mesma queda já os justificou. */
+  jaJustificou: string[];
 }
 
 /**
@@ -62,8 +66,9 @@ export async function propostaLiberada(
     versao: number;
     total: string;
     descartada: boolean;
+    criada: Date;
   }>`select p.id, ppp.presales_version as versao, p.total_value as total,
-         p.presales_discarded_at is not null as descartada
+         p.presales_discarded_at is not null as descartada, p.created_at as criada
        from proposals p join presales_proposal_provenance ppp on ppp.proposal_id = p.id
       where p.opportunity_id = ${opportunityId}
         and ppp.presales_status in ('sent', 'accepted', 'expired')
@@ -72,11 +77,22 @@ export async function propostaLiberada(
       order by p.created_at desc, p.version desc`.execute(trx);
   const i = rows.findIndex((r) => !r.descartada);
   const atual = rows[i]!;
+  const total = Number(atual.total);
+  const maior = Math.max(total, ...rows.slice(i + 1).map((r) => Number(r.total)));
+  const { rows: separados } = await sql<{ lote: string }>`
+    select distinct t.lot as lote from bid_leads o
+      join bid_leads bl on bl.bid_id = o.bid_id and bl.lot_id is not null
+      join bid_lots t on t.id = bl.lot_id
+      join leads l on l.id = o.lead_id
+     where l.converted_opportunity_id = ${opportunityId} and bl.created_at > ${atual.criada}
+     order by 1`.execute(trx);
   return {
     id: atual.id,
     versao: atual.versao,
-    total: Number(atual.total),
-    menorQueAnterior: rows.slice(i + 1).some((r) => Number(r.total) > Number(atual.total)),
+    total,
+    menorQueAnterior: maior > total,
+    queda: Math.round((maior - total) * 100) / 100,
+    jaJustificou: separados.map((s) => s.lote),
   };
 }
 

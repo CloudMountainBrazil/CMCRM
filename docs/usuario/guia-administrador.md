@@ -178,6 +178,8 @@ A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conte
 
 A senha que estava gravada das caixas pessoais é apagada na atualização. Na Trilha de auditoria, “Senhas de caixa pessoal apagadas” mostra quantas foram. O servidor de envio da organização continua como está.
 
+O arquivo de acesso traz valores, datas e códigos por extenso, e inclui as tarefas e os compromissos em que a pessoa consta (só título, data e situação). O arquivo de portabilidade mantém o formato de máquina. Quando os dados do titular já foram eliminados, o pedido de acesso não oferece **Atender**; recuse com o motivo.
+
 ## Esquecimento pedido pelo pré-vendas
 
 Quando o pré-vendas elimina uma pessoa, você recebe um aviso no sino. Em **Dados e retenção**, **Pedidos de titular**, o pedido mostra a data, quantas mensagens ela mandou e em quais negócios. Escolha:

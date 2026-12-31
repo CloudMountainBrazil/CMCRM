@@ -16,13 +16,16 @@ export function EditTaskDialog({
   desabilitado,
   dica,
   onSalva,
+  abrirAoMontar = false,
 }: {
   tarefa: TaskDto;
   desabilitado?: boolean;
   dica?: string;
   onSalva: (tarefa: TaskDto) => void;
+  /** A pessoa acabou de criar a tarefa em outra tela: ela abre sozinha. */
+  abrirAoMontar?: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abrirAoMontar);
   const [titulo, setTitulo] = useState(tarefa.title);
   const [descricao, setDescricao] = useState(tarefa.description ?? "");
   const [prazo, setPrazo] = useState(isoToDateOnly(tarefa.dueAt));

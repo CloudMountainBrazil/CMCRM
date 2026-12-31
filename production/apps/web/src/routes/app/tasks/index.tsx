@@ -9,5 +9,9 @@ const LazyTasksPage = lazyRouteComponent(
 export const tasksListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/tasks",
-  component: LazyTasksPage,
+  validateSearch: (search: Record<string, unknown>): { tarefa?: string } =>
+    typeof search.tarefa === "string" ? { tarefa: search.tarefa } : {},
+  component: function TarefasDaRota() {
+    return <LazyTasksPage pedida={tasksListRoute.useSearch().tarefa} />;
+  },
 });

@@ -23,6 +23,7 @@ import {
 import { groupVisibleTo } from "./group-visibility.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { somaNaMoedaBase, totaisPorMoeda } from "../shared/moeda.js";
+import { contemPalavras } from "../shared/contem-palavras.js";
 
 const DETAIL_COLUMNS = [
   "economic_groups.id",
@@ -114,8 +115,9 @@ export class EconomicGroupsService {
         if (!includeArchived) builder = builder.where("economic_groups.archived_at", "is", null);
         const trimmed = query?.trim();
         if (trimmed) {
+          const trechoDoNome = contemPalavras(trimmed, sql`economic_groups.name`);
           builder = builder.where(
-            sql<boolean>`(economic_groups.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(economic_groups.name) % f_unaccent(${trimmed}))`,
+            sql<boolean>`((economic_groups.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(economic_groups.name) % f_unaccent(${trimmed})) or ${trechoDoNome})`,
           );
         } else {
           builder = builder.orderBy("economic_groups.created_at", "desc");

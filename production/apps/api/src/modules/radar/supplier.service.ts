@@ -24,6 +24,7 @@ import { ehGestor, naCarteira, quemE, type Quem } from "./radar-scope.js";
 import { eligible } from "./radar.service.js";
 import {
   camposValidos,
+  textoLimpo,
   type CamposDoPortal,
   type Envelope,
   type InboxDto,
@@ -55,6 +56,8 @@ interface Proposta {
   revision: number;
   title: string;
   deadline: string;
+  /** Ausente nos eventos recebidos antes de o corpo ser guardado. */
+  body?: string;
 }
 
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -79,7 +82,13 @@ const destinos = sql`
         left join bid_lots t on t.id = bl.lot_id
        where bl.bid_id = e.bid_id and (bl.lot_id is null or t.lot = e.proposal->>'lot')
        order by (bl.lot_id is null) limit 1) d on true
-    left join opportunities o on o.id = d.opp and o.status = 'aberta' and o.deleted_at is null
+    -- Registrado direto numa oportunidade (sem lead): as mensagens seguintes vão para ela.
+    left join lateral (
+      select s.opportunity_id as opp from supplier_events s
+       where d.lead_id is null and s.bid_id = e.bid_id and s.proposal->>'lot' = e.proposal->>'lot'
+         and s.state = 'approved' and s.lead_id is null and s.opportunity_id is not null
+       order by s.decided_at desc limit 1) v on true
+    left join opportunities o on o.id = coalesce(d.opp, v.opp) and o.status = 'aberta' and o.deleted_at is null
     left join lateral (
       select count(*) as total, (array_agg(owner_user_id))[1] as owner from companies
        where archived_at is null and regexp_replace(tax_id, '[^0-9]', '', 'g') = e.proposal->>'cnpj') conta on true
@@ -261,11 +270,17 @@ export class SupplierService {
     if (!(await this.antivirus(e.attachments))) return this.isolar(org, e, "anexo-infectado");
     const campos = camposValidos(e.fields);
     if (!campos) return this.isolar(org, e, "formato");
-    const r = await this.registrar(org, domain, e.messageHash, campos);
+    const r = await this.registrar(org, domain, e.messageHash, campos, textoLimpo(e.body));
     return r === "versao-divergente" ? this.isolar(org, e, r) : r;
   }
 
-  private registrar(org: string, domain: string, messageHash: string, f: CamposDoPortal) {
+  private registrar(
+    org: string,
+    domain: string,
+    messageHash: string,
+    f: CamposDoPortal,
+    body: string | undefined,
+  ) {
     return withTenant(this.db, { organizationId: org }, async (trx) => {
       const reference = hash([org, domain, f.cnpj, f.process.toUpperCase(), f.lot.toUpperCase()]);
       await sql`select pg_advisory_xact_lock(hashtextextended(${reference}, 1))`.execute(trx);
@@ -291,6 +306,7 @@ export class SupplierService {
         revision: f.revision,
         title: f.title.trim(),
         deadline: new Date(f.deadline).toISOString(),
+        body,
       };
       const dedupe = hash([reference, p.kind, p.revision]);
       const fingerprint = hash([p.cnpj, p.process, p.lot, p.title, p.deadline]);
@@ -366,7 +382,7 @@ export class SupplierService {
     });
   }
 
-  /** Só dado comercial: nem caixa, nem cabeçalho, corpo ou anexo existem aqui. */
+  /** Dado comercial e o texto da mensagem: nem caixa, nem cabeçalho ou anexo existem aqui. */
   list(c: TenantContext) {
     return withTenant(this.db, c, async (trx) => {
       const q = await quemE(trx, c);
@@ -390,6 +406,7 @@ export class SupplierService {
             revision: p.revision,
             title: p.title,
             deadline: p.deadline,
+            body: p.body ?? null,
             ownerName: r.ownerName,
             triage: r.triagem,
             mine: r.ownerId === q.userId,
@@ -430,27 +447,47 @@ export class SupplierService {
     });
   }
 
-  decide(c: TenantContext, id: string, approve: boolean) {
+  decide(c: TenantContext, id: string, approve: boolean, opportunityId?: string) {
     return withTenant(this.db, c, async (trx) => {
       const q = await quemE(trx, c);
       const d = await this.travar(trx, q, id);
       const state = approve ? "approved" : "rejected";
-      if (d.state === state) return { state, leadId: d.leadId };
+      if (d.state === state) {
+        const feito = await trx
+          .selectFrom("supplier_events")
+          .select("task_id as taskId")
+          .where("id", "=", id)
+          .executeTakeFirst();
+        return { state, leadId: d.leadId, taskId: feito?.taskId ?? null };
+      }
       if (d.state !== "pending") throw new ConflictException(MUDOU);
       let lead = d.leadId;
+      let oportunidade = d.opportunityId;
       let task: string | null = null;
+      if (approve && opportunityId) {
+        if (oportunidade || lead)
+          throw new ConflictException("Este evento já tem lead ou oportunidade. Atualize a fila.");
+        const donoDoAlvo = sql`o.owner_user_id`;
+        const alvo = await sql`select 1 from opportunities o
+           where o.id = ${opportunityId} and o.status = 'aberta' and o.deleted_at is null
+             and ${naCarteira(q, donoDoAlvo)} for share`.execute(trx);
+        if (!alvo.rows.length)
+          throw new BadRequestException("Escolha uma oportunidade em aberto da sua carteira.");
+        oportunidade = opportunityId;
+      }
       if (approve) {
         if (d.ownerId !== q.userId)
           throw new ConflictException("Só o responsável atual registra o evento.");
         const p = d.proposal;
-        if (p.kind === "convite" && !lead) lead = await this.criarLead(trx, c, d, q.userId);
+        if (p.kind === "convite" && !lead && !oportunidade)
+          lead = await this.criarLead(trx, c, d, q.userId);
         task = (
           await trx
             .insertInto("tasks")
             .values({
               organization_id: c.organizationId,
               assignee_user_id: q.userId,
-              opportunity_id: d.opportunityId,
+              opportunity_id: oportunidade,
               created_by_user_id: q.userId,
               origin: "automacao",
               client_request_id: id,
@@ -469,7 +506,7 @@ export class SupplierService {
           state,
           owner_id: d.ownerId,
           lead_id: approve ? lead : null,
-          opportunity_id: approve ? d.opportunityId : null,
+          opportunity_id: approve ? oportunidade : null,
           task_id: task,
           decided_by: q.userId,
           decided_at: new Date().toISOString(),
@@ -485,7 +522,7 @@ export class SupplierService {
         for (const { id: certame } of certames.rows)
           await sincronizarLembretes(trx, c.organizationId, certame);
       }
-      return { state, leadId: approve ? lead : null };
+      return { state, leadId: approve ? lead : null, taskId: task };
     });
   }
 
@@ -512,6 +549,12 @@ export class SupplierService {
         candidates: [],
       });
     }
+    // A empresa que a caixa já conhece (uma só com o CNPJ) vai junto: não se procura de novo.
+    await sql`update leads set converted_company_id = c.id
+        from (select (array_agg(id))[1] as id from companies
+               where archived_at is null and regexp_replace(tax_id, '[^0-9]', '', 'g') = ${p.cnpj}
+              having count(*) = 1) c
+       where leads.id = ${lead.id}`.execute(trx);
     return lead.id;
   }
 }

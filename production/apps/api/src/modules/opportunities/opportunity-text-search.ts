@@ -17,6 +17,7 @@ export function opportunityTextMatch(q: string) {
   return sql<boolean>`(
     (opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${q}))
     or (f_unaccent(opportunities.name) % f_unaccent(${q}))
+    or (f_unaccent(opportunities.name) ilike f_unaccent(${padrao}))
     or (f_unaccent(companies.name) ilike f_unaccent(${padrao}))
     or (f_unaccent(coalesce(companies.trade_name, '')) ilike f_unaccent(${padrao}))
     or (f_unaccent(coalesce(companies.legal_name, '')) ilike f_unaccent(${padrao}))

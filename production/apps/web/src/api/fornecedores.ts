@@ -11,6 +11,7 @@ export interface EventoDeFornecedor {
   revision: number;
   title: string;
   deadline: string;
+  body: string | null;
   ownerName: string | null;
   triage: "parecida" | "contas" | "sem-responsavel" | null;
   mine: boolean;
@@ -27,8 +28,12 @@ export interface CaixaDeFornecedores {
 }
 
 export const listarEventos = (): Promise<FilaDeFornecedores> => apiGet("/supplier-events");
-export const decidirEvento = (id: string, approve: boolean) =>
-  apiPost(`/supplier-events/${id}/decision`, { approve });
+export const decidirEvento = (
+  id: string,
+  approve: boolean,
+  opportunityId?: string,
+): Promise<{ taskId: string | null }> =>
+  apiPost(`/supplier-events/${id}/decision`, { approve, opportunityId });
 export const atribuirEvento = (id: string, ownerId: string) =>
   apiPost(`/supplier-events/${id}/assign`, { ownerId });
 export const verCaixa = (): Promise<CaixaDeFornecedores> => apiGet("/supplier-events/inbox");

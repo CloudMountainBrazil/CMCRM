@@ -1192,3 +1192,7 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 - Migrações do zero e a partir da 0185 com dado: mesmo catálogo e trilha idêntica (até a 0290); `porte-l1-migracoes` sobe, volta e sobe com a 0291.
 - Dado real, só leitura, em banco descartável: 2.189 publicações do PNCP e das seis fontes estaduais passaram pela ingestão e todos os certames foram aceitos pela tela: 1.765 leads, 260 recusados como "pode ser a mesma", nenhuma compra com dois leads. RS lido por inteiro (280 editais, todos com itens).
 - Testes: `radar-p0f.spec.ts`; o de duas pessoas vinculando falha sem a trava de linha.
+
+## 31/12/2026 — FECHAREV4
+
+`rev4-3112.spec.ts` (9 casos) e os arquivos de área da API, do worker e do web. A suíte inteira e os 124 cenários em três motores não rodaram: são a etapa seguinte.

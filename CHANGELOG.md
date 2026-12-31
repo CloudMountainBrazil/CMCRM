@@ -2,6 +2,18 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — prova pela tela e quarta revisão (FECHAREV4, 31/12/2026)
+
+- **Licitação que já tem lead:** o aviso traz **Abrir o lead** a quem o alcança; aos demais, diz com quem falar.
+- **Fornecedores:** o texto da mensagem passa a ser guardado e aparece como texto puro (nada é carregado de fora). Dá para vincular direto a uma oportunidade aberta da sua carteira; o lead criado leva a empresa do CNPJ; **Criar tarefa** abre a tarefa criada; quem só visualiza vê apenas "sem acesso".
+- **Buscas** de empresa, pessoa, lead, grupo econômico e oportunidade acham por parte do nome, sem depender de acento.
+- **Conversão de lote separado:** o nome sugerido traz o número e o objeto do lote.
+- **Telas e arquivo do titular** mostram valores, datas e códigos por extenso. A trilha gravada não muda.
+- **Arquivo do titular** passa a trazer tarefas e agenda. Pedido de titular já eliminado não oferece **Atender**.
+- **Lotes:** o gestor vê a queda contra o valor do lote e o aviso quando a mesma proposta já justificou outra separação.
+- **Retenção de fornecedores** preserva só os eventos aprovados de suspensão, cancelamento, prazo e convite; a falha em uma organização não interrompe as demais. `changed_at` futuro já gravado deixa de segurar as atualizações seguintes.
+- **Cifra das mensagens** presa à linha de cada registro. O formato ainda não tinha sido publicado. Mensagens cifradas por uma versão de desenvolvimento anterior a esta não abrem, e voltar o código depois de gravar mensagens novas também não as abre.
+
 ## Não publicado — terceira revisão (FECHAREV3, 30/12/2026)
 
 - **Separar lote com proposta liberada** só depois de uma proposta liberada nova, de valor menor, e com o gestor confirmando que ela não inclui o lote. Antes o valor ficava na origem e contava duas vezes na meta.

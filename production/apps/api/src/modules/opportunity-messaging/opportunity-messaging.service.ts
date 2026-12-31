@@ -97,24 +97,29 @@ function comChave<T>(operacao: () => T): T {
   }
 }
 
-const previaCifrada = (organizationId: string, previa: string) => {
+const previaCifrada = (organizationId: string, threadId: string, previa: string) => {
   const { valor, chave } = comChave(() =>
-    cifrarTexto(organizationId, "opportunity_message_threads.preview", previa),
+    cifrarTexto(organizationId, "opportunity_message_threads.preview", threadId, previa),
   );
   return { last_message_preview: valor, cifra_chave: chave };
 };
 
-const corpoCifrado = (organizationId: string, texto: string | null) => {
+const corpoCifrado = (organizationId: string, messageId: string, texto: string | null) => {
   if (texto === null) return { body: null, cifra_chave: null };
   const { valor, chave } = comChave(() =>
-    cifrarTexto(organizationId, "opportunity_messages.body", texto),
+    cifrarTexto(organizationId, "opportunity_messages.body", messageId, texto),
   );
   return { body: valor, cifra_chave: chave };
 };
 
-const lerPrevia = (organizationId: string, valor: string | null, chave: string | null) =>
+const lerPrevia = (
+  organizationId: string,
+  threadId: string,
+  valor: string | null,
+  chave: string | null,
+) =>
   comChave(() =>
-    decifrarTexto(organizationId, "opportunity_message_threads.preview", valor, chave),
+    decifrarTexto(organizationId, "opportunity_message_threads.preview", threadId, valor, chave),
   );
 
 /** A mensagem com o código da demanda, para o histórico identificar cada uma. */
@@ -193,7 +198,7 @@ export class OpportunityMessagingService {
         .set({
           awaiting_comercial_response: params.awaitingComercialResponse,
           last_message_at: params.lastMessageAt.toISOString(),
-          ...previaCifrada(params.organizationId, params.lastMessagePreview),
+          ...previaCifrada(params.organizationId, existing.id, params.lastMessagePreview),
         })
         .where("id", "=", existing.id)
         .execute();
@@ -209,7 +214,7 @@ export class OpportunityMessagingService {
         opportunity_id: params.opportunityId,
         awaiting_comercial_response: params.awaitingComercialResponse,
         last_message_at: params.lastMessageAt.toISOString(),
-        ...previaCifrada(params.organizationId, params.lastMessagePreview),
+        ...previaCifrada(params.organizationId, id, params.lastMessagePreview),
       })
       .execute();
     return { id };
@@ -331,6 +336,7 @@ export class OpportunityMessagingService {
         lastMessageAt: thread.lastMessageAt ? new Date(thread.lastMessageAt).toISOString() : null,
         lastMessagePreview: lerPrevia(
           tenantContext.organizationId,
+          thread.id,
           thread.lastMessagePreview,
           thread.cifraChave,
         ),
@@ -461,7 +467,7 @@ export class OpportunityMessagingService {
           sender_side: "comercial",
           sender_user_id: viewer.id,
           sender_display_name: viewer.name,
-          ...corpoCifrado(tenantContext.organizationId, body),
+          ...corpoCifrado(tenantContext.organizationId, messageId, body),
         })
         .onConflict((oc) => oc.column("id").doNothing())
         .returning("id")
@@ -525,7 +531,7 @@ export class OpportunityMessagingService {
       senderUserId: m.senderUserId,
       senderDisplayName: m.senderDisplayName,
       body: comChave(() =>
-        decifrarTexto(organizationId, "opportunity_messages.body", m.body, m.cifraChave),
+        decifrarTexto(organizationId, "opportunity_messages.body", m.id, m.body, m.cifraChave),
       ),
       createdAt: new Date(m.createdAt).toISOString(),
       demandId: m.demandId,
@@ -637,7 +643,13 @@ export class OpportunityMessagingService {
         .executeTakeFirst();
       if (!m) return null;
       const texto = comChave(() =>
-        decifrarTexto(params.organizationId, "opportunity_messages.body", m.body, m.cifraChave),
+        decifrarTexto(
+          params.organizationId,
+          "opportunity_messages.body",
+          m.id,
+          m.body,
+          m.cifraChave,
+        ),
       );
       // Depois de uma decisão de privacidade só o id do autor vale: repetir não restaura nada.
       return m.autor === params.authorId &&
@@ -678,7 +690,7 @@ export class OpportunityMessagingService {
         sender_side: "presales",
         sender_user_id: null,
         sender_display_name: params.senderDisplayName,
-        ...corpoCifrado(params.organizationId, params.body),
+        ...corpoCifrado(params.organizationId, id, params.body),
         created_at: createdAt,
       })
       .execute();
@@ -843,6 +855,7 @@ export class OpportunityMessagingService {
         lastMessageAt: t.lastMessageAt ? new Date(t.lastMessageAt).toISOString() : null,
         lastMessagePreview: lerPrevia(
           tenantContext.organizationId,
+          t.id,
           t.lastMessagePreview,
           t.cifraChave,
         ),
@@ -908,6 +921,7 @@ export class OpportunityMessagingService {
         lastMessageAt: t.lastMessageAt ? new Date(t.lastMessageAt).toISOString() : null,
         lastMessagePreview: lerPrevia(
           tenantContext.organizationId,
+          t.id,
           t.lastMessagePreview,
           t.cifraChave,
         ),

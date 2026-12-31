@@ -176,7 +176,7 @@ describe("R11-03: conversa cifrada em repouso", () => {
     // Outra organização: não lê pela aplicação nem decifra a linha copiada.
     expect((await mensageria(b).getMessages(tenantOf(b.org), "x", m.opp)).messages).toEqual([]);
     expect(() =>
-      decifrarTexto(b.org.id, "opportunity_messages.body", linhas[0]!.body, "t1"),
+      decifrarTexto(b.org.id, "opportunity_messages.body", linhas[0]!.id, linhas[0]!.body, "t1"),
     ).toThrow(/não confere/);
   });
 

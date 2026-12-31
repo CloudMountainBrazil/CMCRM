@@ -59,7 +59,7 @@ const um = async <T>(q: { execute(d: typeof migrator): Promise<{ rows: T[] }> })
   (await q.execute(migrator)).rows[0]!;
 
 describe("M2: retenção não religa certame com lead", () => {
-  it("cancelamento aprovado de certame com lead fica; sem lead, sai", async () => {
+  it("cancelamento aprovado fica, com ou sem lead (REVISAO-4, baixo 2)", async () => {
     const certame = async (comLead: boolean) => {
       const { id: bid } = await um(
         sql<{ id: string }>`insert into bids (organization_id, agency_name, year, process)
@@ -90,7 +90,7 @@ describe("M2: retenção não religa certame com lead", () => {
         async (trx) => (await situacaoDoCertame(trx, bid)).estado,
       );
     expect(await estado(comLead)).toBe("cancelado");
-    expect(await estado(semLead)).toBe("ativo");
+    expect(await estado(semLead)).toBe("cancelado");
   });
 });
 
@@ -166,21 +166,23 @@ describe("M3: cifrar o que ficou em claro, com cartas e mensagens misturadas", (
           (organization_id, opportunity_id, last_message_preview)
         values (${org.id}, ${opp}, 'previa em claro') returning id`,
     );
-    const mensagem = (body: string, chave: string | null) =>
+    const mensagem = (body: string, chave: string | null, id: string = randomUUID()) =>
       sql`insert into opportunity_messages
-          (organization_id, thread_id, opportunity_id, sender_user_id, sender_display_name,
+          (id, organization_id, thread_id, opportunity_id, sender_user_id, sender_display_name,
            sender_side, body, cifra_chave)
-        values (${org.id}, ${thread}, ${opp}, ${admin.id}, 'A', 'comercial', ${body}, ${chave})`.execute(
+        values (${id}, ${org.id}, ${thread}, ${opp}, ${admin.id}, 'A', 'comercial', ${body}, ${chave})`.execute(
         migrator,
       );
     await mensagem("antiga um", null);
     await mensagem("antiga dois", null);
-    const nova = cifrarTexto(org.id, "opportunity_messages.body", "já cifrada");
-    await mensagem(nova.valor, nova.chave);
-    const carta = cifrarTexto(org.id, "team_letters.envelope", "carta");
+    const novaId = randomUUID();
+    const nova = cifrarTexto(org.id, "opportunity_messages.body", novaId, "já cifrada");
+    await mensagem(nova.valor, nova.chave, novaId);
+    const cartaId = randomUUID();
+    const carta = cifrarTexto(org.id, "team_letters.envelope", cartaId, "carta");
     await sql`insert into team_letters
-        (organization_id, sender, recipient, request_id, envelope, cifra_chave)
-      values (${org.id}, ${admin.id}, ${colega.id}, ${randomUUID()}, ${carta.valor}, ${carta.chave})`.execute(
+        (id, organization_id, sender, recipient, request_id, envelope, cifra_chave)
+      values (${cartaId}, ${org.id}, ${admin.id}, ${colega.id}, ${randomUUID()}, ${carta.valor}, ${carta.chave})`.execute(
       migrator,
     );
 
@@ -195,11 +197,15 @@ describe("M3: cifrar o que ficou em claro, com cartas e mensagens misturadas", (
     expect(saida).toContain("3 registro(s) cifrado(s)");
     expect(Object.values(await contarEmClaro(db, org.id))).toEqual([0, 0, 0]);
     expect(rodar(org.id)).toContain("0 registro(s) cifrado(s)");
-    const linhas = await sql<{ body: string; cifra_chave: string }>`select body, cifra_chave
+    const linhas = await sql<{
+      id: string;
+      body: string;
+      cifra_chave: string;
+    }>`select id, body, cifra_chave
       from opportunity_messages where organization_id = ${org.id}`.execute(migrator);
     expect(
       linhas.rows
-        .map((l) => decifrarTexto(org.id, "opportunity_messages.body", l.body, l.cifra_chave))
+        .map((l) => decifrarTexto(org.id, "opportunity_messages.body", l.id, l.body, l.cifra_chave))
         .sort(),
     ).toEqual(["antiga dois", "antiga um", "já cifrada"]);
   }, 60_000);

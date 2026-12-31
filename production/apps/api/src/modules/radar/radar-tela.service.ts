@@ -564,7 +564,11 @@ export class RadarTelaService {
     if (proposta && proposalWithoutLot !== proposta.id)
       throw new ConflictException({
         code: "BID_LOT_CONFIRM",
-        message: `Confirme que a proposta liberada v${proposta.versao} não inclui este lote.`,
+        message: `Confirme que a proposta liberada v${proposta.versao} não inclui este lote.${
+          proposta.jaJustificou.length
+            ? ` Atenção: ela já justificou a separação do lote ${proposta.jaJustificou.join(", ")}.`
+            : ""
+        }`,
         candidates: [],
       });
     const atual = Number(opp.value ?? 0);

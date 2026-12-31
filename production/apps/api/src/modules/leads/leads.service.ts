@@ -636,6 +636,7 @@ export class LeadsService {
           "bids.number as numero",
           "bids.year as ano",
           "bid_lots.lot as lote",
+          "bid_lots.title as loteObjeto",
         ])
         .where("bid_leads.lead_id", "=", id)
         .executeTakeFirst();
@@ -683,6 +684,7 @@ export class LeadsService {
           numero: v.numero,
           ano: v.ano,
           lote: v.lote,
+          loteObjeto: v.loteObjeto,
           entradaId: entrada?.id ?? null,
           itens,
         },

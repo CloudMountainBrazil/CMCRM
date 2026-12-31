@@ -41,17 +41,18 @@ describe("R11-05: ocultação nas conversas cifradas", () => {
       .values({ organization_id: org.id, opportunity_id: opp })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const preview = cifrarTexto(org.id, "opportunity_message_threads.preview", TEXTO);
+    const preview = cifrarTexto(org.id, "opportunity_message_threads.preview", thread.id, TEXTO);
     await db()
       .updateTable("opportunity_message_threads")
       .set({ last_message_preview: preview.valor, cifra_chave: preview.chave })
       .where("id", "=", thread.id)
       .execute();
-    const corpo = cifrarTexto(org.id, "opportunity_messages.body", TEXTO);
+    const corpoId = randomUUID();
+    const corpo = cifrarTexto(org.id, "opportunity_messages.body", corpoId, TEXTO);
     await db()
       .insertInto("opportunity_messages")
       .values({
-        id: randomUUID(),
+        id: corpoId,
         organization_id: org.id,
         thread_id: thread.id,
         opportunity_id: opp,
@@ -63,10 +64,11 @@ describe("R11-05: ocultação nas conversas cifradas", () => {
         delivery_status: "pendente",
       } as never)
       .execute();
-    const carta = cifrarTexto(org.id, "team_letters.envelope", TEXTO);
+    const cartaId = randomUUID();
+    const carta = cifrarTexto(org.id, "team_letters.envelope", cartaId, TEXTO);
     await sql`insert into team_letters
-      (organization_id, sender, recipient, request_id, envelope, cifra_chave)
-      values (${org.id}, ${a.id}, ${b.id}, ${randomUUID()}, ${carta.valor}, ${carta.chave})`.execute(
+      (id, organization_id, sender, recipient, request_id, envelope, cifra_chave)
+      values (${cartaId}, ${org.id}, ${a.id}, ${b.id}, ${randomUUID()}, ${carta.valor}, ${carta.chave})`.execute(
       db(),
     );
   }
@@ -75,20 +77,21 @@ describe("R11-05: ocultação nas conversas cifradas", () => {
   async function abertos(org: SyntheticOrg): Promise<string[]> {
     const de = async (
       coluna: Parameters<typeof decifrarTexto>[1],
-      consulta: ReturnType<typeof sql<{ v: string; k: string }>>,
-    ) => (await consulta.execute(db())).rows.map((r) => decifrarTexto(org.id, coluna, r.v, r.k));
+      consulta: ReturnType<typeof sql<{ id: string; v: string; k: string }>>,
+    ) =>
+      (await consulta.execute(db())).rows.map((r) => decifrarTexto(org.id, coluna, r.id, r.v, r.k));
     return [
       ...(await de(
         "opportunity_messages.body",
-        sql`select body v, cifra_chave k from opportunity_messages where organization_id = ${org.id}`,
+        sql`select id, body v, cifra_chave k from opportunity_messages where organization_id = ${org.id}`,
       )),
       ...(await de(
         "opportunity_message_threads.preview",
-        sql`select last_message_preview v, cifra_chave k from opportunity_message_threads where organization_id = ${org.id}`,
+        sql`select id, last_message_preview v, cifra_chave k from opportunity_message_threads where organization_id = ${org.id}`,
       )),
       ...(await de(
         "team_letters.envelope",
-        sql`select envelope v, cifra_chave k from team_letters where organization_id = ${org.id}`,
+        sql`select id, envelope v, cifra_chave k from team_letters where organization_id = ${org.id}`,
       )),
     ];
   }

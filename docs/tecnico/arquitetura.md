@@ -219,6 +219,7 @@ Fonte e regras em `production/manuais/` (ver o README de lá). O build do web ro
 
 - `packages/db/src/message-crypto.ts`: AES-256-GCM. `MESSAGE_ENCRYPTION_KEYS="v2:<base64>,v1:<base64>"` (a primeira cifra, todas decifram), diferente da chave dos tokens de integração. Chave derivada por organização (HKDF); organização, coluna e versão são dado autenticado.
 - `opportunity_messages.body` e `opportunity_message_threads.last_message_preview`, com a versão em `cifra_chave` (nula = gravado antes). Falha de chave: 503, sem texto; nada é apagado. Não é cifra ponta a ponta.
+- O dado autenticado da cifra é organização, coluna, id da linha e id da chave: um valor copiado para outra linha não abre.
 - Decifram: a API de mensagens, a troca do esquecimento (recifra o que muda), o arquivo do titular e a exportação da organização (sai legível; o importador recifra com a chave do destino).
 - Texto anterior: `scripts/cifrar-mensagens.ts <organização>…`, dentro do contêiner `api` (roteiro em `infra/dedicated/INSTALACAO.md`). Confere a chave, conta antes e depois, falha se sobrar, é retomável e não roda sozinho.
 - Retenção: a chave do arquivo vai para `retention_file_queue` (0295) na transação que apaga a linha; o arquivo sai depois do commit.

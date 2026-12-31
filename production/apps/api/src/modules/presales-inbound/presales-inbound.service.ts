@@ -34,6 +34,7 @@ import {
   type ItemDeProposta,
   type PropostaValidada,
   type StatusDeProposta,
+  TOLERANCIA_DE_RELOGIO_MS,
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { buildPresalesProposalSummary } from "../proposals/proposal-summary.js";
@@ -1008,7 +1009,14 @@ export class PresalesInboundService {
           .executeTakeFirst();
         // Retrato de um fato anterior ao gravado: aceito (um erro pararia a fila) e nada muda.
         const anterior = existente?.changed_at as Date | null | undefined;
-        if (anterior && estado.changed_at && Date.parse(estado.changed_at) < anterior.getTime()) {
+        // Instante gravado além da tolerância (relógio adiantado, antes do teto) não vale como fato
+        // mais novo: senão tudo o que viesse depois seria descartado até aquele horário.
+        if (
+          anterior &&
+          estado.changed_at &&
+          Date.parse(estado.changed_at) < anterior.getTime() &&
+          anterior.getTime() <= Date.now() + TOLERANCIA_DE_RELOGIO_MS
+        ) {
           const atrasado: Record<string, unknown> = {
             demand_ref: demanda.demandRef,
             presales_project_id: existente!.presales_project_id,
@@ -1290,6 +1298,9 @@ export class PresalesInboundService {
               .where("ppp.demand_id", "=", demanda.id)
               .where(sql<boolean>`not ${daCadeia}`)
               .where(sql<boolean>`ppp.changed_at > ${proposta.changed_at}::timestamptz`)
+              .where(
+                sql<boolean>`ppp.changed_at <= ${new Date(Date.now() + TOLERANCIA_DE_RELOGIO_MS).toISOString()}::timestamptz`,
+              )
               .where("proposals.presales_discarded_at", "is", null)
               .execute()
           : [];

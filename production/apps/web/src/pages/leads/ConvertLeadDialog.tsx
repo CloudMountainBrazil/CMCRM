@@ -16,6 +16,15 @@ import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
 
+/** Lote separado leva o número e o objeto: dois lotes do mesmo órgão não ficam com nome igual. */
+export function nomeSugerido(lead: LeadDto, bid: LicitacaoDoLead | null): string {
+  const orgao = lead.contactName ? ` — ${lead.contactName}` : "";
+  if (!bid?.lote) return orgao ? `Oportunidade${orgao}` : "";
+  const objeto = bid.loteObjeto ? `: ${bid.loteObjeto}` : "";
+  const cabe = 190 - orgao.length;
+  return `Lote ${bid.lote}${objeto}`.slice(0, Math.max(cabe, 20)) + orgao;
+}
+
 export interface ConvertLeadDialogProps {
   lead: LeadDto;
   onConverted: (result: ConvertLeadResult) => void;
@@ -40,11 +49,11 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [companyId, setCompanyId] = useState<string | null>(null);
-  const [companyName, setCompanyName] = useState<string | null>(null);
-  const [opportunityName, setOpportunityName] = useState(
-    lead.contactName ? `Oportunidade — ${lead.contactName}` : "",
-  );
+  // A caixa de fornecedores já traz a empresa do CNPJ: não se procura de novo.
+  const [companyId, setCompanyId] = useState(lead.convertedCompanyId);
+  const [companyName, setCompanyName] = useState(lead.convertedCompanyName);
+  /** `null` = a pessoa ainda não digitou: vale a sugestão. */
+  const [nomeDigitado, setNomeDigitado] = useState<string | null>(null);
   const [value, setValue] = useState("");
   // CMCRM-039: pré-preenchido com o dono do lead — o default real (lead sem dono → quem
   // converte) é aplicado no backend quando o campo fica vazio, não aqui.
@@ -52,6 +61,8 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   const [users, setUsers] = useState<UserDto[]>([]);
   const [bid, setBid] = useState<LicitacaoDoLead | null>(null);
   const [lotValues, setLotValues] = useState<Record<number, string>>({});
+
+  const opportunityName = nomeDigitado ?? nomeSugerido(lead, bid);
 
   useEffect(() => {
     // Sem a licitação a conversão segue com o valor único.
@@ -70,9 +81,9 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
     setOpen(next);
     if (!next) {
       setError(null);
-      setCompanyId(null);
-      setCompanyName(null);
-      setOpportunityName(lead.contactName ? `Oportunidade — ${lead.contactName}` : "");
+      setCompanyId(lead.convertedCompanyId);
+      setCompanyName(lead.convertedCompanyName);
+      setNomeDigitado(null);
       setValue("");
       setLotValues({});
       setOwnerUserId(lead.ownerUserId ?? "");
@@ -155,6 +166,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
           >
             <CompanySearchField
               id="convert-lead-company"
+              initialName={lead.convertedCompanyName ?? undefined}
               onSelect={(company) => {
                 setCompanyId(company.id);
                 setCompanyName(company.name);
@@ -193,7 +205,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
             <Input
               id="convert-lead-opportunity-name"
               value={opportunityName}
-              onChange={(event) => setOpportunityName(event.target.value)}
+              onChange={(event) => setNomeDigitado(event.target.value)}
             />
           </Campo>
         </Grade>

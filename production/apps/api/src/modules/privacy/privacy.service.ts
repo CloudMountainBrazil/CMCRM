@@ -225,6 +225,11 @@ export class PrivacyService {
           "executor.name as executedByName",
           "data_subject_requests.responsible_user_id as responsibleUserId",
           "responsible.name as responsibleName",
+          sql<boolean>`(data_subject_requests.subject_label = ${ERASED_SUBJECT_LABEL}
+            or exists (select 1 from people p where p.id = data_subject_requests.subject_id and p.anonymized_at is not null)
+            or exists (select 1 from leads l where l.id = data_subject_requests.subject_id and l.anonymized_at is not null))`.as(
+            "subjectErased",
+          ),
         ])
         .orderBy("data_subject_requests.created_at", "desc")
         .limit(200)

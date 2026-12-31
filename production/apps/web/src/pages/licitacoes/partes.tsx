@@ -163,6 +163,7 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
   const [erro, setErro] = useState<string | null>(null);
   const [semLote, setSemLote] = useState(false);
   const proposta = l.propostaLiberada;
+  const valorDoLote = lote.valorConvertido ?? lote.orcamento.valor;
   // Com proposta liberada o valor é o dela: não se digita, e o lote tem de ter saído dela.
   const presoNaProposta = proposta !== null && !proposta.menorQueAnterior;
   const pedeValor = Boolean(l.oportunidadeId) && !proposta && lote.valorConvertido === null;
@@ -254,6 +255,22 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
                 {formatCurrencyExactBRL(proposta.total)}) não inclui o lote {lote.numero}.
               </span>
             </label>
+          ) : null}
+          {proposta && !presoNaProposta ? (
+            <div className="col-span-full type-aux text-text">
+              <p>
+                Queda em relação à proposta anterior: {formatCurrencyExactBRL(proposta.queda)}.{" "}
+                {valorDoLote === null
+                  ? "O lote não tem valor informado para comparar."
+                  : `Valor do lote ${lote.numero}: ${formatCurrencyExactBRL(valorDoLote)}.`}
+              </p>
+              {proposta.jaJustificou.length ? (
+                <p className="text-warning">
+                  Esta proposta já justificou a separação do lote {proposta.jaJustificou.join(", ")}
+                  . A mesma queda precisa cobrir este também.
+                </p>
+              ) : null}
+            </div>
           ) : null}
           {pedeValor ? (
             <Campo

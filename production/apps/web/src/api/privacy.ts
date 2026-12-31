@@ -32,6 +32,8 @@ export interface DataSubjectRequestDto {
   executedByName?: string | null;
   responsibleUserId?: string | null;
   responsibleName?: string | null;
+  /** Os dados do titular já foram eliminados: não há arquivo a entregar. */
+  subjectErased?: boolean;
 }
 
 export interface RetentionSweepResultDto {

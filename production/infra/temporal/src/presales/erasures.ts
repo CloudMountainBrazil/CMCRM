@@ -1,5 +1,6 @@
-import { resolvePairKey, withScheduler, withTenant, type Database } from "db";
+import { resolvePairKey, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
+import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { enviarEsquecimento, PortaIndisponivelError, verificarPar } from "./port-client.js";
 
 /**
@@ -81,9 +82,7 @@ export async function entregarAvisoDeEsquecimento(
 
 /** A cada heartbeat: o que ficou sem workflow (reaplicação, Temporal fora) sai por aqui. */
 export async function reenviarAvisosPendentes(db: Kysely<Database>): Promise<number> {
-  const organizacoes = await withScheduler(db, (trx) =>
-    trx.selectFrom("organizations").select("id").execute(),
-  );
+  const organizacoes = await organizacoesAgendadas(db);
   let entregues = 0;
   for (const { id: organizationId } of organizacoes) {
     const pendentes = await withTenant(db, { organizationId }, (trx) =>

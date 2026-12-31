@@ -9,7 +9,8 @@ import { withTenant } from "./tenant-context.js";
  * `MESSAGE_ENCRYPTION_KEYS="v2:<base64 de 32 bytes>,v1:<base64>"`: a PRIMEIRA cifra, todas
  * decifram. Girar é pôr a nova na frente e manter as antigas enquanto houver mensagem delas.
  * A chave é própria (nunca a dos tokens de integração) e de cada organização sai uma derivada
- * (HKDF); organização, coluna e versão entram como dado autenticado. O servidor decifra para quem
+ * (HKDF); organização, coluna, linha e versão entram como dado autenticado (o texto de uma linha
+ * copiado para outra não abre). O servidor decifra para quem
  * tem acesso: não é cifra ponta a ponta.
  *
  * `cifra_chave` nula = texto gravado antes desta cifra: é lido como está.
@@ -44,18 +45,24 @@ function chaves(): Array<{ id: string; chave: Buffer }> {
 const derivada = (mestra: Buffer, organizationId: string): Buffer =>
   Buffer.from(hkdfSync("sha256", mestra, organizationId, "cmcrm-mensagens", 32));
 
-const vinculo = (organizationId: string, coluna: ColunaCifrada, id: string): Buffer =>
-  Buffer.from(`${organizationId}|${coluna}|${id}`);
+/** `linha` é o `id` da linha que guarda o texto. */
+const vinculo = (
+  organizationId: string,
+  coluna: ColunaCifrada,
+  linha: string,
+  chaveId: string,
+): Buffer => Buffer.from(`${organizationId}|${coluna}|${linha.toLowerCase()}|${chaveId}`);
 
 export function cifrarTexto(
   organizationId: string,
   coluna: ColunaCifrada,
+  linha: string,
   texto: string,
 ): { valor: string; chave: string } {
   const [ativa] = chaves();
   const iv = randomBytes(12);
   const cifra = createCipheriv("aes-256-gcm", derivada(ativa!.chave, organizationId), iv);
-  cifra.setAAD(vinculo(organizationId, coluna, ativa!.id));
+  cifra.setAAD(vinculo(organizationId, coluna, linha, ativa!.id));
   const corpo = Buffer.concat([cifra.update(texto, "utf8"), cifra.final()]);
   const valor = Buffer.concat([iv, cifra.getAuthTag(), corpo]).toString("base64");
   return { valor, chave: ativa!.id };
@@ -65,6 +72,7 @@ export function cifrarTexto(
 export function decifrarTexto(
   organizationId: string,
   coluna: ColunaCifrada,
+  linha: string,
   valor: string | null,
   chaveId: string | null,
 ): string | null {
@@ -78,7 +86,7 @@ export function decifrarTexto(
       derivada(achada.chave, organizationId),
       bruto.subarray(0, 12),
     );
-    d.setAAD(vinculo(organizationId, coluna, chaveId));
+    d.setAAD(vinculo(organizationId, coluna, linha, chaveId));
     d.setAuthTag(bruto.subarray(12, 28));
     return Buffer.concat([d.update(bruto.subarray(28)), d.final()]).toString("utf8");
   } catch {
@@ -141,17 +149,17 @@ export async function conferirChaveDeMensagens(
   db: Kysely<Database>,
   organizationId: string,
 ): Promise<number> {
-  cifrarTexto(organizationId, "team_letters.envelope", "conferência");
+  cifrarTexto(organizationId, "team_letters.envelope", organizationId, "conferência");
   return comoPrivacidade(db, organizationId, async (trx) => {
     let conferidas = 0;
     for (const c of COLUNAS_CIFRADAS) {
-      const { rows } = await sql<{ texto: string; chave: string }>`
-        select distinct on (cifra_chave) ${sql.ref(c.column)} as texto, cifra_chave as chave
+      const { rows } = await sql<{ id: string; texto: string; chave: string }>`
+        select distinct on (cifra_chave) id, ${sql.ref(c.column)} as texto, cifra_chave as chave
           from ${sql.table(c.table)}
          where cifra_chave is not null and ${sql.ref(c.column)} is not null
          order by cifra_chave`.execute(trx);
       for (const l of rows) {
-        decifrarTexto(organizationId, c.coluna, l.texto, l.chave);
+        decifrarTexto(organizationId, c.coluna, l.id, l.texto, l.chave);
         conferidas += 1;
       }
     }
@@ -179,7 +187,7 @@ export async function cifrarMensagensAntigas(
           where cifra_chave is null and ${sql.ref(c.column)} is not null
           order by id limit ${lote} for update`.execute(trx);
         for (const l of linhas.rows) {
-          const { valor, chave } = cifrarTexto(organizationId, c.coluna, l.texto);
+          const { valor, chave } = cifrarTexto(organizationId, c.coluna, l.id, l.texto);
           const r = await sql`update ${sql.table(c.table)} set ${sql.ref(c.column)} = ${valor},
             cifra_chave = ${chave} where id = ${l.id}`.execute(trx);
           if (r.numAffectedRows !== 1n)

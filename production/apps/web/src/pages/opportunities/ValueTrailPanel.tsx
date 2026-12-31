@@ -31,6 +31,27 @@ const ROTULO_DO_IMPOSTO = {
   nao_informado: "impostos não informados",
 } as const;
 
+/** Situação da proposta no CMPCP, como a nota a grava. */
+const SITUACAO_NA_NOTA: Record<string, string> = {
+  draft: "rascunho",
+  generated: "elaborada",
+  approved: "aprovada",
+  sent: "enviada ao cliente",
+  accepted: "aceita",
+  rejected: "recusada",
+  expired: "vencida",
+};
+
+/** A nota gravada leva o identificador do CMPCP; a tela mostra só o que a pessoa lê. */
+export function notaLegivel(nota: string): string {
+  return nota
+    .replace(
+      /^proposta \S+ v(\d+) \(([a-z_]+)\)/,
+      (_, v: string, s: string) => `Proposta v${v} (${SITUACAO_NA_NOTA[s] ?? "no CMPCP"})`,
+    )
+    .replace(/^proposta \S+ v(\d+)/, "Proposta v$1");
+}
+
 function moedaAnterior(entrada: ValueTrailEntryDto): string {
   return entrada.previousCurrency ?? entrada.currency;
 }
@@ -95,7 +116,9 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
                 {formatEventTimestamp(entrada.occurredAt)}
               </span>
               {entrada.note ? (
-                <span className="font-sans type-aux text-text-muted">{entrada.note}</span>
+                <span className="font-sans type-aux text-text-muted">
+                  {notaLegivel(entrada.note)}
+                </span>
               ) : null}
             </li>
           ))}

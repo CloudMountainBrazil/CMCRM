@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { type Kysely, sql, type Transaction } from "kysely";
 import {
   ChaveDeMensagensError,
@@ -154,6 +155,7 @@ interface StoredLetter {
   sent_at: Date;
   envelope: string;
   cifra_chave: string;
+  id: string;
 }
 
 /**
@@ -171,7 +173,7 @@ async function scan(
   for (;;) {
     const older = cursor ? sql`and seq < ${cursor}` : sql``;
     const batch = await sql<StoredLetter>`
-      select l.seq, l.sender, u.name, l.sent_at, l.envelope, l.cifra_chave
+      select l.id, l.seq, l.sender, u.name, l.sent_at, l.envelope, l.cifra_chave
       from (select * from team_letters
         where organization_id = ${org} and ${scope(me, target)} ${older}) l
       join users u on u.id = l.sender
@@ -188,7 +190,7 @@ async function scan(
 }
 
 function open(org: string, me: string, row: StoredLetter): TeamLetter {
-  const text = withKey(() => decifrarTexto(org, COLUMN, row.envelope, row.cifra_chave))!;
+  const text = withKey(() => decifrarTexto(org, COLUMN, row.id, row.envelope, row.cifra_chave))!;
   return {
     id: row.seq,
     mine: row.sender === me,
@@ -288,11 +290,13 @@ export class TeamInboxService {
         await requireActive(trx, context, [dto.peer!]);
         recipients = [dto.peer!];
       }
-      const { valor, chave } = withKey(() => cifrarTexto(org, COLUMN, body));
+      // O id nasce aqui: ele entra no dado autenticado da cifra.
+      const cartaId = randomUUID();
+      const { valor, chave } = withKey(() => cifrarTexto(org, COLUMN, cartaId, body));
       const inserted = await sql<{ seq: string }>`
         insert into team_letters
-          (organization_id, sender, recipient, group_id, request_id, envelope, cifra_chave)
-        values (${org}, ${me}, ${dto.peer ?? null}, ${dto.group ?? null}, ${dto.requestId},
+          (id, organization_id, sender, recipient, group_id, request_id, envelope, cifra_chave)
+        values (${cartaId}, ${org}, ${me}, ${dto.peer ?? null}, ${dto.group ?? null}, ${dto.requestId},
           ${valor}, ${chave})
         on conflict (organization_id, sender, request_id) do nothing returning seq`.execute(trx);
       const id = inserted.rows[0]?.seq;
@@ -318,14 +322,16 @@ export class TeamInboxService {
       }
       // Reenvio do mesmo pedido: só vale se for para o mesmo destino e com o mesmo texto.
       const previous = (
-        await sql<{ seq: string; envelope: string; cifra_chave: string }>`
-          select seq, envelope, cifra_chave from team_letters
+        await sql<{ id: string; seq: string; envelope: string; cifra_chave: string }>`
+          select id, seq, envelope, cifra_chave from team_letters
           where organization_id = ${org} and sender = ${me} and request_id = ${dto.requestId}
             and ${scope(me, dto)}`.execute(trx)
       ).rows[0];
       if (
         !previous ||
-        withKey(() => decifrarTexto(org, COLUMN, previous.envelope, previous.cifra_chave)) !== body
+        withKey(() =>
+          decifrarTexto(org, COLUMN, previous.id, previous.envelope, previous.cifra_chave),
+        ) !== body
       ) {
         throw new ConflictException("Pedido de envio já utilizado.");
       }

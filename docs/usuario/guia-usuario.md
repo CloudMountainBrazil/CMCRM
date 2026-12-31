@@ -258,15 +258,16 @@ Na ficha, cada data mostra de onde veio (da fonte ou ajustada à mão) e está n
 5. Na conversão, informe o valor de cada lote que vai disputar. A oportunidade vale a soma.
 6. Se a oportunidade já existe, use **Vincular a uma oportunidade** na ficha do lead.
 
-Para um lead de licitação criado à mão, marque **Este lead é de uma licitação** e informe órgão, número e ano. Se já houver lead dela, a tela recusa e diz de quem é. Em **Pares parecidos** você compara dois registros e decide se são a mesma licitação; a decisão pode ser desfeita.
+Para um lead de licitação criado à mão, marque **Este lead é de uma licitação** e informe órgão, número e ano. Se já houver lead dela, a tela recusa: se você o alcança, traz **Abrir o lead**; se não, diz com quem falar. Em **Pares parecidos** você compara dois registros e decide se são a mesma licitação; a decisão pode ser desfeita.
 
-O gestor pode **Separar lote** para outro responsável, com justificativa. Se a oportunidade já tem proposta liberada, o lote só sai depois que o CMPCP liberar uma proposta nova sem ele, de valor menor; a tela pede a sua confirmação.
+O gestor pode **Separar lote** para outro responsável, com justificativa. Se a oportunidade já tem proposta liberada, o lote só sai depois que o CMPCP liberar uma proposta nova sem ele, de valor menor; a tela pede a sua confirmação, mostra a queda contra o valor do lote e avisa se a mesma proposta já justificou outra separação. Na conversão do lote separado, o nome sugerido traz o número e o objeto do lote.
 
 ## Fornecedores
 
-Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram dos portais e são seus: objeto, órgão, processo, lote, prazo, portal e versão. A mensagem original não aparece no sistema.
+Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram dos portais e são seus: objeto, órgão, processo, lote, prazo, portal e versão. Em **Texto da mensagem** você lê o texto que o portal mandou. Imagens e anexos não são carregados.
 
-- **Criar lead e tarefa** (convite de licitação ainda sem lead) ou **Criar tarefa**: registra o evento, com o prazo do portal.
+- **Criar lead e tarefa** (convite de licitação ainda sem lead) ou **Criar tarefa**: registra o evento, com o prazo do portal, e abre a tarefa criada. O lead leva a empresa quando há uma só com aquele CNPJ.
+- **Vincular a uma oportunidade**: quando já existe um negócio aberto seu para a licitação. Os próximos avisos do mesmo lote vão para ele.
 - **Descartar**: tira da fila.
 - **Triagem** (gestor e administrador): quando há mais de uma empresa com o CNPJ, uma licitação parecida ou ninguém responsável, escolha quem cuida.
 

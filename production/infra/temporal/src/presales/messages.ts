@@ -1,12 +1,6 @@
-import {
-  decifrarTexto,
-  lerEstadoDoPar,
-  resolvePairKey,
-  withScheduler,
-  withTenant,
-  type Database,
-} from "db";
+import { decifrarTexto, lerEstadoDoPar, resolvePairKey, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
+import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { enviarMensagem, enviarLeitura, PortaIndisponivelError } from "./port-client.js";
 import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
 
@@ -107,7 +101,13 @@ export async function entregarMensagem(
       message_id: m.id,
       demand_ref: m.demandRef,
       crm_opportunity_id: m.opportunityId,
-      body: decifrarTexto(input.organizationId, "opportunity_messages.body", m.body, m.cifraChave),
+      body: decifrarTexto(
+        input.organizationId,
+        "opportunity_messages.body",
+        m.id,
+        m.body,
+        m.cifraChave,
+      ),
       actor: { crm_user_id: m.senderUserId ?? "", name: m.senderName },
       sent_at: new Date(m.createdAt).toISOString(),
     };
@@ -150,9 +150,7 @@ export async function entregarMensagem(
  */
 export async function reenviarMensagensPendentes(db: Kysely<Database>): Promise<number> {
   if (!(await resolvePairKey(db))) return 0;
-  const organizacoes = await withScheduler(db, (trx) =>
-    trx.selectFrom("organizations").select("id").execute(),
-  );
+  const organizacoes = await organizacoesAgendadas(db);
   const antes = new Date(Date.now() - 60_000).toISOString();
   let feitas = 0;
   for (const { id: organizationId } of organizacoes) {

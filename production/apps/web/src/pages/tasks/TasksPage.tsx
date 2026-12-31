@@ -97,6 +97,33 @@ function summarize(tasks: TaskDto[]) {
   };
 }
 
+/** Quem chega de outra tela com a tarefa recém-criada vê a confirmação e ela aberta. */
+function TarefaCriada({
+  tarefas,
+  id,
+  onSalva,
+}: {
+  tarefas: TaskDto[];
+  id: string | undefined;
+  onSalva: (salva: TaskDto) => void;
+}) {
+  const tarefa = tarefas.find((t) => t.id === id);
+  if (!tarefa) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-success bg-success-bg px-3.5 py-2.5 type-aux text-text"
+    >
+      <span className="min-w-0 flex-1 basis-60 break-words">
+        Tarefa criada: <strong>{tarefa.title}</strong> · prazo {formatDueAt(tarefa.dueAt)}
+      </span>
+      <ComEscrita>
+        <EditTaskDialog key={tarefa.id} tarefa={tarefa} abrirAoMontar onSalva={onSalva} />
+      </ComEscrita>
+    </div>
+  );
+}
+
 /**
  * Tarefas reais (Fase 4, doc 10 §3) — evolução do `TasksPage.tsx` do protótipo (Gate D):
  * mesma tabela/colunas/botão "Concluir", agora dado real via `GET /tasks` e
@@ -104,7 +131,7 @@ function summarize(tasks: TaskDto[]) {
  * só no estado React, sem persistir; aqui persiste de verdade e reflete em Meu Dia via
  * polling, doc 10 §3 critério de validação).
  */
-export function TasksPage() {
+export function TasksPage({ pedida }: { pedida?: string }) {
   const navigate = useNavigate();
 
   const [tasks, setTasks] = useState<TaskDto[]>([]);
@@ -452,6 +479,14 @@ export function TasksPage() {
   return (
     <div className={PAGE_FRAME}>
       {feedback ? <p className="font-sans type-aux text-text-soft">{feedback}</p> : null}
+      <TarefaCriada
+        tarefas={tasks}
+        id={pedida}
+        onSalva={(salva) => {
+          setTasks((atual) => atual.map((t) => (t.id === salva.id ? salva : t)));
+          setFeedback("Tarefa atualizada.");
+        }}
+      />
 
       <VisaoDasTarefas
         desempenho={<Desempenho usuarios={users} recorte={scope} geracao={generation} />}

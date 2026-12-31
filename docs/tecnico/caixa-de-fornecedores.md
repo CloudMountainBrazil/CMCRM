@@ -30,7 +30,7 @@ Parte de texto com uma linha `Campo: valor` por item: CNPJ, Processo, Lote, Even
 
 ## O que acontece com o conteúdo
 
-Ordem: assinatura (organização), caixa e domínio autenticado, antivírus dos anexos (clamd; sem veredito a entrega volta depois), campos. Ficam guardados só os campos acima. Corpo, cabeçalhos e anexos não são gravados.
+Ordem: assinatura (organização), caixa e domínio autenticado, antivírus dos anexos (clamd; sem veredito a entrega volta depois), campos. Ficam guardados os campos acima e a parte de texto da mensagem (até 20.000 caracteres, sem caracteres de controle), em `supplier_events.proposal.body`. A tela mostra como texto puro: não interpreta HTML nem carrega imagem. A eliminação de titular, a retenção e a exportação da organização alcançam esse texto. Cabeçalhos, HTML e anexos não são gravados.
 
 ## Limites desta versão
 

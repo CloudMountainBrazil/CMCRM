@@ -66,6 +66,7 @@ import {
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
+import { contemPalavras } from "../shared/contem-palavras.js";
 
 /**
  * `IMPORT_MAX_ROWS_PER_FILE` (doc 10 §3, critério "import de lista respeitando o limite/
@@ -397,8 +398,14 @@ export class CompaniesService {
         // tsquery` tolera texto livre digitado por usuário (sem exigir sintaxe de operador);
         // `f_unaccent(name) % termo` (pg_trgm) cobre erro de digitação/busca parcial que FTS
         // sozinho não pega — mesmo padrão comprovado no Spike 2.
+        const trechoDoNome = contemPalavras(
+          trimmed,
+          sql`companies.name`,
+          sql`companies.trade_name`,
+          sql`companies.legal_name`,
+        );
         builder = builder.where(
-          sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed})))`,
+          sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed})) or ${trechoDoNome})`,
         );
       }
 
@@ -416,10 +423,12 @@ export class CompaniesService {
           sql`(case account_intelligence_snapshots.purchasing_power_level when 'baixo' then 1 when 'medio' then 2 when 'alto' then 3 else null end) ${dir} nulls last`,
         );
       } else if (trimmed) {
-        builder = builder.orderBy(
-          sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
-          "desc",
-        );
+        builder = builder
+          .orderBy(
+            sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
+            "desc",
+          )
+          .orderBy("companies.name");
       } else {
         builder = builder.orderBy("companies.created_at", "desc");
       }

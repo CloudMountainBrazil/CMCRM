@@ -301,9 +301,9 @@ export function LeadsPage() {
     {
       id: "convertido",
       header: "Convertido em",
-      accessorFn: (lead) => lead.convertedCompanyName ?? "",
+      accessorFn: (lead) => (lead.status === "convertido" ? (lead.convertedCompanyName ?? "") : ""),
       cell: ({ row }) =>
-        row.original.convertedCompanyName ? (
+        row.original.status === "convertido" && row.original.convertedCompanyName ? (
           <span className="font-medium text-accent">{row.original.convertedCompanyName}</span>
         ) : (
           <span className="text-text-muted">—</span>

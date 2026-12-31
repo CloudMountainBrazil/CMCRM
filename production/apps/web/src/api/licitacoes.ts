@@ -89,6 +89,8 @@ export interface Licitacao extends LicitacaoResumo {
     versao: number;
     total: number;
     menorQueAnterior: boolean;
+    queda: number;
+    jaJustificou: string[];
   } | null;
 }
 export interface LadoDoPar {

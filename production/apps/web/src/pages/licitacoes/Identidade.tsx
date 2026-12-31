@@ -106,7 +106,7 @@ export function CandidatosDaLicitacao({
             {c.leadId ? (
               <>
                 {" · "}
-                <a href={`/app/leads/${c.leadId}`} className="text-accent underline">
+                <a href={`/app/leads/${c.leadId}`} className={`${BOTAO} inline-block`}>
                   Abrir o lead
                 </a>
               </>

@@ -147,6 +147,8 @@ export interface LicitacaoDoLead {
   numero: string | null;
   ano: number;
   lote: string | null;
+  /** Objeto do lote separado. */
+  loteObjeto?: string | null;
   entradaId: string | null;
   /** Há publicação parecida esperando uma pessoa decidir se é a mesma compra. */
   repetida?: boolean;

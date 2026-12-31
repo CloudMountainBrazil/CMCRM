@@ -152,29 +152,28 @@ export class PairErasureService {
     alvo: Array<{ id: string; threadId: string }>,
     decisao: Exclude<DecisaoDoAviso, "keep">,
   ) {
-    const corpo =
-      decisao === "swap_name_remove_text"
-        ? cifrarTexto(organizationId, "opportunity_messages.body", REMOVED_MARK)
+    const tiraTexto = decisao === "swap_name_remove_text";
+    // Uma linha por vez: o texto cifrado é preso ao id da mensagem.
+    for (const { id } of alvo) {
+      const corpo = tiraTexto
+        ? cifrarTexto(organizationId, "opportunity_messages.body", id, REMOVED_MARK)
         : null;
-    await trx
-      .updateTable("opportunity_messages")
-      .set({
-        sender_display_name: NOME_ELIMINADO,
-        privacy_acted_at: new Date().toISOString(),
-        ...(corpo ? { body: corpo.valor, cifra_chave: corpo.chave } : {}),
-      })
-      .where(
-        "id",
-        "in",
-        alvo.map((m) => m.id),
-      )
-      .execute();
-    if (!corpo) return;
+      await trx
+        .updateTable("opportunity_messages")
+        .set({
+          sender_display_name: NOME_ELIMINADO,
+          privacy_acted_at: new Date().toISOString(),
+          ...(corpo ? { body: corpo.valor, cifra_chave: corpo.chave } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+    }
+    if (!tiraTexto) return;
     // A prévia da conversa repete o texto da última mensagem: refaz pelas que sobraram.
     for (const threadId of new Set(alvo.map((m) => m.threadId))) {
       const ultima = await trx
         .selectFrom("opportunity_messages")
-        .select(["body", "cifra_chave as chave"])
+        .select(["id", "body", "cifra_chave as chave"])
         .where("thread_id", "=", threadId)
         .orderBy("created_at", "desc")
         .limit(1)
@@ -183,12 +182,14 @@ export class PairErasureService {
         decifrarTexto(
           organizationId,
           "opportunity_messages.body",
+          ultima?.id ?? "",
           ultima?.body ?? null,
           ultima?.chave ?? null,
         ) ?? "";
       const previa = cifrarTexto(
         organizationId,
         "opportunity_message_threads.preview",
+        threadId,
         texto.trim().slice(0, 140),
       );
       await trx

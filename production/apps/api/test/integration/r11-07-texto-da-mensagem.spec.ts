@@ -87,11 +87,11 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
   async function gravadas(): Promise<(string | null)[]> {
     const linhas = await getMigratorDb()
       .selectFrom("opportunity_messages")
-      .select(["body", "cifra_chave"])
+      .select(["id", "body", "cifra_chave"])
       .where("opportunity_id", "=", opportunityId)
       .execute();
     return linhas.map((l) =>
-      decifrarTexto(org.id, "opportunity_messages.body", l.body, l.cifra_chave),
+      decifrarTexto(org.id, "opportunity_messages.body", l.id, l.body, l.cifra_chave),
     );
   }
 

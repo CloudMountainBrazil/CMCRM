@@ -5,6 +5,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile, resolveOwnerRowCondition } from "../permissions/row-scope.js";
 import { opportunityTextMatch, todasAsPalavras } from "../opportunities/opportunity-text-search.js";
+import { contemPalavras } from "../shared/contem-palavras.js";
 
 interface ViewerScope {
   userId: string;
@@ -47,6 +48,26 @@ const MAX_LIMIT_PER_TYPE = 10;
  * Rate limit: nenhum mecanismo novo — `GlobalRateLimitGuard` (`APP_GUARD`, migration 0041/
  * `platform_settings`) já cobre toda rota, incluindo esta.
  */
+const ORIGEM_DO_LEAD: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  formulario: "Formulário",
+  email: "E-mail",
+  evento: "Evento",
+  indicacao: "Indicação",
+  importacao: "Importação",
+  api: "API",
+  integracao: "Integração",
+  licitacao: "Licitação",
+  manual: "Manual",
+};
+const SITUACAO_DO_LEAD: Record<string, string> = {
+  novo: "Novo",
+  "em-qualificacao": "Em qualificação",
+  qualificado: "Qualificado",
+  convertido: "Convertido",
+  descartado: "Descartado",
+};
+
 @Injectable()
 export class SearchService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
@@ -132,12 +153,18 @@ export class SearchService {
     limit: number,
     ownerScope: RawBuilder<boolean> | null,
   ): Promise<SearchResultDto[]> {
+    const trechoDoNome = contemPalavras(
+      q,
+      sql`companies.name`,
+      sql`companies.trade_name`,
+      sql`companies.legal_name`,
+    );
     const rows = await trx
       .selectFrom("companies")
       .select(["id", "name", "domain", "sector"])
       .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
       .where(
-        sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q})))`,
+        sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q})) or ${trechoDoNome})`,
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): empresa arquivada some da busca global.
       .where("companies.archived_at", "is", null)
@@ -162,6 +189,7 @@ export class SearchService {
     limit: number,
     ownerScope: RawBuilder<boolean> | null,
   ): Promise<SearchResultDto[]> {
+    const trechoDoNome = contemPalavras(q, sql`people.name`);
     const rows = await trx
       .selectFrom("people")
       .select([
@@ -177,7 +205,7 @@ export class SearchService {
         )`.as("companyName"),
       ])
       .where(
-        sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(people.name) % f_unaccent(${q})))`,
+        sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(people.name) % f_unaccent(${q})) or ${trechoDoNome})`,
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): pessoa arquivada some da busca global.
       .where("people.archived_at", "is", null)
@@ -240,11 +268,12 @@ export class SearchService {
     q: string,
     limit: number,
   ): Promise<SearchResultDto[]> {
+    const trechoDoNome = contemPalavras(q, sql`leads.contact_name`, sql`leads.channel_handle`);
     let builder = trx
       .selectFrom("leads")
       .select(["id", "contact_name", "channel_handle", "origin", "status"])
       .where(
-        sql<boolean>`((f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q})))`,
+        sql<boolean>`((f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q})) or ${trechoDoNome})`,
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): lead arquivado some da busca global.
       .where("leads.archived_at", "is", null)
@@ -269,7 +298,9 @@ export class SearchService {
       type: "lead" as const,
       id: row.id,
       title: row.contact_name ?? row.channel_handle,
-      subtitle: `${row.origin} — ${row.status}`,
+      subtitle: [ORIGEM_DO_LEAD[row.origin], SITUACAO_DO_LEAD[row.status]]
+        .filter(Boolean)
+        .join(" — "),
       route: `/app/leads/${row.id}`,
     }));
   }

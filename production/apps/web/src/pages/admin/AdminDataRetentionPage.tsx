@@ -74,6 +74,32 @@ export function faltaDoEsquecimento(request: DataSubjectRequestDto): string | nu
   return falta.map((passo) => PASSO_QUE_FALTA[passo] ?? passo).join("; ");
 }
 
+function AcaoDoPedido({
+  pedido,
+  executar,
+  atender,
+}: {
+  pedido: DataSubjectRequestDto;
+  executar: () => void;
+  atender: () => void;
+}) {
+  if (pedido.kind !== "esquecimento" && pedido.subjectErased)
+    return (
+      <span className="self-center whitespace-normal type-aux text-text-muted">
+        Dados já eliminados: não há arquivo a entregar.
+      </span>
+    );
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      onClick={pedido.kind === "esquecimento" ? executar : atender}
+    >
+      {pedido.kind === "esquecimento" ? "Executar (irreversível)" : "Atender"}
+    </Button>
+  );
+}
+
 /** Já executado, com a troca de texto ainda aberta: não se executa nem se recusa de novo. */
 function trocaEmCurso(request: DataSubjectRequestDto): boolean {
   const r = request.result as { textoJobId?: string } | null;
@@ -490,23 +516,11 @@ export function AdminDataRetentionPage() {
                                   </span>
                                 ) : request.status === "pendente" ? (
                                   <div className="flex justify-end gap-1.5">
-                                    {request.kind === "esquecimento" ? (
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        onClick={() => setEsquecer(request)}
-                                      >
-                                        Executar (irreversível)
-                                      </Button>
-                                    ) : (
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        onClick={() => setAtender(request)}
-                                      >
-                                        Atender
-                                      </Button>
-                                    )}
+                                    <AcaoDoPedido
+                                      pedido={request}
+                                      executar={() => setEsquecer(request)}
+                                      atender={() => setAtender(request)}
+                                    />
                                     <Button
                                       type="button"
                                       variant="secondary"
