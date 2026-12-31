@@ -4944,3 +4944,5 @@ Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsáv
 ## 30/12/2026 — repetida com número diferente (L13)
 
 Pedido do dono: "Só precisa ter cuidado para não criar leads duplicados". Lead digitado, rascunho por arquivo e evento de portal usam a regra do Radar (`pareceRepetida`). Sem estado informado, o órgão precisa bater. O que a pessoa informou fica em `bids.informed` (0292), para a publicação que chegar depois também perguntar. Nunca junta sozinho.
+
+L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que é do titular; menção vira aviso) e a trilha registra domínios confiáveis e perfil do Radar (R5-03, R5-05).

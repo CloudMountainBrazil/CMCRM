@@ -27,6 +27,7 @@ import { SetUserRoleDto } from "./dto/set-user-role.dto.js";
 import { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 import { UsersTeamsService } from "./users-teams.service.js";
+import { TenantExportJobService } from "../privacy/tenant-export-job.service.js";
 import { RecuperacaoService } from "../auth/recuperacao.service.js";
 
 @ApiTags("users-teams")
@@ -35,6 +36,7 @@ export class UsersController {
   constructor(
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
     @Inject(RecuperacaoService) private readonly recuperacao: RecuperacaoService,
+    @Inject(TenantExportJobService) private readonly exportacoes: TenantExportJobService,
   ) {}
 
   @Get()
@@ -194,13 +196,16 @@ export class UsersController {
     summary:
       "Remove um usuário em definitivo: apaga a credencial (senha e histórico de reuso) e anonimiza os dados pessoais, preservando o histórico de quem fez o quê. Irreversível. Restrito a org_admin.",
   })
-  remove(
+  async remove(
     @TenantCtx() tenantContext: TenantContext,
     @Param("id") id: string,
     @Body() dto: RemoveUserDto,
     @ViewerEmail() viewerEmail: string,
   ) {
-    return this.usersTeams.removeUser(tenantContext, id, dto, viewerEmail);
+    const feito = await this.usersTeams.removeUser(tenantContext, id, dto, viewerEmail);
+    // R5-04: a exportação pronta ou em preparo ainda teria o dado eliminado.
+    await this.exportacoes.descartarAposEsquecimento(tenantContext);
+    return feito;
   }
 
   /**

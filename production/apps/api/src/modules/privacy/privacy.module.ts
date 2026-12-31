@@ -27,6 +27,6 @@ import { AtendimentoTitularService } from "./atendimento-titular.service.js";
     PreviaService,
     AtendimentoTitularService,
   ],
-  exports: [PrivacyService],
+  exports: [PrivacyService, TenantExportJobService],
 })
 export class PrivacyModule {}

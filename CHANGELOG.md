@@ -6,6 +6,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - **Lead digitado, rascunho por arquivo e e-mail de portal** passam pela mesma regra "Pode ser repetida" do Radar (órgão, objeto, valor e datas), mesmo com número diferente. Nada é juntado sozinho: quem digita ou confirma vê o aviso antes de gravar e decide; o evento do portal vai à triagem.
 - A licitação do lead ganhou os campos opcionais **Objeto**, **Valor estimado** e **Prazo da proposta**, usados na comparação.
+- **Arquivo do titular** passa a trazer, para o usuário, revisões, editais importados ou sob sua responsabilidade, configurações que alterou e eventos de portal; para o lead, os eventos ligados a ele. Citação nessas tabelas vira aviso de revisão restrita.
+- **Remover um usuário** descarta a exportação pronta ou em preparo, como o esquecimento.
+- **Trilha:** passa a registrar os domínios confiáveis e o perfil do Radar; endereço da caixa e chave do conector continuam fora.
 - Atualização: exige a migração `0292`.
 
 ## Não publicado — licitações: repetidas, suspensão e proposta (P0F, 30/12/2026)

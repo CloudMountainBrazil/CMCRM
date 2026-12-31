@@ -6,6 +6,7 @@ import {
   contarMensagensDeNegocioQueCitam,
   conversasDoTitular,
   decifrarTexto,
+  findSubjectMentions,
   separarContatos,
   withTenant,
   type Database,
@@ -30,6 +31,24 @@ export interface ArquivoDoTitular {
 }
 
 type Linha = Record<string, unknown>;
+
+/** Como o esquecimento chama os lugares das tabelas do parecer (Cobertura comum). */
+const LUGARES_COM_REVISAO = new Set([
+  "Revisões de documento",
+  "Caixa de fornecedores",
+  "Mensagens da equipe",
+  "Radar (aviso publicado)",
+  "Radar (edital na fila)",
+]);
+
+/** Só o dado comercial do evento do portal: nunca a caixa, o remetente ou a mensagem. */
+const EVENTO = {
+  created_at: "Recebido em",
+  processo: "Processo",
+  titulo: "Objeto",
+  state: "Situação",
+  decided_at: "Decidido em",
+};
 
 function texto(valor: unknown): string {
   if (valor === null || valor === undefined) return "";
@@ -226,6 +245,12 @@ export class AtendimentoTitularService {
     ids: { nomes: Array<string | null>; emails: string[]; telefones: string[] },
     avisos: string[],
   ): Promise<void> {
+    await this.avisarNasTabelas(
+      trx,
+      organizationId,
+      { names: ids.nomes, emails: ids.emails, phones: ids.telefones },
+      avisos,
+    );
     const n = await contarMensagensDeNegocioQueCitam(trx, organizationId, {
       names: ids.nomes.filter((v): v is string => Boolean(v)),
       emails: ids.emails,
@@ -291,6 +316,7 @@ export class AtendimentoTitularService {
       .orderBy("seq")
       .execute();
     await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+    const doRadar = await this.registrosDoUsuario(trx, id);
     return [
       secao("Cadastro", [u as unknown as Linha], {
         name: "Nome",
@@ -320,7 +346,86 @@ export class AtendimentoTitularService {
         created_at: "Quando",
         content: "Texto",
       }),
+      ...doRadar,
     ];
+  }
+
+  /**
+   * R5-03: o que as tabelas de documentos, Radar e fornecedores guardam em nome do usuário. Marcas
+   * técnicas, chaves, domínios e endereço da caixa não saem.
+   */
+  private async registrosDoUsuario(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<SecaoDoTitular[]> {
+    await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+    const revisoes = await sql<Linha>`
+      select d.file_name, r.saved_at, r.edits::text as edits from document_reviews r
+        join documents d on d.id = r.document_id where r.author_id = ${id} order by r.saved_at`.execute(
+      trx,
+    );
+    await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+    const importados = await sql<Linha>`
+      select d.file_name, p.created_at from radar_pdf_imports p
+        join documents d on d.id = p.document_id where p.actor_id = ${id} order by p.created_at`.execute(
+      trx,
+    );
+    const editais = await sql<Linha>`
+      select b.title, e.changed_at, e.decision, e.decided_at,
+             (e.owner_id = ${id}) as responsavel from radar_entries e
+        join bids b on b.id = e.bid_id
+       where e.owner_id = ${id} or e.decided_by = ${id} order by e.changed_at`.execute(trx);
+    const configurou = await sql<Linha>`
+      select 'Perfil do Radar' as o_que, updated_at from radar_profiles where updated_by = ${id}
+      union all
+      select 'Caixa de fornecedores', updated_at from supplier_inbox where updated_by = ${id}`.execute(
+      trx,
+    );
+    const eventos = await sql<Linha>`
+      select created_at, proposal->>'process' as processo, proposal->>'title' as titulo,
+             state, decided_at from supplier_events
+       where ${id} in (owner_id, assigned_by, decided_by) order by created_at`.execute(trx);
+    return [
+      secao("Revisões de documento que você salvou", revisoes.rows, {
+        file_name: "Arquivo",
+        saved_at: "Quando",
+        edits: "O que você revisou",
+      }),
+      secao("Editais que você importou em PDF", importados.rows, {
+        file_name: "Arquivo",
+        created_at: "Quando",
+      }),
+      secao("Editais do Radar sob sua responsabilidade ou decisão", editais.rows, {
+        title: "Objeto",
+        responsavel: "Sob sua responsabilidade",
+        changed_at: "Atualizado em",
+        decision: "Decisão",
+        decided_at: "Decidido em",
+      }),
+      secao("Configurações que você alterou", configurou.rows, {
+        o_que: "O quê",
+        updated_at: "Quando",
+      }),
+      secao("Eventos de portal de fornecedores com você", eventos.rows, EVENTO),
+    ];
+  }
+
+  /** Menção nas tabelas do parecer: não entra no arquivo, pede revisão restrita. */
+  private async avisarNasTabelas(
+    trx: Transaction<Database>,
+    organizationId: string,
+    ids: { names: Array<string | null>; emails: string[]; phones: string[] },
+    avisos: string[],
+  ): Promise<void> {
+    await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+    const m = await findSubjectMentions(trx, organizationId, ids);
+    await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+    const citado = new Map<string, number>();
+    for (const x of [...m.trocas, ...m.soAviso, ...m.duvidas, ...m.contatos])
+      if (LUGARES_COM_REVISAO.has(x.lugar))
+        citado.set(x.lugar, (citado.get(x.lugar) ?? 0) + x.vezes);
+    for (const [lugar, vezes] of citado)
+      avisos.push(`${lugar}: ${vezes} citação(ões) do titular. Revise antes de entregar.`);
   }
 
   private async campos(
@@ -481,6 +586,15 @@ export class AtendimentoTitularService {
         avisos,
       ),
       await this.campos(trx, "lead", id),
+      secao(
+        "Eventos de portal de fornecedores deste contato",
+        (
+          await sql<Linha>`select created_at, proposal->>'process' as processo,
+                   proposal->>'title' as titulo, state, decided_at
+              from supplier_events where lead_id = ${id} order by created_at`.execute(trx)
+        ).rows,
+        EVENTO,
+      ),
     ];
   }
 }

@@ -29,6 +29,7 @@ import { OpportunityMessagingService } from "../../src/modules/opportunity-messa
 import { AtendimentoTitularService } from "../../src/modules/privacy/atendimento-titular.service.js";
 import { PrivacyModule } from "../../src/modules/privacy/privacy.module.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
+import { UsersController } from "../../src/modules/users-teams/users.controller.js";
 import { TenantExportJobService } from "../../src/modules/privacy/tenant-export-job.service.js";
 import { runRetentionSweep } from "../../../../infra/temporal/src/privacy/retention-sweep.js";
 import { reservarChamadaDeIa } from "../../../../infra/temporal/src/ai/limite-de-chamadas.js";
@@ -422,6 +423,71 @@ describe("R5-03 e R11-06: arquivo do titular", () => {
       .expect(403);
     await request(app.getHttpServer()).get("/privacy/retention/preview").expect(403);
     await app.close();
+  });
+});
+
+describe("L13: cobertura das tabelas do parecer", () => {
+  it("R5-03: o arquivo do usuário traz os registros dele no Radar e a citação vira aviso", async () => {
+    const m = await mundo("l13-titular");
+    const PROPOSTA = JSON.stringify({ process: "7/2030", title: `Falar com ${NOME}` });
+    await sql`insert into supplier_events (organization_id, dedupe, fingerprint, proposal, owner_id)
+      values (${m.org.id}, 'd1', 'f1', ${PROPOSTA}::jsonb, ${m.vendedor.id})`.execute(migrator);
+    const atendimento = new AtendimentoTitularService(getAppDb());
+    const pedir = async (tipo: "usuario" | "pessoa", id: string) =>
+      (
+        await migrator
+          .insertInto("data_subject_requests")
+          .values({
+            organization_id: m.org.id,
+            kind: "acesso",
+            subject_type: tipo,
+            subject_id: id,
+            subject_label: "titular",
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    const doUsuario = await atendimento.preparar(
+      tenantOf(m.org, m.admin),
+      await pedir("usuario", m.vendedor.id),
+    );
+    expect(doUsuario.conteudo).toContain("7/2030");
+    const pessoa = await createSyntheticPerson(m.org, NOME);
+    const daPessoa = await atendimento.preparar(
+      tenantOf(m.org, m.admin),
+      await pedir("pessoa", pessoa),
+    );
+    expect(daPessoa.conteudo).not.toContain("7/2030");
+    expect(daPessoa.avisos.join(" ")).toContain("Caixa de fornecedores");
+  });
+
+  it("R5-04: remover um usuário também descarta a exportação pronta", async () => {
+    const chamadas: string[] = [];
+    const controller = new UsersController(
+      { removeUser: async () => chamadas.push("remove") } as never,
+      {} as never,
+      { descartarAposEsquecimento: async () => chamadas.push("descarta") } as never,
+    );
+    await controller.remove({ organizationId: "o" }, "u", {} as never, "a@exemplo.invalid");
+    expect(chamadas).toEqual(["remove", "descarta"]);
+  });
+
+  it("R5-05: pôr e tirar um domínio confiável se reconstrói pela trilha, sem o endereço", async () => {
+    const m = await mundo("l13-dominio");
+    await sql`insert into supplier_inbox (organization_id, address, domains, updated_by)
+      values (${m.org.id}, 'caixa-secreta@exemplo.invalid', '{um.test}', ${m.admin.id})`.execute(
+      migrator,
+    );
+    for (const d of ["{um.test,dois.test}", "{um.test}"])
+      await sql`update supplier_inbox set domains = ${d}::text[] where organization_id = ${m.org.id}`.execute(
+        migrator,
+      );
+    const t = await sql<{ t: string }>`select changes::text as t from audit_log
+      where organization_id = ${m.org.id} and entity_table = 'supplier_inbox' order by created_at`.execute(
+      migrator,
+    );
+    expect(t.rows.filter((r) => r.t.includes("dois.test"))).toHaveLength(2);
+    expect(t.rows.some((r) => r.t.includes("caixa-secreta"))).toBe(false);
   });
 });
 
