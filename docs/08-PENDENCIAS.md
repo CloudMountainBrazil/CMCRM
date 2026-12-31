@@ -1310,13 +1310,12 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 `MyDayTasksDto`, que perderam o único consumidor; restos de "Keycloak" em outros comentários (`InviteUserDialog`,
 `PasswordPolicyPanel`, `LoginPage`, `users-teams.service`, `packages/db`, `e2e`, `contracts/generated`).
 
-## `latest_release` é gravado sem conferir a assinatura — 31/12/2026
+## O CMSaaS não assina `ia_kb_billing` nem as notas da versão — 31/12/2026
 
-`runCmsaasHeartbeat` chama `registrarReleaseOferecida` com a resposta do heartbeat sem olhar `commandsSignatureOk`. A tela de Atualizações pode mostrar uma versão que não passou pela assinatura (protegida só por TLS e chave da instalação). Nada é aplicado sem comando assinado. Anterior a esta entrega; não alterado nela.
+`latest_release` sem conferência foi corrigido no LOTE9. Restam dois dados que o CMSaaS envia sem assinatura: `ia_kb_billing` (o CMCRM o aceita só junto de uma licença conferida) e `release_notes_md` de `GET /heartbeat/releases/:id` (buscado só para versão conferida). Conferir o conteúdo deles depende de o CMSaaS passar a assiná-los.
 
-## IAcache (D17) e keyset (D18, 05/12/2026) — o que a entrega do CMCRM deixa em aberto
+Uma oferta de versão gravada sem conferência antes do LOTE9 fica na tela até a próxima resposta conferida.
 
-- **Raízes reais (F3)**: `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` estão vazias no código; a cerimônia da Fase 3 informa as duas como `--build-arg` do `Dockerfile.worker`. Enquanto vazias, o worker não aceita keyset algum e segue pela chave de licença atual.
 - **Nome do campo do `kid` em comandos e mensagens (fechado em 31/12/2026, PAR4)**: o CMSaaS devolve `signing_kid` (comandos) e `messages_signing_kid` (mensagens, só com keyset aplicado) e assina o envelope como `{commands, latest_release, kid}` e `{messages, kid}`. O CMCRM lia `kid`, que não existe na resposta: toda assinatura de comando era recusada. O CMSaaS marca o comando como entregue no envio, então os recusados até o conserto não voltam sozinhos.
 - **Antes do primeiro keyset**, payload com ou sem `kid` verifica pela chave atual do build (um CMSaaS que já mande `kid` não pode derrubar a licença). Depois do primeiro keyset, payload sem `kid` é recusado: o CMSaaS precisa assinar com `kid` antes de entregar o keyset v1.
 - **Ordem de migration**: a `0143` foi criada depois da `0144` na mesma branch. Banco que já aplicou a `0144` não sobe a `0143` pelo migrator (ordem alfabética); em desenvolvimento, desfazer a `0144` e subir as duas. Nenhum banco publicado tem a `0144`.

@@ -124,6 +124,8 @@ export interface IacacheStatusDto {
   mortos: IacacheItemMortoDto[];
 }
 
+const TEXTO_RETIDO = "Texto não exibido: a assinatura do CMSaaS não conferiu.";
+
 @Injectable()
 export class SubscriptionService {
   private clientPromise: Promise<WorkflowClient> | undefined;
@@ -156,10 +158,14 @@ export class SubscriptionService {
     return rows.map((row) => ({
       id: row.id,
       audience: row.audience,
-      body: row.body,
+      // LOTE9: o que não conferiu fica guardado, mas o texto e as datas dele não são mostrados.
+      body: row.signature_ok ? row.body : TEXTO_RETIDO,
       receivedAt: new Date(row.received_at).toISOString(),
-      remoteCreatedAt: row.remote_created_at ? new Date(row.remote_created_at).toISOString() : null,
-      expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+      remoteCreatedAt:
+        row.signature_ok && row.remote_created_at
+          ? new Date(row.remote_created_at).toISOString()
+          : null,
+      expiresAt: row.signature_ok && row.expires_at ? new Date(row.expires_at).toISOString() : null,
       signatureOk: row.signature_ok,
     }));
   }

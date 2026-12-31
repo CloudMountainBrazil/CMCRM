@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
@@ -165,5 +166,37 @@ describe("platform-operations: status real de instalação/heartbeat (Supertest)
     expect(res.body.license_verified).toBe(false);
     expect(res.body.license_status).not.toBe("active");
     expect(res.body.license_status).toBe("nao_verificada");
+  });
+
+  it("LOTE9: mensagem que não conferiu fica guardada, mas sem o texto nem as datas dela", async () => {
+    const tabela = () => getMigratorDb().deleteFrom("platform_messages").execute();
+    await tabela();
+    await getMigratorDb()
+      .insertInto("platform_messages")
+      .values(
+        [false, true].map((ok) => ({
+          id: randomUUID(),
+          cmsaas_message_id: `lote9-${String(ok)}`,
+          audience: "all_users",
+          body: ok ? "texto conferido" : "texto de origem duvidosa",
+          expires_at: "2099-01-01T00:00:00.000Z",
+          signature_ok: ok,
+        })),
+      )
+      .execute();
+    try {
+      const res = await request(authenticatedApp.getHttpServer())
+        .get("/platform-operations/messages")
+        .expect(200);
+      expect(JSON.stringify(res.body)).not.toContain("duvidosa");
+      const porVeredito = (ok: boolean) =>
+        (res.body as { signatureOk: boolean; body: string; expiresAt: string | null }[]).find(
+          (m) => m.signatureOk === ok,
+        );
+      expect(porVeredito(false)?.expiresAt).toBeNull();
+      expect(porVeredito(true)?.body).toBe("texto conferido");
+    } finally {
+      await tabela();
+    }
   });
 });

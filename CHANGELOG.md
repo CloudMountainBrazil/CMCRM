@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — só o que confere é gravado (LOTE9, 31/12/2026)
+
+- **Resposta do CMSaaS sem assinatura válida não muda nada:** licença, bloqueio, módulos, plano, datas, faturamento de IA e versão oferecida ficam como na última resposta conferida. A licença ainda vence na data dela. Antes, uma assinatura que falhava apagava o bloqueio em vigor e gravava a versão oferecida.
+- **Erro visível:** a tela Assinatura mostra que a assinatura não conferiu e, depois de três seguidas, os administradores recebem aviso.
+- **Mensagem não verificada:** continua no histórico, sem o texto.
+- Sem migração.
+
 ## Não publicado — comando recusado aparece e relato de problema chega (JUNTA8, 31/12/2026)
 
 - **Comando recusado aparece:** quando a assinatura não confere, o comando fica em Subscrição como "Recusado: assinatura não conferiu" e entra na trilha de auditoria. Nada é executado nem confirmado. O CMSaaS não o reenvia sozinho: peça o envio de novo por lá.

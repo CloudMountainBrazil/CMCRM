@@ -15,6 +15,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
 import {
   submitHeartbeat,
+  verifyCommandsSignature,
   verificarLicencaComLog,
   ackCommand,
   fetchReleaseNotes,
@@ -34,6 +35,7 @@ import {
   dispararAgendamentoVencido,
   executarApplyUpdate,
   registrarReleaseOferecida,
+  gravarEstadoDeAtualizacao,
 } from "./platform/update-state.js";
 import { getAppVersion } from "./platform/appVersion.js";
 import { coletarSystemInfo } from "./platform/system-info.js";
@@ -1369,7 +1371,10 @@ export async function extractAndChunkDocumentActivity(
   try {
     const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
     // Os bytes lidos têm de ser os que foram recebidos.
-    if (doc.checksum_sha256 && createHash("sha256").update(data).digest("hex") !== doc.checksum_sha256) {
+    if (
+      doc.checksum_sha256 &&
+      createHash("sha256").update(data).digest("hex") !== doc.checksum_sha256
+    ) {
       throw ApplicationFailure.nonRetryable("O arquivo mudou depois do envio.", "ArquivoRecusado");
     }
     const extracted = await extractDocumentText(data).catch((err: unknown) => {
@@ -1383,7 +1388,11 @@ export async function extractAndChunkDocumentActivity(
       await gravarTrechos(trx, input.organizationId, doc.id, chunks);
       await trx
         .updateTable("documents")
-        .set({ num_pages: extracted.numPages, num_chunks: chunks.length, error_message: extracted.note })
+        .set({
+          num_pages: extracted.numPages,
+          num_chunks: chunks.length,
+          error_message: extracted.note,
+        })
         .where("id", "=", doc.id)
         .execute();
     });
@@ -1711,7 +1720,9 @@ export async function persistDocumentResultActivity(
         // o valor realmente veio nesta chamada.
         ...(input.checksumSha256 !== undefined ? { checksum_sha256: input.checksumSha256 } : {}),
         // Sem valor nesta chamada, o tipo detectado no envio permanece.
-        ...(input.detectedMimeType !== undefined ? { detected_mime_type: input.detectedMimeType } : {}),
+        ...(input.detectedMimeType !== undefined
+          ? { detected_mime_type: input.detectedMimeType }
+          : {}),
         // Estado final: o agendador não precisa mais retomar este documento.
         dispatch_due_at: null,
         num_pages: input.numPages ?? null,
@@ -1752,8 +1763,18 @@ export async function proposeOpportunityDraftActivity(input: {
       .where("document_id", "=", input.documentId)
       .orderBy("chunk_index", "asc")
       .execute();
-    const verticais = await trx.selectFrom("verticals").select(["id", "name"]).where("is_active", "=", true).orderBy("sort_order").execute();
-    const subs = await trx.selectFrom("subverticals").select(["vertical_id", "name"]).where("is_active", "=", true).orderBy("sort_order").execute();
+    const verticais = await trx
+      .selectFrom("verticals")
+      .select(["id", "name"])
+      .where("is_active", "=", true)
+      .orderBy("sort_order")
+      .execute();
+    const subs = await trx
+      .selectFrom("subverticals")
+      .select(["vertical_id", "name"])
+      .where("is_active", "=", true)
+      .orderBy("sort_order")
+      .execute();
     return {
       chunks,
       catalogo: verticais.map((v) => ({
@@ -1782,7 +1803,11 @@ export async function proposeOpportunityDraftActivity(input: {
     await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
     const result = await comConflitoDefinitivo(async () =>
       extractDraft(
-        await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey), input.organizationId),
+        await opcoesDoGateway(
+          "assincrono",
+          chaveDaTentativa(input.idempotencyKey),
+          input.organizationId,
+        ),
         texto,
         lido.catalogo,
       ),
@@ -1801,8 +1826,14 @@ export async function proposeOpportunityDraftActivity(input: {
     if (Object.keys(result.fields).length === 0)
       return gravar(null, "Nenhum campo com evidência suficiente: a IA não sugeriu valores.");
     return gravar(
-      JSON.stringify({ ...result.fields, evidence: result.evidence, locations: locateEvidence(result.evidence, lido.chunks) }),
-      result.truncated ? "Análise parcial: só os primeiros 150 mil caracteres foram lidos pela IA." : null,
+      JSON.stringify({
+        ...result.fields,
+        evidence: result.evidence,
+        locations: locateEvidence(result.evidence, lido.chunks),
+      }),
+      result.truncated
+        ? "Análise parcial: só os primeiros 150 mil caracteres foram lidos pela IA."
+        : null,
     );
   } catch (err) {
     console.warn("rascunho: a IA não concluiu", input.documentId, (err as Error).name);
@@ -3723,46 +3754,47 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
   await conferirCatalogosDeVerticais(db);
 
-  // Replay: só registra que o heartbeat respondeu; NENHUM campo de licença é tocado (nem os que
-  // `?? null` zerariam), senão a recusa rebaixaria o estado que ela existe para proteger.
-  await upsertPlatformInstallationStatus(
-    db,
-    replaySuspeito
-      ? { last_heartbeat_ok: httpOk, last_heartbeat_error: null }
-      : {
-          installation_id: license?.installation_id,
-          customer_name: license?.customer_name,
-          customer_city: license?.customer_city ?? null,
-          customer_state: license?.customer_state ?? null,
-          customer_logo_base64: license?.customer_logo_base64 ?? null,
-          license_status: license?.status,
-          block_mode: license?.block_mode ?? null,
-          modules: license ? JSON.stringify(license.modules) : undefined,
-          plan_name: license?.plan_name ?? null,
-          contract_start_date: license?.contract_start_date ?? null,
-          contract_end_date: license?.contract_end_date ?? null,
-          license_issued_at: license?.issued_at,
-          license_valid_until: license?.valid_until,
-          license_verified: httpOk ? licenseVerified : undefined,
-          // Migration 0095 (lacuna devolvida pela U-INT-03-cmcrm, 42b4035): só avança quando ESTA
-          // verificação teve sucesso de verdade — nunca em cima de `httpOk` sozinho (resposta boa com
-          // assinatura inválida não é verificação bem-sucedida) e nunca limpa para `null` numa falha,
-          // por isso não há ramo `: null` aqui, só `: undefined` (coluna fica como estava).
-          license_verified_at: licenseVerified ? new Date().toISOString() : undefined,
-          ia_kb_billing:
-            httpOk && result.data.ia_kb_billing
-              ? JSON.stringify(result.data.ia_kb_billing)
-              : undefined,
-          last_heartbeat_ok: httpOk,
-          last_heartbeat_error: httpOk
-            ? null
-            : redactText(result.data.message ?? `HTTP ${result.status}`),
-        },
-  );
+  // LOTE9: ponto único do que vem do CMSaaS. Só entra no banco o que veio de `license` (assinatura
+  // conferida e não repetida); o resto da linha fica como estava. Assinatura que não confere (por
+  // exemplo, o CMSaaS já só com a chave nova) mantém a última licença conferida, que ainda vence
+  // em `valid_until`. O texto de erro da resposta não é assinado: grava-se só o código HTTP.
+  const assinaturaRecusada = httpOk && Boolean(result.data.license) && !licenseVerified;
+  let erroDoSinal: string | null = null;
+  if (!httpOk) erroDoSinal = erroDaRespostaDoCmsaas(result.status);
+  else if (assinaturaRecusada)
+    erroDoSinal =
+      "A assinatura da resposta do CMSaaS não conferiu. Nada dela foi aplicado; vale a última licença conferida.";
+  await upsertPlatformInstallationStatus(db, {
+    ...(license
+      ? {
+          installation_id: license.installation_id,
+          customer_name: license.customer_name,
+          customer_city: license.customer_city ?? null,
+          customer_state: license.customer_state ?? null,
+          customer_logo_base64: license.customer_logo_base64 ?? null,
+          license_status: license.status,
+          block_mode: license.block_mode ?? null,
+          modules: JSON.stringify(license.modules),
+          plan_name: license.plan_name ?? null,
+          contract_start_date: license.contract_start_date ?? null,
+          contract_end_date: license.contract_end_date ?? null,
+          license_issued_at: license.issued_at,
+          license_valid_until: license.valid_until,
+          license_verified: true,
+          license_verified_at: new Date().toISOString(),
+          // O CMSaaS não assina `ia_kb_billing`: só vale junto de uma licença conferida.
+          ia_kb_billing: result.data.ia_kb_billing
+            ? JSON.stringify(result.data.ia_kb_billing)
+            : undefined,
+        }
+      : {}),
+    last_heartbeat_ok: httpOk,
+    last_heartbeat_error: erroDoSinal,
+  });
 
-  await contarFalhasSeguidas(db, httpOk);
+  await contarFalhasSeguidas(db, httpOk && !assinaturaRecusada);
 
-  if (httpOk && result.data.ia_kb_billing)
+  if (license && result.data.ia_kb_billing)
     await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
@@ -3786,15 +3818,35 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // Fora do `if` do inbox de propósito: mesmo uma resposta sem comando nenhum traz `latest_release`
   // e traz a hora em que ela foi conferida, que é a informação que a tela usa para não apresentar
   // um dado de até 30 minutos atrás como se fosse de agora.
+  // LOTE9: a versão oferecida só é gravada (e as notas só são buscadas) se a assinatura de
+  // `{commands, latest_release}` conferir. Sem isso fica a última oferta conferida.
+  const versaoConferida =
+    httpOk &&
+    !replaySuspeito &&
+    verifyCommandsSignature(
+      result.data.commands ?? [],
+      result.data.latest_release ?? null,
+      result.data.commands_signature_v2,
+      result.data.signing_kid,
+    );
   if (httpOk) {
     try {
-      await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
-        buscarNotas: (releaseId) =>
-          fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({
-            ok: r.ok,
-            notes: r.notes,
-          })),
-      });
+      if (versaoConferida) {
+        await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
+          buscarNotas: (releaseId) =>
+            fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({
+              ok: r.ok,
+              notes: r.notes,
+            })),
+        });
+      } else {
+        const atual = getAppVersion();
+        await gravarEstadoDeAtualizacao(db, {
+          current_version: atual.version,
+          current_git_sha: atual.gitSha,
+          current_version_at: new Date().toISOString(),
+        });
+      }
       // O agendamento ("Planejar atualização") é disparado AQUI, e não por um Schedule próprio:
       // uma segunda fonte de "quando é hora de atualizar" divergiria da primeira no primeiro fuso
       // horário mal resolvido. A consequência é a latência de até 1800s, que a tela nomeia.
@@ -3819,7 +3871,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // Fase 4, item 1 — o que o CMSaaS fez com as 14 chaves declaradas. Não silencioso: um
   // catálogo que muda sozinho do lado de lá, sem que ninguém veja, é o mesmo defeito que a
   // Fase 1 corrigiu para `ai_task_config_descartadas`.
-  const catalogoAdotado = httpOk ? (result.data.ai_task_catalog_adotado ?? null) : null;
+  const catalogoAdotado = license ? (result.data.ai_task_catalog_adotado ?? null) : null;
   if (
     catalogoAdotado &&
     (catalogoAdotado.acrescentadas.length ||
@@ -3904,7 +3956,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     httpStatus: result.status,
     licenseVerified: licenseVerified && !replaySuspeito,
     parDoPresales,
-    error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`),
+    error: erroDoSinal ?? undefined,
     inbox,
     apiKeySource: credencial.source,
     coleta: {
@@ -4115,6 +4167,11 @@ interface PlatformInstallationStatusPatch {
   ia_kb_billing?: string;
   last_heartbeat_ok: boolean;
   last_heartbeat_error: string | null;
+}
+
+function erroDaRespostaDoCmsaas(status: number): string {
+  const dica = status === 401 || status === 403 ? " Confira a chave da instalação." : "";
+  return `O CMSaaS não aceitou o sinal de vida (HTTP ${status}).${dica}`;
 }
 
 /** Quantas verificações seguidas falham antes de o administrador ser avisado. */

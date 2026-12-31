@@ -1238,3 +1238,9 @@ No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, 
 - Suíte em partes, em contêineres descartáveis, sobre `e5a430ea`: API 3067 verdes e 3 vermelhos (lista de permissão do `withScheduler` e 2 do antivírus, ausente no laboratório), 4 pulados; worker 420/420; web 974/974; `ai-gateway`, `integrations-security` e `update-plan` 102/102. Em `5a0e285d`: os 3 repetidos verdes (arquivos com 15/15), banco limpo 46/46, área do worker 26/26, `typecheck`, `format:check`, `lint` (0 erros) e `build` verdes. Duas partes da API (10 e 11) só encerraram no limite de tempo, depois do resumo.
 - Tela de Subscrição aberta em 1850 e 390, cheia e vazia, com a API simulada.
 - Não provado: troca real com um CMSaaS no ar (os nomes vêm do código dele), e2e (BATERIA-124) e o relato de problema contra o CMSaaS real.
+
+## LOTE9 — só o conferido é gravado (31/12/2026)
+
+`infra/temporal/test/heartbeat-so-conferido.spec.ts`: 5 casos falhavam em `a34851b9` e passam depois. Área: worker 135/135, API 10/10, web 4/4.
+
+Troca real no CMCRM DEV (`a34851b9`) com o CMSaaS DEV: HTTP 200, nenhum nome fora do contrato no pedido nem na resposta, assinaturas de licença, comandos com versão e mensagens conferem, 1 `force_kb_sync` registrado e confirmado. `POST /report-problem`: 201 com `bugrpt_16857e9b3fa55fbe`; a lista do lado do CMSaaS não foi aberta.

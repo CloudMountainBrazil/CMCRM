@@ -426,9 +426,7 @@ function CartaoConexao({
   const [batendo, setBatendo] = useState(false);
   const [resultadoHeartbeat, setResultadoHeartbeat] = useState<string | null>(null);
   const [erroHeartbeat, setErroHeartbeat] = useState<string | null>(null);
-  const erroHeartbeatVisivel = Boolean(
-    platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error,
-  );
+  const erroHeartbeatVisivel = Boolean(platform?.last_heartbeat_error);
 
   async function handleTestarConexao() {
     setTestando(true);
@@ -459,7 +457,9 @@ function CartaoConexao({
     setErroHeartbeat(null);
     try {
       const resultado = await forceHeartbeat();
-      if (resultado.ok) {
+      if (resultado.ok && resultado.error) {
+        setErroHeartbeat(resultado.error);
+      } else if (resultado.ok) {
         setResultadoHeartbeat(resumoDoHeartbeat(resultado));
       } else {
         setErroHeartbeat(
@@ -498,7 +498,7 @@ function CartaoConexao({
           value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
           tone={platform?.last_heartbeat_ok === false ? "perigo" : "neutro"}
         />
-        {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
+        {platform?.last_heartbeat_error ? (
           /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
           <DataPanel label="Erro do último sinal de vida" value={platform.last_heartbeat_error} />
         ) : null}
