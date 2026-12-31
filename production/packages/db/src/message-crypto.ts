@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 import { withTenant } from "./tenant-context.js";
 
@@ -101,32 +101,100 @@ export const colunaCifrada = (table: string, column: string) =>
   COLUNAS_CIFRADAS.find((c) => c.table === table && c.column === column);
 
 /**
- * Cifra o que foi gravado antes da cifra, numa organização. Idempotente. Não roda sozinha: quem
- * instala chama por `scripts/cifrar-mensagens.ts`, depois de configurar a chave.
+ * Transação da organização com a operação de privacidade ligada: sem ela o RLS esconde as cartas
+ * privadas e a contagem daria zero com texto em claro no banco.
+ */
+function comoPrivacidade<T>(
+  db: Kysely<Database>,
+  organizationId: string,
+  acao: (trx: Transaction<Database>) => Promise<T>,
+): Promise<T> {
+  return withTenant(db, { organizationId }, async (trx) => {
+    await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+    return acao(trx);
+  });
+}
+
+/** Quanto texto da organização ainda está em claro, por coluna cifrada. */
+export async function contarEmClaro(
+  db: Kysely<Database>,
+  organizationId: string,
+): Promise<Record<ColunaCifrada, number>> {
+  return comoPrivacidade(db, organizationId, async (trx) => {
+    const org = await sql`select 1 from organizations where id = ${organizationId}`.execute(trx);
+    if (!org.rows.length) throw new Error(`organização não encontrada: ${organizationId}`);
+    const contagem = {} as Record<ColunaCifrada, number>;
+    for (const c of COLUNAS_CIFRADAS) {
+      const { rows } = await sql<{ n: number }>`select count(*)::int as n from ${sql.table(c.table)}
+        where cifra_chave is null and ${sql.ref(c.column)} is not null`.execute(trx);
+      contagem[c.coluna] = rows[0]!.n;
+    }
+    return contagem;
+  });
+}
+
+/**
+ * A chave do ambiente tem de abrir o que o aplicativo já cifrou, uma amostra por coluna e versão.
+ * Sem nada cifrado não há o que comparar: devolve 0 e quem roda confere pelo roteiro.
+ */
+export async function conferirChaveDeMensagens(
+  db: Kysely<Database>,
+  organizationId: string,
+): Promise<number> {
+  cifrarTexto(organizationId, "team_letters.envelope", "conferência");
+  return comoPrivacidade(db, organizationId, async (trx) => {
+    let conferidas = 0;
+    for (const c of COLUNAS_CIFRADAS) {
+      const { rows } = await sql<{ texto: string; chave: string }>`
+        select distinct on (cifra_chave) ${sql.ref(c.column)} as texto, cifra_chave as chave
+          from ${sql.table(c.table)}
+         where cifra_chave is not null and ${sql.ref(c.column)} is not null
+         order by cifra_chave`.execute(trx);
+      for (const l of rows) {
+        decifrarTexto(organizationId, c.coluna, l.texto, l.chave);
+        conferidas += 1;
+      }
+    }
+    return conferidas;
+  });
+}
+
+/**
+ * Cifra o que foi gravado antes da cifra, numa organização. Idempotente e retomável (um commit por
+ * lote). Confere a chave antes de gravar e FALHA se sobrar texto em claro. Não roda sozinha: quem
+ * instala chama por `scripts/cifrar-mensagens.ts`.
  */
 export async function cifrarMensagensAntigas(
   db: Kysely<Database>,
   organizationId: string,
   lote = 500,
 ): Promise<number> {
+  await conferirChaveDeMensagens(db, organizationId);
   let total = 0;
   for (const c of COLUNAS_CIFRADAS) {
     for (;;) {
-      const n = await withTenant(db, { organizationId }, async (trx) => {
+      const n = await comoPrivacidade(db, organizationId, async (trx) => {
         const linhas = await sql<{ id: string; texto: string }>`
           select id, ${sql.ref(c.column)} as texto from ${sql.table(c.table)}
           where cifra_chave is null and ${sql.ref(c.column)} is not null
           order by id limit ${lote} for update`.execute(trx);
         for (const l of linhas.rows) {
           const { valor, chave } = cifrarTexto(organizationId, c.coluna, l.texto);
-          await sql`update ${sql.table(c.table)} set ${sql.ref(c.column)} = ${valor},
+          const r = await sql`update ${sql.table(c.table)} set ${sql.ref(c.column)} = ${valor},
             cifra_chave = ${chave} where id = ${l.id}`.execute(trx);
+          if (r.numAffectedRows !== 1n)
+            throw new Error(`cifra não gravada em ${c.coluna}: o banco recusou a escrita`);
         }
         return linhas.rows.length;
       });
       total += n;
       if (n < lote) break;
     }
+  }
+  const sobrou = Object.entries(await contarEmClaro(db, organizationId)).filter(([, n]) => n > 0);
+  if (sobrou.length) {
+    const resto = sobrou.map((par) => par.join("=")).join(", ");
+    throw new Error(`ainda há texto em claro: ${resto}`);
   }
   return total;
 }

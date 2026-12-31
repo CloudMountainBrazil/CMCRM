@@ -1455,3 +1455,7 @@ Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceit
 - **B9:** migrações que se recusam a voltar com dado (a 0212 é irreversível por ordem do dono).
 - **CMPCP:** falta mandar `changed_at` e `proposal_chain_id` (`CONTRATO-ORDEM.md`, no dossiê da conferência).
 - Fontes estaduais não leem `robots.txt`.
+
+## Cifra das mensagens sem o id da linha (B8, 30/12/2026)
+
+O dado autenticado é organização, coluna e versão da chave. Quem já escreve direto no banco pode copiar o texto cifrado de uma linha para outra da mesma organização e coluna, e o aplicativo o mostra a quem lê a linha de destino. Corrigir pede mudar os pontos que cifram e decifram e recifrar o que existe.

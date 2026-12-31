@@ -83,6 +83,13 @@ export interface Licitacao extends LicitacaoResumo {
   mudancas: string[];
   versoes: { sequence: number; em: string }[];
   podeSeparar: boolean;
+  /** Proposta liberada que dá o valor da oportunidade; `null` sem ela. */
+  propostaLiberada: {
+    id: string;
+    versao: number;
+    total: number;
+    menorQueAnterior: boolean;
+  } | null;
 }
 export interface LadoDoPar {
   bidId: string;
@@ -161,7 +168,14 @@ export const ajustarData = (id: string, sequence: number, kind: TipoDeData, date
   apiPost(`/licitacoes/${id}/data`, { sequence, kind, date });
 export const separarLote = (
   id: string,
-  dados: { sequence: number; item: number; reason: string; ownerId: string; originValue?: number },
+  dados: {
+    sequence: number;
+    item: number;
+    reason: string;
+    ownerId: string;
+    originValue?: number;
+    proposalWithoutLot?: string;
+  },
 ): Promise<{ leadId: string }> => apiPost(`/licitacoes/${id}/separar`, dados);
 export const copiarArquivo = (id: string, sequence: number, numero: number) =>
   apiPost(`/licitacoes/${id}/pdf`, { sequence, number: numero });

@@ -57,6 +57,7 @@ class SepararDto extends VersaoDto {
   @IsString() @MinLength(3) @MaxLength(500) reason!: string;
   @IsUUID() ownerId!: string;
   @IsOptional() @IsNumber() @Min(0) @Max(1e15) originValue?: number;
+  @IsOptional() @IsUUID() proposalWithoutLot?: string;
 }
 class PdfDto extends VersaoDto {
   @IsInt() @Min(1) @Max(2147483647) number!: number;

@@ -8,6 +8,7 @@ import { sql, type Kysely } from "kysely";
  * responsável). Endereço, chave do conector e marcadores técnicos continuam de fora.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
   await sql`alter table bids add column informed jsonb`.execute(db);
   await sql`grant update(informed) on bids to cmcrm_app`.execute(db);
   await gatilhos(db, "address,connector_key_encrypted", "token");
@@ -16,6 +17,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
   await trilhaDosCertames(db, "");
   await gatilhos(db, "address,domains,connector_key_encrypted", "profile,token");
   await sql`alter table bids drop column informed`.execute(db);

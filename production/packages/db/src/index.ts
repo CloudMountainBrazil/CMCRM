@@ -258,6 +258,8 @@ export {
   cifrarTexto,
   decifrarTexto,
   cifrarMensagensAntigas,
+  conferirChaveDeMensagens,
+  contarEmClaro,
 } from "./message-crypto.js";
 export {
   resolveDocumentRowCondition,

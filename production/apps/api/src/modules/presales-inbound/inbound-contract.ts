@@ -11,6 +11,7 @@
  * campo errado. Funções puras também são o que permite provar a máquina de estados sem subir
  * servidor nenhum.
  */
+import { Logger } from "@nestjs/common";
 
 export interface ErroDoContrato {
   error: string;
@@ -1305,10 +1306,22 @@ function documentoDeProposta(
   };
 }
 
-/** `changed_at`: quando o fato aconteceu na origem. Ausente é aceito. */
+/** Diferença de relógio aceita entre o CMPCP e o CRM. */
+export const TOLERANCIA_DE_RELOGIO_MS = 5 * 60_000;
+
+/**
+ * `changed_at`: quando o fato aconteceu na origem. Ausente é aceito. No futuro além da tolerância
+ * vale a hora do recebimento, com aviso: gravado, deixaria como `stale` tudo o que viesse depois.
+ */
 function instanteOpcional(v: unknown, erros: string[]): string | undefined {
   if (v === undefined || v === null) return undefined;
-  return instanteObrigatorio(v, "changed_at", erros) ?? undefined;
+  const instante = instanteObrigatorio(v, "changed_at", erros) ?? undefined;
+  const agora = Date.now();
+  if (!instante || Date.parse(instante) <= agora + TOLERANCIA_DE_RELOGIO_MS) return instante;
+  new Logger("PresalesInbound").warn(
+    `changed_at no futuro (${new Date(instante).toISOString()}): usada a hora do recebimento. Confira o relógio do CMPCP.`,
+  );
+  return new Date(agora).toISOString();
 }
 
 export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {

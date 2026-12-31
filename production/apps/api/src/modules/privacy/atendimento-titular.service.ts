@@ -362,6 +362,16 @@ export class AtendimentoTitularService {
       .orderBy("scheduled_at")
       .execute();
     const doRadar = await this.registrosDoUsuario(trx, id);
+    const acessos = await sql<Linha>`
+      select created_at, last_used_at, ip, user_agent from user_sessions
+       where user_id = ${id} order by created_at`.execute(trx);
+    const analises = await sql<Linha>`
+      select n.created_at, n.content from ai_analysis_turns n
+        join ai_analysis_threads t on t.id = n.thread_id
+       where t.created_by_user_id = ${id} and n.role = 'user' order by n.created_at`.execute(trx);
+    const agendadas = await sql<Linha>`
+      select created_at, name, prompt from ai_analysis_schedules
+       where created_by_user_id = ${id} order by created_at`.execute(trx);
     return [
       secao("Cadastro", [u as unknown as Linha], {
         name: "Nome",
@@ -390,6 +400,21 @@ export class AtendimentoTitularService {
       secao("Perguntas que você fez ao copiloto", perguntas, {
         created_at: "Quando",
         content: "Texto",
+      }),
+      secao("Acessos à sua conta", acessos.rows, {
+        created_at: "Início",
+        last_used_at: "Último uso",
+        ip: "Endereço IP",
+        user_agent: "Navegador",
+      }),
+      secao("Análises de IA que você pediu", analises.rows, {
+        created_at: "Quando",
+        content: "Texto",
+      }),
+      secao("Análises de IA que você agendou", agendadas.rows, {
+        created_at: "Quando",
+        name: "Nome",
+        prompt: "Pedido",
       }),
       secao("Reuniões que você registrou", reunioes, {
         scheduled_at: "Quando",

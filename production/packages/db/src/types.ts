@@ -3534,6 +3534,12 @@ export interface BidRemindersTable {
   updated_at: Gravado;
 }
 
+export interface RetentionFileQueueTable {
+  organization_id: string;
+  storage_key: string;
+  created_at: Generated<Date>;
+}
+
 export interface BidLotValuesTable {
   id: Generated<string>;
   organization_id: string;
@@ -3682,6 +3688,7 @@ export interface Database {
   bid_merges: BidMergesTable;
   bid_reminders: BidRemindersTable;
   bid_lot_values: BidLotValuesTable;
+  retention_file_queue: RetentionFileQueueTable;
   bid_forecasts: BidForecastsTable;
   radar_profiles: RadarProfilesTable;
   radar_tracks: RadarTracksTable;

@@ -12,8 +12,9 @@ import { deleteObject } from "../storage/filesystem-storage.js";
  * - `withScheduler()` só para enumerar organizações e políticas (nunca para apagar);
  *   todo DELETE acontece dentro de `withTenant()`, com a RLS da própria organização ativa.
  * - `audit_log` NÃO entra em retenção: a trilha não se apaga (decisão do dono, 14/12/2026).
- * - Arquivo em storage sai ANTES da linha do banco. Se a ordem fosse inversa e o processo
- *   morresse no meio, o arquivo viraria órfão sem nenhuma referência que permitisse achá-lo.
+ * - Arquivo em storage sai DEPOIS do commit que apaga a linha. A chave fica em
+ *   `retention_file_queue` na mesma transação: se o processo morrer no meio, a próxima varredura
+ *   apaga o que sobrou.
  */
 export interface RetentionSweepResult {
   organizationsScanned: number;
@@ -85,6 +86,14 @@ export async function runRetentionSweep(params: {
     errors: [],
     presalesPurgeTargets: [],
   };
+  // O que uma execução anterior deixou para trás, inclusive de política já desligada.
+  const pendentes = await withScheduler(db, async (trx) => {
+    let query = trx.selectFrom("retention_file_queue").select("organization_id").distinct();
+    if (params.organizationId) query = query.where("organization_id", "=", params.organizationId);
+    return query.execute();
+  });
+  for (const p of pendentes) await apagarDaFila(db, storageRoot, p.organization_id, result);
+
   /** Ids de `documents` que tinham viajado ao PreSales e acabam de ser apagados daqui (D35). */
   const expurgosPendentes: string[] = result.presalesPurgeTargets;
 
@@ -103,14 +112,8 @@ export async function runRetentionSweep(params: {
       }
 
       try {
-        const deleted = await purgeTenantData(
-          db,
-          storageRoot,
-          organizationId,
-          policy,
-          result,
-          expurgosPendentes,
-        );
+        const deleted = await purgeTenantData(db, organizationId, policy, expurgosPendentes);
+        await apagarDaFila(db, storageRoot, organizationId, result);
         if (deleted > 0) {
           result.deletedByType[policy.dataType] =
             (result.deletedByType[policy.dataType] ?? 0) + deleted;
@@ -137,10 +140,8 @@ export async function runRetentionSweep(params: {
 
 async function purgeTenantData(
   db: Kysely<Database>,
-  storageRoot: string,
   organizationId: string,
   policy: RetentionPolicyRow,
-  result: RetentionSweepResult,
   /** F7 (D35): acumula os `documents.id` que tinham viajado ao PreSales e acabam de sair daqui. */
   expurgosPendentes: string[],
 ): Promise<number> {
@@ -158,16 +159,18 @@ async function purgeTenantData(
         return Number(deleted.numDeletedRows);
       }
       case "opportunity_messages": {
-        // Arquivo sai antes da linha; a linha do anexo cai por cascata.
+        // A linha do anexo cai por cascata; o arquivo vai para a fila.
         const anexos = await trx
           .selectFrom("opportunity_message_attachments as a")
           .innerJoin("opportunity_messages as m", "m.id", "a.message_id")
           .select("a.storage_key as key")
           .where("m.created_at", "<", limit)
           .execute();
-        for (const anexo of anexos) {
-          await deleteStoredFile(storageRoot, organizationId, anexo.key, result);
-        }
+        await enfileirar(
+          trx,
+          organizationId,
+          anexos.map((a) => a.key),
+        );
         const deleted = await trx
           .deleteFrom("opportunity_messages")
           .where("created_at", "<", limit)
@@ -196,11 +199,11 @@ async function purgeTenantData(
           .select(["id", "recording_storage_key as recordingStorageKey"])
           .where("created_at", "<", limit)
           .execute();
-        for (const row of rows) {
-          if (row.recordingStorageKey) {
-            await deleteStoredFile(storageRoot, organizationId, row.recordingStorageKey, result);
-          }
-        }
+        await enfileirar(
+          trx,
+          organizationId,
+          rows.map((r) => r.recordingStorageKey).filter((k): k is string => Boolean(k)),
+        );
         const deleted = await trx
           .deleteFrom("meetings")
           .where("created_at", "<", limit)
@@ -243,9 +246,11 @@ async function purgeTenantData(
           ...new Set(enviados.map((e) => e.documentId).filter((id): id is string => Boolean(id))),
         ];
 
-        for (const row of rows) {
-          await deleteStoredFile(storageRoot, organizationId, row.storageKey, result);
-        }
+        await enfileirar(
+          trx,
+          organizationId,
+          rows.map((r) => r.storageKey),
+        );
         // `document_chunks` cai por ON DELETE CASCADE (migration 0008).
         const deleted = await trx
           .deleteFrom("documents")
@@ -323,8 +328,12 @@ async function purgeTenantData(
         return Number(editais.numAffectedRows ?? 0) + Number(fila.numAffectedRows ?? 0);
       }
       case "supplier_events": {
-        const eventos = await sql`delete from supplier_events
-            where state <> 'pending' and coalesce(decided_at, created_at) < ${limit}`.execute(trx);
+        // Evento de certame com lead ou oportunidade é o que mantém a suspensão ou o cancelamento
+        // aprovado: apagado, o certame voltaria a "ativo".
+        const eventos = await sql`delete from supplier_events e
+            where e.state <> 'pending' and coalesce(e.decided_at, e.created_at) < ${limit}
+              and e.lead_id is null and e.opportunity_id is null
+              and not exists (select 1 from bid_leads l where l.bid_id = e.bid_id)`.execute(trx);
         const isoladas =
           await sql`delete from supplier_isolated where created_at < ${limit}`.execute(trx);
         return Number(eventos.numAffectedRows ?? 0) + Number(isoladas.numAffectedRows ?? 0);
@@ -343,20 +352,42 @@ async function purgeTenantData(
   });
 }
 
-async function deleteStoredFile(
+async function enfileirar(
+  trx: Transaction<Database>,
+  organizationId: string,
+  chaves: string[],
+): Promise<void> {
+  for (const storage_key of chaves) {
+    await trx
+      .insertInto("retention_file_queue")
+      .values({ organization_id: organizationId, storage_key })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  }
+}
+
+/** Apaga o que está na fila; só sai da fila o que saiu do armazenamento. */
+async function apagarDaFila(
+  db: Kysely<Database>,
   storageRoot: string,
   organizationId: string,
-  key: string,
   result: RetentionSweepResult,
 ): Promise<void> {
-  try {
-    await deleteObject(storageRoot, organizationId, key);
+  const fila = await withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("retention_file_queue").select("storage_key").execute(),
+  );
+  for (const { storage_key } of fila) {
+    try {
+      await deleteObject(storageRoot, organizationId, storage_key);
+    } catch (error) {
+      result.errors.push(
+        `${organizationId}: falha ao apagar objeto ${storage_key}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      continue;
+    }
     result.storageObjectsDeleted += 1;
-  } catch (error) {
-    // Arquivo já ausente não impede apagar a linha — o objetivo (dado não existe mais) foi
-    // atingido de qualquer forma. Fica registrado para o operador saber.
-    result.errors.push(
-      `${organizationId}: falha ao apagar objeto ${key}: ${error instanceof Error ? error.message : String(error)}`,
+    await withTenant(db, { organizationId }, (trx) =>
+      trx.deleteFrom("retention_file_queue").where("storage_key", "=", storage_key).execute(),
     );
   }
 }

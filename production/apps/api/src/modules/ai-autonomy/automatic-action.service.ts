@@ -78,7 +78,6 @@ const SUPPORTED_ACTION_TYPES = new Set([
   "create_task",
   "mark_opportunity_at_risk",
   "create_meeting_action_items",
-  "sync_meeting_to_crm",
   "update_lead_field",
   "merge_duplicate_company",
 ]);
@@ -200,6 +199,11 @@ export class AiAutomaticActionService {
     if (entry.blockedByD02) {
       throw new ForbiddenException(
         "este tipo de ação está permanentemente fora da execução automática pela decisão D02 — a IA nunca fala com o cliente sem revisão humana",
+      );
+    }
+    if (entry.manualReason) {
+      throw new ForbiddenException(
+        `este tipo de ação sempre precisa de aprovação de uma pessoa: ${entry.manualReason}`,
       );
     }
     if (!isEligibleForPromotion(entry)) {

@@ -273,7 +273,7 @@ describe("ordem da origem", () => {
       .execute();
     return { ref, op };
   }
-  const em = (dia: number) => `2030-05-0${dia}T12:00:00Z`;
+  const em = (dia: number) => `2020-05-0${dia}T12:00:00Z`;
   const enviar = (ref: string, cadeia: string, status: string, total: number, dia?: number) =>
     inbound.registrarProposta(par, ref, `idem-revb-${++n}-abcdef`, {
       presales_proposal_id: `prop-${cadeia}`,

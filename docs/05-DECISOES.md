@@ -4946,3 +4946,9 @@ Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsáv
 Pedido do dono: "Só precisa ter cuidado para não criar leads duplicados". Lead digitado, rascunho por arquivo e evento de portal usam a regra do Radar (`pareceRepetida`). Sem estado informado, o órgão precisa bater. O que a pessoa informou fica em `bids.informed` (0292), para a publicação que chegar depois também perguntar. Nunca junta sozinho.
 
 L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que é do titular; menção vira aviso) e a trilha registra domínios confiáveis e perfil do Radar (R5-03, R5-05).
+
+## 30/12/2026 — terceira revisão (FECHAREV3)
+
+- **`sync_meeting_to_crm` nunca é automática** (decisão da gestão), nem por limiar nem por promoção, e nenhuma ação sem aprovação de pessoa leva a etapa a ganha ou perdida.
+- **Lote com proposta liberada** só se separa depois de proposta nova sem ele. O CMPCP não informa os lotes da proposta; o CRM exige uma liberada de total menor que a anterior e a confirmação do gestor presa a ela.
+- **Arquivo da retenção** sai depois do commit, pela fila `retention_file_queue` (0295).

@@ -556,6 +556,72 @@ describe("lotes, conversão e vínculo", () => {
     expect(await t.contar("opportunity_value_trail")).toBeGreaterThan(0);
   });
 
+  /** Proposta liberada como o CMPCP a deixa no banco (o CMPCP não diz quais lotes ela cobre). */
+  async function liberar(t: Awaited<ReturnType<typeof comLead>>, opp: string, total: number) {
+    const m = getMigratorDb();
+    const n = (await t.contar("proposals")) + 1;
+    const demanda = await sql<{ id: string }>`insert into presales_demands
+        (organization_id, opportunity_id, company_id, demand_ref, sequence, idempotency_key,
+         sent_by_user_id, sent_at, envelope, sheet)
+      select organization_id, id, company_id, ${randomUUID()}, ${n}, ${randomUUID()}, ${t.dona.id},
+             now(), '{}', '{}' from opportunities where id = ${opp} returning id`.execute(m);
+    const p = await sql<{ id: string }>`insert into proposals
+        (organization_id, opportunity_id, version, status, currency, total_value, origin)
+      values (${t.org.id}, ${opp}, ${n}, 'enviada', 'BRL', ${total}, 'presales') returning id`.execute(
+      m,
+    );
+    await sql`insert into presales_proposal_provenance
+        (organization_id, proposal_id, demand_id, presales_proposal_id, presales_version,
+         presales_status)
+      values (${t.org.id}, ${p.rows[0]!.id}, ${demanda.rows[0]!.id}, 'prop', ${n}, 'sent')`.execute(
+      m,
+    );
+    await sql`update opportunities set value = ${total} where id = ${opp}`.execute(m);
+    return p.rows[0]!.id;
+  }
+
+  it("com proposta liberada, o lote só sai depois de proposta nova sem ele: meta sem dobro", async () => {
+    const t = await comLead();
+    const [n1, n2] = t.numeros as [number, number];
+    const company = await t.empresa();
+    const converter = (lead: string, lots: { item: number; value: number }[]) =>
+      leads.convert(t.ctx, t.dona.email, lead, {
+        companyId: company,
+        opportunityName: "Certame",
+        lots,
+      });
+    await converter(t.e.leadId!, [
+      { item: n1, value: 100 },
+      { item: n2, value: 50 },
+    ]);
+    const opp = (await tela.detail(t.ctx, t.e.id)).oportunidadeId!;
+    const v1 = await liberar(t, opp, 150);
+    const pedido = {
+      sequence: t.e.sequence,
+      item: n2,
+      reason: "outro time atende este lote",
+      ownerId: t.dona.id,
+    };
+    expect((await tela.detail(t.ctx, t.e.id)).propostaLiberada).toMatchObject({
+      id: v1,
+      menorQueAnterior: false,
+    });
+    for (const extra of [{}, { proposalWithoutLot: v1 }, { originValue: 100 }])
+      await expect(tela.separate(t.ctx, t.e.id, { ...pedido, ...extra })).rejects.toEqual(
+        recusa("BID_LOT_IN_PROPOSAL"),
+      );
+    expect(await t.contar("bid_leads")).toBe(1);
+
+    const v2 = await liberar(t, opp, 100);
+    for (const extra of [{}, { proposalWithoutLot: v1 }])
+      await expect(tela.separate(t.ctx, t.e.id, { ...pedido, ...extra })).rejects.toEqual(
+        recusa("BID_LOT_CONFIRM"),
+      );
+    const sep = await tela.separate(t.ctx, t.e.id, { ...pedido, proposalWithoutLot: v2 });
+    await converter(sep.leadId, [{ item: n2, value: 50 }]);
+    expect(await previsao(t.org.id)).toBe(150);
+  });
+
   it("vincular a oportunidade que já existe não cria outra e leva o anexo", async () => {
     const t = await comLead();
     const company = await t.empresa();

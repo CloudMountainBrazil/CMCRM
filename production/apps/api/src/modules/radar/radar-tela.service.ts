@@ -12,7 +12,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { vincularLeadAoCertame, type LicitacaoInformada } from "../leads/bid-link.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
-import { versaoQueTravaOValor } from "../value-trail/value-lock.js";
+import { propostaLiberada } from "../value-trail/value-lock.js";
 import { NOMES } from "./estaduais/catalogo.js";
 import type { Aviso, FonteId } from "./fonte.js";
 import {
@@ -277,6 +277,7 @@ export class RadarTelaService {
         : undefined;
       return {
         ...resumo(l),
+        propostaLiberada: l.opportunityId ? await propostaLiberada(trx, l.opportunityId) : null,
         itens: l.notice.itens.map((i) => {
           const s = separados.find((x) => x.item === String(i.numero));
           const v = valores.find((x) => x.item === i.numero);
@@ -450,7 +451,15 @@ export class RadarTelaService {
   async separate(
     c: TenantContext,
     entryId: string,
-    d: { sequence: number; item: number; reason: string; ownerId: string; originValue?: number },
+    d: {
+      sequence: number;
+      item: number;
+      reason: string;
+      ownerId: string;
+      originValue?: number;
+      /** Id da proposta liberada que o gestor confirma não incluir o lote. */
+      proposalWithoutLot?: string;
+    },
   ) {
     return withTenant(this.db, c, async (trx) => {
       const quem = await quemE(trx, c);
@@ -487,7 +496,7 @@ export class RadarTelaService {
           l.bidId,
           l.opportunityId,
           d.item,
-          d.originValue,
+          d,
         );
       const lot = await trx
         .insertInto("bid_lots")
@@ -528,7 +537,7 @@ export class RadarTelaService {
     bidId: string,
     opportunityId: string,
     item: number,
-    originValue?: number,
+    { originValue, proposalWithoutLot }: { originValue?: number; proposalWithoutLot?: string },
   ) {
     const opp = await trx
       .selectFrom("opportunities")
@@ -542,8 +551,22 @@ export class RadarTelaService {
       .where("bid_id", "=", bidId)
       .where("item", "=", item)
       .executeTakeFirst();
-    // Com proposta liberada o valor é o dela: o lote sai sem mexer na origem.
-    const travado = (await versaoQueTravaOValor(trx, opportunityId)) !== null;
+    // Com proposta liberada o valor é o dela. O lote só sai depois de uma proposta nova sem ele:
+    // senão o valor ficaria na origem e voltaria a contar no lead do lote.
+    const proposta = await propostaLiberada(trx, opportunityId);
+    const travado = proposta !== null;
+    if (proposta && !proposta.menorQueAnterior)
+      throw new ConflictException({
+        code: "BID_LOT_IN_PROPOSAL",
+        message: `A proposta liberada v${proposta.versao} dá o valor desta oportunidade. Para separar o lote, o CMPCP precisa liberar antes uma proposta nova sem ele, de valor menor.`,
+        candidates: [],
+      });
+    if (proposta && proposalWithoutLot !== proposta.id)
+      throw new ConflictException({
+        code: "BID_LOT_CONFIRM",
+        message: `Confirme que a proposta liberada v${proposta.versao} não inclui este lote.`,
+        candidates: [],
+      });
     const atual = Number(opp.value ?? 0);
     const novo = doLote ? Math.max(0, atual - Number(doLote.value)) : originValue;
     if (!travado && (novo === undefined || novo > atual))

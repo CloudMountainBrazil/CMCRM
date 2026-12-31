@@ -40,6 +40,46 @@ export async function versaoQueTravaOValor(
   return linha?.versao ?? null;
 }
 
+export interface PropostaLiberada {
+  id: string;
+  versao: number;
+  total: number;
+  /** Há uma liberada anterior de total maior: só então um lote pode ter saído dela. */
+  menorQueAnterior: boolean;
+}
+
+/**
+ * A proposta que trava o valor, com o que dá para saber sobre um lote ter saído dela. O CMPCP não
+ * diz quais lotes a proposta cobre: o total menor é condição necessária e quem confirma é o gestor.
+ */
+export async function propostaLiberada(
+  trx: Transaction<Database>,
+  opportunityId: string,
+): Promise<PropostaLiberada | null> {
+  if ((await versaoQueTravaOValor(trx, opportunityId)) === null) return null;
+  const { rows } = await sql<{
+    id: string;
+    versao: number;
+    total: string;
+    descartada: boolean;
+  }>`select p.id, ppp.presales_version as versao, p.total_value as total,
+         p.presales_discarded_at is not null as descartada
+       from proposals p join presales_proposal_provenance ppp on ppp.proposal_id = p.id
+      where p.opportunity_id = ${opportunityId}
+        and ppp.presales_status in ('sent', 'accepted', 'expired')
+        and coalesce(ppp.proposal_type, '') <> 'technical'
+        and (p.total_value <> 0 or exists (select 1 from proposal_items i where i.proposal_id = p.id))
+      order by p.created_at desc, p.version desc`.execute(trx);
+  const i = rows.findIndex((r) => !r.descartada);
+  const atual = rows[i]!;
+  return {
+    id: atual.id,
+    versao: atual.versao,
+    total: Number(atual.total),
+    menorQueAnterior: rows.slice(i + 1).some((r) => Number(r.total) > Number(atual.total)),
+  };
+}
+
 export async function assertValorLivre(
   trx: Transaction<Database>,
   opportunityId: string,

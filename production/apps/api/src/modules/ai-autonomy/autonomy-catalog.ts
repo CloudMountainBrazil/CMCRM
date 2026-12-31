@@ -61,6 +61,8 @@ export interface ActionTypeAudit {
   undoReason: string;
   /** D02: a IA nunca fala com o cliente sem revisão — bloqueio permanente, taxa de aceite irrelevante. */
   blockedByD02: boolean;
+  /** Decisão da gestão: só com aprovação de uma pessoa, qualquer que seja o aceite ou a promoção. */
+  manualReason?: string;
 }
 
 export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
@@ -101,6 +103,8 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     agentKeys: ["reunioes"],
     entityTables: ["tasks", "people", "account_objections", "opportunities"],
     undoVerdict: "reverte",
+    manualReason:
+      "O texto da reunião pode trazer instrução plantada, e o pacote muda etapa e cria contato. Uma pessoa sempre aprova.",
     undoBranch:
       "AiActionsService.undoTaskOrPersonDelete / undoObjectionDelete / undoStageChange (uma entrada por sub-ação)",
     undoReason:
@@ -163,7 +167,7 @@ export function getActionTypeAudit(actionType: string): ActionTypeAudit | undefi
  * exatamente a distinção que a Fase 0 existe para não deixar passar.
  */
 export function isEligibleForPromotion(entry: ActionTypeAudit): boolean {
-  return entry.undoVerdict === "reverte" && !entry.blockedByD02;
+  return entry.undoVerdict === "reverte" && !entry.blockedByD02 && !entry.manualReason;
 }
 
 export const ELIGIBLE_ACTION_TYPES: ActionType[] = ACTION_TYPE_AUDIT.filter(

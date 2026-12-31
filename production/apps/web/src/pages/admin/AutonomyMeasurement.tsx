@@ -201,7 +201,9 @@ export function AutonomyMeasurement() {
                         <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
                           {SHORT_VERDICT_LABEL[item.undoVerdict]}
                         </Badge>
-                        {item.blockedByD02 ? <Badge variant="danger">Sempre manual</Badge> : null}
+                        {item.blockedByD02 || item.manualReason ? (
+                          <Badge variant="danger">Sempre manual</Badge>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -248,7 +250,9 @@ export function AutonomyMeasurement() {
                     <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
                       {SHORT_VERDICT_LABEL[item.undoVerdict]}
                     </Badge>
-                    {item.blockedByD02 ? <Badge variant="danger">Sempre manual</Badge> : null}
+                    {item.blockedByD02 || item.manualReason ? (
+                      <Badge variant="danger">Sempre manual</Badge>
+                    ) : null}
                   </div>
                 </div>
               </li>
@@ -410,6 +414,7 @@ export function AutonomyMeasurement() {
               {item.blockedByD02
                 ? " · nunca promovível: a IA sempre precisa de revisão humana antes de falar com o cliente"
                 : ""}
+              {item.manualReason ? ` · nunca promovível: ${item.manualReason}` : ""}
             </p>
           </div>
         ))}

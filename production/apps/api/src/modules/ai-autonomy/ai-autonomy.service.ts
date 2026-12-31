@@ -349,7 +349,10 @@ export class AiAutonomyService {
           "permanentemente fora da promoção — a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite",
         );
       }
-      if (!entry.eligible && !entry.blockedByD02) {
+      if (entry.manualReason) {
+        blockers.push(`sempre precisa de aprovação de uma pessoa: ${entry.manualReason}`);
+      }
+      if (!entry.eligible && !entry.blockedByD02 && !entry.manualReason) {
         blockers.push(`desfazer não reverte de fato: ${entry.undoReason}`);
       }
       if (row.humanDecisions < PROMOTION_THRESHOLD.minHumanDecisions) {
@@ -379,7 +382,9 @@ export class AiAutonomyService {
         eligible: entry.eligible,
         undoVerdict: entry.undoVerdict,
         blockedByD02: entry.blockedByD02,
-        automatic: automatic.has(entry.actionType),
+        manualReason: entry.manualReason,
+        // Promoção antiga de um tipo que hoje exige pessoa não vale mais.
+        automatic: !entry.manualReason && automatic.has(entry.actionType),
         meetsThreshold: blockers.length === 0,
         blockers,
         lastDecision: last
@@ -419,6 +424,11 @@ export class AiAutonomyService {
       if (entry.blockedByD02) {
         throw new ForbiddenException(
           "este tipo de ação está permanentemente fora da promoção — a IA nunca fala com o cliente sem revisão humana",
+        );
+      }
+      if (entry.manualReason) {
+        throw new ForbiddenException(
+          `este tipo de ação sempre precisa de aprovação de uma pessoa: ${entry.manualReason}`,
         );
       }
       if (!isEligibleForPromotion(entry)) {

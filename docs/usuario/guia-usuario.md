@@ -260,7 +260,7 @@ Na ficha, cada data mostra de onde veio (da fonte ou ajustada à mão) e está n
 
 Para um lead de licitação criado à mão, marque **Este lead é de uma licitação** e informe órgão, número e ano. Se já houver lead dela, a tela recusa e diz de quem é. Em **Pares parecidos** você compara dois registros e decide se são a mesma licitação; a decisão pode ser desfeita.
 
-O gestor pode **Separar lote** para outro responsável, com justificativa.
+O gestor pode **Separar lote** para outro responsável, com justificativa. Se a oportunidade já tem proposta liberada, o lote só sai depois que o CMPCP liberar uma proposta nova sem ele, de valor menor; a tela pede a sua confirmação.
 
 ## Fornecedores
 

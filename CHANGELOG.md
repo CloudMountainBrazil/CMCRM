@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — terceira revisão (FECHAREV3, 30/12/2026)
+
+- **Separar lote com proposta liberada** só depois de uma proposta liberada nova, de valor menor, e com o gestor confirmando que ela não inclui o lote. Antes o valor ficava na origem e contava duas vezes na meta.
+- **Retenção de fornecedores** não apaga mais evento de licitação com lead ou oportunidade: suspensão e cancelamento aprovados continuam valendo.
+- **Reunião com IA** sempre pede aprovação de uma pessoa, mesmo com promoção antiga para automático, e nenhuma ação sem pessoa leva o negócio a ganho ou perdido.
+- **Cifra das mensagens antigas:** confere a chave, conta o que está em claro antes e depois e sai com erro se sobrar. Roteiro em `production/infra/dedicated/INSTALACAO.md`.
+- **Retenção** apaga o arquivo só depois de gravar a exclusão, e termina na varredura seguinte o que ficar para trás. Migração `0295`.
+- **Arquivo do titular** do usuário passa a trazer os acessos à conta e as análises de IA que pediu ou agendou.
+- `changed_at` do CMPCP mais de 5 minutos no futuro vale como a hora do recebimento, com aviso no log. A `0292` ganhou `lock_timeout`.
+
 ## Não publicado — consertos da prova pela tela (TELAFIX, 30/12/2026)
 
 - **Valor com proposta liberada não se edita mais.** Vale na tela, na API, na separação de lote e em qualquer outra origem; a ficha e o formulário dizem de onde o valor vem. Proposta nova liberada substitui. Antes de haver proposta, a estimativa digitada continua valendo.

@@ -210,7 +210,6 @@ sudo ./gerar-segredo-interno.sh
 Instalação que já está no ar: rode o mesmo comando e depois `docker compose up -d api worker`.
 Se faltar, o administrador vê o aviso em Administração › Saúde do Sistema e em Autonomia da IA.
 
-
 ```bash
 ./check-release-env.sh .env api.env worker.env
 ```
@@ -332,6 +331,33 @@ Para provar numa imagem recém-construída: `./test-offline-migrations.sh <image
 **O bootstrap confere a senha mantida** (desde 24/12/2026): se a do `.env` não conecta, ele falha com o nome da role. Passe `RETENTION_DATABASE_URL` com o valor do `worker.env` do ambiente, nunca outro.
 
 **O bootstrap nunca troca a senha de role que já tem senha** (desde 06/12/2026). Numa reinstalação ou upgrade com `.env` diferente, as roles seguem com a senha que já valia e a API não cai. Para trocar a senha de propósito, rode o comando separado `pnpm exec tsx scripts/bootstrap-roles.ts --set-passwords` (no `packages/db`, ou `pnpm --filter db run roles:set-passwords`) e reinicie api e worker com a senha nova.
+
+### Cifrar as mensagens gravadas antes da cifra
+
+Só em instalação que já tinha mensagens antes da `MESSAGE_ENCRYPTION_KEYS`. Rode depois das migrations,
+**dentro do contêiner `api`**, que tem a mesma chave e o mesmo banco do aplicativo. Nunca passe a chave
+na linha de comando.
+
+1. Confira que `api` e `worker` usam a mesma chave (as duas somas têm de ser iguais):
+
+   ```bash
+   for s in api worker; do docker compose -f docker-compose.install.yml exec -T $s sh -c 'printf %s "$MESSAGE_ENCRYPTION_KEYS" | sha256sum'; done
+   ```
+
+2. Liste as organizações:
+
+   ```bash
+   docker compose -f docker-compose.install.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select id from organizations"'
+   ```
+
+3. Cifre, com um id por argumento:
+
+   ```bash
+   docker compose -f docker-compose.install.yml exec -T api sh -c "cd ../../packages/db && node_modules/.bin/tsx scripts/cifrar-mensagens.ts <organização>"
+   ```
+
+A saída traz a contagem em claro antes e depois. O comando sai com erro se a chave não abrir o que já está
+cifrado ou se sobrar texto em claro. Interrompido, é só rodar de novo: continua de onde parou.
 
 ## 6. Como criar a primeira organização
 
@@ -493,6 +519,7 @@ Espera-se **17 linhas**, uma por agendador acima.
    o corpo de 25MB atravessou o `proxy`). Um `413` aqui é o mesmo defeito de 23/09/2026 de
    volta: confira `client_max_body_size` no `command` do serviço `proxy`
    (`docker-compose.install.yml`) e a variável `CMCRM_PROXY_MAX_BODY_MB` do `.env` (passo 3.1).
+
 7. **Documento processa de ponta a ponta, não só devolve `200` no upload** (achado
    23/09/2026: uma instalação real passou por TODOS os itens 1-6 acima com o workflow de
    documento 100% quebrado — nenhum deles chega a exercitar o caminho documento→worker.
@@ -560,7 +587,6 @@ tempo de build, ver passo 8 item 3) `web` e `api` vivem atrás do MESMO ponto de
 não só do host: se ela não estiver aberta para quem abre o navegador, a tela carrega e trava na
 primeira chamada, mesmo com os passos 1-8 todos verdes.
 
-
 ## 10. TLS na instalação do cliente (recomendado)
 
 Este roteiro sobe a stack em HTTP puro (passo 4), e foi assim que a instalação de demonstração
@@ -578,7 +604,7 @@ resolve as duas pontas de uma vez, porque as duas já respondem pela MESMA orige
 
 - **Medido**: o navegador registra, no console, o aviso
   `The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was
-  untrustworthy. Please deliver the response using the HTTPS protocol.` O aviso está
+untrustworthy. Please deliver the response using the HTTPS protocol.` O aviso está
   **correto** — a API define o cabeçalho COOP, e todo navegador recusa aplicá-lo fora de um
   contexto seguro. Ele some sozinho quando a origem passa a ser HTTPS; não há nada a corrigir
   no produto.

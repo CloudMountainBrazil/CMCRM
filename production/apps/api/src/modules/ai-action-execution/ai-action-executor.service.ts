@@ -1358,6 +1358,16 @@ export class AiActionExecutorService {
       return;
     }
     const fromStageId = (opportunity as { stageId: string | null }).stageId;
+    // Etapa final (ganha ou perdida) só com pessoa que aprovou, venha o pedido de onde vier.
+    if (!ctx.approvalId || !ctx.performedByUserId) {
+      const destino = await withTenant(this.db, ctx.tenantContext, (trx) =>
+        trx.selectFrom("stages").select("type").where("id", "=", toStageId).executeTakeFirst(),
+      );
+      if (destino?.type !== "aberta") {
+        failures.push("stageChangeSuggestion: etapa final só com aprovação de uma pessoa");
+        return;
+      }
+    }
     try {
       await this.opportunities.moveStage(ctx.tenantContext, ctx.viewerEmail, opportunityId, {
         stageId: toStageId,

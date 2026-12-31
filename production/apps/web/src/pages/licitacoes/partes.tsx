@@ -161,7 +161,11 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
   const [valorDaOrigem, setValorDaOrigem] = useState("");
   const [usuarios, setUsuarios] = useState<UserDto[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const pedeValor = Boolean(l.oportunidadeId) && lote.valorConvertido === null;
+  const [semLote, setSemLote] = useState(false);
+  const proposta = l.propostaLiberada;
+  // Com proposta liberada o valor é o dela: não se digita, e o lote tem de ter saído dela.
+  const presoNaProposta = proposta !== null && !proposta.menorQueAnterior;
+  const pedeValor = Boolean(l.oportunidadeId) && !proposta && lote.valorConvertido === null;
 
   useEffect(() => {
     if (aberto) void listUsers({ eligibleOwner: true }).then(setUsuarios);
@@ -172,6 +176,7 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
     if (motivo.trim().length < 3) return "Escreva a justificativa.";
     if (pedeValor && (valor === undefined || Number.isNaN(valor)))
       return "Informe o novo valor da oportunidade de origem, sem este lote.";
+    if (proposta && !semLote) return "Confirme que a proposta liberada não inclui este lote.";
     return null;
   }
 
@@ -187,6 +192,7 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
         reason: motivo.trim(),
         ownerId: dono,
         originValue: valor,
+        proposalWithoutLot: proposta && semLote ? proposta.id : undefined,
       }),
     );
     if (ok) setAberto(false);
@@ -236,6 +242,19 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
               onChange={(event) => setMotivo(event.target.value)}
             />
           </Campo>
+          {proposta && !presoNaProposta ? (
+            <label className="col-span-full flex items-start gap-2 type-aux text-text">
+              <input
+                type="checkbox"
+                checked={semLote}
+                onChange={(event) => setSemLote(event.target.checked)}
+              />
+              <span>
+                Confirmo que a proposta liberada v{proposta.versao} (
+                {formatCurrencyExactBRL(proposta.total)}) não inclui o lote {lote.numero}.
+              </span>
+            </label>
+          ) : null}
           {pedeValor ? (
             <Campo
               label="Novo valor da oportunidade de origem"
@@ -251,7 +270,15 @@ function SepararLote({ l, lote, agir }: { l: Licitacao; lote: LoteDaLicitacao; a
           ) : null}
         </Grade>
         {erro ? <InlineError message={erro} /> : null}
-        <Acoes rotulo="Separar" rotuloEnviando="Separando…" />
+        {presoNaProposta ? (
+          <p className="type-aux text-warning">
+            A proposta liberada v{proposta.versao} dá o valor desta oportunidade. Se o lote saísse
+            agora, contaria duas vezes na meta. Peça no CMPCP uma proposta nova sem o lote{" "}
+            {lote.numero}, de valor menor, e volte aqui.
+          </p>
+        ) : (
+          <Acoes rotulo="Separar" rotuloEnviando="Separando…" />
+        )}
       </form>
     </FormDialog>
   );

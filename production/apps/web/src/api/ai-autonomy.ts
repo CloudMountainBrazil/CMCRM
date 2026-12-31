@@ -34,6 +34,7 @@ export interface EligibilityRowDto {
   undoBranch: string;
   undoReason: string;
   blockedByD02: boolean;
+  manualReason?: string;
   eligible: boolean;
   undoEntries: number;
   undoneEntries: number;
@@ -56,6 +57,7 @@ export interface PromotionProposalDto {
   /** Fase 1 do doc 20 — o veredito do desfazer, separado da elegibilidade para promoção. */
   undoVerdict: UndoVerdict;
   blockedByD02: boolean;
+  manualReason?: string;
   automatic: boolean;
   meetsThreshold: boolean;
   blockers: string[];
