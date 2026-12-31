@@ -234,11 +234,13 @@ export function FileDropzone({
         if (clearCompletedAfterMs > 0) {
           setTimeout(() => removerDaFila(item.id), clearCompletedAfterMs);
         }
+        return true;
       } catch (error) {
         patch(item.id, {
           status: "erro",
           error: error instanceof Error ? error.message : "falha no envio",
         });
+        return false;
       }
     },
     [patch, upload, onUploaded, clearCompletedAfterMs],
@@ -247,21 +249,12 @@ export function FileDropzone({
   /** Envia em sequência e, no fim, avisa quem estava esperando a fila inteira. */
   const enviarEmSequencia = useCallback(
     async (fila: FileQueueItem[]) => {
+      let comErro = 0;
       for (const item of fila) {
-        await runUpload(item);
+        if (!(await runUpload(item))) comErro += 1;
       }
-      setItems((current) => {
-        const settled = current.every(
-          (entry) => entry.status === "concluido" || entry.status === "erro",
-        );
-        if (settled) {
-          onQueueSettled?.({
-            concluidos: current.filter((entry) => entry.status === "concluido").length,
-            comErro: current.filter((entry) => entry.status === "erro").length,
-          });
-        }
-        return current;
-      });
+      // Fora do atualizador de `setItems`: ele roda na renderização, e avisar o pai ali é erro do React.
+      onQueueSettled?.({ concluidos: fila.length - comErro, comErro });
     },
     [runUpload, onQueueSettled],
   );

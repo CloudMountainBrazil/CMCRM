@@ -8,6 +8,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Esquecimento que para no meio** (volume do livro ausente, worker fora) deixa de dar erro 500: o pedido aparece **Em andamento**, com o que falta e o botão **Retomar**, e não pode mais ser recusado. A anonimização direta só fica concluída depois da trilha e do livro.
 - **Arquivo do titular** passa a trazer as reuniões. **Retenção** ganha editais do Radar sem lead, mensagens de portais de fornecedores e rascunhos de revisão, sem prazo sugerido e desligadas. Migração `0294`.
 - "Já existe um lead" traz o link do lead para quem o alcança; o aviso de repetida some depois de decidir o par; a aba **CMPCP** mostra o nome em texto; "E-mail" no Meu Dia; 999.999 aparece como "R$ 1 mi"; linhas de Licitações com respiro; reabrir não preenche a previsão com data passada; rótulos que faltavam na Trilha de auditoria.
+- Anexar arquivo deixou de escrever erro do React no console.
 
 ## Não publicado — consertos das revisões (REV-B, 30/12/2026)
 
