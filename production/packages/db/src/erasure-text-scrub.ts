@@ -209,8 +209,9 @@ export const OTHER_PLACES: readonly TextPlace[] = [
   ...places("Mensagens da equipe", "team_letters", "envelope"),
   ...places("Grupos da equipe (nome)", "team_groups", "name"),
   ...places("Separação de lotes (justificativa)", "bid_leads", "separation_reason"),
+  ...places("Licitações (o que foi informado no lead)", "bids", "informed"),
   // Só aviso.
-  ...places("Licitações (dado público do edital)", "bids", "agency_name title informed", "aviso"),
+  ...places("Licitações (dado público do edital)", "bids", "agency_name title", "aviso"),
   ...places("Licitações (dado público do edital)", "bid_lots", "title", "aviso"),
   ...places("Radar (aviso publicado)", "radar_entries", "notice evidence", "aviso"),
   ...places("Radar (aviso publicado)", "radar_versions", "notice evidence", "aviso"),

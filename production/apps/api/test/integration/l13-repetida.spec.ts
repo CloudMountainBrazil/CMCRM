@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import { withTenant } from "db";
+import { scrubSubjectFreeText, withTenant } from "db";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
 import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import type { Aviso } from "../../src/modules/radar/fonte.js";
@@ -164,6 +164,22 @@ describe("lead digitado", () => {
     await t.digitar(licitacao());
     expect((await t.publicar())?.lead).toBe("retido-por-duvida");
     expect(await t.contar("leads")).toBe(1);
+  });
+});
+
+describe("o que foi informado não vira cópia solta", () => {
+  it("o esquecimento troca o nome também em bids.informed, e a trilha não guarda o texto", async () => {
+    const t = await cenario();
+    await t.digitar(licitacao({ objeto: `${OBJETO}, falar com Rosalva Quintanilha` }));
+    await withTenant(db, t.ctx, (trx) =>
+      scrubSubjectFreeText(trx, t.org.id, { names: ["Rosalva Quintanilha"] }),
+    );
+    const r = await sql<{ t: string }>`select informed::text as t from bids
+      where organization_id = ${t.org.id}`.execute(getMigratorDb());
+    expect(r.rows[0]!.t).not.toContain("Rosalva");
+    const trilha = await sql<{ t: string }>`select changes::text as t from audit_log
+      where organization_id = ${t.org.id} and entity_table = 'bids'`.execute(getMigratorDb());
+    expect(trilha.rows.some((x) => x.t.includes("Rosalva"))).toBe(false);
   });
 });
 

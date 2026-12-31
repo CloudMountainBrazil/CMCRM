@@ -11,9 +11,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`alter table bids add column informed jsonb`.execute(db);
   await sql`grant update(informed) on bids to cmcrm_app`.execute(db);
   await gatilhos(db, "address,connector_key_encrypted", "token");
+  // O que foi informado no lead pode trazer texto livre: a trilha registra a mudança, sem o texto.
+  await trilhaDosCertames(db, "informed");
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
+  await trilhaDosCertames(db, "");
   await gatilhos(db, "address,domains,connector_key_encrypted", "profile,token");
   await sql`alter table bids drop column informed`.execute(db);
 }
@@ -31,4 +34,14 @@ async function gatilhos(db: Kysely<unknown>, caixa: string, perfil: string): Pro
       )
       .execute(db);
   }
+}
+
+async function trilhaDosCertames(db: Kysely<unknown>, fora: string): Promise<void> {
+  await sql`drop trigger audit_bids on bids`.execute(db);
+  await sql
+    .raw(
+      `create trigger audit_bids after insert or update or delete on bids ` +
+        `for each row execute function audit_log_capture_ext('${fora}', '', 'slim')`,
+    )
+    .execute(db);
 }
