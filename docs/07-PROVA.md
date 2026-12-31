@@ -1216,3 +1216,11 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 ## 31/12/2026 — sétima revisão (FECHAREV7)
 
 `apps/api/test/integration/rev7-3112.spec.ts` (rota inteira: papel, senha, motivo, trilha, chave ausente, troca anterior à 0297, três voltas com sobra) e `apps/web/src/pages/admin/TrocasDeTexto.test.tsx`.
+
+No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, e a confirmação de perda não aparecia; o teste não registrava o filtro. Corrigido em `dae7b3f5`, com o filtro no teste.
+
+- Suíte da API em `dae7b3f5`, 16 partes: 3062 passaram, 4 puladas, 0 falhas.
+- db, web, worker e pacotes rodaram em `65c3f262`; o código deles é o mesmo nos dois.
+- semgrep 1.190.0 em `dae7b3f5`: 16 avisos WARNING/INFO, nenhum em linha desta revisão.
+- DEV (base só fictícia, migration 0298): API em `dae7b3f5`, web e worker em `65c3f262`. Encerramento de troca e de pedido de acesso em 1850 e 390, sem rolagem lateral e sem violação no axe (WCAG 2 A/AA).
+- Não provado: par real com o CMPCP, IA, e-mail, CMIaM na instalação nova, uso só por teclado, trivy, `down()` da 0298.
