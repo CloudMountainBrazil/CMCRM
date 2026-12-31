@@ -166,7 +166,9 @@ describe("M1: encerrar a troca presa em registro que não abre", () => {
     const fim = await um(sql<{ status: string; result: unknown }>`
       select status, result from data_subject_requests where id = ${pedido}`);
     expect(fim.status).toBe("concluido");
-    expect(JSON.stringify(fim.result)).toContain("sem conferência");
+    expect(JSON.stringify(fim.result)).toContain("encerrado(s) sem conferência");
+    // Uma linha só por lugar: a de "ilegível" dá vez à de "encerrado".
+    expect(JSON.stringify(fim.result)).not.toContain("ilegível(is), sem conferência");
     const [t] = (await privacidade.listarTrocas(de(admin))).filter((x) => x.id === job);
     expect(t).toMatchObject({ parado: false, encerrado: { motivo } });
     // Continuar depois de encerrado não reabre.

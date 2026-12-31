@@ -393,7 +393,10 @@ export async function encerrarTrabalhoSemConferir(
       executed_by_user_id = ${input.actorUserId},
       result = (result - 'fase' - 'falta') || jsonb_build_object(
         'encerradoSemConferir', ${JSON.stringify(encerrado)}::jsonb,
-        'podeFicar', coalesce(result->'podeFicar', '[]'::jsonb)
+        'podeFicar', coalesce((select jsonb_agg(a.v order by a.n)
+            from jsonb_array_elements_text(coalesce(result->'podeFicar', '[]'::jsonb))
+              with ordinality a(v, n)
+            where a.v not like '%ilegível(is), sem conferência.'), '[]'::jsonb)
           || ${JSON.stringify(semConferir)}::jsonb)
     where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
   return "ok";
