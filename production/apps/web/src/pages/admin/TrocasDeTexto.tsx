@@ -275,6 +275,8 @@ function Troca({
 function DemandasRetidas({ versao }: { versao: string }) {
   const { data, error, refetch } = useAsyncData(listarDemandasRetidas, [versao]);
   const [confirmando, setConfirmando] = useState<string | null>(null);
+  // Os botões se substituem: sem isto o foco do teclado cai no corpo da página.
+  const [voltouDe, setVoltouDe] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
 
@@ -324,12 +326,24 @@ function DemandasRetidas({ versao }: { versao: string }) {
                 >
                   {enviando ? "Descartando…" : "Descartar de vez"}
                 </Button>
-                <Button type="button" disabled={enviando} onClick={() => setConfirmando(null)}>
+                <Button
+                  type="button"
+                  autoFocus
+                  disabled={enviando}
+                  onClick={() => {
+                    setConfirmando(null);
+                    setVoltouDe(d.id);
+                  }}
+                >
                   Cancelar
                 </Button>
               </span>
             ) : (
-              <Button type="button" onClick={() => setConfirmando(d.id)}>
+              <Button
+                type="button"
+                autoFocus={voltouDe === d.id}
+                onClick={() => setConfirmando(d.id)}
+              >
                 Descartar demanda
               </Button>
             )}

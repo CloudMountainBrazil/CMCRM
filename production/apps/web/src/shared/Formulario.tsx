@@ -62,6 +62,8 @@ export function FormDialog({
   initialFocusId,
 }: FormDialogProps) {
   const corpo = useRef<HTMLDivElement>(null);
+  // Popup aberto por estado (sem `trigger`): o Radix não sabe quem abriu e o foco caía no corpo.
+  const quemAbriu = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
@@ -73,12 +75,18 @@ export function FormDialog({
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl outline-none ${LARGURA_DO_POPUP[tamanho]}`}
             {...(description ? {} : { "aria-describedby": undefined })}
             onOpenAutoFocus={(evento) => {
+              quemAbriu.current = document.activeElement as HTMLElement | null;
               const alvo =
                 (initialFocusId ? document.getElementById(initialFocusId) : null) ??
                 corpo.current?.querySelector<HTMLElement>(PRIMEIRO_CAMPO);
               if (!alvo) return;
               evento.preventDefault();
               alvo.focus();
+            }}
+            onCloseAutoFocus={(evento) => {
+              if (trigger || !quemAbriu.current?.isConnected) return;
+              evento.preventDefault();
+              quemAbriu.current.focus();
             }}
           >
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">

@@ -1464,3 +1464,9 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 
 - Troca de texto criada antes da 0297 não tem os termos guardados: se continuar, o que ela gravar na trilha não é ocultado de novo.
 - Chave perdida de vez: pedido de acesso ou portabilidade com mensagem de negócio ilegível não se conclui; o encerramento vale só para o esquecimento.
+
+## 31/12/2026 — PAR1 (trivy)
+
+- As imagens de api e worker levam `tar` 8.0.2 (dois alertas altos) dentro do `pnpm` 12.25.1 do cache do corepack. Não vem do lockfile; fecha ao subir a versão do `pnpm` (`packageManager`, Dockerfiles e CI).
+- As imagens do DEV (`dae7b3f5`/`65c3f262`) seguem com `sharp` 0.34.5 até a próxima publicação.
+- Sem correção no fornecedor nesta data: pacotes do sistema com alerta nas imagens (1 crítico na api, 5 no worker).

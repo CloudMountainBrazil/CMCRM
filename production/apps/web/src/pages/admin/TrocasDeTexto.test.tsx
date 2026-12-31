@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TrocaDeTextoDto } from "../../api/privacy.js";
 import { TrocasDeTexto } from "./TrocasDeTexto.js";
@@ -169,5 +169,33 @@ describe("andamento do esquecimento", () => {
     expect(api.descartarDemandaRetida).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Descartar de vez" }));
     expect(api.descartarDemandaRetida).toHaveBeenCalledWith("d1");
+  });
+
+  it("teclado: Esc devolve o foco a quem abriu o popup", async () => {
+    mostrar({
+      status: "incompleto",
+      parado: true,
+      ilegiveis: [{ lugar: "Mensagens da equipe", vezes: 1 }],
+    });
+    const u = userEvent.setup();
+    const abrir = await screen.findByRole("button", { name: "Encerrar sem conferir" });
+    abrir.focus();
+    await u.keyboard("{Enter}");
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(abrir).toHaveFocus());
+  });
+
+  it("teclado: confirmar o descarte e desistir não perde o foco", async () => {
+    api.listarDemandasRetidas.mockResolvedValue([
+      { id: "d1", demandRef: "PAR-1", podeDescartar: true, opportunityId: "o1" },
+    ]);
+    mostrar({});
+    const u = userEvent.setup();
+    (await screen.findByRole("button", { name: "Descartar demanda" })).focus();
+    await u.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await u.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Descartar demanda" })).toHaveFocus();
   });
 });

@@ -382,3 +382,9 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 ## Proposta: líquido, CBS e IBS (P0F)
 
 `net_total_value`, `taxes.cbs` e `taxes.ibs` passam a ser gravados (0291). Reentrega só completa o que faltava; mudar valor já gravado é conteúdo diferente.
+
+## CMPCP: instalação nova e o par (31/12/2026)
+
+- A chave do par não se digita no CMCRM: chega na licença assinada do CMSaaS, pedida com a chave da instalação (`activities.ts`, `runCmsaasHeartbeat`). Instalação sem chave do CMSaaS não tem `installation_id` nem par.
+- A mesma chave da instalação autoriza o `ai-proxy`. Para ligar o par sem IA: teto US$ 0 na instalação (CMSaaS), `organizations.ai_enabled=false` e teto local 0, **antes** de entregar a chave. O CMCRM não desliga IA por módulo de licença.
+- Prova de que nada foi pago: `ai_budget_reservations` e `ai_runs` sem linha (a reserva é gravada antes de qualquer chamada paga) e consumo zero da instalação no CMSaaS.

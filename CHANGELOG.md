@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — dependências e teclado (PAR1, 31/12/2026)
+
+- **Dependências:** `sharp` 0.35.6 e `js-yaml` 4.3.3 fecham os quatro alertas altos que o trivy apontou no lockfile.
+- **Teclado:** ao fechar um popup aberto pela tela, o foco volta ao botão que o abriu. Na lista de demandas não entregues, confirmar ou desistir do descarte não joga mais o foco para o topo da página.
+- Sem migração. O `down()` da `0298` foi exercitado em base descartável.
+
 ## Não publicado — sétima revisão (FECHAREV7, 31/12/2026)
 
 - **Motivo por lista:** ao encerrar sem abrir ou sem conferir, escolhe-se o motivo (chave perdida ou registro danificado). Não há mais texto livre indo para a trilha.
