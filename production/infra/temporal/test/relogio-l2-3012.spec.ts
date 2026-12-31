@@ -135,12 +135,16 @@ describe("F02: relógio no worker", () => {
     const gerar = resultado.needsGeneration.map((i) => i.userId);
     expect(gerar).not.toContain(sp.userId);
     expect(gerar).toContain(tk.userId);
-    const linha = await migratorDb
+    const linhas = await migratorDb
       .selectFrom("daily_briefings")
       .select((eb) => eb.ref("briefing_date").$castTo<Date>().as("dia"))
       .where("user_id", "=", tk.userId)
-      .executeTakeFirstOrThrow();
-    expect(new Date(linha.dia).toISOString().slice(0, 10)).toBe("2026-12-30");
+      .execute();
+    // daily-digest-sweep.spec varre todas as organizações com o relógio real, em paralelo, e pode
+    // criar outra linha (a de hoje) para este usuário: a desta varredura é a de 30/12, nunca 29/12.
+    const dias = linhas.map((l) => new Date(l.dia).toISOString().slice(0, 10));
+    expect(dias).toContain("2026-12-30");
+    expect(dias).not.toContain("2026-12-29");
   });
 
   it("execução que termina depois da virada do dia não perde o resumo", async () => {

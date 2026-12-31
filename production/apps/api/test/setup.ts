@@ -48,6 +48,8 @@ process.env.AUTH_TOKEN_AUDIENCE ??= "cmcrm-web";
 process.env.CMSAAS_BASE_URL = "https://cmsaas.teste.invalid";
 /** R11-03: cifra das conversas. Chave sorteada a cada processo de teste. */
 process.env.MESSAGE_ENCRYPTION_KEYS ??= `t1:${randomBytes(32).toString("base64")}`;
+/** Cifra dos segredos de integração (senha SMTP, segredo do portal). O CI da API não a define. */
+process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 
 /**
  * Chave do HMAC dos limites de contingência (`CMIAM_CONTINGENCY_LIMIT_KEY_FILE`): obrigatória, em

@@ -1244,3 +1244,12 @@ No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, 
 `infra/temporal/test/heartbeat-so-conferido.spec.ts`: 5 casos falhavam em `a34851b9` e passam depois. Área: worker 135/135, API 10/10, web 4/4.
 
 Troca real no CMCRM DEV (`a34851b9`) com o CMSaaS DEV: HTTP 200, nenhum nome fora do contrato no pedido nem na resposta, assinaturas de licença, comandos com versão e mensagens conferem, 1 `force_kb_sync` registrado e confirmado. `POST /report-problem`: 201 com `bugrpt_16857e9b3fa55fbe`; a lista do lado do CMSaaS não foi aberta.
+
+## Suíte inteira em `c7461d7f` mais o conserto de dois testes (31/12/2026)
+
+Na `.110`, em pasta descartável, com os passos do `ci.yml`: `format:check`, `typecheck`, `lint` (0 erros) e `build` passaram. Testes: db 46, pacotes 102, web 974, API em 16 partes (`vitest --shard`) e Temporal. Cobertura não medida (rodou sem `--coverage`); e2e fora, como no CI.
+
+Dois defeitos de teste, sem mudança no produto:
+
+- `acesso-3012` e `fornecedores-l10` exigiam `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` já no ambiente, que o job da API não define. `apps/api/test/setup.ts` sorteia a chave.
+- `relogio-l2-3012` lia a primeira linha do usuário; a varredura global de `daily-digest-sweep`, em paralelo e com o relógio real, podia criar outra.
