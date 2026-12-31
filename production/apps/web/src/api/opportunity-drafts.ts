@@ -49,9 +49,11 @@ export function confirmDraft(
   draft: OpportunityDraft,
   payload: CreateOpportunityPayload &
     Pick<DraftFields, "description" | "deadline" | "procurementModality" | "procurementSubtype">,
+  distinctFrom?: string[],
 ) {
   return apiPost<OpportunityDetailDto>(`${path}/${draft.id}/confirm`, {
     ...payload,
+    distinctFrom,
     checksumSha256: draft.checksumSha256,
     ...(draft.review ? { reviewVersion: draft.review.version } : {}),
     confirmed: true,

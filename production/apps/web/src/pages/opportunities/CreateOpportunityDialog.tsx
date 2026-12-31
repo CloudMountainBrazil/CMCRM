@@ -14,6 +14,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useWatch, useForm, type UseFormRegister } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "../../api/client.js";
+import { candidatosDoErro } from "../../api/licitacoes.js";
+import { CandidatosDaLicitacao } from "../licitacoes/Identidade.js";
 import {
   createOpportunity,
   OPPORTUNITY_ORIGIN_LABEL,
@@ -178,6 +180,7 @@ function CreateOpportunityDialogInterno({
   const [draft, setDraft] = useState<OpportunityDraft | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recusa, setRecusa] = useState<ReturnType<typeof candidatosDoErro>>(null);
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -287,7 +290,7 @@ function CreateOpportunityDialogInterno({
     }
   }
 
-  async function onSubmit(values: CreateOpportunityFormValues) {
+  async function onSubmit(values: CreateOpportunityFormValues, distinctFrom?: string[]) {
     if (!companyId) {
       setError("Selecione uma empresa.");
       return;
@@ -298,6 +301,7 @@ function CreateOpportunityDialogInterno({
     }
     setSubmitting(true);
     setError(null);
+    setRecusa(null);
     try {
       const parsedValue = values.value?.trim() ? lerNumero(values.value) : undefined;
       const payload = {
@@ -312,18 +316,23 @@ function CreateOpportunityDialogInterno({
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       };
       const opportunity = draft
-        ? await confirmDraft(draft, {
-            ...payload,
-            description: values.description?.trim() || undefined,
-            deadline: values.deadline || undefined,
-            expectedCloseDate: values.expectedCloseDate || undefined,
-            procurementModality: values.procurementModality?.trim() || undefined,
-            procurementSubtype: values.procurementSubtype?.trim() || undefined,
-          })
+        ? await confirmDraft(
+            draft,
+            {
+              ...payload,
+              description: values.description?.trim() || undefined,
+              deadline: values.deadline || undefined,
+              expectedCloseDate: values.expectedCloseDate || undefined,
+              procurementModality: values.procurementModality?.trim() || undefined,
+              procurementSubtype: values.procurementSubtype?.trim() || undefined,
+            },
+            distinctFrom,
+          )
         : await createOpportunity(payload);
       onCreated(opportunity);
       handleOpenChange(false);
     } catch (err) {
+      setRecusa(candidatosDoErro(err));
       setError(err instanceof ApiError ? err.message : "Não foi possível criar a oportunidade.");
     } finally {
       setSubmitting(false);
@@ -354,7 +363,11 @@ function CreateOpportunityDialogInterno({
       {chooseFile ? (
         <OpportunityFromFile onReview={applyDraft} onBack={() => setChooseFile(false)} />
       ) : (
-        <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={handleSubmit((v) => onSubmit(v))}
+        >
           <SourceSelector draft={draft} onChoose={() => setChooseFile(true)} />
           <Secao titulo="Negócio">
             <Campo
@@ -488,6 +501,20 @@ function CreateOpportunityDialogInterno({
             </div>
           )}
           {error ? <InlineError message={error} /> : null}
+          {recusa ? (
+            <CandidatosDaLicitacao
+              codigo={recusa.code}
+              candidatos={recusa.candidates}
+              saoOutras={() =>
+                void handleSubmit((v) =>
+                  onSubmit(
+                    v,
+                    recusa.candidates.map((c) => c.bidId),
+                  ),
+                )()
+              }
+            />
+          ) : null}
           <Acoes
             rotulo={draft ? "Confirmar e criar oportunidade" : "Criar oportunidade"}
             rotuloEnviando="Criando…"

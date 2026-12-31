@@ -28,6 +28,7 @@ import {
   type Envelope,
   type InboxDto,
 } from "./supplier-inlet.js";
+import { guardarEComparar, travarAnos } from "./semelhantes.js";
 
 type Tx = Transaction<Database>;
 
@@ -319,16 +320,29 @@ export class SupplierService {
         .where(sql<boolean>`(proposal->>'revision')::int < ${p.revision}`)
         .execute();
       // A mesma porta do Radar e do lead à mão: é ela que impede o lead duplicado.
+      const ano = Number(/(?<!\d)20\d\d(?!\d)/.exec(p.process)?.[0] ?? p.deadline.slice(0, 4));
+      await travarAnos(trx, org, ano);
       const certame = await registrarCertame(trx, org, {
         orgao: p.agency,
         cnpjDoOrgao: p.cnpj,
         processo: p.process,
         numero: f.number ?? null,
-        ano: Number(/(?<!\d)20\d\d(?!\d)/.exec(p.process)?.[0] ?? p.deadline.slice(0, 4)),
+        ano,
         titulo: p.title,
         fonte: "fornecedores",
         referencia: reference,
       });
+      // Número diferente não basta para ser outra compra: órgão, objeto e datas também perguntam.
+      if (certame.novo)
+        await guardarEComparar(trx, org, certame.bidId, {
+          orgao: p.agency,
+          cnpj: p.cnpj,
+          processo: p.process,
+          numero: f.number ?? null,
+          ano,
+          objeto: p.title,
+          prazo: p.deadline,
+        });
       const { id } = await trx
         .insertInto("supplier_events")
         .values({

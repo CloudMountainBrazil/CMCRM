@@ -181,4 +181,6 @@ Portal → servidor de e-mail (autentica o remetente) → `supplier-pipe.mjs` (a
 
 Publicação chega → chave exata une → sem chave, semelhança abre "Pode ser repetida" → o segundo lead não nasce; o dono do lead existente é avisado → a pessoa compara em Licitações › Pares e junta ou mantém separadas.
 
+Lead digitado, arquivo ou e-mail de portal → mesma comparação por órgão, objeto, valor e datas → aviso antes de gravar (ou triagem, no portal) → uma pessoa decide.
+
 Suspensão (PNCP, portal estadual ou evento aprovado do e-mail de portal) → lembretes suspensos → reabertura por quem suspendeu (ou prazo novo registrado do portal) → lembretes voltam com as datas novas.

@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { registrarCertame, type Database } from "db";
+import { guardarEComparar, travarAnos } from "../radar/semelhantes.js";
 
 type Tx = Transaction<Database>;
 
@@ -10,6 +11,9 @@ export interface LicitacaoInformada {
   processo?: string | null;
   numero?: string | null;
   ano: number;
+  objeto?: string | null;
+  valor?: number | null;
+  prazo?: string | null;
   /** Certames parecidos que a pessoa conferiu e declarou serem OUTRAS licitações. */
   distinctFrom?: string[];
 }
@@ -80,6 +84,7 @@ export async function vincularLeadAoCertame(
       code: "BID_IDENTITY",
       message: "Informe o número do edital ou do processo.",
     });
+  await travarAnos(trx, organizationId, dados.ano);
   const certame = await registrarCertame(trx, organizationId, {
     orgao: dados.orgao,
     cnpjDoOrgao: dados.cnpj || null,
@@ -89,6 +94,23 @@ export async function vincularLeadAoCertame(
     fonte: "manual",
     referencia: leadId,
   });
+  if (certame.novo) {
+    const lead = await trx
+      .selectFrom("leads")
+      .select("message")
+      .where("id", "=", leadId)
+      .executeTakeFirst();
+    await guardarEComparar(trx, organizationId, certame.bidId, {
+      orgao: dados.orgao,
+      cnpj: dados.cnpj,
+      processo: dados.processo,
+      numero: dados.numero,
+      ano: dados.ano,
+      valor: dados.valor,
+      prazo: dados.prazo,
+      objeto: dados.objeto || lead?.message || null,
+    });
+  }
   if (dados.distinctFrom?.length && actorUserId) {
     await trx
       .updateTable("bid_doubts")

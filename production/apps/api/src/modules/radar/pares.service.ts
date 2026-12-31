@@ -88,8 +88,9 @@ export class ParesService {
     const row = (
       await sql<Lado & { alcanca: boolean }>`
         select b.id as "bidId", b.agency_name as orgao, b.agency_tax_id as cnpj, b.process as processo, b.number as numero,
-               b.year as ano, coalesce(e.notice->>'objeto', b.title) as titulo, e.notice->>'uf' as uf,
-               (e.notice->'orcamento'->>'valor')::float8 as valor, e.notice->>'encerramento' as prazo,
+               b.year as ano, coalesce(e.notice->>'objeto', b.informed->>'objeto', b.title) as titulo, e.notice->>'uf' as uf,
+               coalesce(e.notice->'orcamento'->>'valor', b.informed->>'valor')::float8 as valor,
+               coalesce(e.notice->>'encerramento', b.informed->>'prazo') as prazo,
                array(select distinct g.source from bid_origins g where g.bid_id = b.id) as fontes,
                l.id as "leadId", l.archived_at is not null as "leadArquivado", o.id as "oportunidadeId",
                u.id as "responsavelId", u.name as responsavel, b.created_at as "criadoEm",

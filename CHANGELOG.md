@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — repetidas com número diferente (L13, 30/12/2026)
+
+- **Lead digitado, rascunho por arquivo e e-mail de portal** passam pela mesma regra "Pode ser repetida" do Radar (órgão, objeto, valor e datas), mesmo com número diferente. Nada é juntado sozinho: quem digita ou confirma vê o aviso antes de gravar e decide; o evento do portal vai à triagem.
+- A licitação do lead ganhou os campos opcionais **Objeto**, **Valor estimado** e **Prazo da proposta**, usados na comparação.
+- Atualização: exige a migração `0292`.
+
 ## Não publicado — licitações: repetidas, suspensão e proposta (P0F, 30/12/2026)
 
 - Mesma compra publicada em dois sistemas, mesmo com números de processo diferentes, fica "Pode ser repetida": o segundo lead não nasce, o lead que já existe é avisado e uma pessoa compara e junta.

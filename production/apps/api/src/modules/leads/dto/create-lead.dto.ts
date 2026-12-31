@@ -1,6 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
+  IsNumber,
+  IsDateString,
   IsIn,
   IsObject,
   IsOptional,
@@ -34,6 +36,10 @@ export class LicitacaoDto {
   @IsOptional() @IsString() @MaxLength(80) processo?: string;
   @IsOptional() @IsString() @MaxLength(80) numero?: string;
   @IsInt() @Min(1990) @Max(2200) ano!: number;
+  /** Para a regra "Pode ser repetida" quando o número não bate. */
+  @IsOptional() @IsString() @MaxLength(2000) objeto?: string;
+  @IsOptional() @IsNumber() @Min(0) valor?: number;
+  @IsOptional() @IsDateString() prazo?: string;
 }
 
 export const LEAD_STATUSES = [

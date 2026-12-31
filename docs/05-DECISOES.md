@@ -4940,3 +4940,7 @@ Decisão do dono: quando uma ponta esquece alguém, a outra **avisa o responsáv
 - **Situação do certame soma todas as origens** (`situacaoDoCertame`): revogação ou anulação cancela; suspensão em qualquer publicação cala, e fonte que nunca soube dela não religa. Datas: PNCP primeiro. Evento de portal só vale depois que uma pessoa aprova.
 - **Teto de avisos de lead** vale por destinatário, inclusive quando o aviso vai ao administrador.
 - **Itens de PE**: `Remessa_ProcessoContratacaoOrcamento` com `processoContratacaoId` = `CODIGOPL`, aceito só se o cabeçalho da remessa conferir o número do processo.
+
+## 30/12/2026 — repetida com número diferente (L13)
+
+Pedido do dono: "Só precisa ter cuidado para não criar leads duplicados". Lead digitado, rascunho por arquivo e evento de portal usam a regra do Radar (`pareceRepetida`). Sem estado informado, o órgão precisa bater. O que a pessoa informou fica em `bids.informed` (0292), para a publicação que chegar depois também perguntar. Nunca junta sozinho.

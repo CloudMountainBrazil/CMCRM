@@ -121,6 +121,9 @@ export interface LicitacaoInformada {
   processo?: string;
   numero?: string;
   ano: number;
+  objeto?: string;
+  valor?: number;
+  prazo?: string;
 }
 /** Lead de certame parecido ou igual, devolvido quando o servidor recusa criar o segundo. */
 export interface CandidatoDeLicitacao {

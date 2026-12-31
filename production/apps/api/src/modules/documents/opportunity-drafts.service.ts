@@ -9,6 +9,9 @@ import {
 import { ApiProperty } from "@nestjs/swagger";
 import {
   Equals,
+  IsUUID,
+  IsArray,
+  ArrayMaxSize,
   IsDateString,
   IsInt,
   IsOptional,
@@ -25,6 +28,7 @@ import { resolveCompanyReadCondition } from "../permissions/row-scope.js";
 import { resolveOpportunityViewer } from "../permissions/opportunity-scope.js";
 import { CreateOpportunityDto } from "../opportunities/dto/create-opportunity.dto.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { parecidosComLead } from "../radar/semelhantes.js";
 import { readStoredObject } from "./storage/filesystem-storage.js";
 
 const DATA = /^(?:\d{4}-\d{2}-\d{2})?$/;
@@ -63,6 +67,13 @@ export class ConfirmDraftDto extends CreateOpportunityDto {
   @IsString()
   @MaxLength(160)
   procurementSubtype?: string;
+  /** Licitações parecidas que a pessoa conferiu e declarou serem outras. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  distinctFrom?: string[];
 }
 
 /** Impressão do pedido de confirmação: a mesma confirmação repetida devolve a mesma oportunidade. */
@@ -246,6 +257,26 @@ export class OpportunityDraftsService {
         .executeTakeFirst();
       if (!company) throw new NotFoundException("Empresa não disponível para esta oportunidade.");
 
+      // Arquivo de um edital que já tem lead: avisa antes de gravar; quem decide é a pessoa.
+      const parecidas = await parecidosComLead(
+        trx,
+        context.organizationId,
+        {
+          orgao: company.name,
+          cnpj: company.tax_id,
+          ano: Number((dto.deadline ?? new Date().toISOString()).slice(0, 4)),
+          objeto: dto.description?.trim() || dto.name,
+          valor: dto.value ?? null,
+          prazo: dto.deadline ?? null,
+        },
+        dto.distinctFrom,
+      );
+      if (parecidas.length)
+        throw new ConflictException({
+          code: "BID_SIMILAR",
+          message: "Pode ser repetida: já existe um lead de uma licitação parecida. Confira antes.",
+          candidates: parecidas,
+        });
       const created = await this.opportunities.createInTransaction(trx, context, email, dto);
       const id2 = created.id as string;
       await trx

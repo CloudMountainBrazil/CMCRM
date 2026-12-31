@@ -1,3 +1,4 @@
+import type { LicitacaoInformada } from "./licitacoes.js";
 import { apiGet, apiPatch, apiPost } from "./client.js";
 
 export type LeadOrigin =
@@ -55,7 +56,7 @@ export interface CreateLeadPayload {
   message?: string;
   ownerUserId?: string;
   /** Identifica a licitação do lead; havendo outro lead dela, o servidor recusa com os candidatos. */
-  bid?: { orgao: string; cnpj?: string; processo?: string; numero?: string; ano: number };
+  bid?: LicitacaoInformada;
   distinctFrom?: string[];
   /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
   customFields?: Record<string, string | number | boolean | null>;

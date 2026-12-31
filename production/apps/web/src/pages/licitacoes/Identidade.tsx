@@ -8,6 +8,9 @@ export interface Identidade {
   numero: string;
   processo: string;
   ano: string;
+  objeto: string;
+  valor: string;
+  prazo: string;
 }
 
 export const identidadeVazia = (): Identidade => ({
@@ -16,13 +19,24 @@ export const identidadeVazia = (): Identidade => ({
   numero: "",
   processo: "",
   ano: String(new Date().getFullYear()),
+  objeto: "",
+  valor: "",
+  prazo: "",
 });
+
+/** "1.234,56" → 1234.56; vazio ou ilegível não vai. */
+const emNumero = (texto: string) => {
+  const n = Number(texto.trim().replace(/\./g, "").replace(",", "."));
+  return texto.trim() && Number.isFinite(n) && n >= 0 ? n : undefined;
+};
 
 /** O que falta para identificar a licitação; `null` quando dá para enviar. */
 export function faltaNaIdentidade(i: Identidade): string | null {
   if (i.orgao.trim().length < 2) return "Informe o órgão da licitação.";
   if (!i.numero.trim() && !i.processo.trim()) return "Informe o número do edital ou do processo.";
   if (!/^(19|20|21)\d{2}$/.test(i.ano.trim())) return "Informe o ano com quatro dígitos.";
+  if (i.valor.trim() && emNumero(i.valor) === undefined)
+    return "Valor inválido. Use o formato 1.234,56.";
   return null;
 }
 
@@ -32,6 +46,9 @@ export const identidadeParaEnvio = (i: Identidade): LicitacaoInformada => ({
   numero: i.numero.trim() || undefined,
   processo: i.processo.trim() || undefined,
   ano: Number(i.ano),
+  objeto: i.objeto.trim() || undefined,
+  valor: emNumero(i.valor),
+  prazo: i.prazo || undefined,
 });
 
 const CAMPOS = [
@@ -40,6 +57,9 @@ const CAMPOS = [
   { chave: "ano", rotulo: "Ano", largura: "curto", max: 4 },
   { chave: "numero", rotulo: "Número do edital", largura: "metade", max: 80 },
   { chave: "processo", rotulo: "Número do processo", largura: "metade", max: 80 },
+  { chave: "objeto", rotulo: "Objeto (opcional)", largura: "inteiro", max: 2000 },
+  { chave: "valor", rotulo: "Valor estimado (opcional)", largura: "metade", max: 20 },
+  { chave: "prazo", rotulo: "Prazo da proposta (opcional)", largura: "metade", max: 10 },
 ] as const;
 
 export function CamposDaLicitacao({
@@ -55,6 +75,7 @@ export function CamposDaLicitacao({
         <Campo key={c.chave} label={c.rotulo} htmlFor={`bid-${c.chave}`} largura={c.largura}>
           <Input
             id={`bid-${c.chave}`}
+            type={c.chave === "prazo" ? "date" : "text"}
             value={valor[c.chave]}
             maxLength={c.max}
             onChange={(event) => aoMudar({ ...valor, [c.chave]: event.target.value })}

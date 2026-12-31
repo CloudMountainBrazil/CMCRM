@@ -134,7 +134,9 @@ function mesmosItens(a: Aviso, b: Aviso) {
  * lead como "pode ser repetida" para uma pessoa decidir. Nunca junta.
  */
 export function pareceRepetida(a: Aviso, b: Aviso): boolean {
-  if (a.uf !== b.uf) return false;
+  // Lead digitado, arquivo e portal de fornecedores não dizem o estado: aí o órgão tem de bater.
+  if (a.uf && b.uf && a.uf !== b.uf) return false;
+  if ((!a.uf || !b.uf) && !mesmoOrgao(a, b)) return false;
   // Quem republica copia o valor; zero é "não informado".
   const [va, vb] = [a.orcamento.valor, b.orcamento.valor];
   const valorIgual = !!va && !!vb && Math.abs(va - vb) <= 1;

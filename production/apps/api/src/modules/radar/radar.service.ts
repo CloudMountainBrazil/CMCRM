@@ -19,6 +19,7 @@ import {
 import { FONTES_ESTADUAIS, NOMES } from "./estaduais/catalogo.js";
 import { certamesDiferentes, pareceRepetida } from "./mesmo-certame.js";
 import { origensDoCertame } from "./origens.js";
+import { comoAviso, duvidar, type DadosDaLicitacao } from "./semelhantes.js";
 import { assess, hash, type Aderencia, type Perfil } from "./qualification.js";
 
 type Tx = Transaction<Database>;
@@ -327,7 +328,7 @@ export class RadarService {
       ...(await this.emOutroSistema(trx, source, n)),
       ...(await this.pelaSemelhanca(trx, source, n)),
     ]))
-      if (outro !== bidId && (await this.duvidar(trx, org, bidId, outro))) parecidas.push(outro);
+      if (outro !== bidId && (await duvidar(trx, org, bidId, outro))) parecidas.push(outro);
     if (source === "pncp") await this.liberarDiferentes(trx, bidId, n);
     const temDuvida = await this.temDuvida(trx, bidId);
     const existing = await trx
@@ -483,7 +484,16 @@ export class RadarService {
               or (left(e.notice->>'cnpj', 8) = ${n.cnpj?.slice(0, 8) ?? null}
                   and jsonb_array_length(e.notice->'itens') = ${n.itens.length || -1}))
        order by e.bid_id`.execute(trx);
-    return r.rows.filter((x) => pareceRepetida(n, x.notice)).map((x) => x.bid_id);
+    // Certames só informados (lead digitado, portal de fornecedores): sem publicação para o SQL reduzir.
+    const informados = await sql<{ id: string; informed: DadosDaLicitacao }>`
+      select b.id, b.informed from bids b
+       where b.merged_into is null and b.informed is not null
+         and b.year between ${n.ano - 1} and ${n.ano + 1}
+         and not exists (select 1 from radar_entries e where e.bid_id = b.id)`.execute(trx);
+    return [
+      ...r.rows.filter((x) => pareceRepetida(n, x.notice)).map((x) => x.bid_id),
+      ...informados.rows.filter((x) => pareceRepetida(n, comoAviso(x.informed))).map((x) => x.id),
+    ];
   }
 
   /** O lead nasceu antes de a segunda publicação chegar: quem cuida dele é avisado. */
@@ -541,15 +551,6 @@ export class RadarService {
   private async temDuvida(trx: Tx, bidId: string) {
     const r = await sql`select 1 from bid_doubts where state = 'pendente'
       and ${bidId}::uuid in (bid_id, other_bid_id) limit 1`.execute(trx);
-    return r.rows.length > 0;
-  }
-
-  /** "Pode ser a mesma licitação": a pessoa decide. Decisão já tomada não volta a ser perguntada. */
-  private async duvidar(trx: Tx, org: string, a: string, b: string) {
-    const r = await sql`insert into bid_doubts (organization_id, bid_id, other_bid_id)
-      select ${org}::uuid, ${a}::uuid, ${b}::uuid where not exists (select 1 from bid_doubts d
-        where ${a}::uuid in (d.bid_id, d.other_bid_id) and ${b}::uuid in (d.bid_id, d.other_bid_id))
-      on conflict do nothing returning id`.execute(trx);
     return r.rows.length > 0;
   }
 

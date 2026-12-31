@@ -3384,6 +3384,7 @@ export interface BidsTable {
   agency_tax_key: Gerada;
   process_key: Gerada;
   number_key: Gerada;
+  informed: ColumnType<unknown, string | null | undefined, string | null>;
   merged_into: Opcional<string>;
   created_at: Criado;
   updated_at: Gravado;

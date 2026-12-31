@@ -239,6 +239,8 @@ Promessa do cliente e ação já cumprida aparecem à parte e não viram tarefa.
 
 **Pode ser repetida.** Quando duas publicações parecem a mesma compra, o CMCRM não cria o segundo lead. Abra **Comparar e juntar**, confira os dois lados e escolha. Juntar mantém o histórico e os documentos.
 
+Isso vale também para o que você digita. Marque **Este lead é de uma licitação** e preencha, se souber, **Objeto**, **Valor estimado** e **Prazo da proposta**: com número diferente, o sistema ainda compara órgão, objeto, valor e datas e avisa antes de gravar. Se forem outras, use **São licitações diferentes: continuar**. A oportunidade criada de um arquivo recebe o mesmo aviso.
+
 **Suspensão.** Licitação suspensa para de gerar lembrete. Os lembretes voltam na reabertura.
 
 Em **Leads**, o botão **Licitações** abre a lista da sua carteira. O prazo de proposta que vence em até 7 dias ganha um aviso.
