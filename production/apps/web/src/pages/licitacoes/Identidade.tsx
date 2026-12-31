@@ -103,6 +103,14 @@ export function CandidatosDaLicitacao({
         {candidatos.map((c) => (
           <li key={c.bidId}>
             <strong>{c.orgao}</strong> · {identificacao(c)} · lead de {c.responsavel ?? "ninguém"}
+            {c.leadId ? (
+              <>
+                {" · "}
+                <a href={`/app/leads/${c.leadId}`} className="text-accent underline">
+                  Abrir o lead
+                </a>
+              </>
+            ) : null}
           </li>
         ))}
       </ul>

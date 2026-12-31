@@ -133,6 +133,8 @@ export interface CandidatoDeLicitacao {
   numero: string | null;
   ano: number;
   responsavel: string | null;
+  /** Só vem quando quem pediu alcança o lead. */
+  leadId?: string;
 }
 
 export function candidatosDoErro(

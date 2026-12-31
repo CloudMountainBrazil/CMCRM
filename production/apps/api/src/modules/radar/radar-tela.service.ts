@@ -12,6 +12,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { vincularLeadAoCertame, type LicitacaoInformada } from "../leads/bid-link.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
+import { versaoQueTravaOValor } from "../value-trail/value-lock.js";
 import { NOMES } from "./estaduais/catalogo.js";
 import type { Aviso, FonteId } from "./fonte.js";
 import {
@@ -120,7 +121,10 @@ function resumo(l: Linha) {
     link: n.link,
     aderencia: {
       score: l.evidence.score,
-      motivos: l.evidence.reasons,
+      // O aviso gravado na coleta some quando o par é decidido.
+      motivos: l.duvida
+        ? l.evidence.reasons
+        : l.evidence.reasons.filter((m) => !m.startsWith("Pode ser a mesma licitação")),
       valorAderente: l.evidence.adherentBudget,
     },
     grupo: l.leadId ? "lead" : l.decision === "recusar" ? "arquivo" : l.classification,
@@ -538,21 +542,24 @@ export class RadarTelaService {
       .where("bid_id", "=", bidId)
       .where("item", "=", item)
       .executeTakeFirst();
+    // Com proposta liberada o valor é o dela: o lote sai sem mexer na origem.
+    const travado = (await versaoQueTravaOValor(trx, opportunityId)) !== null;
     const atual = Number(opp.value ?? 0);
     const novo = doLote ? Math.max(0, atual - Number(doLote.value)) : originValue;
-    if (novo === undefined || novo > atual)
+    if (!travado && (novo === undefined || novo > atual))
       throw new ConflictException({
         code: "BID_ORIGIN_VALUE",
         message:
           "A oportunidade de origem já soma este lote. Informe o novo valor dela, sem o lote.",
         candidates: [],
       });
-    await this.trilha.registrarNaTransacao(trx, org, {
-      opportunityId,
-      novoValor: novo,
-      origem: "vendedor",
-      usuarioId,
-    });
+    if (!travado && novo !== undefined)
+      await this.trilha.registrarNaTransacao(trx, org, {
+        opportunityId,
+        novoValor: novo,
+        origem: "vendedor",
+        usuarioId,
+      });
     if (doLote)
       await trx
         .deleteFrom("bid_lot_values")

@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Body,
   Controller,
   Get,
@@ -317,9 +318,9 @@ export class PrivacyController {
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
     await this.registrar(tenantContext, "privacy.forget", "data_subject_requests", id);
-    const feito = await this.privacy.executeForgetRequest(tenantContext, id);
-    await this.exportacoes.descartarAposEsquecimento(tenantContext);
-    return feito;
+    return this.eliminando(tenantContext, () =>
+      this.privacy.executeForgetRequest(tenantContext, id),
+    );
   }
 
   @Post("data-subject-requests/:id/reject")
@@ -332,6 +333,23 @@ export class PrivacyController {
     @Body() dto: RejectDataSubjectRequestDto,
   ) {
     return this.privacy.rejectDataSubjectRequest(tenantContext, id, dto?.notes);
+  }
+
+  /**
+   * As exportações com o dado do titular caem mesmo quando a eliminação para no meio
+   * (`ConflictException`): o cadastro já está anonimizado.
+   */
+  private async eliminando<T>(tenantContext: TenantContext, executar: () => Promise<T>) {
+    try {
+      const feito = await executar();
+      await this.exportacoes.descartarAposEsquecimento(tenantContext);
+      return feito;
+    } catch (erro) {
+      if (erro instanceof ConflictException) {
+        await this.exportacoes.descartarAposEsquecimento(tenantContext);
+      }
+      throw erro;
+    }
   }
 
   @Post("anonymize")
@@ -353,13 +371,9 @@ export class PrivacyController {
       dto.subjectType === "pessoa" ? "people" : "leads",
       dto.subjectId,
     );
-    const feito = await this.privacy.anonymizeContact(
-      tenantContext,
-      dto.subjectType,
-      dto.subjectId,
+    return this.eliminando(tenantContext, () =>
+      this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId),
     );
-    await this.exportacoes.descartarAposEsquecimento(tenantContext);
-    return feito;
   }
 
   @Get("export")

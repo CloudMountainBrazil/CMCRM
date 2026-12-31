@@ -630,6 +630,8 @@ const ORIGIN_LABELS: Record<string, string> = {
 function humanizeOriginLabel(raw: string): string {
   const conhecido = ORIGIN_LABELS[raw];
   if (conhecido) return conhecido;
+  // Rótulo já pronto ("E-mail") passa inteiro: só identificador perde o hífen.
+  if (!/^[a-z0-9_-]+$/.test(raw)) return raw;
   const texto = raw.replace(/[_-]+/g, " ").trim();
   return texto.length > 0 ? texto.charAt(0).toUpperCase() + texto.slice(1) : raw;
 }

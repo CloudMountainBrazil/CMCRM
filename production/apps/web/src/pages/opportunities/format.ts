@@ -39,10 +39,14 @@ export function todayDateInputValue(now: Date = new Date()): string {
 export function initialCloseDateValue(
   iso: string | null | undefined,
   stage: { type: string },
+  statusAtual?: string,
 ): string {
   // Ganhar e perder acontecem hoje, não na data que estava prevista.
   if (stage.type === "ganha" || stage.type === "perdida") return todayDateInputValue();
-  return isoToDateInputValue(iso);
+  const dia = isoToDateInputValue(iso);
+  // Reabrir: a data da venda que passou não é previsão.
+  const reabrindo = statusAtual === "ganha" || statusAtual === "perdida";
+  return reabrindo && dia < todayDateInputValue() ? "" : dia;
 }
 
 export function pedeData(stage: { type: string; requiresExpectedCloseDate?: boolean }): boolean {

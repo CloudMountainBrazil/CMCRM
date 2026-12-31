@@ -429,7 +429,7 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
         {recente.priceMissing
           ? "sem preço"
           : formatarDinheiro(Number(recente.totalValue), recente.currency)}{" "}
-        · {rotuloDoStatusDaProposta(recente).toLowerCase()}
+        · {minusculaInicial(rotuloDoStatusDaProposta(recente))}
         {versoes.length > 1 ? ` · ${versoes.length} versões no histórico` : ""}
       </p>
       <p className="font-sans type-aux text-text-soft">
@@ -438,6 +438,11 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
       </p>
     </AccountCard>
   );
+}
+
+/** Só a primeira letra: "Entregue pelo CMPCP" não vira "cmpcp". */
+function minusculaInicial(texto: string): string {
+  return texto.charAt(0).toLowerCase() + texto.slice(1);
 }
 
 /** Ação sobre a demanda exige ligação com o CMPCP e permissão de escrita. */

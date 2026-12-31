@@ -20,6 +20,7 @@ export interface LicitacaoInformada {
 }
 
 export interface Candidato {
+  leadId: string;
   bidId: string;
   orgao: string;
   processo: string | null;
@@ -36,7 +37,7 @@ async function comLead(
 ): Promise<{ mesmo: Candidato[]; parecidos: Candidato[] }> {
   const r = await sql<Candidato & { mesmo: boolean }>`
     select b.id as "bidId", b.agency_name as orgao, b.process as processo, b.number as numero, b.year as ano,
-           u.name as responsavel, (b.id = ${bidId}::uuid) as mesmo
+           bl.lead_id as "leadId", u.name as responsavel, (b.id = ${bidId}::uuid) as mesmo
       from bids b
       join bid_leads bl on bl.bid_id = b.id and bl.lot_id is null and bl.lead_id <> ${leadId}
       join leads l on l.id = bl.lead_id
@@ -149,12 +150,25 @@ export async function vincularLeadAoCertame(
       .execute();
   }
   const { mesmo, parecidos } = await comLead(trx, certame.bidId, leadId);
-  if (mesmo.length)
+  if (mesmo.length) {
+    // O link só vai para quem alcança o lead; para os demais fica o nome de quem cuida.
+    const alcanca = actorUserId
+      ? await naMinhaCarteira(
+          trx,
+          organizationId,
+          actorUserId,
+          mesmo.map((c) => c.bidId),
+        )
+      : [];
     throw new ConflictException({
       code: "BID_HAS_LEAD",
       message: "Já existe um lead desta licitação. Abra o lead existente em vez de criar outro.",
-      candidates: mesmo.map(semMarca),
+      candidates: mesmo.map((c) => ({
+        ...semMarca(c),
+        ...(alcanca.includes(c.bidId) ? { leadId: c.leadId } : {}),
+      })),
     });
+  }
   if (parecidos.length)
     throw new ConflictException({
       code: "BID_SIMILAR",

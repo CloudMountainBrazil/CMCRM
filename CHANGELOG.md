@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — consertos da prova pela tela (TELAFIX, 30/12/2026)
+
+- **Valor com proposta liberada não se edita mais.** Vale na tela, na API, na separação de lote e em qualquer outra origem; a ficha e o formulário dizem de onde o valor vem. Proposta nova liberada substitui. Antes de haver proposta, a estimativa digitada continua valendo.
+- **Esquecimento que para no meio** (volume do livro ausente, worker fora) deixa de dar erro 500: o pedido aparece **Em andamento**, com o que falta e o botão **Retomar**, e não pode mais ser recusado. A anonimização direta só fica concluída depois da trilha e do livro.
+- **Arquivo do titular** passa a trazer as reuniões. **Retenção** ganha editais do Radar sem lead, mensagens de portais de fornecedores e rascunhos de revisão, sem prazo sugerido e desligadas. Migração `0294`.
+- "Já existe um lead" traz o link do lead para quem o alcança; o aviso de repetida some depois de decidir o par; a aba **CMPCP** mostra o nome em texto; "E-mail" no Meu Dia; 999.999 aparece como "R$ 1 mi"; linhas de Licitações com respiro; reabrir não preenche a previsão com data passada; rótulos que faltavam na Trilha de auditoria.
+
 ## Não publicado — consertos das revisões (REV-B, 30/12/2026)
 
 - **Juntar licitações** nunca deixa a licitação sem lead ativo, leva os eventos de fornecedor e os lembretes ajustados à mão, e o desfazer devolve o que mudou. A decisão relê os dois lados com trava.

@@ -246,3 +246,9 @@ Metas, relatórios de fechamento e de atividade, evolução da taxa de vitória,
 ## Ordem da origem (0293)
 
 `presales_proposal_provenance` guarda `changed_at` (instante do fato no CMPCP) e `chain_id` (cadeia da proposta); `presales_demand_project_state` guarda `changed_at`. Todos opcionais.
+
+## Valor da oportunidade e proposta liberada (TELAFIX, 30/12/2026)
+
+Regra do dono: com proposta liberada (do CMPCP, `sent`, `accepted` ou `expired`, com preço, não descartada), só outra proposta liberada muda `opportunities.value` e a moeda. A trava fica em `value-trail/value-lock.ts`, chamada pela trilha e pela troca de moeda (409 `VALUE_LOCKED_BY_PROPOSAL`). Proposta criada no próprio CRM não grava valor e não trava. Sem proposta liberada, a estimativa continua editável, porque o ganho exige valor.
+
+Retenção (0294): `radar_entries` (sem lead, por `checked_at`, com `radar_pending`), `supplier_events` (decididos, com `supplier_isolated`) e `document_reviews`; política desligada e sem prazo por padrão.

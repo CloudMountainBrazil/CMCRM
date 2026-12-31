@@ -232,8 +232,6 @@ interface TabItem {
   label: string;
   content: ReactNode;
   icon?: ReactNode;
-  /** Esconde o rotulo de texto (nome acessivel segue via `sr-only` + `title`) -- hoje so a aba PreSales usa, que mostra a logo sozinha. */
-  hideLabel?: boolean;
 }
 
 /**
@@ -264,11 +262,10 @@ function Tabs({
           <RadixTabs.Trigger
             key={item.value}
             value={item.value}
-            title={item.hideLabel ? item.label : undefined}
             className="group relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >
             <span aria-hidden="true">{item.icon}</span>
-            <span className={item.hideLabel ? "sr-only" : undefined}>{item.label}</span>
+            <span>{item.label}</span>
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>
@@ -303,6 +300,17 @@ interface PendingAdvance {
   expectedCloseDate: string;
   outcomeReason: string;
   justification?: string;
+}
+
+/** De onde vem o valor: da proposta liberada (travado) ou da estimativa digitada. */
+function origemDoValor(versao: number | null | undefined): string {
+  return versao == null
+    ? "Estimativa: vale até haver proposta liberada."
+    : `Vem da proposta liberada v${versao}.`;
+}
+
+function rotuloCurtoDoValor(versao: number | null | undefined): string {
+  return versao == null ? "estimativa" : `proposta liberada v${versao}`;
 }
 
 /** CMCRM-026: "Editar" não existia em lugar nenhum (nem no Kanban) — campos mínimos, sem
@@ -640,6 +648,7 @@ function EditOpportunityBlock({
   onChangeOrigin,
   onChangeVertical,
   textoAntigo,
+  propostaDoValor,
   onCancel,
   onSubmit,
 }: {
@@ -651,6 +660,7 @@ function EditOpportunityBlock({
   onChangeOrigin: (value: string) => void;
   onChangeVertical: (value: EscolhaDeVertical) => void;
   textoAntigo?: string | null;
+  propostaDoValor?: number | null;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
@@ -689,9 +699,15 @@ function EditOpportunityBlock({
               error={semNome}
             />
           </Campo>
-          <Campo label="Valor" htmlFor="edit-opportunity-value" largura="curto">
+          <Campo
+            label="Valor"
+            htmlFor="edit-opportunity-value"
+            largura="curto"
+            help={origemDoValor(propostaDoValor)}
+          >
             <InputDeReais
               id="edit-opportunity-value"
+              readOnly={propostaDoValor != null}
               placeholder="0,00"
               value={form.value}
               onChange={(event) => onChangeValue(event.target.value)}
@@ -1039,7 +1055,7 @@ function OverviewTab({
         <VerticalRows opportunity={opportunity} />
         <ListRow
           name="Valor"
-          meta={formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
+          meta={`${formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)} · ${rotuloCurtoDoValor(opportunity.valueProposalVersion)}`}
         />
         <ListRow name="Origem" meta={opportunityOriginLabel(opportunity.origin)} />
         {opportunity.presalesUserName ? (
@@ -1875,7 +1891,11 @@ export function OpportunityDetailPage() {
     setPendingAdvance({
       targetStageId: targetStage.id,
       nextAction: opportunity.nextAction ?? "",
-      expectedCloseDate: initialCloseDateValue(opportunity.expectedCloseDate, targetStage),
+      expectedCloseDate: initialCloseDateValue(
+        opportunity.expectedCloseDate,
+        targetStage,
+        opportunity.status,
+      ),
       outcomeReason: "",
     });
   }
@@ -1950,7 +1970,10 @@ export function OpportunityDetailPage() {
           : {}),
         name: editingOpportunity.name.trim(),
         origin: editingOpportunity.origin.trim() || undefined,
-        value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+        value:
+          opportunity.valueProposalVersion == null && Number.isFinite(parsedValue)
+            ? parsedValue
+            : undefined,
       });
       setOpportunity(updated);
       setEditingOpportunity(null);
@@ -2048,6 +2071,7 @@ export function OpportunityDetailPage() {
             setEditingOpportunity({ ...editingOpportunity, vertical })
           }
           textoAntigo={opportunity.verticalText}
+          propostaDoValor={opportunity.valueProposalVersion}
           onCancel={() => setEditingOpportunity(null)}
           onSubmit={() => void submitEdit()}
         />
@@ -2202,41 +2226,9 @@ export function OpportunityDetailPage() {
                 {
                   value: "presales",
                   label: "CMPCP",
-                  hideLabel: true,
-                  // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
-                  // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
-                  //
-                  // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark inteiro (símbolo +
-                  // palavra + subtítulo) — ficou ilegível nessa escala. Pedido do dono em 12/10: tira o
-                  // texto "PreSales" ao lado (redundante com o nome da aba) e o subtítulo minúsculo
-                  // "Compliance Platform" (ilegível a 20px); fica só símbolo + palavra PRESALES,
-                  // levemente maior. O recorte (`presales-logo-trim-*.svg`) reaproveita os paths do
-                  // símbolo e do grupo da palavra do wordmark oficial e recalcula o viewBox pela caixa
-                  // real do conteúdo (bbox dos paths), com ~1,5px de respiro — não sobrava margem
-                  // vazia além do espaço do subtítulo removido.
-                  // Nome acessível vem do `sr-only` do rótulo (`hideLabel`, ver `Tabs` acima) + `title`
-                  // para a dica ao passar o mouse; `alt=""` nas imagens evita leitura duplicada.
-                  // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
-                  // `currentColor`: a clara por padrão (classe `.presales-tab-wordmark-light`), a
-                  // escura só quando `data-theme="dark"` (`.presales-tab-wordmark-dark`, tokens.css) —
-                  // mesmo par de classes que já troca o wordmark completo em F14 (1ª rodada), reusado
-                  // aqui em vez de inventar classe nova sem CSS. O chip `bg-surface` atrás da logo só
-                  // aparece com a aba ativa (próprio `group-data-[state=active]`) — sem ele a logo (que
-                  // tem trechos escuros) perde contraste sobre a pílula `bg-accent`.
-                  icon: (
-                    <span className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 group-data-[state=active]:bg-surface">
-                      <img
-                        src="/brand/presales-logo-trim-light.svg"
-                        alt=""
-                        className="presales-tab-wordmark-light h-5 w-auto"
-                      />
-                      <img
-                        src="/brand/presales-logo-trim-dark.svg"
-                        alt=""
-                        className="presales-tab-wordmark-dark h-5 w-auto"
-                      />
-                    </span>
-                  ),
+                  // F2 do doc 16: estado do par, envio (só no modo integrado, D07) e o histórico de
+                  // demandas (D26). Nome em texto: não há logotipo próprio do CMPCP no produto.
+                  icon: <FileText />,
                   content: (
                     <PresalesPanel
                       opportunityId={opportunityId}

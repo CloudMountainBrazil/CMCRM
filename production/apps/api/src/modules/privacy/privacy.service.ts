@@ -70,6 +70,14 @@ function relato(limpeza: LimpezaDeTexto) {
 /** Marca gravada em `data_subject_requests.result` entre o commit da anonimização e o fim da purga. */
 const FASE_ANONIMIZADO = "anonimizado-purga-pendente";
 
+/** O que ainda falta depois de anonimizar; a tela mostra esta lista no pedido em andamento. */
+type Falta = "trilha" | "livro" | "texto";
+
+function emAndamento(result: object) {
+  const falta: Falta[] = "textoJobId" in result ? ["livro", "texto"] : ["trilha", "livro"];
+  return JSON.stringify({ ...result, fase: FASE_ANONIMIZADO, falta });
+}
+
 /**
  * Lê o resultado parcial de uma eliminação que anonimizou mas não terminou a purga/livro.
  * Devolve `null` quando não há marca (pedido novo ou já concluído por inteiro).
@@ -93,6 +101,7 @@ function lerFaseAnonimizado(valor: unknown):
   if (o.fase !== FASE_ANONIMIZADO) return null;
   const resto = { ...o };
   delete resto.fase;
+  delete resto.falta;
   return resto as Record<string, unknown> & { auditEntityIds?: string[]; textoJobId?: string };
 }
 
@@ -330,7 +339,7 @@ export class PrivacyService {
       if (!retomada) {
         await trx
           .updateTable("data_subject_requests")
-          .set({ result: JSON.stringify({ ...result, fase: FASE_ANONIMIZADO }) })
+          .set({ result: emAndamento(result) })
           .where("id", "=", requestId)
           .execute();
       }
@@ -346,23 +355,11 @@ export class PrivacyService {
 
       return { result, requestId, request };
     }).then(async ({ result, request }) => {
-      // Fora da transação de propósito: as linhas de `audit_log` só existem depois que o
-      // trigger commitou. Sem este passo, a versão ORIGINAL do dado pessoal (nome, e-mails,
-      // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
-      // como concluído sem que a remoção tivesse acontecido — achado ALTO da revisão de
-      // segurança desta fase.
-      // Com volume, a trilha é ocultada pelo worker, antes da troca: a requisição só enfileira.
-      const trail = (result as { textoJobId?: string }).textoJobId
-        ? { auditEntriesDeleted: 0 }
-        : await this.ocultarTrilha(tenantContext.organizationId, result.auditEntityIds ?? []);
-      // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
-      await this.temporal.recordErasure({
-        organizationId: tenantContext.organizationId,
+      const fullResult = await this.apagarForaDoBanco(tenantContext, requestId, result, {
         kind: request.subject_type === "pessoa" ? "pessoa" : "lead",
         subjectId: request.subject_id as string,
         requestId,
       });
-      const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
       const jobId = (result as { textoJobId?: string }).textoJobId;
       const andando = jobId ? await this.limpezaPendente(tenantContext, jobId) : false;
 
@@ -374,7 +371,7 @@ export class PrivacyService {
             .set({
               subject_label: ERASED_SUBJECT_LABEL,
               executed_by_user_id: tenantContext.actorUserId ?? null,
-              result: JSON.stringify({ ...fullResult, fase: FASE_ANONIMIZADO }),
+              result: JSON.stringify({ ...fullResult, fase: FASE_ANONIMIZADO, falta: ["texto"] }),
             })
             .where("id", "=", requestId)
             .returning([
@@ -449,12 +446,17 @@ export class PrivacyService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const request = await trx
         .selectFrom("data_subject_requests")
-        .select(["id", "status"])
+        .select(["id", "status", "result"])
         .where("id", "=", requestId)
         .executeTakeFirst();
       if (!request) throw new NotFoundException("pedido não encontrado");
       if (request.status !== "pendente") {
         throw new BadRequestException("pedido já foi concluído ou rejeitado");
+      }
+      if (lerFaseAnonimizado(request.result)) {
+        throw new ConflictException(
+          "O esquecimento está em andamento: o cadastro já foi anonimizado e o pedido não pode mais ser recusado. Retome a execução para concluir.",
+        );
       }
       return trx
         .updateTable("data_subject_requests")
@@ -526,43 +528,41 @@ export class PrivacyService {
           subject_type: subjectType,
           subject_id: subjectId,
           subject_label: ERASED_SUBJECT_LABEL, // AUD14: concluído nasce sem o nome do titular
-          status: "textoJobId" in result ? "pendente" : "concluido",
+          // Só vira "concluido" depois da trilha e do livro (e do texto, pelo worker).
+          status: "pendente",
           requested_by_user_id: tenantContext.actorUserId ?? null,
           executed_by_user_id: tenantContext.actorUserId ?? null,
-          executed_at: new Date().toISOString(),
           notes: "anonimização executada diretamente pela Administração",
           // A marca sai quando a purga e o livro terminam (ver o `.then` abaixo).
-          result: JSON.stringify({ ...result, fase: FASE_ANONIMIZADO }),
+          result: emAndamento(result),
         })
         .returning("id")
         .executeTakeFirstOrThrow();
 
       return { subjectLabel, requestId: inserido.id, result };
     }).then(async ({ subjectLabel, requestId, result }) => {
-      const trail = (result as { textoJobId?: string }).textoJobId
-        ? { auditEntriesDeleted: 0 }
-        : await this.ocultarTrilha(
-            tenantContext.organizationId,
-            (result.auditEntityIds as string[] | undefined) ?? [],
-          );
-      await this.temporal.recordErasure({
-        organizationId: tenantContext.organizationId,
+      const completo = await this.apagarForaDoBanco(tenantContext, requestId, result, {
         kind: subjectType,
         subjectId,
       });
       // Purga e livro terminaram: tira a marca de "fase anonimizado" do pedido. O resultado
       // gravado NUNCA leva o nome do titular (`subjectLabel` só existe na resposta ao chamador).
-      const completo = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
       await withTenant(this.db, tenantContext, (trx) =>
         trx
           .updateTable("data_subject_requests")
-          .set({
-            result: JSON.stringify(
-              completo.textoJobId ? { ...completo, fase: FASE_ANONIMIZADO } : completo,
-            ),
-          })
+          .set(
+            completo.textoJobId
+              ? {
+                  result: JSON.stringify({ ...completo, fase: FASE_ANONIMIZADO, falta: ["texto"] }),
+                }
+              : {
+                  status: "concluido",
+                  executed_at: new Date().toISOString(),
+                  result: JSON.stringify(completo),
+                },
+          )
           .where("id", "=", requestId)
-          .where("status", "=", completo.textoJobId ? "pendente" : "concluido")
+          .where("status", "=", "pendente")
           .execute(),
       );
       const jobId = completo.textoJobId as string | undefined;
@@ -571,6 +571,64 @@ export class PrivacyService {
       }
       return { subjectType, subjectId, subjectLabel, ...completo };
     });
+  }
+
+  /**
+   * O que fica fora da transação da anonimização: ocultar a trilha e registrar no livro. Cada
+   * passo feito sai de `falta`, então repetir não refaz o que terminou; se um falhar, o pedido
+   * segue pendente e a resposta diz que está em andamento.
+   */
+  private async apagarForaDoBanco(
+    tenantContext: TenantContext,
+    requestId: string,
+    result: {
+      auditEntityIds?: unknown;
+      auditEntriesDeleted?: unknown;
+      textoJobId?: unknown;
+    } & object,
+    titular: { kind: "pessoa" | "lead"; subjectId: string; requestId?: string },
+  ) {
+    const textoJobId = result.textoJobId as string | undefined;
+    let trilha = result.auditEntriesDeleted as number | undefined;
+    // As linhas de `audit_log` só existem depois que o trigger commitou. Com volume, quem oculta a
+    // trilha é o worker, antes da troca: aqui não há o que fazer.
+    if (trilha === undefined && !textoJobId) {
+      const feito = await this.ocultarTrilha(
+        tenantContext.organizationId,
+        (result.auditEntityIds as string[] | undefined) ?? [],
+      );
+      trilha = feito.auditEntriesDeleted;
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .updateTable("data_subject_requests")
+          .set({
+            result: JSON.stringify({
+              ...result,
+              auditEntriesDeleted: trilha,
+              fase: FASE_ANONIMIZADO,
+              falta: ["livro"],
+            }),
+          })
+          .where("id", "=", requestId)
+          .where("status", "=", "pendente")
+          .execute(),
+      );
+    }
+    // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
+    try {
+      await this.temporal.recordErasure({
+        organizationId: tenantContext.organizationId,
+        ...titular,
+      });
+    } catch (erro) {
+      new Logger(PrivacyService.name).error(
+        `registro no livro de eliminações falhou (${erro instanceof Error ? erro.name : "desconhecido"})`,
+      );
+      throw new ConflictException(
+        "O esquecimento está em andamento: o cadastro já foi anonimizado, mas o registro no livro de eliminações não terminou. Repita a execução para concluir.",
+      );
+    }
+    return { ...result, textoJobId, auditEntriesDeleted: trilha ?? 0 };
   }
 
   /**

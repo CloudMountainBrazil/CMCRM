@@ -315,6 +315,28 @@ async function purgeTenantData(
           .executeTakeFirst();
         return Number(deleted.numDeletedRows);
       }
+      case "radar_entries": {
+        // Edital que virou lead é histórico comercial e fica. Versões e PDFs caem por cascata.
+        const editais = await sql`delete from radar_entries e where e.checked_at < ${limit}
+            and not exists (select 1 from bid_leads l where l.bid_id = e.bid_id)`.execute(trx);
+        const fila = await sql`delete from radar_pending where created_at < ${limit}`.execute(trx);
+        return Number(editais.numAffectedRows ?? 0) + Number(fila.numAffectedRows ?? 0);
+      }
+      case "supplier_events": {
+        const eventos = await sql`delete from supplier_events
+            where state <> 'pending' and coalesce(decided_at, created_at) < ${limit}`.execute(trx);
+        const isoladas =
+          await sql`delete from supplier_isolated where created_at < ${limit}`.execute(trx);
+        return Number(eventos.numAffectedRows ?? 0) + Number(isoladas.numAffectedRows ?? 0);
+      }
+      case "document_reviews": {
+        // A revisão é privada do autor: o RLS só deixa apagar com a operação declarada (0294).
+        await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+        const apagadas = await sql`delete from document_reviews where saved_at < ${limit}`.execute(
+          trx,
+        );
+        return Number(apagadas.numAffectedRows ?? 0);
+      }
       default:
         throw new Error(`tipo de dado sem implementação de expurgo: ${policy.dataType}`);
     }

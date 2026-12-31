@@ -628,7 +628,11 @@ export function OpportunitiesPage() {
         opportunityId,
         targetStageId: toStageId,
         nextAction: opportunity.nextAction ?? "",
-        expectedCloseDate: initialCloseDateValue(opportunity.expectedCloseDate, stage),
+        expectedCloseDate: initialCloseDateValue(
+          opportunity.expectedCloseDate,
+          stage,
+          opportunity.status,
+        ),
         outcomeReason: "",
       });
       return;

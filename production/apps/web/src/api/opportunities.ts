@@ -84,6 +84,8 @@ export interface OpportunityListItemDto {
   riskSeverity?: "baixo" | "medio" | "alto" | "critico" | null;
   outcomeReason: string | null;
   latestProposalSummary: string | null;
+  /** Versão da proposta liberada de onde o valor vem; nula = estimativa editável. */
+  valueProposalVersion?: number | null;
   /** CRM-FINAL4: estado vivo da proposta do Pre-Sales mais recente (mesmo cálculo da lista de propostas). */
   latestProposalPresalesEstado?: string | null;
   risks: string[];

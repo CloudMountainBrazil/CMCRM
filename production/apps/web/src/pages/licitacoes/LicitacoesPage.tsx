@@ -188,7 +188,9 @@ export function LicitacoesPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-            <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
+            <table
+              className={`lista-com-respiro w-full border-collapse font-sans text-xs ${cartoes.bloco}`}
+            >
               <caption className="sr-only">Licitações</caption>
               <thead className={cartoes.cabecalho}>
                 <tr>

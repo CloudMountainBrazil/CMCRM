@@ -144,6 +144,27 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
       "Resumo, transcrição, capítulos e participantes recebidos do Read.ai — antes ou depois de casados com empresa/oportunidade.",
     defaultDays: 1095,
   },
+  /** Sem prazo sugerido (R11-04): quem define é o administrador. */
+  {
+    key: "radar_entries",
+    label: "Editais do Radar sem lead",
+    description:
+      "Editais coletados que não viraram lead, com versões e os que aguardavam dados. A idade conta da última vez em que a fonte o mostrou.",
+    defaultDays: null,
+  },
+  {
+    key: "supplier_events",
+    label: "Mensagens de portais de fornecedores",
+    description:
+      "Eventos já decididos e o registro das mensagens isoladas. O que ainda espera decisão fica.",
+    defaultDays: null,
+  },
+  {
+    key: "document_reviews",
+    label: "Rascunhos de revisão de documento",
+    description: "O que foi revisado e não confirmado. O documento fica.",
+    defaultDays: null,
+  },
 ] as const;
 
 export function findRetentionDataType(key: string): RetentionDataType | undefined {

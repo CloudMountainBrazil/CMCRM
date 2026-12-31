@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
+import { assertValorLivre } from "./value-lock.js";
 
 /**
  * F4 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a TRILHA DE VALOR (D21).
@@ -22,7 +23,7 @@ import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
  *
  * ## O que este serviço NÃO faz
  *
- * Não decide se o valor deve mudar. Quem decide é quem chama — a edição da oportunidade, o retrato
+ * Não decide se o valor deve mudar (fora a trava da proposta liberada, `value-lock.ts`). Quem decide é quem chama — a edição da oportunidade, o retrato
  * do projeto, a proposta que chega. Este serviço aplica e registra, na mesma transação, porque um
  * valor aplicado sem linha na trilha é exatamente o que a D21 existe para impedir; e uma linha sem
  * o valor aplicado seria uma medição de algo que não aconteceu.
@@ -244,6 +245,7 @@ export class ValueTrailService {
     const trocouMoeda = anterior !== null && moeda !== moedaAnterior;
     if (!trocouMoeda && anterior !== null && Math.round(anterior * 100) === Math.round(novo * 100))
       return null;
+    if (mudanca.origem !== "proposal") await assertValorLivre(trx, mudanca.opportunityId);
 
     const ocorridoEm = mudanca.ocorridoEm ?? new Date().toISOString();
 

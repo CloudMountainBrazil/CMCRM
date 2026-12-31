@@ -666,6 +666,10 @@ main table > tbody > tr > td:not([colspan]) {
   padding-block: 0.0625rem;
   line-height: 1.15;
 }
+/* Linha de várias linhas de texto (licitações): a compacta encostava o texto nas bordas. */
+main table.lista-com-respiro > tbody > tr > td:not([colspan]) {
+  padding-block: 0.5rem;
+}
 main table > tbody > tr > td:not([colspan]) :where(*) {
   line-height: 1.15;
 }

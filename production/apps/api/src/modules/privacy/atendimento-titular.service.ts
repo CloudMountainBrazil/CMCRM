@@ -39,6 +39,7 @@ const LUGARES_COM_REVISAO = new Set([
   "Mensagens da equipe",
   "Radar (aviso publicado)",
   "Radar (edital na fila)",
+  "Reuniões (título, participantes, transcrição e resumo)",
 ]);
 
 /** Só o dado comercial do evento do portal: nunca a caixa, o remetente ou a mensagem. */
@@ -263,6 +264,43 @@ export class AtendimentoTitularService {
     }
   }
 
+  /**
+   * Reuniões em que o nome completo do titular consta entre os participantes: só data, título e
+   * situação (ata e transcrição são de várias pessoas). Com homônimo cadastrado, não entra: avisa.
+   */
+  private async reunioesComONome(
+    trx: Transaction<Database>,
+    nome: string | null,
+    avisos: string[],
+  ): Promise<SecaoDoTitular> {
+    const titulo = "Reuniões em que você consta como participante";
+    const alvo = nome?.trim().toLowerCase();
+    if (!alvo) return { titulo, registros: [] };
+    const linhas = await trx
+      .selectFrom("meetings")
+      .select(["scheduled_at", "title", "situation"])
+      .where(
+        sql<boolean>`exists (select 1 from unnest(attendee_names) a where lower(btrim(a)) = ${alvo})`,
+      )
+      .orderBy("scheduled_at")
+      .execute();
+    if (linhas.length === 0) return { titulo, registros: [] };
+    const { rows } = await sql<{ n: string }>`
+      select count(*)::text as n from people
+       where anonymized_at is null and lower(btrim(name)) = ${alvo}`.execute(trx);
+    if (Number(rows[0]?.n ?? 0) > 1) {
+      avisos.push(
+        `${linhas.length} reunião(ões) citam um participante com o mesmo nome de mais de um cadastro e não entraram: revise antes de entregar.`,
+      );
+      return { titulo, registros: [] };
+    }
+    return secao(titulo, linhas, {
+      scheduled_at: "Quando",
+      title: "Título",
+      situation: "Situação",
+    });
+  }
+
   /** O funcionário: o cadastro e o que ele mesmo escreveu, sem as mensagens dos outros. */
   private async usuario(
     trx: Transaction<Database>,
@@ -316,6 +354,13 @@ export class AtendimentoTitularService {
       .orderBy("seq")
       .execute();
     await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+    // Só o que o próprio usuário registrou; transcrição e resumo trazem a fala de terceiros.
+    const reunioes = await trx
+      .selectFrom("meetings")
+      .select(["scheduled_at", "title", "situation", "outcome", "notes_text"])
+      .where("created_by_user_id", "=", id)
+      .orderBy("scheduled_at")
+      .execute();
     const doRadar = await this.registrosDoUsuario(trx, id);
     return [
       secao("Cadastro", [u as unknown as Linha], {
@@ -345,6 +390,13 @@ export class AtendimentoTitularService {
       secao("Perguntas que você fez ao copiloto", perguntas, {
         created_at: "Quando",
         content: "Texto",
+      }),
+      secao("Reuniões que você registrou", reunioes, {
+        scheduled_at: "Quando",
+        title: "Título",
+        situation: "Situação",
+        outcome: "Resultado",
+        notes_text: "Ata",
       }),
       ...doRadar,
     ];
@@ -531,6 +583,7 @@ export class AtendimentoTitularService {
         subject: "Assunto",
         notes: "Anotações",
       }),
+      await this.reunioesComONome(trx, p.name, avisos),
       await this.campos(trx, "person", id),
     ];
   }
@@ -585,6 +638,7 @@ export class AtendimentoTitularService {
         },
         avisos,
       ),
+      await this.reunioesComONome(trx, l.contact_name, avisos),
       await this.campos(trx, "lead", id),
       secao(
         "Eventos de portal de fornecedores deste contato",

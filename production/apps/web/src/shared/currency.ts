@@ -31,7 +31,8 @@ export function formatCurrencyBRL(
       return `${moeda} ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
   }
-  if (value >= 1_000_000) {
+  // 999.999 arredonda para "1.000 mil": a partir daí já é milhão.
+  if (value >= 999_950) {
     return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;
   }
   if (value >= 10_000) {

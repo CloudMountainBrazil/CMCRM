@@ -37,7 +37,8 @@ import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
  * contagem/dias, continuam número cru de propósito.
  */
 function formatCurrencyBRLParaFatos(value: number): string {
-  if (value >= 1_000_000) {
+  // 999.999 arredonda para "1.000 mil": a partir daí já é milhão.
+  if (value >= 999_950) {
     return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
   }
   if (value >= 10_000) {

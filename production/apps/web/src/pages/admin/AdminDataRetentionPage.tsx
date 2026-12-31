@@ -56,6 +56,24 @@ function formatDate(value: string | null): string {
   return formatEventTimestamp(value);
 }
 
+const PASSO_QUE_FALTA: Record<string, string> = {
+  trilha: "ocultar o titular na trilha de auditoria",
+  livro: "registrar no livro de eliminações",
+  texto: "terminar a troca do nome nos textos",
+};
+
+/**
+ * Anonimizou e parou no meio: devolve o que falta. `null` quando não há o que retomar por botão
+ * (pedido novo, concluído, ou só a troca de texto, que o worker termina sozinho).
+ */
+export function faltaDoEsquecimento(request: DataSubjectRequestDto): string | null {
+  const r = request.result as { fase?: string; falta?: string[] } | null;
+  if (request.status !== "pendente" || !r?.fase) return null;
+  const falta = r.falta ?? ["trilha", "livro"];
+  if (falta.every((passo) => passo === "texto")) return null;
+  return falta.map((passo) => PASSO_QUE_FALTA[passo] ?? passo).join("; ");
+}
+
 /** Já executado, com a troca de texto ainda aberta: não se executa nem se recusa de novo. */
 function trocaEmCurso(request: DataSubjectRequestDto): boolean {
   const r = request.result as { textoJobId?: string } | null;
@@ -444,12 +462,29 @@ export function AdminDataRetentionPage() {
                               </td>
                               <td className="px-3 py-2">
                                 <Badge variant={badge?.variant ?? "inactive"}>
-                                  {badge?.label ?? request.status}
+                                  {faltaDoEsquecimento(request)
+                                    ? "Em andamento"
+                                    : (badge?.label ?? request.status)}
                                 </Badge>
+                                {faltaDoEsquecimento(request) ? (
+                                  <span className="mt-1 block type-aux text-text-muted">
+                                    Falta: {faltaDoEsquecimento(request)}.
+                                  </span>
+                                ) : null}
                                 <AndamentoDoPedido pedido={request} />
                               </td>
                               <td className="w-px whitespace-nowrap px-3 py-2 align-top">
-                                {trocaEmCurso(request) ? (
+                                {faltaDoEsquecimento(request) ? (
+                                  <div className="flex justify-end">
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      onClick={() => setEsquecer(request)}
+                                    >
+                                      Retomar
+                                    </Button>
+                                  </div>
+                                ) : trocaEmCurso(request) ? (
                                   <span className="block text-right type-aux text-text-muted">
                                     Ver o andamento acima
                                   </span>

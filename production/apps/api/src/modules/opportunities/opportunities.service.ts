@@ -36,6 +36,7 @@ import {
 } from "./perfis-que-atribuem.js";
 import { PresalesService } from "../presales/presales.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
+import { assertValorLivre, VERSAO_QUE_TRAVA_O_VALOR_SQL } from "../value-trail/value-lock.js";
 import { resolverPipelineEEtapa } from "./pipeline-routing.js";
 import {
   enqueueAutomationRuns,
@@ -95,6 +96,8 @@ const DETAIL_COLUMNS = [
   "opportunities.status",
   "opportunities.value",
   "opportunities.currency",
+  // Preenchida = o valor vem da proposta liberada e não se edita.
+  VERSAO_QUE_TRAVA_O_VALOR_SQL.as("valueProposalVersion"),
   "opportunities.expected_close_date as expectedCloseDate",
   "opportunities.probability",
   "opportunities.next_action as nextAction",
@@ -783,6 +786,7 @@ export class OpportunitiesService {
           "vertical_id as verticalId",
           "subvertical_id as subverticalId",
           "status",
+          "currency",
         ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
@@ -827,6 +831,9 @@ export class OpportunitiesService {
           origem: "vendedor",
           usuarioId: viewer.userId,
         });
+      } else if (dto.currency !== undefined && dto.currency !== existing.currency) {
+        // Trocar só a moeda também troca a quantia: a mesma trava vale.
+        await assertValorLivre(trx, id);
       }
 
       /*
@@ -1066,9 +1073,17 @@ export class OpportunitiesService {
       }
 
       const nextAction = dto.nextAction ?? existing.nextAction;
-      const existingExpectedCloseDate = existing.expectedCloseDate
-        ? existing.expectedCloseDate.toISOString()
-        : null;
+      // Reabrir: a data passada é a do fechamento desfeito, não uma previsão.
+      const dataDesfeita =
+        targetStage.type === "aberta" &&
+        existing.status !== "aberta" &&
+        !!existing.expectedCloseDate &&
+        existing.expectedCloseDate.toISOString().slice(0, 10) <
+          new Date().toISOString().slice(0, 10);
+      const existingExpectedCloseDate =
+        existing.expectedCloseDate && !dataDesfeita
+          ? existing.expectedCloseDate.toISOString()
+          : null;
       // A previsão é outra informação: a data da venda só a preenche quando ela está vazia.
       const expectedCloseDate =
         dto.expectedCloseDate ?? existingExpectedCloseDate ?? dto.effectiveCloseDate ?? null;

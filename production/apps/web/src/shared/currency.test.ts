@@ -25,6 +25,8 @@ describe("formatCurrencyBRL", () => {
   it("abrevia valores na casa dos milhões com sufixo 'mi'", () => {
     expect(formatCurrencyBRL(1_000_000)).toBe("R$ 1 mi");
     expect(formatCurrencyBRL(1_250_000)).toBe("R$ 1,25 mi");
+    expect(formatCurrencyBRL(999_999)).toBe("R$ 1 mi");
+    expect(formatCurrencyBRL(999_949)).toBe("R$ 999,9 mil");
   });
 });
 
