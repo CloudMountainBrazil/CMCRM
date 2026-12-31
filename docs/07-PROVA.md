@@ -1204,3 +1204,11 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 ## 31/12/2026 — sexta revisão (FECHAREV6)
 
 `apps/api/test/integration/rev6-3112.spec.ts` (ocultação repetida com o papel de retenção, encerramento, B1, B3) e o caso 503 em `r10-mensagens-cmpcp.spec.ts`.
+
+## 31/12/2026 — PUBDEV (`88525b1b` no DEV, base nova)
+
+- Worker: 415/415 em cinco rodadas do pacote inteiro com carga. O vermelho anterior era corrida entre arquivos de teste na fila global de automações (reproduzida; corrigida com trava de banco no próprio teste).
+- `db` 46/46 em banco zerado; web 970/970; API nos specs de privacidade, trilha e afins 280 (1 pulado). A API inteira tinha sido rodada em `8e6f9b64`.
+- Volta ensaiada: antiga com 173 migrações (até `0183`) intacta; nova com 209 (até `0297`).
+- Pela tela em 1850 e 390: entrar, Radar, fornecedor até oportunidade, pedido de acesso encerrado sem abrir, esquecimento encerrado sem conferir, tela do CMPCP. Capturas em `evidencias/pubdev/` do dossiê da conferência.
+- Não provado: par real com o CMPCP, IA, envio de e-mail, CMIaM na instalação nova.

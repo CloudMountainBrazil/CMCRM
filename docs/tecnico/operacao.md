@@ -177,3 +177,11 @@ Aditiva: três colunas em `proposals`.
 
 Depois que uma versão com a cifra das mensagens (0200 em diante, incluindo o texto da mensagem de fornecedor) gravar dado, **não volte o código para uma versão anterior a ela**. O código antigo não decifra: o esquecimento não acha o nome dentro do texto cifrado e conclui como se não houvesse citação, e a exportação leva o texto cifrado. A migração 0200 recusa a volta quando há mensagem cifrada, mas voltar só a imagem não passa por ela, e a coluna do fornecedor não entra nessa conferência. A falha se corrige para a frente, com uma versão nova.
 
+## DEV (cmcrm-dev-01) desde 31/12/2026: instalação nova
+
+O DEV roda `88525b1b` numa instalação separada, em `/home/sakae/cmcrm-dev-v2` (projeto Compose `cmcrm-dev-v2`), com base, volumes, rede e chaves próprios e só dados inventados. Sem CMSaaS (logo, sem IA), sem CMIaM, sem caixa externa; a coleta do Radar está desligada.
+
+- Endereço: `https://cmcrm-dev-01.tail7af88b.ts.net`. Contas `@exemplo.invalid`; senhas em `/home/sakae/cmcrm-dev-v2/acesso/senhas.txt` (0600).
+- **Voltar** para a versão e a base anteriores (`6b161cf9`, livro `0183`): `./voltar.sh`. **Avançar** de novo: `./avancar.sh`. Nada é apagado.
+- Nunca aponte o código antigo para a base nova, nem rode `docker compose up` da instalação antiga com a nova no ar (mesmas portas 3200 e 4273).
+- Para ligar o CMPCP depois: acrescentar `CMSAAS_BASE_URL` e `CMSAAS_INSTALLATION_API_KEY` em `shared.env` (isso também habilita a IA pelo CMSaaS) e criar a ligação no CMSaaS.
