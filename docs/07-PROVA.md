@@ -1228,3 +1228,7 @@ No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, 
 ## 31/12/2026 — oitava revisão (FECHAREV8)
 
 `apps/api/test/integration/rev8-3112.spec.ts`, pela rota inteira: no código `405d022f` falham os casos de B1, B3 e B4; o de B2 passa sem mudança.
+
+- Suíte inteira em `3cacc28d`: API 3070 passaram, 4 puladas (16 partes); web 974; worker 415; db 46; integrations-security 62; ai-gateway 30; update-plan 10. Nenhuma falha.
+- DEV (base fictícia, sem migração): API, worker e web em `3cacc28d`; IA desligada antes e depois. Diálogo de encerramento em 1850 e 390, sem rolagem lateral; o botão só libera com a confirmação (respostas de privacidade simuladas, nada gravado).
+- Não provado: par real com o CMPCP, IA, e-mail, CMIaM na instalação nova. Os 124 cenários em três motores não rodaram; o comando está no dossiê da conferência (`entrega/BATERIA-124.md`).
