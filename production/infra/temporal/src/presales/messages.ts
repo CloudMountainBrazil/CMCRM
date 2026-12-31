@@ -1,4 +1,4 @@
-import { lerEstadoDoPar, lerTexto, resolvePairKey, withTenant, type Database } from "db";
+import { decifrarTexto, lerEstadoDoPar, resolvePairKey, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { enviarMensagem, enviarLeitura, PortaIndisponivelError } from "./port-client.js";
@@ -96,23 +96,18 @@ export async function entregarMensagem(
   }
 
   if (enviar) {
-    const lido = lerTexto(
-      input.organizationId,
-      "opportunity_messages.body",
-      m.id,
-      m.body,
-      m.cifraChave,
-    );
-    // A marca de ilegível nunca vai ao outro lado no lugar da mensagem.
-    if (lido.ilegivel) {
-      return falhar("O texto desta mensagem não pôde ser aberto. Avise quem administra o sistema.");
-    }
     const corpo = {
       schema_version: 1,
       message_id: m.id,
       demand_ref: m.demandRef,
       crm_opportunity_id: m.opportunityId,
-      body: lido.texto,
+      body: decifrarTexto(
+        input.organizationId,
+        "opportunity_messages.body",
+        m.id,
+        m.body,
+        m.cifraChave,
+      ),
       actor: { crm_user_id: m.senderUserId ?? "", name: m.senderName },
       sent_at: new Date(m.createdAt).toISOString(),
     };
