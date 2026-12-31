@@ -2,6 +2,12 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — pedido de acesso com registro ilegível (PUBDEV, 31/12/2026)
+
+- **Encerrar sem abrir:** o pedido de acesso ou portabilidade preso só em registro que não abre pode ser concluído pelo administrador, com motivo e senha, depois de entregue o arquivo que diz ao titular o que não foi possível abrir. Fica na trilha e não volta.
+- **Arquivo do titular:** quando há registro ilegível, traz a seção **O que não foi possível abrir**, com o lugar e a quantidade.
+- Sem migração.
+
 ## Não publicado — sexta revisão (FECHAREV6, 31/12/2026)
 
 - **Encerrar sem conferir:** a troca de texto presa só em registro ilegível pode ser fechada pelo administrador, com motivo e senha. Fica na trilha, e o nome, o e-mail e o telefone guardados para a busca são apagados.

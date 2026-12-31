@@ -122,6 +122,13 @@ export function baixarExportacao(id: string): Promise<{ blob: Blob; fileName: st
   return apiDownload(`/privacy/export/${id}/file`);
 }
 
+export function encerrarPedidoSemAbrir(
+  id: string,
+  payload: { motivo: string; senha?: string },
+): Promise<unknown> {
+  return apiPost(`/privacy/data-subject-requests/${id}/close`, payload);
+}
+
 /** Como a pessoa confirma a identidade: a própria senha, ou ter entrado há pouco pelo CMIaM. */
 export interface ConfirmacaoDto {
   modo: "senha" | "entrada";

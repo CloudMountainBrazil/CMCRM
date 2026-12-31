@@ -283,3 +283,91 @@ describe("B3: oportunidade fechada ainda diz quem atende", () => {
     expect(owner_id).toBe(vendedor.id);
   });
 });
+
+describe("PUBDEV: acesso preso em registro que não abre encerra com motivo", () => {
+  const pedir = async () => {
+    const dono = await createSyntheticUser(org, `t-${randomUUID()}@exemplo.invalid`, "org_admin");
+    await new TeamInboxService(db).send(de(dono), {
+      peer: admin.id,
+      requestId: randomUUID(),
+      text: "carta do titular",
+    } as never);
+    const carta = await um(
+      sql<{ id: string; envelope: string }>`select id, envelope from team_letters
+        where organization_id = ${org.id} order by seq desc limit 1`,
+    );
+    await rodar(
+      sql`update team_letters set envelope = ${randomBytes(60).toString("base64")}
+        where id = ${carta.id}`,
+    );
+    const pedido = await privacidade.createDataSubjectRequest(de(admin), {
+      kind: "acesso",
+      subjectType: "usuario",
+      subjectId: dono.id,
+    });
+    return { dono, carta, id: pedido.id };
+  };
+  const entregar = (id: string) =>
+    atendimento.entregar(de(admin), id, {
+      forma: "pessoalmente",
+      resposta: "Arquivo entregue em mãos.",
+    });
+  const encerrar = (id: string) =>
+    atendimento.encerrarSemAbrir(de(admin), id, "A chave antiga foi perdida.");
+
+  it("só depois de avisar o titular no arquivo; uma vez só, mesmo com duas pessoas", async () => {
+    const { id } = await pedir();
+    await expect(encerrar(id)).rejects.toMatchObject({ status: 409 });
+    const arquivo = await atendimento.preparar(de(admin), id);
+    expect(arquivo.conteudo).toContain("O que não foi possível abrir");
+    expect(arquivo.conteudo).toContain("Mensagens que você escreveu para a equipe");
+    await expect(encerrar(id)).rejects.toMatchObject({ status: 409 });
+    expect((await entregar(id)).status).toBe("pendente");
+    const duas = await Promise.allSettled([encerrar(id), encerrar(id)]);
+    expect(duas.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const linha = await um(
+      sql<{
+        status: string;
+        result: { encerramento: { motivo: string; semAbrir: Record<string, number> } };
+      }>`select status, result from data_subject_requests where id = ${id}`,
+    );
+    expect(linha.status).toBe("concluido");
+    expect(linha.result.encerramento.motivo).toBe("A chave antiga foi perdida.");
+    expect(Object.values(linha.result.encerramento.semAbrir)).toEqual([1]);
+    await expect(atendimento.preparar(de(admin), id)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("recusa se a chave voltou, se é de outra organização e se o motivo tem dado do titular", async () => {
+    const { id, carta, dono } = await pedir();
+    await atendimento.preparar(de(admin), id);
+    await entregar(id);
+    for (const motivo of ["curto", `chave do ${dono.email} perdida`]) {
+      await expect(atendimento.motivoDoEncerramento(de(admin), id, motivo)).rejects.toMatchObject({
+        status: 400,
+      });
+    }
+    const outra = await createSyntheticOrg("rev6-acesso");
+    orgs.push(outra);
+    const alheio = await createSyntheticUser(
+      outra,
+      `o-${randomUUID()}@exemplo.invalid`,
+      "org_admin",
+    );
+    await expect(
+      atendimento.encerrarSemAbrir(tenantOf(outra, alheio), id, "A chave antiga foi perdida."),
+    ).rejects.toMatchObject({ status: 404 });
+    await rodar(sql`update team_letters set envelope = ${carta.envelope} where id = ${carta.id}`);
+    await expect(encerrar(id)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("arquivo entregue antes desta regra não encerra: prepara e entrega de novo", async () => {
+    const { id } = await pedir();
+    await atendimento.preparar(de(admin), id);
+    await entregar(id);
+    await rodar(
+      sql`update data_subject_requests set result = result #- '{preparado,semAbrir}'
+        where id = ${id}`,
+    );
+    await expect(encerrar(id)).rejects.toMatchObject({ status: 409 });
+  });
+});

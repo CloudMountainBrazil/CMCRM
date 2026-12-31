@@ -4972,3 +4972,8 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - Troca presa só em registro ilegível: o administrador encerra, com motivo, senha e trilha; o `spec` é apagado.
 - A ocultação da trilha precisa se repetir, e não há de onde reler os identificadores depois da primeira. A própria `audit_log_subject_mask` guarda o que leu em `erasure_mask_terms` (sem GRANT ao programa nem à retenção) enquanto há troca aberta. Alternativa descartada: passar identificadores por parâmetro, que deixaria o programa mandar ocultar qualquer texto da trilha.
 - Sem volta de código para versão anterior à cifra (decisão de roteiro, `docs/tecnico/operacao.md`).
+
+## 31/12/2026 — pedido de acesso preso em registro ilegível (PUBDEV)
+
+- Encerra com motivo, senha e trilha, como o esquecimento, e só depois da entrega registrada do arquivo que diz ao titular o que não abriu. O aviso vai no próprio arquivo porque o produto não envia a resposta sozinho.
+- O servidor reconta na hora do encerramento: se a quantidade por lugar mudou (chave voltou ou outro registro parou de abrir), recusa e pede nova entrega.

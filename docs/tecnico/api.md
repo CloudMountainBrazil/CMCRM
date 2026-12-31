@@ -146,6 +146,7 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 | `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
 | `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |
 | `POST /privacy/data-subject-requests/:id/deliver` | Registra forma e resposta da entrega e conclui o pedido. |
+| `POST /privacy/data-subject-requests/:id/close` | Encerra acesso ou portabilidade preso em registro ilegível: `motivo` (10 a 500, sem dados do titular) e `senha`. Exige a entrega registrada; 409 se o que não abre mudou. Trilha `privacy.access_closed_unopened`. |
 | `POST /integrations/cmpex/outbox/:id/discard` | Desiste do envio, com motivo (10 a 500 letras). |
 | `GET /entity-merges` | Mesclagens recentes. |
 

@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import {
   avisosDasConversas,
@@ -73,6 +79,32 @@ function secao(titulo: string, linhas: Linha[], rotulos: Record<string, string>)
   return { titulo, registros: linhas.map((l) => registro(l, rotulos)).filter((r) => r.length > 0) };
 }
 
+interface ResultadoDoAtendimento {
+  preparado?: { ilegiveis?: number; semAbrir?: Record<string, number> };
+  entrega?: { em: string; forma: string; resposta?: string };
+}
+
+const lerResultado = (valor: unknown) =>
+  (typeof valor === "string" ? JSON.parse(valor) : valor) as ResultadoDoAtendimento | null;
+
+const mesmasContagens = (a: Record<string, number>, b: Record<string, number>) =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([lugar, n]) => b[lugar] === n);
+
+function secaoDoQueNaoAbriu(semAbrir: Record<string, number>): SecaoDoTitular {
+  return {
+    titulo: "O que não foi possível abrir",
+    registros: Object.entries(semAbrir).map(([lugar, quantidade]) => [
+      { campo: "Onde", valor: lugar },
+      { campo: "Quantos registros", valor: String(quantidade) },
+      {
+        campo: "O que significa",
+        valor: "Estão guardados, mas não puderam ser abertos, e o conteúdo não consta aqui.",
+      },
+    ]),
+  };
+}
+
 function escapar(valor: string): string {
   return valor
     .replaceAll("&", "&amp;")
@@ -115,15 +147,38 @@ export function paginaDoTitular(titulo: string, secoes: SecaoDoTitular[]): strin
 export class AtendimentoTitularService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
-  /** Quantos registros ilegíveis entraram no arquivo em preparo (chave: os avisos daquele preparo). */
-  private readonly ilegiveisPorAviso = new WeakMap<string[], Set<string>>();
+  /** Registros ilegíveis do arquivo em preparo, id -> lugar (chave: os avisos daquele preparo). */
+  private readonly ilegiveisPorAviso = new WeakMap<string[], Map<string, string>>();
 
-  /** Por id: a mesma mensagem vista por dois caminhos conta uma vez. */
-  private marcarIlegiveis(avisos: string[], ids: string[]): void {
-    this.ilegiveisPorAviso.set(
-      avisos,
-      new Set([...(this.ilegiveisPorAviso.get(avisos) ?? []), ...ids]),
-    );
+  /** Por id: a mesma mensagem vista por dois caminhos conta uma vez (vale o último lugar). */
+  private marcarIlegiveis(avisos: string[], ids: string[], lugar: string): void {
+    const mapa = this.ilegiveisPorAviso.get(avisos) ?? new Map<string, string>();
+    for (const id of ids) mapa.set(id, lugar);
+    this.ilegiveisPorAviso.set(avisos, mapa);
+  }
+
+  private semAbrirPorLugar(avisos: string[]): Record<string, number> {
+    const total: Record<string, number> = {};
+    for (const lugar of this.ilegiveisPorAviso.get(avisos)?.values() ?? []) {
+      total[lugar] = (total[lugar] ?? 0) + 1;
+    }
+    return total;
+  }
+
+  /** O que o arquivo do titular vai reunir, e o que dele não abriu. */
+  private async reunir(
+    trx: Transaction<Database>,
+    organizationId: string,
+    pedido: { subject_type: string; subject_id: string },
+  ) {
+    const avisos: string[] = [];
+    const montar = {
+      pessoa: () => this.pessoa(trx, organizationId, pedido.subject_id, avisos),
+      lead: () => this.lead(trx, organizationId, pedido.subject_id, avisos),
+      usuario: () => this.usuario(trx, organizationId, pedido.subject_id, avisos),
+    }[pedido.subject_type as "pessoa" | "lead" | "usuario"];
+    const gravadas = await montar();
+    return { gravadas, avisos, semAbrir: this.semAbrirPorLugar(avisos) };
   }
 
   private async pedidoAberto(trx: Transaction<Database>, id: string) {
@@ -131,6 +186,8 @@ export class AtendimentoTitularService {
       .selectFrom("data_subject_requests")
       .select(["id", "kind", "subject_type", "subject_id", "status", "result"])
       .where("id", "=", id)
+      // Preparar, entregar e encerrar o mesmo pedido um de cada vez.
+      .forUpdate()
       .executeTakeFirst();
     if (!pedido?.subject_id) throw new NotFoundException("pedido não encontrado");
     if (pedido.kind === "esquecimento") {
@@ -149,13 +206,14 @@ export class AtendimentoTitularService {
   ): Promise<ArquivoDoTitular> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const pedido = await this.pedidoAberto(trx, pedidoId);
-      const avisos: string[] = [];
-      const montar = {
-        pessoa: () => this.pessoa(trx, tenantContext.organizationId, pedido.subject_id, avisos),
-        lead: () => this.lead(trx, tenantContext.organizationId, pedido.subject_id, avisos),
-        usuario: () => this.usuario(trx, tenantContext.organizationId, pedido.subject_id, avisos),
-      }[pedido.subject_type as "pessoa" | "lead" | "usuario"];
-      const gravadas = await montar();
+      const { gravadas, avisos, semAbrir } = await this.reunir(
+        trx,
+        tenantContext.organizationId,
+        pedido,
+      );
+      const ilegiveis = Object.values(semAbrir).reduce((a, b) => a + b, 0);
+      // O titular lê no próprio arquivo o que não foi possível abrir.
+      if (ilegiveis > 0) gravadas.push(secaoDoQueNaoAbriu(semAbrir));
       const portabilidade = pedido.kind === "portabilidade";
       const secoes = portabilidade ? gravadas : secoesLegiveis(gravadas);
       const titulo = portabilidade ? "Portabilidade dos seus dados" : "Seus dados pessoais";
@@ -172,7 +230,8 @@ export class AtendimentoTitularService {
               em: agora.toISOString(),
               arquivo: nome,
               sha256,
-              ilegiveis: this.ilegiveisPorAviso.get(avisos)?.size ?? 0,
+              ilegiveis,
+              semAbrir,
             },
           }),
         })
@@ -213,6 +272,70 @@ export class AtendimentoTitularService {
           result: JSON.stringify({
             preparado: anterior.preparado,
             entrega: { em: agora, forma: dto.forma, resposta: dto.resposta.trim() },
+          }),
+        })
+        .where("id", "=", pedidoId)
+        .returning(["id", "status", "executed_at as executedAt"])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /** O motivo do encerramento vai para o pedido e para a trilha: sem dado do titular. */
+  async motivoDoEncerramento(tenantContext: TenantContext, pedidoId: string, motivo: string) {
+    const limpo = motivo.trim();
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const pedido = await this.pedidoAberto(trx, pedidoId);
+      const linha = await trx
+        .selectFrom("data_subject_requests")
+        .select("subject_label")
+        .where("id", "=", pedido.id)
+        .executeTakeFirstOrThrow();
+      const baixo = limpo.toLocaleLowerCase("pt-BR");
+      const partes = linha.subject_label
+        .toLocaleLowerCase("pt-BR")
+        .split(/\s+/)
+        .filter((p) => p.length > 3);
+      if (limpo.length < 10 || limpo.includes("@") || partes.some((p) => baixo.includes(p))) {
+        throw new BadRequestException(
+          "Escreva o motivo com pelo menos 10 caracteres e sem dados do titular.",
+        );
+      }
+      return limpo;
+    });
+  }
+
+  /**
+   * Fecha o pedido que só não conclui porque há registro que não abre (chave perdida). Pede a
+   * entrega já registrada do arquivo que diz ao titular o que ficou sem abrir, e confere na hora
+   * se continua sem abrir a mesma quantidade. Sem volta.
+   */
+  async encerrarSemAbrir(tenantContext: TenantContext, pedidoId: string, motivo: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const pedido = await this.pedidoAberto(trx, pedidoId);
+      const anterior = lerResultado(pedido.result);
+      const avisado = anterior?.preparado?.semAbrir;
+      if (!anterior?.entrega || !avisado || !anterior.preparado?.ilegiveis) {
+        throw new ConflictException(
+          "Só se encerra depois de entregar o arquivo que diz ao titular o que não abriu. Prepare o arquivo e registre a entrega.",
+        );
+      }
+      const { semAbrir } = await this.reunir(trx, tenantContext.organizationId, pedido);
+      if (!mesmasContagens(avisado, semAbrir)) {
+        throw new ConflictException(
+          "O que não abre mudou desde a entrega. Prepare o arquivo e entregue de novo.",
+        );
+      }
+      const agora = new Date().toISOString();
+      return trx
+        .updateTable("data_subject_requests")
+        .set({
+          status: "concluido",
+          executed_at: agora,
+          executed_by_user_id: tenantContext.actorUserId ?? null,
+          result: JSON.stringify({
+            preparado: anterior.preparado,
+            entrega: anterior.entrega,
+            encerramento: { em: agora, motivo, semAbrir },
           }),
         })
         .where("id", "=", pedidoId)
@@ -290,7 +413,7 @@ export class AtendimentoTitularService {
       );
     }
     if (n.semAbrir.length > 0) {
-      this.marcarIlegiveis(avisos, n.semAbrir);
+      this.marcarIlegiveis(avisos, n.semAbrir, "Mensagens de negócios que podem citar você");
       avisos.push(
         `${n.semAbrir.length} mensagem(ns) de conversas de negócio não puderam ser abertas e não foram conferidas. O pedido não se conclui enquanto houver registro ilegível.`,
       );
@@ -492,9 +615,18 @@ export class AtendimentoTitularService {
       .execute();
     const doRadar = await this.registrosDoUsuario(trx, id);
     const semAbrir: string[] = [];
+    const lugares = new Map<string, string>();
     const abrir = (...args: Parameters<typeof lerTexto>) => {
       const lido = lerTexto(...args);
-      if (lido.ilegivel) semAbrir.push(args[2]);
+      if (lido.ilegivel) {
+        semAbrir.push(args[2]);
+        lugares.set(
+          args[2],
+          args[1] === "team_letters.envelope"
+            ? "Mensagens que você escreveu para a equipe"
+            : "Mensagens que você escreveu nos negócios",
+        );
+      }
       return lido.texto;
     };
     const doNegocio = mensagens.map((m) => ({
@@ -509,7 +641,7 @@ export class AtendimentoTitularService {
       avisos.push(
         `${semAbrir.length} mensagem(ns) suas não puderam ser abertas e estão marcadas no arquivo. O pedido não se conclui enquanto houver registro ilegível.`,
       );
-      this.marcarIlegiveis(avisos, semAbrir);
+      for (const [linha, lugar] of lugares) this.marcarIlegiveis(avisos, [linha], lugar);
     }
     const acessos = await sql<Linha>`
       select created_at, last_used_at, ip, user_agent from user_sessions

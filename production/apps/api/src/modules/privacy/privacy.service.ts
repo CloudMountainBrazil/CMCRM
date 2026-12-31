@@ -696,7 +696,7 @@ export class PrivacyService {
   private async tirarRespostas(trx: Transaction<Database>, subjectId: string) {
     await trx
       .updateTable("data_subject_requests")
-      .set({ result: sql`result #- '{entrega,resposta}'` })
+      .set({ result: sql`result #- '{entrega,resposta}' #- '{encerramento,motivo}'` })
       .where("subject_id", "=", subjectId)
       .where("kind", "<>", "esquecimento")
       .execute();

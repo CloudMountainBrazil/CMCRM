@@ -7,6 +7,7 @@ import { createDb, createPool, type Database } from "db";
 import { encryptSecret } from "integrations-security";
 import type { Kysely } from "kysely";
 import { runAutomationSweep, ACTION_RUNS_PER_ORG_PER_MINUTE } from "../src/automations/sweep.js";
+import { travarFilaDeAutomacao } from "./helpers/fila-automacao.js";
 
 /**
  * U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026). Mesmo template de
@@ -47,6 +48,15 @@ if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?
 let db: Kysely<Database>;
 let migratorDb: Kysely<Database>;
 const createdOrgIds: string[] = [];
+
+let soltarFila: (() => Promise<void>) | undefined;
+beforeAll(async () => {
+  soltarFila = await travarFilaDeAutomacao();
+}, 180_000);
+// Registrado primeiro: os ganchos `after*` rodam em ordem inversa, então solta depois da limpeza.
+afterAll(async () => {
+  await soltarFila?.();
+});
 
 beforeAll(() => {
   db = createDb(createPool(process.env.APP_DATABASE_URL!, 2));

@@ -48,3 +48,30 @@ describe("arquivo do titular", () => {
     expect(within(lista).getByText(AVISO)).toBeTruthy();
   });
 });
+
+describe("pedido preso em registro que não abre", () => {
+  const abrir = (result: unknown) =>
+    render(
+      <AtenderPedidoDialog
+        pedido={
+          {
+            id: "p2",
+            kind: "acesso",
+            subjectLabel: "Maria",
+            createdAt: "2026-12-20T12:00:00Z",
+            result,
+          } as never
+        }
+        onFechar={() => {}}
+        onConcluido={() => {}}
+      />,
+    );
+
+  it("só oferece encerrar depois da entrega registrada", () => {
+    abrir({ preparado: { ilegiveis: 2 } });
+    expect(screen.queryByRole("button", { name: "Encerrar sem abrir" })).toBeNull();
+    cleanup();
+    abrir({ preparado: { ilegiveis: 2 }, entrega: { forma: "email" } });
+    expect(screen.getByRole("button", { name: "Encerrar sem abrir" })).toBeTruthy();
+  });
+});

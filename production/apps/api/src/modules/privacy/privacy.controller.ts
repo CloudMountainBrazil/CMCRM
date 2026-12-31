@@ -158,6 +158,32 @@ export class PrivacyController {
     return this.atendimento.entregar(tenantContext, id, dto);
   }
 
+  @Post("data-subject-requests/:id/close")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Encerra o pedido de acesso ou portabilidade preso em registro ilegível, com motivo. Sem volta e auditado.",
+  })
+  async encerrarPedido(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: { sid?: string },
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: EncerrarTrocaDto,
+  ) {
+    await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
+    const motivo = await this.atendimento.motivoDoEncerramento(tenantContext, id, dto.motivo);
+    // A trilha vem antes, como no resto desta tela: sem registro, a ação não roda.
+    await this.registrar(
+      tenantContext,
+      "privacy.access_closed_unopened",
+      "data_subject_requests",
+      id,
+      { motivo },
+    );
+    return this.atendimento.encerrarSemAbrir(tenantContext, id, motivo);
+  }
+
   @Get("retention-policies")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()

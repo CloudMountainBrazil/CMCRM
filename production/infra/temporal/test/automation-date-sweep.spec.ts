@@ -7,6 +7,7 @@ import { createDb, createPool, type Database } from "db";
 import type { Kysely } from "kysely";
 import { runAutomationDateSweep } from "../src/automations/date-sweep.js";
 import { runAutomationSweep } from "../src/automations/sweep.js";
+import { travarFilaDeAutomacao } from "./helpers/fila-automacao.js";
 
 /**
  * "Quando chegar a data" contra o Postgres de teste, com o papel `cmcrm_app` (RLS). O "agora" é
@@ -21,6 +22,15 @@ if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?
 let db: Kysely<Database>;
 let migrator: Kysely<Database>;
 const orgs: string[] = [];
+
+let soltarFila: (() => Promise<void>) | undefined;
+beforeAll(async () => {
+  soltarFila = await travarFilaDeAutomacao();
+}, 180_000);
+// Registrado primeiro: os ganchos `after*` rodam em ordem inversa, então solta depois da limpeza.
+afterAll(async () => {
+  await soltarFila?.();
+});
 
 beforeAll(() => {
   db = createDb(createPool(process.env.APP_DATABASE_URL!, 4));

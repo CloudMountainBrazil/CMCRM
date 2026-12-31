@@ -88,7 +88,9 @@ Se a execução de um esquecimento parar no meio, o pedido fica **Em andamento**
 
 Registro que não abre (chave de cifra que falta ou dado danificado) aparece como **registro ilegível**. Ele não trava os outros, mas o pedido não se conclui: o arquivo do titular é entregue com o aviso e o pedido segue pendente; no esquecimento, o quadro diz quantos registros faltam. Reponha a chave ou o dado, por meio do suporte, e use **Continuar a troca** (esquecimento) ou **Atender** de novo (acesso).
 
-Se a chave não volta mais, a troca fica parada só por esses registros. Em **Dados e retenção**, **Encerrar sem conferir** fecha o esquecimento: escreva o motivo (sem dados do titular) e confirme com a sua senha. Os registros ilegíveis não são conferidos e podem citar o titular; o nome, o e-mail e o telefone guardados para a busca são apagados. Não há como desfazer. Pedido de acesso ou portabilidade com mensagem ilegível continua aberto.
+Se a chave não volta mais, a troca fica parada só por esses registros. Em **Dados e retenção**, **Encerrar sem conferir** fecha o esquecimento: escreva o motivo (sem dados do titular) e confirme com a sua senha. Os registros ilegíveis não são conferidos e podem citar o titular; o nome, o e-mail e o telefone guardados para a busca são apagados. Não há como desfazer. 
+
+No pedido de acesso ou portabilidade, o arquivo entregue ganha a seção **O que não foi possível abrir**, com o lugar e a quantidade. Depois de registrar a entrega, **Atender** oferece **Encerrar sem abrir**: escreva o motivo (sem dados do titular) e confirme com a sua senha. Se o que não abre mudar entre a entrega e o encerramento, prepare e entregue o arquivo de novo. O pedido fica concluído, com o motivo na lista e na trilha, e não há como desfazer.
 
 A trilha de auditoria não tem prazo de retenção e não é apagada. No esquecimento, o dado pessoal da pessoa é ocultado nela (`[oculto]`), e o registro de quem fez o quê e quando permanece.
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client.js";
 import {
+  encerrarPedidoSemAbrir,
   prepararArquivoDoTitular,
   registrarEntrega,
   type ArquivoDoTitularDto,
@@ -10,6 +11,7 @@ import {
 import { Acoes, FormDialog } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { AcaoSemVolta } from "./AcaoSemVolta.js";
 import { Button, Field, Select, Textarea } from "./ui.js";
 
 /** LGPD, art. 19, II: a declaração completa em até 15 dias do pedido. */
@@ -58,7 +60,11 @@ export function AtenderPedidoDialog({
   const [resposta, setResposta] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [encerrar, setEncerrar] = useState(false);
+  const [motivo, setMotivo] = useState("");
   const prazo = prazoDoPedido(pedido.createdAt);
+  const anterior = resultadoDe(pedido);
+  const semAbrir = anterior.entrega ? (anterior.preparado?.ilegiveis ?? 0) : 0;
 
   async function tentar(acao: () => Promise<void>) {
     setOcupado(true);
@@ -81,6 +87,48 @@ export function AtenderPedidoDialog({
       tamanho="longo"
     >
       <div className="flex flex-col gap-3">
+        {semAbrir > 0 ? (
+          <div className="flex flex-col items-start gap-2 rounded-lg border border-border bg-mist p-3">
+            <p className="type-aux text-text">
+              A entrega foi registrada, e o arquivo diz ao titular que {semAbrir} registro(s) não
+              puderam ser abertos. Se a chave voltar, prepare e entregue de novo. Se ela não volta,
+              encerre o pedido.
+            </p>
+            <Button variant="secondary" onClick={() => setEncerrar(true)}>
+              Encerrar sem abrir
+            </Button>
+          </div>
+        ) : null}
+        {encerrar ? (
+          <AcaoSemVolta
+            titulo="Encerrar sem abrir"
+            rotulo="Encerrar (irreversível)"
+            carregar={() => Promise.resolve(semAbrir)}
+            podeExecutar={() => motivo.trim().length >= 10}
+            executar={async (senha) => {
+              await encerrarPedidoSemAbrir(pedido.id, { motivo: motivo.trim(), senha });
+              onConcluido();
+              onFechar();
+            }}
+            onFechar={() => setEncerrar(false)}
+            resumo={(n) => (
+              <>
+                <p className="type-body text-text">
+                  O pedido passa a concluído com {n} registro(s) sem abrir. O titular foi avisado no
+                  arquivo entregue.
+                </p>
+                <Field label="Motivo (sem dados do titular)" htmlFor="motivo-encerrar-pedido">
+                  <Textarea
+                    id="motivo-encerrar-pedido"
+                    maxLength={500}
+                    value={motivo}
+                    onChange={(e) => setMotivo(e.target.value)}
+                  />
+                </Field>
+              </>
+            )}
+          />
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
@@ -197,6 +245,7 @@ interface Resultado {
   trocas?: { lugar: string; vezes: number }[];
   podeFicar?: string[];
   preparado?: { ilegiveis?: number };
+  encerramento?: { motivo?: string; semAbrir?: Record<string, number> };
 }
 
 const resultadoDe = (pedido: DataSubjectRequestDto): Resultado =>
@@ -217,6 +266,20 @@ export function PrazoDoPedidoNaLista({ pedido }: { pedido: DataSubjectRequestDto
       {prazo.data} · {prazo.atrasado ? "atrasado" : prazo.quando}
     </span>
   );
+}
+
+function textoDaEntrega(
+  entrega: NonNullable<Resultado["entrega"]>,
+  encerramento: Resultado["encerramento"],
+): string {
+  const resposta = entrega.resposta ? `. ${entrega.resposta}` : "";
+  const texto = `Entregue: ${FORMAS[entrega.forma ?? "outro"]}${resposta}`;
+  if (!encerramento) return texto;
+  const onde = Object.entries(encerramento.semAbrir ?? {})
+    .map(([lugar, n]) => `${lugar} (${n})`)
+    .join("; ");
+  const porque = encerramento.motivo ? ` Motivo: ${encerramento.motivo}` : "";
+  return `${texto} Encerrado sem abrir: ${onde}.${porque}`;
 }
 
 /** No concluído ou rejeitado: o que foi feito. */
@@ -244,8 +307,7 @@ export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto })
     }
     if (r.podeFicar?.length) texto += ` Pode ter ficado: ${r.podeFicar.join(" ")}`;
   } else if (r.entrega) {
-    const resposta = r.entrega.resposta ? `. ${r.entrega.resposta}` : "";
-    texto = `Entregue: ${FORMAS[r.entrega.forma ?? "outro"]}${resposta}`;
+    texto = textoDaEntrega(r.entrega, r.encerramento);
   }
   return texto ? (
     <span className="block max-w-xs whitespace-normal type-aux text-text-muted">{texto}</span>

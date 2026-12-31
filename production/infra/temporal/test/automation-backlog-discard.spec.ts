@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import type { Kysely } from "kysely";
 import { discardAutomationBacklog, BACKLOG_DISCARD_REASON } from "../src/automations/discard-backlog.js";
+import { travarFilaDeAutomacao } from "./helpers/fila-automacao.js";
 
 /**
  * A-C-03 (decisão do dono, 06/12/2026): ao ligar o agendador, o acúmulo antigo de automation_runs é
@@ -23,6 +24,15 @@ if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?
 let db: Kysely<Database>;
 let migratorDb: Kysely<Database>;
 const orgs: string[] = [];
+let soltarFila: (() => Promise<void>) | undefined;
+beforeAll(async () => {
+  soltarFila = await travarFilaDeAutomacao();
+}, 180_000);
+// Registrado primeiro: os ganchos `after*` rodam em ordem inversa, então solta depois da limpeza.
+afterAll(async () => {
+  await soltarFila?.();
+});
+
 beforeAll(() => {
   db = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
   migratorDb = createDb(createPool(process.env.MIGRATOR_DATABASE_URL!, 2));

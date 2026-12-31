@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import { sql, type Kysely } from "kysely";
 import { runAutomationSweep } from "../src/automations/sweep.js";
+import { travarFilaDeAutomacao } from "./helpers/fila-automacao.js";
 
 /**
  * Dado do registro no título e na descrição: preenchido na execução, só com o que quem recebe a
@@ -21,6 +22,15 @@ if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?
 let db: Kysely<Database>;
 let migratorDb: Kysely<Database>;
 const createdOrgIds: string[] = [];
+
+let soltarFila: (() => Promise<void>) | undefined;
+beforeAll(async () => {
+  soltarFila = await travarFilaDeAutomacao();
+}, 180_000);
+// Registrado primeiro: os ganchos `after*` rodam em ordem inversa, então solta depois da limpeza.
+afterAll(async () => {
+  await soltarFila?.();
+});
 
 beforeAll(() => {
   db = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
