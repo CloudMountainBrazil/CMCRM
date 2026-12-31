@@ -14,6 +14,7 @@ import { UsersListAdminGuard } from "../../src/modules/users-teams/users-list-ad
 import { TeamsController } from "../../src/modules/users-teams/teams.controller.js";
 import { UsersController } from "../../src/modules/users-teams/users.controller.js";
 import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
+import { TenantExportJobService } from "../../src/modules/privacy/tenant-export-job.service.js";
 import { ManagedModeBlockGuard } from "../../src/modules/cmiam-integration/managed-mode-block.guard.js";
 import type { IntegrationMode } from "../../src/modules/cmiam-integration/integration-mode.js";
 import {
@@ -96,6 +97,7 @@ describe("guard de bloqueio em managed: 13 rotas bloqueadas, 5 liberadas", () =>
         { provide: PasswordPolicyService, useValue: stub },
         { provide: PermissionProfilesService, useValue: stub },
         { provide: RecuperacaoService, useValue: stub },
+        { provide: TenantExportJobService, useValue: stub },
       ],
     })
       .overrideGuard(JwtAuthGuard)

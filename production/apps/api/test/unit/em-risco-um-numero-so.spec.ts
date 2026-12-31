@@ -22,7 +22,11 @@ describe("em risco: um número só", () => {
   };
   const lista = async () => [];
   const servico = new (AnalyticsService as unknown as new (...deps: unknown[]) => AnalyticsService)(
-    { list: async () => [aberta], listStageTransitions: lista },
+    {
+      list: async () => [aberta],
+      listStageTransitions: lista,
+      fusoDaOrganizacao: async () => "America/Sao_Paulo",
+    },
     { list: lista },
     { list: lista },
     { list: lista },

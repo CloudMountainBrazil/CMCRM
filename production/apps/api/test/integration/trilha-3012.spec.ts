@@ -21,6 +21,7 @@ import {
   RETENTION_DATA_TYPES,
   rodarTrabalhoDeTexto,
   scrubSubjectFreeText,
+  TEXTO_ILEGIVEL,
   withTenant,
 } from "db";
 import { DbModule } from "../../src/db/db.module.js";
@@ -192,15 +193,17 @@ describe("R11-03: conversa cifrada em repouso", () => {
       `${MARCA} depois`,
     ]);
     const antes = await cru(m);
-    for (const errada of [nova, ""]) {
-      process.env.MESSAGE_ENCRYPTION_KEYS = errada;
-      const erro = await ler(m).then(
-        () => null,
-        (e: Error & { status?: number }) => e,
-      );
-      expect(erro?.status).toBe(503);
-      expect(erro?.message).not.toContain(MARCA);
-    }
+    // Só a chave antiga se perdeu: a linha dela aparece marcada e a outra continua legível.
+    process.env.MESSAGE_ENCRYPTION_KEYS = nova;
+    expect((await ler(m)).messages.map((x) => x.body)).toEqual([TEXTO_ILEGIVEL, `${MARCA} depois`]);
+    // Sem chave nenhuma é erro da instalação.
+    process.env.MESSAGE_ENCRYPTION_KEYS = "";
+    const erro = await ler(m).then(
+      () => null,
+      (e: Error & { status?: number }) => e,
+    );
+    expect(erro?.status).toBe(503);
+    expect(erro?.message).not.toContain(MARCA);
     await expect(enviar(m, "sem chave")).rejects.toThrow(/indisponíveis/);
     expect(await cru(m)).toEqual(antes);
     process.env.MESSAGE_ENCRYPTION_KEYS = chaveOriginal;
@@ -243,7 +246,7 @@ describe("R11-05 e R5-04: ocultação alcança a conversa cifrada", () => {
       await withTenant(getAppDb(), tenantOf(m.org), (trx) =>
         contarMensagensDeNegocioQueCitam(trx, m.org.id, { names: [NOME], emails: [EMAIL] }),
       ),
-    ).toBe(2);
+    ).toEqual({ citam: 2, ilegiveis: 0 });
     await withTenant(getAppDb(), tenantOf(m.org), (trx) =>
       new PrivacyService(getAppDb(), {} as never).anonymizePerson(trx, pessoa),
     );

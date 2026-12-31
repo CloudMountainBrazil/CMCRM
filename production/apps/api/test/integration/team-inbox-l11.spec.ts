@@ -7,7 +7,7 @@ import { Test } from "@nestjs/testing";
 import { sql } from "kysely";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cifrarTexto, scrubSubjectFreeText, withTenant } from "db";
+import { cifrarTexto, scrubSubjectFreeText, TEXTO_ILEGIVEL, withTenant } from "db";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { AtendimentoTitularService } from "../../src/modules/privacy/atendimento-titular.service.js";
@@ -239,8 +239,12 @@ describe("cifra (R11-03)", () => {
       await send(ana, { group: id }, "nova").expect(201);
       expect(await texts(bia, { group: id })).toEqual(["antiga", "nova"]);
       process.env.MESSAGE_ENCRYPTION_KEYS = nova;
-      const res = await find(bia, { group: id }).expect(503);
+      // A linha da chave perdida aparece marcada; a outra continua legível.
+      const res = await find(bia, { group: id }).expect((r) => expect(r.status).toBeLessThan(300));
       expect(JSON.stringify(res.body)).not.toMatch(/antiga|envelope|MESSAGE_/);
+      expect(await texts(bia, { group: id })).toEqual([TEXTO_ILEGIVEL, "nova"]);
+      process.env.MESSAGE_ENCRYPTION_KEYS = "";
+      await find(bia, { group: id }).expect(503);
     } finally {
       // A chave nova fica no chaveiro: há mensagem dela no banco, e a ocultação abre todas.
       process.env.MESSAGE_ENCRYPTION_KEYS = `${original},${nova}`;

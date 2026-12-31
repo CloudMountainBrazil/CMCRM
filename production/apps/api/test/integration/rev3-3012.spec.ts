@@ -195,7 +195,7 @@ describe("M3: cifrar o que ficou em claro, com cartas e mensagens misturadas", (
     expect(saida).toContain("chave conferida contra 2 amostra(s)");
     expect(saida).toContain('"opportunity_messages.body":2');
     expect(saida).toContain("3 registro(s) cifrado(s)");
-    expect(Object.values(await contarEmClaro(db, org.id))).toEqual([0, 0, 0]);
+    expect(Object.values(await contarEmClaro(db, org.id))).toEqual([0, 0, 0, 0]);
     expect(rodar(org.id)).toContain("0 registro(s) cifrado(s)");
     const linhas = await sql<{
       id: string;
