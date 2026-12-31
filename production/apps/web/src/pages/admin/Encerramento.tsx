@@ -10,8 +10,8 @@ const MOTIVOS: Array<{ value: MotivoDeEncerramento; label: string }> = [
 ];
 
 /**
- * Encerrar sem abrir: motivo da lista (nunca texto livre, que iria para a trilha) e, quando o
- * servidor diz que falta uma chave no chaveiro, a confirmação de que ela se perdeu.
+ * Encerrar sem abrir: motivo da lista (nunca texto livre, que iria para a trilha) e, por chave
+ * perdida ou quando o servidor diz que falta uma chave, a confirmação de que ela se perdeu.
  */
 export function EncerrarSemAbrirDialog({
   titulo,
@@ -27,19 +27,20 @@ export function EncerrarSemAbrirDialog({
   const [motivo, setMotivo] = useState<MotivoDeEncerramento | "">("");
   const [faltaChave, setFaltaChave] = useState(false);
   const [perdida, setPerdida] = useState(false);
+  const pedeConfirmacao = faltaChave || motivo === "chave_perdida";
   return (
     <AcaoSemVolta
       titulo={titulo}
       rotulo="Encerrar (irreversível)"
       carregar={() => Promise.resolve(null)}
-      podeExecutar={() => motivo !== "" && (!faltaChave || perdida)}
+      podeExecutar={() => motivo !== "" && (!pedeConfirmacao || perdida)}
       executar={async (senha) => {
         if (motivo === "") return;
         try {
           await executar({
             motivo,
             senha,
-            ...(faltaChave ? { confirmaPerdaDaChave: perdida } : {}),
+            ...(pedeConfirmacao ? { confirmaPerdaDaChave: perdida } : {}),
           });
         } catch (erro) {
           const corpo = erro instanceof ApiError ? (erro.details as { code?: string }) : null;
@@ -61,14 +62,14 @@ export function EncerrarSemAbrirDialog({
               options={MOTIVOS}
             />
           </Field>
-          {faltaChave ? (
+          {pedeConfirmacao ? (
             <label className="flex items-start gap-2 type-aux text-text">
               <Checkbox
                 id="perda-da-chave"
                 checked={perdida}
                 onChange={(e) => setPerdida(e.target.checked)}
               />
-              Confirmo que a chave que falta se perdeu e não vai voltar.
+              Confirmo que a chave se perdeu e não vai voltar.
             </label>
           ) : null}
         </>

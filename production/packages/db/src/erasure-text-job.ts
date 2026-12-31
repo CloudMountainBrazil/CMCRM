@@ -10,7 +10,11 @@ import {
   type SubjectIdentifiers,
 } from "./erasure-text-scrub.js";
 import { alcancePorNomes } from "./erasure-alcance.js";
-import { ressalvaAoTitular, type MotivoDeEncerramento } from "./encerramento.js";
+import {
+  pedeConfirmacaoDePerda,
+  ressalvaAoTitular,
+  type MotivoDeEncerramento,
+} from "./encerramento.js";
 import { versoesSemChave } from "./message-crypto.js";
 
 /**
@@ -233,10 +237,12 @@ export async function listarTrabalhosDeTexto(
  * programa, então dele só se aceita o que o cadastro JÁ ELIMINADO deste trabalho sustenta: ele
  * mesmo, as conversas e o vínculo apagados (há a linha do apagamento na trilha) e o identificador
  * externo desse vínculo. Cadastro não eliminado: nada é ocultado. `keepActions` só reduz.
+ * `reocultar`: o alvo guardado para repetir, usado por quem encerra sem continuar a troca.
  */
 export async function alvoDaPurga(
   trx: Transaction<Database>,
   jobId: string,
+  campo: "purga" | "reocultar" = "purga",
 ): Promise<PurgaPendente | null> {
   const r = await sql<{
     subject_id: string;
@@ -244,7 +250,7 @@ export async function alvoDaPurga(
     purga: PurgaPendente | null;
     eliminado: boolean;
   }>`
-    select j.subject_id, j.subject_kind, j.state->'purga' as purga,
+    select j.subject_id, j.subject_kind, j.state->${campo}::text as purga,
       case j.subject_kind
         when 'pessoa' then exists (select 1 from people p where p.id = j.subject_id
           and p.organization_id = j.organization_id and p.anonymized_at is not null)
@@ -355,7 +361,10 @@ export async function repetirTrabalhoDeTexto(
 /**
  * Fecha a troca que só não conclui porque há registro que não abre (chave perdida): apaga o que se
  * procurava (`spec`) e encerra o pedido, dizendo quantos ficaram sem conferir. Sem volta.
- * Com versão de chave fora do servidor, só com a perda confirmada: chave retirada por engano volta.
+ * Com versão de chave fora do servidor, ou por chave perdida, só com a perda confirmada: chave
+ * retirada ou trocada por engano volta.
+ * Trabalho com `reocultar` devolve `ocultar` enquanto a trilha não for ocultada de novo (a troca
+ * anterior à 0297 gravou nela o valor antigo): quem chama oculta e volta com `ocultada`.
  */
 export async function encerrarTrabalhoSemConferir(
   trx: Transaction<Database>,
@@ -364,10 +373,11 @@ export async function encerrarTrabalhoSemConferir(
     actorUserId: string | null;
     motivo: MotivoDeEncerramento;
     confirmaPerdaDaChave?: boolean;
+    ocultada?: boolean;
   },
 ): Promise<
-  | { feito: "ok"; registros: number; ressalva: string }
-  | { feito: "nao-cabe" | "pedido-incompleto" | "chave-ausente" }
+  | { feito: "ok"; registros: number; ressalva: string; perdaConfirmada: boolean }
+  | { feito: "nao-cabe" | "pedido-incompleto" | "chave-ausente" | "ocultar" }
 > {
   const r = await sql<Linha>`
     select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
@@ -383,12 +393,15 @@ export async function encerrarTrabalhoSemConferir(
   }
   if (Object.keys(ilegiveis).length === 0) return { feito: "nao-cabe" };
   const semChave = await versoesSemChave(trx, job.organization_id);
-  if (semChave.length > 0 && !input.confirmaPerdaDaChave) return { feito: "chave-ausente" };
+  const perda = pedeConfirmacaoDePerda(semChave, input.motivo);
+  if (perda && !input.confirmaPerdaDaChave) return { feito: "chave-ausente" };
   const aberto = await sql`
     select 1 from data_subject_requests
     where status = 'pendente' and result->>'textoJobId' = ${jobId}
       and coalesce(result->'falta' ?| array['trilha', 'livro'], false)`.execute(trx);
   if (aberto.rows.length > 0) return { feito: "pedido-incompleto" };
+  // Antes de apagar o `spec`: a ocultação precisa dos termos guardados da troca aberta.
+  if (job.state.reocultar && !input.ocultada) return { feito: "ocultar" };
   const encerrado = { em: new Date().toISOString(), motivo: input.motivo };
   const semConferir = lista(ilegiveis).map(
     (m) => `${m.lugar}: ${m.vezes} registro(s) encerrado(s) sem conferência.`,
@@ -410,6 +423,7 @@ export async function encerrarTrabalhoSemConferir(
     where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
   return {
     feito: "ok",
+    perdaConfirmada: perda,
     registros: Object.values(ilegiveis).reduce((a, b) => a + b, 0),
     ressalva: ressalvaAoTitular({ pedido: "esquecimento", ...encerrado, lugares: ilegiveis }),
   };

@@ -43,7 +43,7 @@ export class EncerrarTrocaDto extends ConfirmacaoDto {
 
   @ApiProperty({
     required: false,
-    description: "A chave que falta no servidor se perdeu de vez.",
+    description: "A chave se perdeu de vez. Exigida pelo motivo chave_perdida ou se falta chave.",
   })
   @IsOptional()
   @IsBoolean()

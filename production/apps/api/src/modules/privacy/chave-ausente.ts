@@ -8,5 +8,5 @@ export const chaveAusente = () =>
     statusCode: 409,
     code: CODIGO_CHAVE_AUSENTE,
     message:
-      "Falta no servidor uma chave usada em registros desta organização. Se ela foi retirada por engano, peça para recolocar e tente de novo. Se ela se perdeu de vez, marque a confirmação de perda.",
+      "Confirme a perda da chave. Se ela foi retirada ou trocada no servidor por engano, peça para recolocar a certa e tente de novo. Se ela se perdeu de vez, marque a confirmação de perda.",
   });

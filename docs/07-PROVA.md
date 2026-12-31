@@ -1224,3 +1224,7 @@ No DEV, a tela mostrou que o filtro global descartava o `code` `CHAVE_AUSENTE`, 
 - semgrep 1.190.0 em `dae7b3f5`: 16 avisos WARNING/INFO, nenhum em linha desta revisão.
 - DEV (base só fictícia, migration 0298): API em `dae7b3f5`, web e worker em `65c3f262`. Encerramento de troca e de pedido de acesso em 1850 e 390, sem rolagem lateral e sem violação no axe (WCAG 2 A/AA).
 - Não provado: par real com o CMPCP, IA, e-mail, CMIaM na instalação nova, uso só por teclado, trivy, `down()` da 0298.
+
+## 31/12/2026 — oitava revisão (FECHAREV8)
+
+`apps/api/test/integration/rev8-3112.spec.ts`, pela rota inteira: no código `405d022f` falham os casos de B1, B3 e B4; o de B2 passa sem mudança.

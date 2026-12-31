@@ -150,7 +150,7 @@ describe("M1: encerrar a troca presa em registro que não abre", () => {
   it("fecha com motivo sem o titular, apaga o que se procurava e encerra o pedido", async () => {
     const carta = await cartaIlegivel();
     const { pessoa, pedido, job } = await esquecer("Eulalia Seisqui");
-    const motivo = { motivo: "chave_perdida" as const };
+    const motivo = { motivo: "chave_perdida" as const, confirmaPerdaDaChave: true };
     const duas = await Promise.allSettled([
       privacidade.encerrarTroca(de(admin), job, motivo),
       privacidade.encerrarTroca(de(admin), job, motivo),
@@ -165,7 +165,7 @@ describe("M1: encerrar a troca presa em registro que não abre", () => {
     // Uma linha só por lugar: a de "ilegível" dá vez à de "encerrado".
     expect(JSON.stringify(fim.result)).not.toContain("ilegível(is), sem conferência");
     const [t] = (await privacidade.listarTrocas(de(admin))).filter((x) => x.id === job);
-    expect(t).toMatchObject({ parado: false, encerrado: motivo });
+    expect(t).toMatchObject({ parado: false, encerrado: { motivo: motivo.motivo } });
     // Continuar depois de encerrado não reabre.
     await expect(privacidade.continuarTroca(de(admin), job)).rejects.toThrow(/Não há troca/);
     expect(await naTrilha("Eulalia Seisqui")).toBe(0);
@@ -173,7 +173,7 @@ describe("M1: encerrar a troca presa em registro que não abre", () => {
   });
 
   it("recusa a troca que ainda pode andar e a de outra organização", async () => {
-    const motivo = { motivo: "chave_perdida" as const };
+    const motivo = { motivo: "chave_perdida" as const, confirmaPerdaDaChave: true };
     const carta = await cartaIlegivel();
     const { job } = await esquecer("Filomena Seisqui");
     const outra = await createSyntheticOrg("rev6b");
@@ -306,7 +306,10 @@ describe("PUBDEV: acesso preso em registro que não abre encerra com motivo", ()
       resposta: "Arquivo entregue em mãos.",
     });
   const encerrar = (id: string) =>
-    atendimento.encerrarSemAbrir(de(admin), id, { motivo: "chave_perdida" });
+    atendimento.encerrarSemAbrir(de(admin), id, {
+      motivo: "chave_perdida",
+      confirmaPerdaDaChave: true,
+    });
 
   it("só depois de avisar o titular no arquivo; uma vez só, mesmo com duas pessoas", async () => {
     const { id } = await pedir();
@@ -342,7 +345,10 @@ describe("PUBDEV: acesso preso em registro que não abre encerra com motivo", ()
       "org_admin",
     );
     await expect(
-      atendimento.encerrarSemAbrir(tenantOf(outra, alheio), id, { motivo: "chave_perdida" }),
+      atendimento.encerrarSemAbrir(tenantOf(outra, alheio), id, {
+        motivo: "chave_perdida",
+        confirmaPerdaDaChave: true,
+      }),
     ).rejects.toMatchObject({ status: 404 });
     await rodar(sql`update team_letters set envelope = ${carta.envelope} where id = ${carta.id}`);
     await expect(encerrar(id)).rejects.toMatchObject({ status: 409 });

@@ -72,10 +72,14 @@ describe("andamento do esquecimento", () => {
     await u.type(screen.getByLabelText(/Sua senha/), "senha-de-teste");
     expect(botao).toBeDisabled();
     await escolher(u, "A chave de cifra se perdeu");
+    // Chave perdida sempre pede a confirmação, mesmo sem o servidor acusar falta.
+    expect(botao).toBeDisabled();
+    await u.click(screen.getByRole("checkbox"));
     await u.click(botao);
     expect(api.encerrarTrocaDeTexto).toHaveBeenCalledWith("j1", {
       motivo: "chave_perdida",
       senha: "senha-de-teste",
+      confirmaPerdaDaChave: true,
     });
   });
 
@@ -92,14 +96,14 @@ describe("andamento do esquecimento", () => {
     await u.click(await screen.findByRole("button", { name: "Encerrar sem conferir" }));
     const botao = await screen.findByRole("button", { name: "Encerrar (irreversível)" });
     await u.type(screen.getByLabelText(/Sua senha/), "senha-de-teste");
-    await escolher(u, "A chave de cifra se perdeu");
+    await escolher(u, "O registro está danificado");
     await u.click(botao);
     expect(await screen.findByText("Falta no servidor uma chave.")).toBeInTheDocument();
     expect(botao).toBeDisabled();
     await u.click(screen.getByRole("checkbox"));
     await u.click(botao);
     expect(api.encerrarTrocaDeTexto).toHaveBeenLastCalledWith("j1", {
-      motivo: "chave_perdida",
+      motivo: "registro_danificado",
       senha: "senha-de-teste",
       confirmaPerdaDaChave: true,
     });

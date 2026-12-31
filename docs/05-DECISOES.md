@@ -4986,3 +4986,9 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - **Ressalva ao titular** é calculada na leitura, num ponto só (`packages/db/src/encerramento.ts`); o produto não a envia.
 - **Trocas anteriores à 0297** são completadas pela migração `0298`, a partir do `spec`. Alternativa descartada: derivar em tempo de execução, o que daria ao programa um caminho para escolher o que ocultar na trilha.
 - **`result.entrega.resposta` sai do gatilho de auditoria.** O que já está na trilha não se reescreve.
+
+## 31/12/2026 — oitava revisão (FECHAREV8)
+
+- **`chave_perdida` sempre exige confirmação.** O chaveiro só é comparado por identificador; chave errada com o mesmo identificador passaria por presente. A regra é `pedeConfirmacaoDePerda` (`packages/db/src/encerramento.ts`), usada pelos dois encerramentos, e `perdaConfirmada` na trilha é o resultado dela.
+- **Encerramento da troca oculta antes.** Havendo `reocultar`, a API roda a mesma ocultação auditada de "Continuar a troca" e só então encerra, reconferindo tudo na segunda transação. A ocultação fica fora da transação porque usa a conta de retenção, no worker.
+- **Expurgo à mão (B2):** sem mudança. O worker grava `retention_purge`, com o ator, para cada tipo em que apagou; a linha `privacy.retention_run` da API é complementar.

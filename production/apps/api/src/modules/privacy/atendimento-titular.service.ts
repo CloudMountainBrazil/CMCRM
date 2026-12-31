@@ -13,6 +13,7 @@ import {
   contarMensagensDeNegocioQueCitam,
   countNamesakes,
   lerTexto,
+  pedeConfirmacaoDePerda,
   ressalvaAoTitular,
   versoesSemChave,
   conversasDoTitular,
@@ -326,7 +327,8 @@ export class AtendimentoTitularService {
         );
       }
       const semChave = await versoesSemChave(trx, tenantContext.organizationId);
-      if (semChave.length > 0 && !confirmaPerdaDaChave) throw chaveAusente();
+      const perda = pedeConfirmacaoDePerda(semChave, motivo);
+      if (perda && !confirmaPerdaDaChave) throw chaveAusente();
       const agora = new Date().toISOString();
       const fechado = await trx
         .updateTable("data_subject_requests")
@@ -349,7 +351,7 @@ export class AtendimentoTitularService {
         evento("privacy.access_closed_unopened", pedidoId, {
           motivo,
           registros: Object.values(semAbrir).reduce((a, b) => a + b, 0),
-          perdaConfirmada: semChave.length > 0,
+          perdaConfirmada: perda,
         }),
       );
       return {

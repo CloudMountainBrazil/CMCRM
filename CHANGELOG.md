@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — oitava revisão (FECHAREV8, 31/12/2026)
+
+- **Chave perdida pede confirmação:** com o motivo "a chave se perdeu", o encerramento só segue com a caixa de confirmação marcada, também quando o servidor não acusa chave faltando (uma chave errada recolocada com o mesmo identificador não aparece como falta). Vale para a troca de texto e para o pedido de acesso ou portabilidade.
+- **Trilha da perda:** a auditoria só diz perda confirmada quando a confirmação era exigida.
+- **Encerrar sem conferir oculta antes:** a trilha passa pela ocultação automática do produto antes de a troca ser encerrada, o que alcança as trocas abertas antes da `0297`. Nenhuma linha é apagada. Se a ocultação falhar, nada é encerrado.
+- Sem migração.
+
 ## Não publicado — dependências e teclado (PAR1, 31/12/2026)
 
 - **Dependências:** `sharp` 0.35.6 e `js-yaml` 4.3.3 fecham os quatro alertas altos que o trivy apontou no lockfile.

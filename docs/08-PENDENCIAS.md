@@ -1462,8 +1462,7 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 
 ## 31/12/2026 — FECHAREV6
 
-- Troca de texto criada antes da 0297 não tem os termos guardados: se continuar, o que ela gravar na trilha não é ocultado de novo.
-- Chave perdida de vez: pedido de acesso ou portabilidade com mensagem de negócio ilegível não se conclui; o encerramento vale só para o esquecimento.
+- Expurgo à mão ou agendado: o `retention_purge` é gravado pelo worker em transação seguinte à que apaga; se o processo cair entre as duas, ficam só as linhas dos gatilhos das tabelas auditadas.
 
 ## 31/12/2026 — PAR1 (trivy)
 

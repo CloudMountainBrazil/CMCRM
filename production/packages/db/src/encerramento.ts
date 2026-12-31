@@ -9,6 +9,13 @@ export const MOTIVOS_DE_ENCERRAMENTO = {
 
 export type MotivoDeEncerramento = keyof typeof MOTIVOS_DE_ENCERRAMENTO;
 
+/**
+ * Encerrar sem abrir pede a confirmação de perda quando falta chave no chaveiro e sempre que o motivo
+ * é chave perdida: a chave errada recolocada com o mesmo identificador não aparece como falta.
+ */
+export const pedeConfirmacaoDePerda = (semChave: string[], motivo: MotivoDeEncerramento) =>
+  semChave.length > 0 || motivo === "chave_perdida";
+
 const PEDIDO = {
   esquecimento: "eliminação de dados",
   acesso: "acesso aos seus dados",

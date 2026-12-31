@@ -489,20 +489,41 @@ export class PrivacyService {
     // A troca roda aqui, com a conta do programa; o workflow não executa trabalho nenhum.
     const org = tenantContext.organizationId;
     return rodarTrabalhoDeTexto(this.db, org, jobId, {
-      purgar: async () => {
-        const alvo = await withTenant(this.db, tenantContext, (trx) => alvoDaPurga(trx, jobId));
-        if (!alvo)
-          throw new ConflictException("A ocultação na trilha desta troca não pôde ser conferida.");
-        const { entityIds, ...extra } = alvo;
-        await this.temporal.purgeSubjectAudit(org, entityIds, extra);
-      },
+      purgar: () => this.ocultarTrilhaDaTroca(tenantContext, jobId, "purga"),
     });
+  }
+
+  /** A rotina auditada do produto: só oculta o dado pessoal, nunca apaga linha. */
+  private async ocultarTrilhaDaTroca(
+    tenantContext: TenantContext,
+    jobId: string,
+    campo: "purga" | "reocultar",
+  ) {
+    const alvo = await withTenant(this.db, tenantContext, (trx) => alvoDaPurga(trx, jobId, campo));
+    if (!alvo)
+      throw new ConflictException("A ocultação na trilha desta troca não pôde ser conferida.");
+    const { entityIds, ...extra } = alvo;
+    await this.temporal.purgeSubjectAudit(tenantContext.organizationId, entityIds, extra);
   }
 
   async encerrarTroca(
     tenantContext: TenantContext,
     jobId: string,
     input: { motivo: MotivoDeEncerramento; confirmaPerdaDaChave?: boolean },
+  ) {
+    const feito = await this.tentarEncerrarTroca(tenantContext, jobId, input, false);
+    if (feito) return feito;
+    // A ocultação roda em outra conexão, fora da transação; o encerramento reconfere tudo depois.
+    await this.ocultarTrilhaDaTroca(tenantContext, jobId, "reocultar");
+    return (await this.tentarEncerrarTroca(tenantContext, jobId, input, true))!;
+  }
+
+  /** `null`: cabe encerrar, mas a trilha ainda precisa ser ocultada. Nada foi gravado. */
+  private tentarEncerrarTroca(
+    tenantContext: TenantContext,
+    jobId: string,
+    input: { motivo: MotivoDeEncerramento; confirmaPerdaDaChave?: boolean },
+    ocultada: boolean,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       if (!(await lerTrabalhoDeTexto(trx, jobId))) {
@@ -512,7 +533,9 @@ export class PrivacyService {
         actorUserId: tenantContext.actorUserId ?? null,
         motivo: input.motivo,
         confirmaPerdaDaChave: input.confirmaPerdaDaChave,
+        ocultada,
       });
+      if (r.feito === "ocultar" && !ocultada) return null;
       if (r.feito !== "ok") {
         if (r.feito === "chave-ausente") throw chaveAusente();
         throw new ConflictException(
@@ -528,7 +551,7 @@ export class PrivacyService {
         detalhes: {
           motivo: input.motivo,
           registros: r.registros,
-          perdaConfirmada: Boolean(input.confirmaPerdaDaChave),
+          perdaConfirmada: r.perdaConfirmada,
         },
       });
       return { encerrada: true as const, ressalva: r.ressalva };
