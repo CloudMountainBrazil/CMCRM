@@ -94,6 +94,8 @@ export function decifrarTexto(
       "aes-256-gcm",
       derivada(achada.chave, organizationId),
       bruto.subarray(0, 12),
+      // Sem isto a verificação aceitaria uma etiqueta encurtada.
+      { authTagLength: 16 },
     );
     d.setAAD(vinculo(organizationId, coluna, linha, chaveId));
     d.setAuthTag(bruto.subarray(12, 28));
