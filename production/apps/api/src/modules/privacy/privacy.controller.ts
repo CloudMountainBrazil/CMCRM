@@ -67,12 +67,12 @@ export class PrivacyController {
     @Inject(PairErasureService) private readonly avisosDoPar: PairErasureService,
   ) {}
 
+  /** Só para o expurgo: o resto grava a trilha no serviço, na transação do próprio ato. */
   private registrar(
     tenantContext: TenantContext,
     action: string,
     entityTable: string,
     entityId: string,
-    detalhes?: Record<string, string>,
   ) {
     return this.auditoria.registrar(
       {
@@ -81,7 +81,7 @@ export class PrivacyController {
         requestId: tenantContext.requestId,
         traceId: tenantContext.traceId,
       },
-      { action, entityTable, entityId, ...(detalhes ? { detalhes } : {}) },
+      { action, entityTable, entityId },
       { obrigatorio: true },
     );
   }
@@ -139,7 +139,6 @@ export class PrivacyController {
     @Param("id", ParseUUIDPipe) id: string,
   ) {
     await this.heavyQuota.consume(viewerEmail, "subject-export");
-    await this.registrar(tenantContext, "privacy.subject_export", "data_subject_requests", id);
     return this.atendimento.preparar(tenantContext, id);
   }
 
@@ -152,9 +151,6 @@ export class PrivacyController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: EntregarPedidoDto,
   ) {
-    await this.registrar(tenantContext, "privacy.subject_delivered", "data_subject_requests", id, {
-      forma: dto.forma,
-    });
     return this.atendimento.entregar(tenantContext, id, dto);
   }
 
@@ -172,16 +168,7 @@ export class PrivacyController {
     @Body() dto: EncerrarTrocaDto,
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
-    const motivo = await this.atendimento.motivoDoEncerramento(tenantContext, id, dto.motivo);
-    // A trilha vem antes, como no resto desta tela: sem registro, a ação não roda.
-    await this.registrar(
-      tenantContext,
-      "privacy.access_closed_unopened",
-      "data_subject_requests",
-      id,
-      { motivo },
-    );
-    return this.atendimento.encerrarSemAbrir(tenantContext, id, motivo);
+    return this.atendimento.encerrarSemAbrir(tenantContext, id, dto);
   }
 
   @Get("retention-policies")
@@ -220,15 +207,20 @@ export class PrivacyController {
     @Body() dto: ConfirmacaoDto,
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
+    // `actorUserId` propagado de propósito: expurgo é irreversível e a trilha precisa dizer
+    // QUEM disparou (o worker grava uma linha por tipo apagado, com o ator).
+    const feito = await this.temporal.runRetentionSweep(
+      tenantContext.organizationId,
+      tenantContext.actorUserId,
+    );
+    // Só depois de rodar: varredura que não rodou não vai para a trilha.
     await this.registrar(
       tenantContext,
       "privacy.retention_run",
       "organizations",
       tenantContext.organizationId,
     );
-    // `actorUserId` propagado de propósito: expurgo é irreversível e a trilha precisa dizer
-    // QUEM disparou, não só que aconteceu (achado da revisão de segurança desta fase).
-    return this.temporal.runRetentionSweep(tenantContext.organizationId, tenantContext.actorUserId);
+    return feito;
   }
 
   @Get("erasure-jobs")
@@ -247,7 +239,6 @@ export class PrivacyController {
     @TenantCtx() tenantContext: TenantContext,
     @Param("id", ParseUUIDPipe) id: string,
   ) {
-    await this.registrar(tenantContext, "privacy.erasure_resumed", "erasure_text_jobs", id);
     return this.privacy.continuarTroca(tenantContext, id);
   }
 
@@ -264,15 +255,7 @@ export class PrivacyController {
     @Body() dto: EncerrarTrocaDto,
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
-    const motivo = await this.privacy.motivoDoEncerramento(tenantContext, id, dto.motivo);
-    await this.registrar(
-      tenantContext,
-      "privacy.erasure_closed_unchecked",
-      "erasure_text_jobs",
-      id,
-      { motivo },
-    );
-    return this.privacy.encerrarTroca(tenantContext, id, motivo);
+    return this.privacy.encerrarTroca(tenantContext, id, dto);
   }
 
   @Get("erasure-demands")
@@ -291,7 +274,6 @@ export class PrivacyController {
     @TenantCtx() tenantContext: TenantContext,
     @Param("id", ParseUUIDPipe) id: string,
   ) {
-    await this.registrar(tenantContext, "privacy.erasure_demand_discarded", "presales_demands", id);
     return this.privacy.descartarDemanda(tenantContext, id);
   }
 
@@ -343,15 +325,7 @@ export class PrivacyController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: AssignDataSubjectRequestDto,
   ) {
-    const pedido = await this.privacy.assignDataSubjectRequest(
-      tenantContext,
-      id,
-      dto.responsibleUserId,
-    );
-    await this.registrar(tenantContext, "privacy.request_assigned", "data_subject_requests", id, {
-      responsavel: dto.responsibleUserId,
-    });
-    return pedido;
+    return this.privacy.assignDataSubjectRequest(tenantContext, id, dto.responsibleUserId);
   }
 
   @Post("data-subject-requests/:id/execute")
@@ -368,7 +342,6 @@ export class PrivacyController {
     @Body() dto: ConfirmacaoDto,
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto?.senha);
-    await this.registrar(tenantContext, "privacy.forget", "data_subject_requests", id);
     return this.eliminando(tenantContext, () =>
       this.privacy.executeForgetRequest(tenantContext, id),
     );
@@ -416,12 +389,6 @@ export class PrivacyController {
     @Body() dto: AnonymizeConfirmadoDto,
   ) {
     await this.identidade.exigir(tenantContext, claims?.sid, dto.senha);
-    await this.registrar(
-      tenantContext,
-      "privacy.anonymize",
-      dto.subjectType === "pessoa" ? "people" : "leads",
-      dto.subjectId,
-    );
     return this.eliminando(tenantContext, () =>
       this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId),
     );

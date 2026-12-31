@@ -14,8 +14,8 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatDecimalBR } from "../../shared/number.js";
-import { AcaoSemVolta } from "./AcaoSemVolta.js";
-import { Button, Field, SectionCard, Textarea } from "./ui.js";
+import { EncerrarSemAbrirDialog, RessalvaAoTitular } from "./Encerramento.js";
+import { Button, SectionCard } from "./ui.js";
 import { protocoloDoPedido } from "./AtenderPedidoDialog.js";
 
 const INTERVALO_MS = 3000;
@@ -102,7 +102,6 @@ function NaoTrocado({ troca }: { troca: TrocaDeTextoDto }) {
 /** Só para a troca presa em registro que não abre: fecha com motivo, sem conferir. */
 function Encerrar({ troca, onFeito }: { troca: TrocaDeTextoDto; onFeito: () => void }) {
   const [aberto, setAberto] = useState(false);
-  const [motivo, setMotivo] = useState("");
   const total = (troca.ilegiveis ?? []).reduce((n, r) => n + r.vezes, 0);
   return (
     <>
@@ -110,33 +109,14 @@ function Encerrar({ troca, onFeito }: { troca: TrocaDeTextoDto; onFeito: () => v
         Encerrar sem conferir
       </Button>
       {aberto ? (
-        <AcaoSemVolta
+        <EncerrarSemAbrirDialog
           titulo="Encerrar sem conferir"
-          rotulo="Encerrar (irreversível)"
-          carregar={() => Promise.resolve(total)}
-          podeExecutar={() => motivo.trim().length >= 10}
-          executar={async (senha) => {
-            await encerrarTrocaDeTexto(troca.id, { motivo: motivo.trim(), senha });
+          explicacao={`Use só se os ${numero(total)} registro(s) ilegível(is) não vão mais abrir. Eles não serão conferidos e podem citar o titular. O sistema apaga o nome, o e-mail e o telefone que guardava para essa busca.`}
+          executar={async (payload) => {
+            await encerrarTrocaDeTexto(troca.id, payload);
             onFeito();
           }}
           onFechar={() => setAberto(false)}
-          resumo={(n) => (
-            <>
-              <p className="type-body text-text">
-                Use só se a chave dos {numero(n)} registro(s) ilegível(is) não volta mais. Eles não
-                serão conferidos e podem citar o titular. O sistema apaga o nome, o e-mail e o
-                telefone que guardava para essa busca.
-              </p>
-              <Field label="Motivo (sem dados do titular)" htmlFor="motivo-encerrar">
-                <Textarea
-                  id="motivo-encerrar"
-                  maxLength={500}
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                />
-              </Field>
-            </>
-          )}
         />
       ) : null}
     </>
@@ -184,10 +164,10 @@ function Resultado({ troca }: { troca: TrocaDeTextoDto }) {
       {troca.encerrado ? (
         <p>
           Encerrada sem conferir{" "}
-          {(troca.ilegiveis ?? []).map((r) => `${r.lugar}: ${numero(r.vezes)}`).join("; ")}. Motivo:{" "}
-          {troca.encerrado.motivo}
+          {(troca.ilegiveis ?? []).map((r) => `${r.lugar}: ${numero(r.vezes)}`).join("; ")}.
         </p>
       ) : null}
+      {troca.ressalva ? <RessalvaAoTitular texto={troca.ressalva} /> : null}
       <div className="flex flex-col gap-1">
         <h4 className="font-semibold text-text">O que foi trocado e conferido</h4>
         {troca.trocas.length ? (

@@ -1,5 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { MOTIVOS_DE_ENCERRAMENTO, type MotivoDeEncerramento } from "db";
 import { AnonymizeContactDto } from "./anonymize-contact.dto.js";
 
 /** Ação sem volta: a senha de quem executa (conta própria). Conta do CMIaM não manda nada. */
@@ -33,10 +34,18 @@ export class EntregarPedidoDto {
   resposta!: string;
 }
 
+const MOTIVOS = Object.keys(MOTIVOS_DE_ENCERRAMENTO);
+
 export class EncerrarTrocaDto extends ConfirmacaoDto {
-  @ApiProperty({ minLength: 10, maxLength: 500 })
-  @IsString()
-  @MinLength(10, { message: "Escreva o motivo com pelo menos 10 caracteres." })
-  @MaxLength(500)
-  motivo!: string;
+  @ApiProperty({ enum: MOTIVOS })
+  @IsIn(MOTIVOS, { message: "Escolha o motivo na lista." })
+  motivo!: MotivoDeEncerramento;
+
+  @ApiProperty({
+    required: false,
+    description: "A chave que falta no servidor se perdeu de vez.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmaPerdaDaChave?: boolean;
 }

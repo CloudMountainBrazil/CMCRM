@@ -34,6 +34,8 @@ export interface DataSubjectRequestDto {
   responsibleName?: string | null;
   /** Os dados do titular já foram eliminados: não há arquivo a entregar. */
   subjectErased?: boolean;
+  /** Pedido encerrado sem abrir tudo: o texto a enviar ao titular. */
+  ressalva?: string | null;
 }
 
 export interface RetentionSweepResultDto {
@@ -122,10 +124,15 @@ export function baixarExportacao(id: string): Promise<{ blob: Blob; fileName: st
   return apiDownload(`/privacy/export/${id}/file`);
 }
 
-export function encerrarPedidoSemAbrir(
-  id: string,
-  payload: { motivo: string; senha?: string },
-): Promise<unknown> {
+export type MotivoDeEncerramento = "chave_perdida" | "registro_danificado";
+
+export interface EncerramentoPayload {
+  motivo: MotivoDeEncerramento;
+  confirmaPerdaDaChave?: boolean;
+  senha?: string;
+}
+
+export function encerrarPedidoSemAbrir(id: string, payload: EncerramentoPayload): Promise<unknown> {
   return apiPost(`/privacy/data-subject-requests/${id}/close`, payload);
 }
 
@@ -212,12 +219,10 @@ export interface TrocaDeTextoDto {
   concluidoEm: string | null;
   /** Fechada por um administrador sem conferir os registros ilegíveis. */
   encerrado?: { em: string; motivo: string } | null;
+  ressalva?: string | null;
 }
 
-export function encerrarTrocaDeTexto(
-  id: string,
-  payload: { motivo: string; senha?: string },
-): Promise<unknown> {
+export function encerrarTrocaDeTexto(id: string, payload: EncerramentoPayload): Promise<unknown> {
   return apiPost(`/privacy/erasure-jobs/${id}/close`, payload);
 }
 

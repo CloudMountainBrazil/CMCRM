@@ -4977,3 +4977,12 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 
 - Encerra com motivo, senha e trilha, como o esquecimento, e só depois da entrega registrada do arquivo que diz ao titular o que não abriu. O aviso vai no próprio arquivo porque o produto não envia a resposta sozinho.
 - O servidor reconta na hora do encerramento: se a quantidade por lugar mudou (chave voltou ou outro registro parou de abrir), recusa e pede nova entrega.
+
+## 31/12/2026 — sétima revisão (FECHAREV7)
+
+- **Trilha na transação do ato.** Cada serviço de privacidade grava o próprio evento; o controller só grava o do expurgo, que roda no worker e é registrado depois de terminar. Antes a linha vinha na frente ("sem registro, a ação não roda") e afirmava atos que não aconteceram.
+- **Motivo de encerramento por lista fechada.** Mascarar texto livre pelo nome deixava passar primeiro nome e CPF.
+- **Chave ausente do chaveiro** exige confirmação de perda, olhando todas as versões usadas na organização, não só a dos registros do titular.
+- **Ressalva ao titular** é calculada na leitura, num ponto só (`packages/db/src/encerramento.ts`); o produto não a envia.
+- **Trocas anteriores à 0297** são completadas pela migração `0298`, a partir do `spec`. Alternativa descartada: derivar em tempo de execução, o que daria ao programa um caminho para escolher o que ocultar na trilha.
+- **`result.entrega.resposta` sai do gatilho de auditoria.** O que já está na trilha não se reescreve.

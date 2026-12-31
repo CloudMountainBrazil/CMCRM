@@ -10,6 +10,8 @@ import {
   type SubjectIdentifiers,
 } from "./erasure-text-scrub.js";
 import { alcancePorNomes } from "./erasure-alcance.js";
+import { ressalvaAoTitular, type MotivoDeEncerramento } from "./encerramento.js";
+import { versoesSemChave } from "./message-crypto.js";
 
 /**
  * Troca de texto do esquecimento em segundo plano (volume grande). Cada lote é uma transação que
@@ -45,6 +47,8 @@ export interface TrabalhoDeTexto {
   concluidoEm: string | null;
   /** Fechada por um administrador, com motivo, sem conferir os registros ilegíveis. */
   encerrado: { em: string; motivo: string } | null;
+  /** Na troca encerrada: o texto que o administrador envia ao titular. */
+  ressalva: string | null;
 }
 
 interface Estado {
@@ -190,6 +194,13 @@ const publico = (l: Linha, aguardandoEntrega: number, pedido?: Pedido): Trabalho
   criadoEm: new Date(l.created_at).toISOString(),
   concluidoEm: l.finished_at ? new Date(l.finished_at).toISOString() : null,
   encerrado: l.state.encerrado ?? null,
+  ressalva: l.state.encerrado
+    ? ressalvaAoTitular({
+        pedido: "esquecimento",
+        ...l.state.encerrado,
+        lugares: l.state.ilegiveis,
+      })
+    : null,
 });
 
 export async function lerTrabalhoDeTexto(
@@ -341,45 +352,43 @@ export async function repetirTrabalhoDeTexto(
     where id = ${jobId} and status = 'incompleto'`.execute(trx);
 }
 
-/** O motivo digitado, sem o que a troca ainda sabe ser do titular. `null` = troca que não existe. */
-export async function motivoSemTitular(
-  trx: Transaction<Database>,
-  jobId: string,
-  motivo: string,
-): Promise<string | null> {
-  const r = await sql<Linha>`select * from erasure_text_jobs where id = ${jobId}`.execute(trx);
-  if (!r.rows[0]) return null;
-  const spec = r.rows[0].spec;
-  return spec ? String(buildMatcher(spec).apply(motivo.trim()).value) : motivo.trim();
-}
-
 /**
  * Fecha a troca que só não conclui porque há registro que não abre (chave perdida): apaga o que se
  * procurava (`spec`) e encerra o pedido, dizendo quantos ficaram sem conferir. Sem volta.
+ * Com versão de chave fora do servidor, só com a perda confirmada: chave retirada por engano volta.
  */
 export async function encerrarTrabalhoSemConferir(
   trx: Transaction<Database>,
   jobId: string,
-  input: { actorUserId: string | null; motivo: string },
-): Promise<"ok" | "nao-cabe" | "pedido-incompleto"> {
+  input: {
+    actorUserId: string | null;
+    motivo: MotivoDeEncerramento;
+    confirmaPerdaDaChave?: boolean;
+  },
+): Promise<
+  | { feito: "ok"; registros: number; ressalva: string }
+  | { feito: "nao-cabe" | "pedido-incompleto" | "chave-ausente" }
+> {
   const r = await sql<Linha>`
     select * from erasure_text_jobs where id = ${jobId} for update`.execute(trx);
   const job = r.rows[0];
-  if (!job?.spec || job.status !== "incompleto" || job.state.purga) return "nao-cabe";
+  if (!job?.spec || job.status !== "incompleto" || job.state.purga) return { feito: "nao-cabe" };
   // Confere AGORA: citação que sobrou, ou registro que voltou a abrir, ainda é trabalho da troca.
   const matcher = buildMatcher(job.spec);
   const ilegiveis: Record<string, number> = {};
   for (const step of SCRUB_STEPS) {
     const c = await checkStep(trx, job.organization_id, matcher, step);
-    if (c.restam > 0) return "nao-cabe";
+    if (c.restam > 0) return { feito: "nao-cabe" };
     if (c.ilegiveis > 0) ilegiveis[step.lugar] = (ilegiveis[step.lugar] ?? 0) + c.ilegiveis;
   }
-  if (Object.keys(ilegiveis).length === 0) return "nao-cabe";
+  if (Object.keys(ilegiveis).length === 0) return { feito: "nao-cabe" };
+  const semChave = await versoesSemChave(trx, job.organization_id);
+  if (semChave.length > 0 && !input.confirmaPerdaDaChave) return { feito: "chave-ausente" };
   const aberto = await sql`
     select 1 from data_subject_requests
     where status = 'pendente' and result->>'textoJobId' = ${jobId}
       and coalesce(result->'falta' ?| array['trilha', 'livro'], false)`.execute(trx);
-  if (aberto.rows.length > 0) return "pedido-incompleto";
+  if (aberto.rows.length > 0) return { feito: "pedido-incompleto" };
   const encerrado = { em: new Date().toISOString(), motivo: input.motivo };
   const semConferir = lista(ilegiveis).map(
     (m) => `${m.lugar}: ${m.vezes} registro(s) encerrado(s) sem conferência.`,
@@ -392,14 +401,18 @@ export async function encerrarTrabalhoSemConferir(
     update data_subject_requests set status = 'concluido', executed_at = now(),
       executed_by_user_id = ${input.actorUserId},
       result = (result - 'fase' - 'falta') || jsonb_build_object(
-        'encerradoSemConferir', ${JSON.stringify(encerrado)}::jsonb,
+        'encerradoSemConferir', ${JSON.stringify({ ...encerrado, ilegiveis })}::jsonb,
         'podeFicar', coalesce((select jsonb_agg(a.v order by a.n)
             from jsonb_array_elements_text(coalesce(result->'podeFicar', '[]'::jsonb))
               with ordinality a(v, n)
             where a.v not like '%ilegível(is), sem conferência.'), '[]'::jsonb)
           || ${JSON.stringify(semConferir)}::jsonb)
     where status = 'pendente' and result->>'textoJobId' = ${jobId}`.execute(trx);
-  return "ok";
+  return {
+    feito: "ok",
+    registros: Object.values(ilegiveis).reduce((a, b) => a + b, 0),
+    ressalva: ressalvaAoTitular({ pedido: "esquecimento", ...encerrado, lugares: ilegiveis }),
+  };
 }
 
 /** Um lote (ou a conferência de uma coluna). Devolve `true` enquanto houver o que fazer. */
@@ -484,11 +497,9 @@ async function avancar(
       if (status === "concluido" && semAbrir) status = "andando";
     }
   }
-  // A trilha é ocultada DEPOIS da troca (alcança o que a troca gravou) e ANTES de concluir: a
-  // ocultação lê os identificadores das linhas do titular, então roda uma vez só, no fim.
-  const soIlegiveis = passo >= TOTAL && Object.keys(estado.restam).length === 0;
-  const purgar =
-    Boolean(estado.purga) && (status === "concluido" || (soIlegiveis && status === "andando"));
+  // A trilha é ocultada DEPOIS da troca (alcança o que a troca gravou) e ANTES de parar, concluída
+  // ou não: o que sobrou depois das voltas não dispensa ocultar o que a troca gravou.
+  const purgar = Boolean(estado.purga) && passo >= TOTAL;
   if (purgar) status = "andando";
   await sql`
     update erasure_text_jobs set status = ${status}, step = ${passo}, after_id = ${depois},

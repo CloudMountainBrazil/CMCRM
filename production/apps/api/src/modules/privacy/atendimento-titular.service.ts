@@ -13,14 +13,19 @@ import {
   contarMensagensDeNegocioQueCitam,
   countNamesakes,
   lerTexto,
+  ressalvaAoTitular,
+  versoesSemChave,
   conversasDoTitular,
   findSubjectMentions,
   separarContatos,
   withTenant,
   type Database,
+  type MotivoDeEncerramento,
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { inserirEvento, type DetalheDoEvento } from "../audit/audit-event.service.js";
+import { chaveAusente } from "./chave-ausente.js";
 import { secoesLegiveis } from "./legivel.js";
 import type { EntregarPedidoDto } from "./dto/confirmacao.dto.js";
 
@@ -40,6 +45,13 @@ export interface ArquivoDoTitular {
 }
 
 type Linha = Record<string, unknown>;
+
+const evento = (action: string, entityId: string, detalhes?: DetalheDoEvento) => ({
+  action,
+  entityTable: "data_subject_requests",
+  entityId,
+  ...(detalhes ? { detalhes } : {}),
+});
 
 /** Como o esquecimento chama os lugares das tabelas do parecer (Cobertura comum). */
 const LUGARES_COM_REVISAO = new Set([
@@ -237,6 +249,7 @@ export class AtendimentoTitularService {
         })
         .where("id", "=", pedidoId)
         .execute();
+      await inserirEvento(trx, tenantContext, evento("privacy.subject_export", pedidoId));
       return {
         nome,
         tipo: portabilidade ? "application/json" : "text/html",
@@ -258,7 +271,7 @@ export class AtendimentoTitularService {
         throw new BadRequestException("prepare e confira o arquivo antes de registrar a entrega");
       }
       const agora = new Date().toISOString();
-      return trx
+      const entregue = await trx
         .updateTable("data_subject_requests")
         .set({
           // Com registro ilegível a entrega fica registrada, mas o pedido segue aberto.
@@ -277,30 +290,12 @@ export class AtendimentoTitularService {
         .where("id", "=", pedidoId)
         .returning(["id", "status", "executed_at as executedAt"])
         .executeTakeFirstOrThrow();
-    });
-  }
-
-  /** O motivo do encerramento vai para o pedido e para a trilha: sem dado do titular. */
-  async motivoDoEncerramento(tenantContext: TenantContext, pedidoId: string, motivo: string) {
-    const limpo = motivo.trim();
-    return withTenant(this.db, tenantContext, async (trx) => {
-      const pedido = await this.pedidoAberto(trx, pedidoId);
-      const linha = await trx
-        .selectFrom("data_subject_requests")
-        .select("subject_label")
-        .where("id", "=", pedido.id)
-        .executeTakeFirstOrThrow();
-      const baixo = limpo.toLocaleLowerCase("pt-BR");
-      const partes = linha.subject_label
-        .toLocaleLowerCase("pt-BR")
-        .split(/\s+/)
-        .filter((p) => p.length > 3);
-      if (limpo.length < 10 || limpo.includes("@") || partes.some((p) => baixo.includes(p))) {
-        throw new BadRequestException(
-          "Escreva o motivo com pelo menos 10 caracteres e sem dados do titular.",
-        );
-      }
-      return limpo;
+      await inserirEvento(
+        trx,
+        tenantContext,
+        evento("privacy.subject_delivered", pedidoId, { forma: dto.forma }),
+      );
+      return entregue;
     });
   }
 
@@ -309,7 +304,12 @@ export class AtendimentoTitularService {
    * entrega já registrada do arquivo que diz ao titular o que ficou sem abrir, e confere na hora
    * se continua sem abrir a mesma quantidade. Sem volta.
    */
-  async encerrarSemAbrir(tenantContext: TenantContext, pedidoId: string, motivo: string) {
+  async encerrarSemAbrir(
+    tenantContext: TenantContext,
+    pedidoId: string,
+    input: { motivo: MotivoDeEncerramento; confirmaPerdaDaChave?: boolean },
+  ) {
+    const { motivo, confirmaPerdaDaChave } = input;
     return withTenant(this.db, tenantContext, async (trx) => {
       const pedido = await this.pedidoAberto(trx, pedidoId);
       const anterior = lerResultado(pedido.result);
@@ -325,8 +325,10 @@ export class AtendimentoTitularService {
           "O que não abre mudou desde a entrega. Prepare o arquivo e entregue de novo.",
         );
       }
+      const semChave = await versoesSemChave(trx, tenantContext.organizationId);
+      if (semChave.length > 0 && !confirmaPerdaDaChave) throw chaveAusente();
       const agora = new Date().toISOString();
-      return trx
+      const fechado = await trx
         .updateTable("data_subject_requests")
         .set({
           status: "concluido",
@@ -341,6 +343,24 @@ export class AtendimentoTitularService {
         .where("id", "=", pedidoId)
         .returning(["id", "status", "executed_at as executedAt"])
         .executeTakeFirstOrThrow();
+      await inserirEvento(
+        trx,
+        tenantContext,
+        evento("privacy.access_closed_unopened", pedidoId, {
+          motivo,
+          registros: Object.values(semAbrir).reduce((a, b) => a + b, 0),
+          perdaConfirmada: semChave.length > 0,
+        }),
+      );
+      return {
+        ...fechado,
+        ressalva: ressalvaAoTitular({
+          pedido: pedido.kind as "acesso" | "portabilidade",
+          em: agora,
+          motivo,
+          lugares: semAbrir,
+        }),
+      };
     });
   }
 

@@ -20,12 +20,15 @@ import {
   repetirTrabalhoDeTexto,
   rodarTrabalhoDeTexto,
   encerrarTrabalhoSemConferir,
-  motivoSemTitular,
   withTenant,
   type Database,
+  type MotivoDeEncerramento,
+  ressalvaAoTitular,
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { inserirEvento } from "../audit/audit-event.service.js";
+import { chaveAusente } from "./chave-ausente.js";
 import { alcanceNoTexto } from "./erasure-avisos.js";
 import { idsDaTroca, limparTextos, type LimpezaDeTexto } from "./erasure-texto.js";
 import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
@@ -110,6 +113,29 @@ function lerFaseAnonimizado(valor: unknown):
   delete resto.fase;
   delete resto.falta;
   return resto as Record<string, unknown> & { auditEntityIds?: string[]; textoJobId?: string };
+}
+
+interface Fechamento {
+  em: string;
+  motivo?: string;
+  semAbrir?: Record<string, number>;
+  ilegiveis?: Record<string, number>;
+}
+
+/** A ressalva ao titular de um pedido encerrado sem abrir tudo, inclusive os encerrados antes. */
+function ressalvaDoPedido(kind: string, result: unknown): string | null {
+  const r = (typeof result === "string" ? JSON.parse(result) : result) as {
+    encerramento?: Fechamento;
+    encerradoSemConferir?: Fechamento;
+  } | null;
+  const fechado = r?.encerramento ?? r?.encerradoSemConferir;
+  if (!fechado) return null;
+  return ressalvaAoTitular({
+    pedido: kind as "acesso" | "portabilidade" | "esquecimento",
+    em: fechado.em,
+    motivo: fechado.motivo,
+    lugares: fechado.semAbrir ?? fechado.ilegiveis,
+  });
 }
 
 /** O que a troca procura: o que é só do titular sai; o compartilhado só é contado. */
@@ -203,7 +229,7 @@ export class PrivacyService {
   }
 
   async listDataSubjectRequests(tenantContext: TenantContext) {
-    return withTenant(this.db, tenantContext, (trx) =>
+    const linhas = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("data_subject_requests")
         .leftJoin(
@@ -242,6 +268,7 @@ export class PrivacyService {
         .limit(200)
         .execute(),
     );
+    return linhas.map((l) => ({ ...l, ressalva: ressalvaDoPedido(l.kind, l.result) }));
   }
 
   /**
@@ -295,6 +322,12 @@ export class PrivacyService {
         .returning(["id", "responsible_user_id as responsibleUserId"])
         .executeTakeFirst();
       if (!atualizado) throw new NotFoundException("Pedido pendente não encontrado.");
+      await inserirEvento(trx, tenantContext, {
+        action: "privacy.request_assigned",
+        entityTable: "data_subject_requests",
+        entityId: requestId,
+        detalhes: { responsavel: userId },
+      });
       return atualizado;
     });
   }
@@ -354,6 +387,12 @@ export class PrivacyService {
           .set({ result: emAndamento(result) })
           .where("id", "=", requestId)
           .execute();
+        // Na transação da anonimização: sem ela não há linha. A retomada não anonimiza de novo.
+        await inserirEvento(trx, tenantContext, {
+          action: "privacy.forget",
+          entityTable: "data_subject_requests",
+          entityId: requestId,
+        });
       }
 
       // AUD14: todo pedido do titular perde o nome ANTES da ocultação da trilha — este UPDATE
@@ -424,9 +463,17 @@ export class PrivacyService {
   }
 
   async descartarDemanda(tenantContext: TenantContext, demandId: string) {
-    const ok = await withTenant(this.db, tenantContext, (trx) =>
-      descartarDemandaRetida(trx, demandId),
-    );
+    const ok = await withTenant(this.db, tenantContext, async (trx) => {
+      const feito = await descartarDemandaRetida(trx, demandId);
+      if (feito) {
+        await inserirEvento(trx, tenantContext, {
+          action: "privacy.erasure_demand_discarded",
+          entityTable: "presales_demands",
+          entityId: demandId,
+        });
+      }
+      return feito;
+    });
     if (!ok) throw new NotFoundException("Não há demanda que falhou para descartar.");
     return { descartada: true as const };
   }
@@ -452,33 +499,40 @@ export class PrivacyService {
     });
   }
 
-  /** O motivo como vai para a trilha: sem o que se sabe ser do titular. */
-  async motivoDoEncerramento(tenantContext: TenantContext, jobId: string, motivo: string) {
-    const limpo = await withTenant(this.db, tenantContext, (trx) =>
-      motivoSemTitular(trx, jobId, motivo),
-    );
-    if (limpo === null) throw new NotFoundException("Não há troca com este identificador.");
-    return limpo;
-  }
-
-  async encerrarTroca(tenantContext: TenantContext, jobId: string, motivo: string) {
-    const feito = await withTenant(this.db, tenantContext, (trx) =>
-      encerrarTrabalhoSemConferir(trx, jobId, {
+  async encerrarTroca(
+    tenantContext: TenantContext,
+    jobId: string,
+    input: { motivo: MotivoDeEncerramento; confirmaPerdaDaChave?: boolean },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      if (!(await lerTrabalhoDeTexto(trx, jobId))) {
+        throw new NotFoundException("Não há troca com este identificador.");
+      }
+      const r = await encerrarTrabalhoSemConferir(trx, jobId, {
         actorUserId: tenantContext.actorUserId ?? null,
-        motivo,
-      }),
-    );
-    if (feito === "nao-cabe") {
-      throw new ConflictException(
-        "Só se encerra a troca que parou apenas por registro ilegível. Use Continuar a troca.",
-      );
-    }
-    if (feito === "pedido-incompleto") {
-      throw new ConflictException(
-        "O pedido deste esquecimento ainda não terminou. Execute o pedido de novo antes de encerrar.",
-      );
-    }
-    return { encerrada: true as const };
+        motivo: input.motivo,
+        confirmaPerdaDaChave: input.confirmaPerdaDaChave,
+      });
+      if (r.feito !== "ok") {
+        if (r.feito === "chave-ausente") throw chaveAusente();
+        throw new ConflictException(
+          r.feito === "nao-cabe"
+            ? "Só se encerra a troca que parou apenas por registro ilegível. Use Continuar a troca."
+            : "O pedido deste esquecimento ainda não terminou. Execute o pedido de novo antes de encerrar.",
+        );
+      }
+      await inserirEvento(trx, tenantContext, {
+        action: "privacy.erasure_closed_unchecked",
+        entityTable: "erasure_text_jobs",
+        entityId: jobId,
+        detalhes: {
+          motivo: input.motivo,
+          registros: r.registros,
+          perdaConfirmada: Boolean(input.confirmaPerdaDaChave),
+        },
+      });
+      return { encerrada: true as const, ressalva: r.ressalva };
+    });
   }
 
   /** Ainda há texto por trocar? Um trabalho `incompleto` volta para a fila. */
@@ -486,7 +540,13 @@ export class PrivacyService {
     return withTenant(this.db, tenantContext, async (trx) => {
       await repetirTrabalhoDeTexto(trx, jobId);
       const job = await lerTrabalhoDeTexto(trx, jobId);
-      return job !== null && job.status !== "concluido";
+      if (job === null || job.status === "concluido") return false;
+      await inserirEvento(trx, tenantContext, {
+        action: "privacy.erasure_resumed",
+        entityTable: "erasure_text_jobs",
+        entityId: jobId,
+      });
+      return true;
     });
   }
 
@@ -586,6 +646,11 @@ export class PrivacyService {
         })
         .returning("id")
         .executeTakeFirstOrThrow();
+      await inserirEvento(trx, tenantContext, {
+        action: "privacy.anonymize",
+        entityTable: subjectType === "pessoa" ? "people" : "leads",
+        entityId: subjectId,
+      });
 
       return { subjectLabel, requestId: inserido.id, result };
     }).then(async ({ subjectLabel, requestId, result }) => {

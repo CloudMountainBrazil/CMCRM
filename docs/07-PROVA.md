@@ -1212,3 +1212,7 @@ Testes de área, pilha descartável, dados fictícios. A suíte inteira não rod
 - Volta ensaiada: antiga com 173 migrações (até `0183`) intacta; nova com 209 (até `0297`).
 - Pela tela em 1850 e 390: entrar, Radar, fornecedor até oportunidade, pedido de acesso encerrado sem abrir, esquecimento encerrado sem conferir, tela do CMPCP. Capturas em `evidencias/pubdev/` do dossiê da conferência.
 - Não provado: par real com o CMPCP, IA, envio de e-mail, CMIaM na instalação nova.
+
+## 31/12/2026 — sétima revisão (FECHAREV7)
+
+`apps/api/test/integration/rev7-3112.spec.ts` (rota inteira: papel, senha, motivo, trilha, chave ausente, troca anterior à 0297, três voltas com sobra) e `apps/web/src/pages/admin/TrocasDeTexto.test.tsx`.

@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — sétima revisão (FECHAREV7, 31/12/2026)
+
+- **Motivo por lista:** ao encerrar sem abrir ou sem conferir, escolhe-se o motivo (chave perdida ou registro danificado). Não há mais texto livre indo para a trilha.
+- **Chave que falta no servidor:** o encerramento é recusado até o administrador confirmar que ela se perdeu; chave retirada por engano se recoloca.
+- **Ressalva ao titular:** o pedido encerrado mostra o texto pronto, com botão de copiar, para o administrador enviar. O produto não envia sozinho.
+- **Trilha só do que aconteceu:** as ações de privacidade gravam a linha na mesma transação do ato; recusa não deixa registro. O expurgo manual só é registrado depois de rodar.
+- **Resposta ao titular fora da trilha:** o texto digitado na entrega fica no pedido e não é mais copiado para a auditoria. O que já estava gravado permanece.
+- **Troca de texto:** oculta a trilha também quando sobra citação depois das três voltas, e as trocas abertas antes da `0297` voltam a ocultar.
+- Migração `0298`.
+
 ## Não publicado — pedido de acesso com registro ilegível (PUBDEV, 31/12/2026)
 
 - **Encerrar sem abrir:** o pedido de acesso ou portabilidade preso só em registro que não abre pode ser concluído pelo administrador, com motivo e senha, depois de entregue o arquivo que diz ao titular o que não foi possível abrir. Fica na trilha e não volta.

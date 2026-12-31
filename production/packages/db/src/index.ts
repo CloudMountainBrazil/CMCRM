@@ -149,7 +149,6 @@ export type {
 export {
   criarTrabalhoDeTexto,
   encerrarTrabalhoSemConferir,
-  motivoSemTitular,
   rodarTrabalhoDeTexto,
   lerTrabalhoDeTexto,
   listarTrabalhosDeTexto,
@@ -158,6 +157,8 @@ export {
 } from "./erasure-text-job.js";
 export type { PurgaPendente, TrabalhoDeTexto } from "./erasure-text-job.js";
 export { concluirPurga, alvoDaPurga, marcarAvisoDeParada } from "./erasure-text-job.js";
+export { MOTIVOS_DE_ENCERRAMENTO, ressalvaAoTitular } from "./encerramento.js";
+export type { MotivoDeEncerramento } from "./encerramento.js";
 export {
   appendErasure,
   readErasuresSince,
@@ -259,6 +260,7 @@ export {
   ChaveDeMensagensError,
   TextoIlegivelError,
   TEXTO_ILEGIVEL,
+  versoesSemChave,
   lerTexto,
   abrirCampo,
   fecharCampo,

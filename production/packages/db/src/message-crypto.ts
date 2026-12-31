@@ -207,6 +207,31 @@ function comoPrivacidade<T>(
   });
 }
 
+/** Versões de chave com texto gravado na organização e que o chaveiro do servidor não tem. */
+export async function versoesSemChave(
+  trx: Transaction<Database>,
+  organizationId: string,
+): Promise<string[]> {
+  const tem = new Set(chaves().map((c) => c.id));
+  await sql`select set_config('app.privacy_operation', 'on', true)`.execute(trx);
+  const usadas = new Set<string>();
+  const fontes = [
+    ...COLUNAS_CIFRADAS.map((c) => ({ table: c.table, chave: sql`cifra_chave` })),
+    ...CAMPOS_CIFRADOS.map((c) => ({
+      table: c.table,
+      chave: sql`${sql.ref(c.column)}->>${c.marca}::text`,
+    })),
+  ];
+  for (const f of fontes) {
+    const { rows } = await sql<{ chave: string }>`
+      select distinct ${f.chave} as chave from ${sql.table(f.table)}
+      where organization_id = ${organizationId} and ${f.chave} is not null`.execute(trx);
+    for (const r of rows) usadas.add(r.chave);
+  }
+  await sql`select set_config('app.privacy_operation', '', true)`.execute(trx);
+  return [...usadas].filter((id) => !tem.has(id)).sort();
+}
+
 /** Quanto texto da organização ainda está em claro, por coluna cifrada. */
 export async function contarEmClaro(
   db: Kysely<Database>,

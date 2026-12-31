@@ -146,7 +146,7 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 | `GET /privacy/data-subject-requests/:id/preview` | O que o esquecimento elimina, anonimiza e guarda. |
 | `POST /privacy/data-subject-requests/:id/file` | Prepara o arquivo de acesso (HTML) ou portabilidade (JSON). |
 | `POST /privacy/data-subject-requests/:id/deliver` | Registra forma e resposta da entrega e conclui o pedido. |
-| `POST /privacy/data-subject-requests/:id/close` | Encerra acesso ou portabilidade preso em registro ilegível: `motivo` (10 a 500, sem dados do titular) e `senha`. Exige a entrega registrada; 409 se o que não abre mudou. Trilha `privacy.access_closed_unopened`. |
+| `POST /privacy/data-subject-requests/:id/close` | Encerra acesso ou portabilidade preso em registro ilegível: `motivo` (`chave_perdida` ou `registro_danificado`), `senha` e, se faltar versão de chave no servidor, `confirmaPerdaDaChave: true` (sem ela, 409 com `code` `CHAVE_AUSENTE`). Exige a entrega registrada do arquivo que diz o que não abriu. Devolve `ressalva`. |
 | `POST /integrations/cmpex/outbox/:id/discard` | Desiste do envio, com motivo (10 a 500 letras). |
 | `GET /entity-merges` | Mesclagens recentes. |
 
@@ -220,6 +220,8 @@ Duplicidade de CNPJ (25/12/2026): o aviso continua, sem dado de empresa que a pe
 ### Troca de texto do esquecimento (administrador da organização)
 
 - `GET /privacy/erasure-jobs`: trocas que ficaram abertas por registro ilegível (`ilegiveis`), com etapa (`passo`/`total`), `feitos`/`registros`, `parado`, `trocas`, `duvidas`, `restam`, `aguardandoEntrega`, `pedidoId` e `avisos`.
+- `POST /privacy/erasure-jobs/:id/close`: mesmo corpo do encerramento de acesso; só para troca parada apenas por registro ilegível. Devolve `ressalva`, que também vem em `GET /privacy/erasure-jobs` e em `GET /privacy/data-subject-requests`.
+- As ações desta seção gravam a linha da trilha na transação do próprio ato (400, 404 e 409 não registram). `privacy.retention_run` é gravada depois de a varredura terminar.
 - `POST /privacy/erasure-jobs/:id/resume`: executa a troca na própria requisição; o worker não executa trabalho. Com registro ainda ilegível, volta a `incompleto`.
 - `GET /privacy/erasure-demands`: demandas não entregues que ainda guardam o nome (`demandRef`, `status`, `opportunityId`, `podeDescartar`).
 - `POST /privacy/erasure-demands/:id/discard`: só para demanda que `falhou`; aplica a cópia sem o nome, marca `discarded_at` (0184) e bloqueia o reenvio (409). Vai à trilha (`privacy.erasure_demand_discarded`).

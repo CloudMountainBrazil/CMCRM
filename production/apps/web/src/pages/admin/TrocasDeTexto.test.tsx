@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TrocaDeTextoDto } from "../../api/privacy.js";
 import { TrocasDeTexto } from "./TrocasDeTexto.js";
+import { ApiError } from "../../api/client.js";
 
 const api = vi.hoisted(() => ({
   listarTrocasDeTexto: vi.fn(),
@@ -39,7 +40,16 @@ const mostrar = (troca: Partial<TrocaDeTextoDto>) => {
   render(<TrocasDeTexto versao={0} onMudou={() => {}} />);
 };
 
+const escolher = async (u: ReturnType<typeof userEvent.setup>, motivo: string) => {
+  await u.click(screen.getByRole("combobox", { name: "Motivo" }));
+  await u.click(await screen.findByRole("option", { name: motivo }));
+};
+
 describe("andamento do esquecimento", () => {
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+  });
   beforeEach(() => vi.clearAllMocks());
 
   it("1. em andamento: etapa, quantos de quantos e que pode sair", async () => {
@@ -61,12 +71,50 @@ describe("andamento do esquecimento", () => {
     const botao = await screen.findByRole("button", { name: "Encerrar (irreversível)" });
     await u.type(screen.getByLabelText(/Sua senha/), "senha-de-teste");
     expect(botao).toBeDisabled();
-    await u.type(screen.getByLabelText(/Motivo/), "Chave perdida de vez.");
+    await escolher(u, "A chave de cifra se perdeu");
     await u.click(botao);
     expect(api.encerrarTrocaDeTexto).toHaveBeenCalledWith("j1", {
-      motivo: "Chave perdida de vez.",
+      motivo: "chave_perdida",
       senha: "senha-de-teste",
     });
+  });
+
+  it("chave fora do servidor: pede a confirmação de perda antes de encerrar", async () => {
+    api.encerrarTrocaDeTexto.mockRejectedValueOnce(
+      new ApiError(409, "Falta no servidor uma chave.", { code: "CHAVE_AUSENTE" }),
+    );
+    mostrar({
+      status: "incompleto",
+      parado: true,
+      ilegiveis: [{ lugar: "Mensagens da equipe", vezes: 1 }],
+    });
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole("button", { name: "Encerrar sem conferir" }));
+    const botao = await screen.findByRole("button", { name: "Encerrar (irreversível)" });
+    await u.type(screen.getByLabelText(/Sua senha/), "senha-de-teste");
+    await escolher(u, "A chave de cifra se perdeu");
+    await u.click(botao);
+    expect(await screen.findByText("Falta no servidor uma chave.")).toBeInTheDocument();
+    expect(botao).toBeDisabled();
+    await u.click(screen.getByRole("checkbox"));
+    await u.click(botao);
+    expect(api.encerrarTrocaDeTexto).toHaveBeenLastCalledWith("j1", {
+      motivo: "chave_perdida",
+      senha: "senha-de-teste",
+      confirmaPerdaDaChave: true,
+    });
+  });
+
+  it("encerrada: mostra a ressalva pronta e copia", async () => {
+    const u = userEvent.setup();
+    mostrar({
+      status: "concluido",
+      encerrado: { em: "2026-12-31T12:00:00.000Z", motivo: "chave_perdida" },
+      ressalva: "Sobre o seu pedido: 1 registro(s) não puderam ser abertos.",
+    });
+    await u.click(await screen.findByRole("button", { name: "Copiar ressalva" }));
+    expect(await screen.findByRole("button", { name: "Copiado" })).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain("não puderam ser abertos");
   });
 
   it("com citação sobrando não oferece encerrar", async () => {

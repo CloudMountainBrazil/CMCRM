@@ -11,7 +11,7 @@ import {
 import { Acoes, FormDialog } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
-import { AcaoSemVolta } from "./AcaoSemVolta.js";
+import { EncerrarSemAbrirDialog, RessalvaAoTitular } from "./Encerramento.js";
 import { Button, Field, Select, Textarea } from "./ui.js";
 
 /** LGPD, art. 19, II: a declaração completa em até 15 dias do pedido. */
@@ -61,7 +61,6 @@ export function AtenderPedidoDialog({
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [encerrar, setEncerrar] = useState(false);
-  const [motivo, setMotivo] = useState("");
   const prazo = prazoDoPedido(pedido.createdAt);
   const anterior = resultadoDe(pedido);
   const semAbrir = anterior.entrega ? (anterior.preparado?.ilegiveis ?? 0) : 0;
@@ -100,33 +99,15 @@ export function AtenderPedidoDialog({
           </div>
         ) : null}
         {encerrar ? (
-          <AcaoSemVolta
+          <EncerrarSemAbrirDialog
             titulo="Encerrar sem abrir"
-            rotulo="Encerrar (irreversível)"
-            carregar={() => Promise.resolve(semAbrir)}
-            podeExecutar={() => motivo.trim().length >= 10}
-            executar={async (senha) => {
-              await encerrarPedidoSemAbrir(pedido.id, { motivo: motivo.trim(), senha });
+            explicacao={`O pedido passa a concluído com ${semAbrir} registro(s) sem abrir. O titular foi avisado no arquivo entregue, e a ressalva para enviar aparece na lista de pedidos.`}
+            executar={async (payload) => {
+              await encerrarPedidoSemAbrir(pedido.id, payload);
               onConcluido();
               onFechar();
             }}
             onFechar={() => setEncerrar(false)}
-            resumo={(n) => (
-              <>
-                <p className="type-body text-text">
-                  O pedido passa a concluído com {n} registro(s) sem abrir. O titular foi avisado no
-                  arquivo entregue.
-                </p>
-                <Field label="Motivo (sem dados do titular)" htmlFor="motivo-encerrar-pedido">
-                  <Textarea
-                    id="motivo-encerrar-pedido"
-                    maxLength={500}
-                    value={motivo}
-                    onChange={(e) => setMotivo(e.target.value)}
-                  />
-                </Field>
-              </>
-            )}
           />
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +226,7 @@ interface Resultado {
   trocas?: { lugar: string; vezes: number }[];
   podeFicar?: string[];
   preparado?: { ilegiveis?: number };
-  encerramento?: { motivo?: string; semAbrir?: Record<string, number> };
+  encerramento?: { semAbrir?: Record<string, number> };
 }
 
 const resultadoDe = (pedido: DataSubjectRequestDto): Resultado =>
@@ -278,8 +259,7 @@ function textoDaEntrega(
   const onde = Object.entries(encerramento.semAbrir ?? {})
     .map(([lugar, n]) => `${lugar} (${n})`)
     .join("; ");
-  const porque = encerramento.motivo ? ` Motivo: ${encerramento.motivo}` : "";
-  return `${texto} Encerrado sem abrir: ${onde}.${porque}`;
+  return `${texto} Encerrado sem abrir: ${onde}.`;
 }
 
 /** No concluído ou rejeitado: o que foi feito. */
@@ -310,6 +290,9 @@ export function AndamentoDoPedido({ pedido }: { pedido: DataSubjectRequestDto })
     texto = textoDaEntrega(r.entrega, r.encerramento);
   }
   return texto ? (
-    <span className="block max-w-xs whitespace-normal type-aux text-text-muted">{texto}</span>
+    <div className="flex max-w-xs flex-col gap-2 whitespace-normal">
+      <span className="type-aux text-text-muted">{texto}</span>
+      {pedido.ressalva ? <RessalvaAoTitular texto={pedido.ressalva} /> : null}
+    </div>
   ) : null;
 }
