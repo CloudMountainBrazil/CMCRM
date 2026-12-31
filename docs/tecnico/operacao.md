@@ -179,9 +179,9 @@ Depois que uma versão com a cifra das mensagens (0200 em diante, incluindo o te
 
 ## DEV (cmcrm-dev-01) desde 31/12/2026: instalação nova
 
-O DEV roda `88525b1b` numa instalação separada, em `/home/sakae/cmcrm-dev-v2` (projeto Compose `cmcrm-dev-v2`), com base, volumes, rede e chaves próprios e só dados inventados. Sem CMSaaS (logo, sem IA), sem CMIaM, sem caixa externa; a coleta do Radar está desligada.
+O DEV roda `fa93034d` (31/12/2026) numa instalação separada, em `/home/sakae/cmcrm-dev-v2` (projeto Compose `cmcrm-dev-v2`), com base, volumes, rede e chaves próprios e só dados inventados. Ligado ao CMSaaS DEV e ao CMPCP DEV; IA desligada na organização; sem CMIaM, sem caixa externa; a coleta do Radar está desligada. Publicar uma versão nova é montar as três imagens, trocar a etiqueta no `docker-compose.yml` e rodar `docker compose up -d api worker web`.
 
 - Endereço: `https://cmcrm-dev-01.tail7af88b.ts.net`. Contas `@exemplo.invalid`; senhas em `/home/sakae/cmcrm-dev-v2/acesso/senhas.txt` (0600).
 - **Voltar** para a versão e a base anteriores (`6b161cf9`, livro `0183`): `./voltar.sh`. **Avançar** de novo: `./avancar.sh`. Nada é apagado.
 - Nunca aponte o código antigo para a base nova, nem rode `docker compose up` da instalação antiga com a nova no ar (mesmas portas 3200 e 4273).
-- Para ligar o CMPCP depois: acrescentar `CMSAAS_BASE_URL` e `CMSAAS_INSTALLATION_API_KEY` em `shared.env` (isso também habilita a IA pelo CMSaaS) e criar a ligação no CMSaaS.
+- As variáveis `CMSAAS_BASE_URL` e `CMSAAS_INSTALLATION_API_KEY` ficam em `shared.env`. Elas habilitam a IA pelo CMSaaS: a trava é a IA desligada na organização.
