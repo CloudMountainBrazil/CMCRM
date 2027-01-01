@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — arquivo perdido não segura a fila (LOTE19, 01/01/2027)
+
+- Arquivo ausente ou ilegível no disco para com o motivo em português, e o resto da demanda segue.
+- A falha da lista de verticais em uma organização não impede as outras.
+- Na atualização parada, a fila guarda só o retrato mais novo, e apaga sozinha o concluído há mais de 90 dias. O que não foi entregue fica, e a trilha de auditoria não muda.
+- A volta da migração `0303` só recusa com envio aberto.
+- Migração `0304`: permissão de retenção na fila.
+
 ## No DEV desde 01/01/2027 — uma fila só para o CMPCP (LOTE18, 01/01/2027)
 
 - Todo envio ao CMPCP entra numa fila gravada junto com o ato e sai na ordem da demanda. Queda do CMPCP, do Temporal ou do worker atrasa o envio, sem perdê-lo.

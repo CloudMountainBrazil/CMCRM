@@ -395,9 +395,11 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 
 - **Uma fila:** `presales_update_sends` (migração `0303`). A linha nasce na transação do ato da pessoa: por gatilho do banco (demanda, arquivo, cancelamento, mensagem, leitura, esquecimento, verticais, expurgo) ou pela API (atualização da oportunidade).
 - **Um entregador:** `production/infra/temporal/src/presales/entregador.ts`, no worker. Não depende do Temporal, do CMSaaS nem do sinal de vida.
-- **Ordem:** um envio por vez por demanda, na ordem dos atos; demandas e organizações não esperam umas pelas outras. Atualização mais nova marca a que ainda não saiu como superada. Só a criação de demanda parada segura os envios seguintes dela.
+- **Ordem:** um envio por vez por demanda, na ordem dos atos; demandas e organizações não esperam umas pelas outras. Há um retrato guardado por demanda: atualização parada (recusada, ou atrás da própria demanda parada) não acumula: a edição troca o conteúdo e a chave dela. Só a criação de demanda parada segura os envios seguintes dela.
 - **Temporário** (sem resposta, tempo esgotado, 408, 425, 429, 5xx, redirecionamento, `409 idempotency_in_progress`): repete com a mesma identidade, espera de 5 s dobrando até 15 min, sem teto.
 - **Definitivo** (demais 4xx): para, grava o motivo em português e aparece na tela até alguém enviar de novo.
+- **Arquivo sem leitura no disco** (`ENOENT`, `EACCES`, `EPERM`, `EISDIR`, `ENOTDIR`): também é definitivo. O resto da demanda segue.
+- **Retenção:** a cada 30 min o worker apaga da fila o concluído há mais de 90 dias. O não entregue fica (política `fila_retencao`, migração `0304`). A trilha de auditoria não é apagada.
 - A classificação está só em `port-client.ts` (`respostaTemporaria`). `infra/temporal/test/lote18-fila.spec.ts` reprova função de envio fora da lista.
 - **Saíram:** os workflows de entrega, atualização, cancelamento, mensagem, esquecimento e verticais, e os reenvios do sinal de vida.
 - **Conferência das verticais:** a cada 30 min o worker põe a lista na fila se ela não chegou ou se não houve envio em 24 h.

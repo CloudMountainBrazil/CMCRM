@@ -175,6 +175,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       outcome = case when s.sent_at is not null then 'enviado' end,
       stopped_at = case when s.sent_at is null and s.refused then now() end
     from presales_demands d where d.id = s.demand_id`);
+  // Sem demanda só há linha concluída, deixada por uma volta desta migração: continua concluída.
+  await q(`update presales_update_sends set done_at = sent_at where demand_id is null`);
 
   /* Demanda e arquivo que falharam entram parados: aparecem, e só a pessoa reenvia. */
   await q(`select cmcrm_fila_cmpcp(organization_id, 'demanda', id, 'demanda:' || id, id,
@@ -234,7 +236,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   const q = (s: string) => sql.raw(s).execute(db);
   await q(`set local lock_timeout = '5s'`);
   await q(`do $$begin if exists(select 1 from presales_update_sends
-      where done_at is null or demand_id is null)
+      where done_at is null)
     then raise exception 'Há envios ao CMPCP na fila: a volta os perderia.'; end if; end$$`);
   for (const nome of [
     "demanda",
@@ -247,6 +249,8 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     await q(`drop function cmcrm_fila_${nome}() cascade`);
   }
   await q(`drop function cmcrm_fila_cmpcp(uuid, text, uuid, text, uuid, uuid, jsonb)`);
+  // O código anterior lê `sent_at`: o que está concluído aqui tem de estar enviado para ele.
+  await q(`update presales_update_sends set sent_at = done_at where sent_at is null`);
   await q(`drop trigger audit_presales_update_sends on presales_update_sends`);
   await q(`create trigger audit_presales_update_sends after insert or update or delete
     on presales_update_sends for each row
@@ -254,5 +258,5 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   await q(`alter table presales_update_sends drop column kind, drop column ref_id,
     drop column grupo, drop column ordem, drop column opportunity_id, drop column attempts,
     drop column next_attempt_at, drop column locked_until, drop column done_at,
-    drop column outcome, drop column stopped_at, alter column demand_id set not null`);
+    drop column outcome, drop column stopped_at`);
 }

@@ -184,7 +184,7 @@ Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria
 
 ### Demandas que não chegaram ao CMPCP
 
-Em **Administração, Integrações, CMPCP**, a lista **Envios parados** mostra tudo o que ainda não chegou ao CMPCP, inclusive expurgo e verticais: o que é, de qual oportunidade, desde quando, o motivo e a próxima tentativa. O sistema reenvia sozinho o que falhou por queda; o que o CMPCP recusou espera o botão **Enviar de novo**.
+Em **Administração, Integrações, CMPCP**, a lista **Envios parados** mostra tudo o que ainda não chegou ao CMPCP, inclusive expurgo e verticais: o que é, de qual oportunidade, desde quando, o motivo e a próxima tentativa. O sistema reenvia sozinho o que falhou por queda; o que o CMPCP recusou espera o botão **Enviar de novo**. Um arquivo que sumiu do disco ou não pode ser lido também para aqui, e os outros envios da demanda continuam.
 
 A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.
 

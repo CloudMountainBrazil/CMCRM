@@ -1,5 +1,5 @@
 import { enviosAbertos, withTenant, type Database, type EnvioAberto } from "db";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
 import {
@@ -121,11 +121,14 @@ function avisarTela(item: Item) {
   }
 }
 
-/** Posse do item: um por grupo, só o que está na hora. */
-async function tomar(db: Kysely<Database>, item: Item): Promise<boolean> {
+/**
+ * Posse do item: um por grupo, só o que está na hora. Devolve o item como está AGORA: o retrato
+ * pode ter sido trocado entre a leitura da fila e a posse.
+ */
+async function tomar(db: Kysely<Database>, item: Item): Promise<Item | null> {
   return withTenant(db, { organizationId: item.organizationId }, async (trx) => {
     await sql`select pg_advisory_xact_lock(hashtext(${item.grupo}))`.execute(trx);
-    const { rows } = await sql`
+    const { rows } = await sql<Pick<Item, "chave" | "corpo" | "tentativas">>`
       update presales_update_sends s set locked_until = now() + ${POSSE}
        where s.id = ${item.id} and s.done_at is null and s.stopped_at is null
          and s.next_attempt_at <= now() and (s.locked_until is null or s.locked_until <= now())
@@ -133,8 +136,8 @@ async function tomar(db: Kysely<Database>, item: Item): Promise<boolean> {
            where o.organization_id = s.organization_id and o.id <> s.id and o.done_at is null
              and coalesce(o.grupo, 'demanda:' || o.demand_id) = ${item.grupo}
              and o.locked_until > now())
-      returning s.id`.execute(trx);
-    return rows.length > 0;
+      returning s.idempotency_key as chave, s.body as corpo, s.attempts as tentativas`.execute(trx);
+    return rows[0] ? { ...item, ...rows[0] } : null;
   });
 }
 
@@ -164,7 +167,8 @@ async function concluir(db: Kysely<Database>, item: Item, outcome: string) {
 async function aposentarAnteriores(db: Kysely<Database>, item: Item) {
   if (item.kind !== "atualizacao" && item.kind !== "verticais") return;
   await withTenant(db, { organizationId: item.organizationId }, (trx) =>
-    sql`update presales_update_sends set done_at = now(), outcome = 'superado', locked_until = null
+    sql`update presales_update_sends set done_at = now(), outcome = 'superado', locked_until = null,
+               body = case when kind = 'atualizacao' then null else body end
          where done_at is null and kind = ${item.kind} and stopped_at is not null
            and coalesce(grupo, 'demanda:' || demand_id) = ${item.grupo}
            and ordem < (select ordem from presales_update_sends where id = ${item.id})`.execute(
@@ -181,8 +185,9 @@ async function superado(db: Kysely<Database>, item: Item): Promise<boolean> {
   return meus.findIndex((e) => e.id === item.id) < meus.length - 1;
 }
 
-async function processar(db: Kysely<Database>, item: Item): Promise<boolean> {
-  if (!(await tomar(db, item))) return false;
+async function processar(db: Kysely<Database>, visto: Item): Promise<boolean> {
+  const item = await tomar(db, visto);
+  if (!item) return false;
   try {
     if (await superado(db, item)) await concluir(db, item, "superado");
     else {
@@ -238,10 +243,12 @@ export async function entregarPendentes(db: Kysely<Database>): Promise<void> {
 }
 
 /** A lista de verticais vai inteira de tempos em tempos (contrato §4): entra na mesma fila. */
-export async function conferirListasDeVerticais(db: Kysely<Database>): Promise<void> {
-  for (const { id: organizationId } of await organizacoesAgendadas(db)) {
-    await withTenant(db, { organizationId }, (trx) =>
-      sql`insert into presales_update_sends (organization_id, kind, ref_id, grupo,
+export async function conferirListasDeVerticais(
+  db: Kysely<Database>,
+  avisar: (erro: string) => void = console.error,
+): Promise<void> {
+  await porOrganizacao(db, "lista de verticais", avisar, (trx, organizationId) =>
+    sql`insert into presales_update_sends (organization_id, kind, ref_id, grupo,
             idempotency_key, sent_at, refused)
           select s.organization_id, 'verticais', s.organization_id, 'verticais',
                  'verticais:' || gen_random_uuid(), now(), true
@@ -252,11 +259,41 @@ export async function conferirListasDeVerticais(db: Kysely<Database>): Promise<v
              and (s.synced_version is distinct from s.version or not s.peer_supports
                or not exists (select 1 from presales_update_sends f
                  where f.kind = 'verticais' and f.done_at > now() - interval '24 hours'))`.execute(
-        trx,
-      ),
-    );
+      trx,
+    ),
+  );
+}
+
+/**
+ * Retenção da fila: o concluído há mais de 90 dias sai. O que não foi entregue fica, e o banco
+ * impede o contrário (política da 0304). A trilha de auditoria não é tocada.
+ */
+export async function apagarEnviosAntigos(
+  db: Kysely<Database>,
+  avisar: (erro: string) => void = console.error,
+): Promise<void> {
+  await porOrganizacao(db, "retenção da fila", avisar, (trx) =>
+    sql`delete from presales_update_sends where done_at < now() - interval '90 days'`.execute(trx),
+  );
+}
+
+/** Rotina por organização: a falha de uma fica registrada e não impede as outras. */
+async function porOrganizacao(
+  db: Kysely<Database>,
+  rotina: string,
+  avisar: (erro: string) => void,
+  fazer: (trx: Transaction<Database>, organizationId: string) => Promise<unknown>,
+): Promise<void> {
+  for (const { id: organizationId } of await organizacoesAgendadas(db)) {
+    try {
+      await withTenant(db, { organizationId }, (trx) => fazer(trx, organizationId));
+    } catch (erro) {
+      avisar(`${rotina}, organização ${organizationId}: ${nomeDoErro(erro)}`);
+    }
   }
 }
+
+const nomeDoErro = (erro: unknown) => (erro instanceof Error ? erro.message : "erro");
 
 /** O laço do worker. Um grupo preso ocupa só a própria vaga. */
 export function iniciarEntregador(
@@ -266,11 +303,10 @@ export function iniciarEntregador(
   const emVoo = new Set<string>();
   let parar = false;
   let conferidoEm = 0;
-  const nome = (erro: unknown) => (erro instanceof Error ? erro.message : "erro");
-
   const volta = async () => {
     if (Date.now() - conferidoEm >= CONFERENCIA_MS) {
-      await conferirListasDeVerticais(db);
+      await conferirListasDeVerticais(db, avisar);
+      await apagarEnviosAntigos(db, avisar);
       conferidoEm = Date.now();
     }
     for (const item of await naVez(db)) {
@@ -278,14 +314,14 @@ export function iniciarEntregador(
       if (emVoo.has(vaga) || emVoo.size >= EM_PARALELO) continue;
       emVoo.add(vaga);
       void processar(db, item)
-        .catch((erro) => avisar(nome(erro)))
+        .catch((erro) => avisar(nomeDoErro(erro)))
         .finally(() => emVoo.delete(vaga));
     }
   };
   const girar = () => {
     if (parar) return;
     void volta()
-      .catch((erro) => avisar(nome(erro)))
+      .catch((erro) => avisar(nomeDoErro(erro)))
       .finally(() => setTimeout(girar, INTERVALO_MS).unref());
   };
   girar();

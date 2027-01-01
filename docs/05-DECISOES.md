@@ -5037,3 +5037,6 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 
 Duas rodadas consertando envio por envio reprovaram. Decisão do contrato: todo envio entra na transação do ato numa só tabela e sai por um só laço do worker, sem Temporal. Custo aceito: até 3 s entre o ato e a saída, e voltar à imagem anterior deixa a fila nova sem entrega.
 
+## LOTE19 (01/01/2027): retenção da fila e um retrato por demanda
+
+A fila é transporte, não registro: o concluído sai depois de 90 dias e a trilha continua sendo a prova. O banco impede a aplicação de apagar o que não foi entregue. A atualização parada é trocada no lugar, em vez de ganhar outra linha a cada edição.

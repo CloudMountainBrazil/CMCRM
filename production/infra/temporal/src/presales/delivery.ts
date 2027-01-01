@@ -397,6 +397,9 @@ export interface UploadResultado {
   detalhe: string | null;
 }
 
+/** Erros de leitura do disco que só alguém mexendo no disco resolve. */
+const SEM_ESPERA = new Set(["ENOENT", "EACCES", "EPERM", "EISDIR", "ENOTDIR"]);
+
 /**
  * Um documento, uma chamada. A falha de um não derruba o envio inteiro (§4 do escopo da F2): a
  * demanda já existe do outro lado, e um edital que não subiu é um item pendente, não um envio
@@ -511,7 +514,20 @@ export async function subirDocumento(
     };
   }
 
-  const conteudo = await readStoredObject(getStorageRoot(), input.organizationId, linha.storageKey);
+  let conteudo: Buffer;
+  try {
+    conteudo = await readStoredObject(getStorageRoot(), input.organizationId, linha.storageKey);
+  } catch (erro) {
+    // Esperar não traz o arquivo de volta: para, aparece na tela e o resto da demanda segue.
+    const codigo = (erro as NodeJS.ErrnoException).code ?? "";
+    if (!SEM_ESPERA.has(codigo)) throw erro;
+    const detalhe =
+      codigo === "ENOENT"
+        ? "O arquivo não está mais no disco do CRM e não foi enviado. Avise quem administra o sistema."
+        : "O CRM não conseguiu ler o arquivo no disco e ele não foi enviado. Avise quem administra o sistema.";
+    await marcarUpload(db, input, "falhou", detalhe);
+    return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
+  }
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
       .updateTable("presales_demand_documents")

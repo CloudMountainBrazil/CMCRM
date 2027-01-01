@@ -1,7 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
@@ -27,6 +30,7 @@ import {
  * LOTE18 — gerador com semente: sorteia atos, queda do CMPCP, resposta perdida, queda do
  * Temporal, queda do worker e dois entregadores contra um CMPCP de teste que guarda o que aplicou.
  * Confere: cada ato aplicado uma vez, na ordem, estado final igual ao último ato, nada preso.
+ * LOTE19: arquivo (inclusive sumido do disco), expurgo, esquecimento, verticais e leitura.
  *
  * Os atos entram pelos serviços da API; só a ENTREGA muda por versão, e por isso o arquivo roda
  * também sobre 9e9fdfc6 (workflows reais num Temporal de teste + rotinas do sinal de vida).
@@ -46,6 +50,11 @@ interface Estado {
   mensagens: { demanda: string; id: string; texto: string }[];
   canceladas: string[];
   chaves: Set<string>;
+  arquivos: Set<string>;
+  expurgos: Set<string>;
+  esquecidos: Set<string>;
+  catalogo: number;
+  lidas: Set<string>;
 }
 let cmpcp: Estado;
 const zerar = () =>
@@ -55,8 +64,13 @@ const zerar = () =>
     mensagens: [],
     canceladas: [],
     chaves: new Set(),
+    arquivos: new Set(),
+    expurgos: new Set(),
+    esquecidos: new Set(),
+    catalogo: 0,
+    lidas: new Set(),
   });
-type Falha = "nenhuma" | "fora" | "503" | "resposta-perdida";
+type Falha = "nenhuma" | "fora" | "503" | "422" | "resposta-perdida";
 type Decidir = (metodo: string, url: string, corpo: Record<string, unknown>) => Falha;
 const semFalha: Decidir = (_metodo, _url, _corpo) => "nenhuma";
 let decidir: Decidir = semFalha;
@@ -69,7 +83,9 @@ function novoCmpcp(): Server {
     req.on("end", () => {
       const url = req.url ?? "";
       const metodo = req.method ?? "";
-      const corpo = JSON.parse(Buffer.concat(partes).toString() || "{}") as Record<string, never>;
+      const bruto = Buffer.concat(partes).toString();
+      const binario = String(req.headers["content-type"]).includes("octet-stream");
+      const corpo = JSON.parse((!binario && bruto) || "{}") as Record<string, never>;
       const json = (status: number, c: unknown) => {
         res.writeHead(status, { "content-type": "application/json", connection: "close" });
         res.end(JSON.stringify(c));
@@ -82,11 +98,13 @@ function novoCmpcp(): Server {
           product: "presales",
           queue_enabled: true,
           demand_messages_version: 1,
+          erasure_notice_version: 1,
         });
       }
       const falha = decidir(metodo, url, corpo);
       if (falha === "fora") return void req.socket.destroy();
       if (falha === "503") return json(503, { error: "unavailable" });
+      if (falha === "422") return json(422, { error: "invalid" });
       const responder = (status: number, c: unknown) =>
         falha === "resposta-perdida" ? void req.socket.destroy() : json(status, c);
       const ref = decodeURIComponent(/demands\/([^/]+)/.exec(url)?.[1] ?? "");
@@ -96,7 +114,21 @@ function novoCmpcp(): Server {
         return responder(201, { demand_ref: corpo.demand_ref, status: "queued" });
       }
       if (metodo === "GET") return responder(200, { demand_ref: ref, status: "queued" });
-      if (metodo === "PUT") return responder(200, { applied: true });
+      if (url.endsWith("/vertical-catalog")) {
+        const versao = Number(corpo.catalog_version);
+        if (versao < cmpcp.catalogo) return responder(409, { current_version: cmpcp.catalogo });
+        cmpcp.catalogo = versao;
+        return responder(200, { applied: true });
+      }
+      if (url.endsWith("/purge")) {
+        const alvos = corpo.targets as unknown as { crm_id: string }[];
+        for (const a of alvos) cmpcp.expurgos.add(a.crm_id);
+        return responder(200, { purged: [] });
+      }
+      if (url.endsWith("/erasures")) {
+        cmpcp.esquecidos.add(String(corpo.user_id));
+        return responder(201, { user_id: corpo.user_id, receipt_id: "r" });
+      }
       if (!cmpcp.demandas.has(ref)) return responder(404, { error: "demand_not_found" });
       if (metodo === "PATCH") {
         if (cmpcp.canceladas.includes(ref)) return responder(409, { error: "demand_closed" });
@@ -106,6 +138,14 @@ function novoCmpcp(): Server {
           if (o.probability !== undefined) cmpcp.valor.set(ref, o.probability);
         }
         return responder(202, { pending_updates: 1 });
+      }
+      if (url.endsWith("/content")) {
+        cmpcp.arquivos.add(decodeURIComponent(/documents\/([^/]+)\//.exec(url)![1]!));
+        return responder(201, {});
+      }
+      if (url.endsWith("/read")) {
+        cmpcp.lidas.add(decodeURIComponent(/messages\/([^/]+)\/read/.exec(url)![1]!));
+        return responder(200, {});
       }
       if (url.endsWith("/cancel")) {
         if (!cmpcp.canceladas.includes(ref)) cmpcp.canceladas.push(ref);
@@ -282,6 +322,11 @@ interface Mundo {
   mensagens: Map<string, string[]>;
   cancelada?: string;
   valor: number;
+  anexos: { id: string; ref: string; sumido: boolean }[];
+  expurgos: string[];
+  esquecidos: string[];
+  catalogo: number;
+  lidas: string[];
 }
 
 async function novoMundo(nome: string): Promise<Mundo> {
@@ -300,6 +345,11 @@ async function novoMundo(nome: string): Promise<Mundo> {
     demandas: [],
     mensagens: new Map(),
     valor: 0,
+    anexos: [],
+    expurgos: [],
+    esquecidos: [],
+    catalogo: 0,
+    lidas: [],
   };
 }
 
@@ -376,6 +426,160 @@ async function cancelar(m: Mundo, demanda: Mundo["demandas"][number]) {
   m.cancelada = demanda.ref;
 }
 
+/* ── Os atos que não passam por um serviço: a fila nasce do banco, na gravação. ─────────────── */
+let disco: string;
+
+async function anexar(m: Mundo, demanda: Mundo["demandas"][number], sumido: boolean) {
+  const nome = `a-${randomUUID()}`;
+  const conteudo = Buffer.from(nome);
+  const sha = createHash("sha256").update(conteudo).digest("hex");
+  await mkdir(path.join(disco, m.org.id), { recursive: true });
+  if (!sumido) await writeFile(path.join(disco, m.org.id, nome), conteudo);
+  const doc = await getMigratorDb()
+    .insertInto("documents")
+    .values({
+      organization_id: m.org.id,
+      company_id: m.empresa,
+      opportunity_id: m.oportunidade,
+      file_name: `${nome}.pdf`,
+      storage_key: nome,
+      status: "processado",
+      scan_verdict: "clean",
+      declared_mime_type: "application/pdf",
+      size_bytes: conteudo.length,
+      checksum_sha256: sha,
+      uploaded_by_user_id: m.vendedor.id,
+    } as never)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const { id } = await getMigratorDb()
+    .insertInto("presales_demand_documents")
+    .values({
+      organization_id: m.org.id,
+      demand_id: demanda.id,
+      document_id: doc.id,
+      document_ref: nome,
+      filename: `${nome}.pdf`,
+      mime_type: "application/pdf",
+      size_bytes: conteudo.length,
+      sha256: sha,
+      upload_status: "pendente",
+    } as never)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  m.anexos.push({ id, ref: nome, sumido });
+}
+
+async function expurgar(m: Mundo, anexo: Mundo["anexos"][number]) {
+  const alvo = randomUUID();
+  const r = await getMigratorDb()
+    .updateTable("presales_demand_documents")
+    .set({ purge_pending_id: alvo })
+    .where("id", "=", anexo.id)
+    .where("purge_pending_id", "is", null)
+    .executeTakeFirst();
+  if (r.numUpdatedRows > 0n) m.expurgos.push(alvo);
+}
+
+async function esquecer(m: Mundo) {
+  const pessoa = randomUUID();
+  await getMigratorDb()
+    .insertInto("pair_erasure_notices")
+    .values({
+      organization_id: m.org.id,
+      origin: "cmcrm",
+      user_id: pessoa,
+      erased_at: new Date().toISOString(),
+    } as never)
+    .execute();
+  m.esquecidos.push(pessoa);
+}
+
+async function mudarVerticais(m: Mundo) {
+  m.catalogo += 1;
+  await sql`insert into vertical_catalog_state (organization_id, version)
+      values (${m.org.id}, ${m.catalogo})
+      on conflict (organization_id) do update set version = excluded.version`.execute(
+    getMigratorDb(),
+  );
+}
+
+/** O CMPCP escreveu e o comercial leu. */
+async function ler(m: Mundo, demanda: Mundo["demandas"][number]) {
+  const db = getMigratorDb();
+  const conversa =
+    (
+      await db
+        .selectFrom("opportunity_message_threads")
+        .select("id")
+        .where("opportunity_id", "=", m.oportunidade)
+        .executeTakeFirst()
+    )?.id ??
+    (
+      await db
+        .insertInto("opportunity_message_threads")
+        .values({ organization_id: m.org.id, opportunity_id: m.oportunidade } as never)
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+  const remoto = `rem-${randomUUID()}`;
+  const { id } = await db
+    .insertInto("opportunity_messages")
+    .values({
+      organization_id: m.org.id,
+      thread_id: conversa,
+      opportunity_id: m.oportunidade,
+      demand_id: demanda.id,
+      sender_side: "presales",
+      sender_display_name: "P",
+      body: "do CMPCP",
+      remote_message_id: remoto,
+    } as never)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("opportunity_messages")
+    .set({ read_at: new Date().toISOString() })
+    .where("id", "=", id)
+    .execute();
+  m.lidas.push(remoto);
+}
+
+/** Nada preso: o que sobrou aberto está parado, e arquivo parado é só o que sumiu do disco. */
+async function conferirAtosDoBanco(m: Mundo, quando: string) {
+  const abertos = await getMigratorDb()
+    .selectFrom("presales_update_sends")
+    .select(["kind", "ref_id", "stopped_at", "send_error"])
+    .where("organization_id", "=", m.org.id)
+    .where("done_at", "is", null)
+    .execute();
+  expect(
+    abertos.filter((a) => a.stopped_at === null),
+    `${quando}: preso sem estar parado`,
+  ).toEqual([]);
+  expect(
+    abertos
+      .filter((a) => a.kind === "arquivo")
+      .map((a) => a.ref_id)
+      .sort(),
+    `${quando}: arquivo parado`,
+  ).toEqual(
+    m.anexos
+      .filter((a) => a.sumido)
+      .map((a) => a.id)
+      .sort(),
+  );
+  for (const a of m.anexos) {
+    expect(cmpcp.arquivos.has(a.ref), `${quando}: arquivo ${a.sumido}`).toBe(!a.sumido);
+  }
+  for (const x of m.expurgos) expect(cmpcp.expurgos.has(x), `${quando}: expurgo`).toBe(true);
+  for (const p of m.esquecidos) {
+    expect(cmpcp.esquecidos.has(p), `${quando}: esquecimento`).toBe(true);
+  }
+  for (const l of m.lidas) expect(cmpcp.lidas.has(l), `${quando}: leitura`).toBe(true);
+  expect(cmpcp.catalogo, `${quando}: versão das verticais`).toBe(m.catalogo);
+}
+
 function conferir(m: Mundo, quando: string) {
   for (const d of m.demandas) {
     expect(cmpcp.demandas.has(d.ref), `${quando}: demanda não chegou`).toBe(true);
@@ -400,6 +604,8 @@ describe(`LOTE18: gerador de envios (${NOVO ? "fila única" : "código anterior"
   };
 
   beforeAll(async () => {
+    disco = await mkdtemp(path.join(tmpdir(), "gerador-"));
+    process.env.FILESYSTEM_STORAGE_ROOT = disco;
     servidor = novoCmpcp();
     await new Promise<void>((ok) => servidor.listen(0, "127.0.0.1", ok));
     process.env.PRESALES_BASE_URL = `http://127.0.0.1:${(servidor.address() as { port: number }).port}`;
@@ -453,6 +659,7 @@ describe(`LOTE18: gerador de envios (${NOVO ? "fila única" : "código anterior"
     await conexaoDoLock.query("select pg_advisory_unlock($1)", [7144001]);
     conexaoDoLock.release();
     for (const m of mundos) await deleteSyntheticOrg(m.org.id);
+    await rm(disco, { recursive: true, force: true });
     servidor.closeAllConnections();
     await new Promise((ok) => servidor.close(ok));
     await closeTestDbConnections();
@@ -513,7 +720,57 @@ describe(`LOTE18: gerador de envios (${NOVO ? "fila única" : "código anterior"
     conferir(m, "M4");
   }, 120_000);
 
-  it.each([11, 22, 33, 44, 55, 66, 77, 88])(
+  it("B4: a atualização parada troca o retrato guardado em vez de acumular", async () => {
+    const m = await mundo("gerador-b4");
+    await criarDemanda(m, true);
+    const linhas = () =>
+      getMigratorDb()
+        .selectFrom("presales_update_sends")
+        .select(["body", "stopped_at", "done_at"])
+        .where("organization_id", "=", m.org.id)
+        .where("kind", "=", "atualizacao")
+        .execute();
+    decidir = (metodo) => (metodo === "PATCH" ? "422" : "nenhuma");
+    for (let i = 0; i < 3; i++) {
+      await editar(m);
+      await entrega.assentar(m.org.id, true);
+    }
+    const paradas = await linhas();
+    expect(paradas, "uma linha parada, não uma por edição").toHaveLength(1);
+    expect(paradas[0]!.stopped_at).not.toBeNull();
+    expect(paradas[0]!.body).toMatchObject({ opportunity: { probability: m.valor } });
+    decidir = semFalha;
+    await editar(m);
+    await entrega.assentar(m.org.id, true);
+    expect(await linhas()).toMatchObject([{ body: null, stopped_at: null }]);
+    conferir(m, "B4");
+  }, 120_000);
+
+  it("B4: atrás da demanda parada também fica um retrato só", async () => {
+    const m = await mundo("gerador-b4-demanda");
+    decidir = (metodo, url) => (metodo === "POST" && url.endsWith("/demands") ? "422" : "nenhuma");
+    await criarDemanda(m);
+    await entrega.assentar(m.org.id, true);
+    for (let i = 0; i < 3; i++) await editar(m);
+    const linhas = await getMigratorDb()
+      .selectFrom("presales_update_sends")
+      .select("body")
+      .where("organization_id", "=", m.org.id)
+      .where("kind", "=", "atualizacao")
+      .execute();
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]!.body).toMatchObject({ opportunity: { probability: m.valor } });
+  }, 120_000);
+
+  const sorteados = {
+    arquivo: 0,
+    sumido: 0,
+    expurgo: 0,
+    esquecimento: 0,
+    verticais: 0,
+    leitura: 0,
+  };
+  it.each([11, 22, 33, 44, 55, 66, 77, 88, 99, 111, 122, 133, 144, 155, 166, 177])(
     "semente %i: cada ato uma vez, estado final igual ao último, nada preso",
     async (semente) => {
       const r = sorteio(semente);
@@ -526,7 +783,32 @@ describe(`LOTE18: gerador de envios (${NOVO ? "fila única" : "código anterior"
       let cmpcpFora = false;
       decidir = () => (cmpcpFora ? "fora" : caos());
       const alguma = () => m.demandas[Math.floor(r() * m.demandas.length)]!;
+      const outroAto = async () => {
+        const x = r();
+        if (x < 0.3) {
+          const sumido = r() < 0.3;
+          await anexar(m, alguma(), sumido);
+          sorteados.arquivo++;
+          if (sumido) sorteados.sumido++;
+        } else if (x < 0.45) {
+          // Só o que já foi dado a enviar se apaga do outro lado.
+          const alvo = m.anexos[Math.floor(r() * m.anexos.length)];
+          if (!alvo) return;
+          await expurgar(m, alvo);
+          sorteados.expurgo++;
+        } else if (x < 0.6) {
+          await esquecer(m);
+          sorteados.esquecimento++;
+        } else if (x < 0.8) {
+          await mudarVerticais(m);
+          sorteados.verticais++;
+        } else {
+          await ler(m, alguma());
+          sorteados.leitura++;
+        }
+      };
       for (let passo = 0; passo < 14; passo++) {
+        if (NOVO && r() < 0.45) await outroAto();
         const x = r();
         if (x < 0.3) await editar(m);
         else if (x < 0.5) await escrever(m, alguma());
@@ -544,7 +826,12 @@ describe(`LOTE18: gerador de envios (${NOVO ? "fila única" : "código anterior"
       decidir = semFalha;
       await entrega.assentar(m.org.id, r() < 0.5);
       conferir(m, `semente ${semente}`);
+      if (NOVO) await conferirAtosDoBanco(m, `semente ${semente}`);
     },
     180_000,
   );
+
+  it.runIf(NOVO)("as sementes sortearam todos os casos", () => {
+    for (const [caso, vezes] of Object.entries(sorteados)) expect(vezes, caso).toBeGreaterThan(0);
+  });
 });

@@ -1662,7 +1662,7 @@ export class PresalesService {
       // exemplo) vai junto.
       const esperando = await trx
         .selectFrom("presales_update_sends")
-        .select("body")
+        .select(["id", "body"])
         .where("demand_id", "=", alvo.id)
         .where("kind", "=", "atualizacao")
         .where("done_at", "is", null)
@@ -1674,6 +1674,41 @@ export class PresalesService {
         return n.note ? n.note.split("\n") : [];
       });
       const note = [...new Set([...notas, nota])].slice(-5).join("\n");
+      const retrato = {
+        idempotency_key: `${chaveDaAtualizacao(alvo.id, agora)}-${randomUUID().slice(0, 8)}`,
+        body: JSON.stringify({
+          ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
+          note,
+          ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
+        }),
+      };
+      // Atualização parada (recusada, ou atrás da própria demanda parada) não acumula: o
+      // retrato guardado é trocado pelo mais novo, com chave nova. As demais o entregador encerra.
+      const anterior = esperando.at(-1);
+      if (anterior) {
+        const parado = sql<boolean>`(stopped_at is not null or refused)`;
+        const trocado = await trx
+          .updateTable("presales_update_sends")
+          .set({
+            ...retrato,
+            attempts: sql<number>`case when ${parado} then 0 else attempts end`,
+            next_attempt_at: sql<string>`case when ${parado} then now() else next_attempt_at end`,
+            send_error: sql<string | null>`case when ${parado} then null else send_error end`,
+            stopped_at: null,
+            refused: false,
+          })
+          .where("id", "=", anterior.id)
+          .where("done_at", "is", null)
+          .where("sent_at", "is", null)
+          .where(sql<boolean>`(locked_until is null or locked_until <= now())`)
+          .where(
+            sql<boolean>`(${parado} or exists (select 1 from presales_update_sends d
+              where d.demand_id = ${alvo.id} and d.kind = 'demanda' and d.done_at is null
+                and d.stopped_at is not null))`,
+          )
+          .executeTakeFirst();
+        if (trocado.numUpdatedRows > 0n) continue;
+      }
       await trx
         .insertInto("presales_update_sends")
         .values({
@@ -1681,12 +1716,7 @@ export class PresalesService {
           demand_id: alvo.id,
           opportunity_id: opportunityId,
           grupo: `demanda:${alvo.id}`,
-          idempotency_key: `${chaveDaAtualizacao(alvo.id, agora)}-${randomUUID().slice(0, 8)}`,
-          body: JSON.stringify({
-            ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
-            note,
-            ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
-          }),
+          ...retrato,
         })
         .execute();
     }
