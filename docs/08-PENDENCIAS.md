@@ -1487,6 +1487,12 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - Com o envio do cancelamento falho, "Cancelar demanda" continua ao lado de "Enviar cancelamento de novo".
 - Expurgos perdidos antes da 0302 não têm como ser reconstruídos.
 
+## LOTE20 (01/01/2027)
+
+- Resolvido: `codigos.test.ts` voltou a passar.
+- Enquanto um arquivo ilegível é relido (até 36 min), os envios seguintes da mesma demanda esperam.
+- Não provado no DEV publicado: pasta de guarda inacessível e falha de verticais e retenção (só em teste).
+
 ## LOTE19 (01/01/2027)
 
 - `apps/web/src/shared/codigos.test.ts` reprova desde `322e383e`: a assinatura `kind: "mensagem"` em `apps/api/src/modules/presales/envios.ts:95` é lida como código sem rótulo. Conserto: trocar a anotação do parâmetro (não é rótulo de tela). Fora do contrato do LOTE19.

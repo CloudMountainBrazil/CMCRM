@@ -187,6 +187,14 @@ export class PresalesController {
     return this.presales.envios(tenantContext);
   }
 
+  @Get("envios/falhas")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Rotinas de envio ao CMPCP que estão falhando nesta organização" })
+  falhasDeEnvio(@TenantCtx() tenantContext: TenantContext) {
+    return this.presales.falhasDeEnvio(tenantContext);
+  }
+
   @Post("envios/:id/retry")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()

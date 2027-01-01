@@ -20,7 +20,7 @@ import {
   getMigratorDb,
   type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
-import { verificarParDoPresales } from "../src/presales/delivery.js";
+import { TETO_DE_LEITURAS, verificarParDoPresales } from "../src/presales/delivery.js";
 import {
   apagarEnviosAntigos,
   conferirListasDeVerticais,
@@ -219,6 +219,12 @@ describe("LOTE19: a fila", () => {
     const ruim = await anexo(d, chave, gravar);
     const bom = await anexo(d, `bom-${chave}`, "arquivo");
     await atualizacao(d, "depois dos arquivos");
+    // LOTE20: só para no teto de leituras; aqui é a última.
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ falhas_de_leitura: TETO_DE_LEITURAS - 1 })
+      .where("ref_id", "=", ruim)
+      .execute();
     await entregarPendentes(getAppDb());
     const [primeiro, ...resto] = await itens(d);
     expect(primeiro!.stopped_at).not.toBeNull();

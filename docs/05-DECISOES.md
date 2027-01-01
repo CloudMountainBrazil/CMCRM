@@ -5037,6 +5037,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 
 Duas rodadas consertando envio por envio reprovaram. Decisão do contrato: todo envio entra na transação do ato numa só tabela e sai por um só laço do worker, sem Temporal. Custo aceito: até 3 s entre o ato e a saída, e voltar à imagem anterior deixa a fila nova sem entrega.
 
+## LOTE20 (01/01/2027): teto para arquivo ilegível e falha por organização na tela
+
+Um erro de leitura pode passar (permissão, volume, cópia em andamento), então parar na primeira tentativa dava demanda parada à toa; repetir para sempre escondia arquivo perdido. Ficou teto de 10 leituras, e a pasta de guarda fora do ar não conta. Custo aceito: os envios seguintes da mesma demanda esperam o teto, para manter a ordem. A falha por organização vai numa tabela própria, lida à parte da fila, porque a própria fila pode ser o que falha.
+
 ## LOTE19 (01/01/2027): retenção da fila e um retrato por demanda
 
 A fila é transporte, não registro: o concluído sai depois de 90 dias e a trilha continua sendo a prova. O banco impede a aplicação de apagar o que não foi entregue. A atualização parada é trocada no lugar, em vez de ganhar outra linha a cada edição.

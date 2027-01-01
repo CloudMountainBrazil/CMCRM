@@ -190,9 +190,15 @@ async function entregaNova(): Promise<Entrega> {
       await doisEntregadores();
     },
     assentar: async (organizationId) => {
-      for (let i = 0; i < 4; i++) {
+      // LOTE20: arquivo ilegível só para no teto, um de cada vez dentro da demanda.
+      for (let i = 0; i < 200; i++) {
         await passarOTempo(organizationId);
         await doisEntregadores();
+        const { rows } = await sql`select 1 from presales_update_sends
+          where organization_id = ${organizationId} and done_at is null and stopped_at is null`.execute(
+          getMigratorDb(),
+        );
+        if (i >= 3 && rows.length === 0) break;
       }
     },
     fim: async () => undefined,

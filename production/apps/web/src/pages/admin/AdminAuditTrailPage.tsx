@@ -253,6 +253,7 @@ export const ENTITY_TABLE_OPTIONS = [
   { value: "presales_demand_cancellations", label: "Cancelamento de demanda de CMPCP" },
   { value: "presales_demand_documents", label: "Documento da demanda de CMPCP" },
   { value: "presales_update_sends", label: "Envio de atualização ao CMPCP" },
+  { value: "presales_envio_falhas", label: "Falha de envio ao CMPCP" },
   { value: "presales_demand_project_state", label: "Estado do projeto de CMPCP" },
   { value: "opportunity_cmpex_projects", label: "Projeto do CMPEX na oportunidade" },
   { value: "opportunity_addendum_ledger", label: "Aditivo da oportunidade" },

@@ -458,6 +458,15 @@ export function listPresalesEnvios(): Promise<EnvioParado[]> {
   return apiGet<EnvioParado[]>("/presales/envios");
 }
 
+export interface FalhaDeEnvio {
+  oQue: string;
+  desde: string;
+}
+
+export function listPresalesFalhas(): Promise<FalhaDeEnvio[]> {
+  return apiGet<FalhaDeEnvio[]>("/presales/envios/falhas");
+}
+
 export function retryPresalesEnvio(envioId: string): Promise<{ ok: boolean }> {
   return apiPost(`/presales/envios/${envioId}/retry`);
 }

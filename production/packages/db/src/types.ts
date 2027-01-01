@@ -2406,6 +2406,15 @@ export interface PresalesUpdateSendsTable {
   refused: Generated<boolean>;
   created_at: Generated<Date>;
   sent_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** LOTE20 (0305): leituras do arquivo que falharam com a pasta acessível. */
+  falhas_de_leitura: Generated<number>;
+}
+
+/** LOTE20 (0305): a rotina de envio que está falhando só nesta organização. */
+export interface PresalesEnvioFalhasTable {
+  organization_id: string;
+  rotina: "envios" | "verticais" | "retencao";
+  desde: Generated<Date>;
 }
 
 export interface PresalesDemandDocumentsTable {
@@ -3831,6 +3840,7 @@ export interface Database {
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_update_sends: PresalesUpdateSendsTable;
+  presales_envio_falhas: PresalesEnvioFalhasTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
   presales_demand_events: PresalesDemandEventsTable;
   presales_demand_project_state: PresalesDemandProjectStateTable;

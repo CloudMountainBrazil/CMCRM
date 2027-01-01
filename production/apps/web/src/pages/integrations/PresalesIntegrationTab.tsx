@@ -8,8 +8,10 @@ import {
   getPresalesStatus,
   verifyPresalesPair,
   listPresalesEnvios,
+  listPresalesFalhas,
   retryPresalesEnvio,
   type EnvioParado,
+  type FalhaDeEnvio,
   type PresalesStatusDto,
 } from "../../api/presales.js";
 
@@ -30,8 +32,17 @@ function EnviosParados() {
   const [envios, setEnvios] = useState<EnvioParado[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [falhas, setFalhas] = useState<FalhaDeEnvio[]>([]);
+  const [erroDasFalhas, setErroDasFalhas] = useState<string | null>(null);
 
   const carregar = useCallback(() => {
+    // À parte da lista: quando é a própria fila que falha, o aviso ainda aparece.
+    listPresalesFalhas()
+      .then((lista) => {
+        setFalhas(lista);
+        setErroDasFalhas(null);
+      })
+      .catch((e: unknown) => setErroDasFalhas(mensagemDeCarregamento(e, "o estado dos envios")));
     listPresalesEnvios()
       .then((lista) => {
         setEnvios(lista);
@@ -40,7 +51,7 @@ function EnviosParados() {
       .catch((e: unknown) => setErro(mensagemDeCarregamento(e, "os envios parados")));
   }, []);
   useEffect(carregar, [carregar]);
-  useAtualizarEnquantoEspera((envios?.length ?? 0) > 0, carregar);
+  useAtualizarEnquantoEspera((envios?.length ?? 0) > 0 || falhas.length > 0, carregar);
 
   async function reenviar(envio: EnvioParado) {
     setOcupado(true);
@@ -60,7 +71,15 @@ function EnviosParados() {
         Envios parados{envios?.length ? ` (${envios.length})` : ""}
       </h3>
       {erro ? <InlineError message={erro} variant="banner" /> : null}
-      {envios && envios.length === 0 ? (
+      {erroDasFalhas ? <InlineError message={erroDasFalhas} variant="banner" /> : null}
+      {falhas.map((f) => (
+        <InlineError
+          key={f.oQue}
+          variant="banner"
+          message={`${f.oQue} Desde ${formatEventTimestamp(f.desde)}. O sistema continua tentando sozinho; se o aviso não sumir, avise o suporte.`}
+        />
+      ))}
+      {envios && envios.length === 0 && falhas.length === 0 && !erroDasFalhas ? (
         <p className="font-sans type-aux text-text-soft">
           Nenhum envio parado: tudo o que foi feito aqui já chegou ao CMPCP ou está saindo agora.
         </p>

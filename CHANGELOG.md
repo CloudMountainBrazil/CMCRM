@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — arquivo ilegível tenta de novo antes de parar (LOTE20, 01/01/2027)
+
+- Arquivo que o CRM não consegue ler deixa de parar na primeira tentativa: são 10 leituras, com espera crescente (cerca de 36 minutos), e só então para com o motivo na tela. Se o arquivo volta antes disso, a demanda sai sozinha. Os envios seguintes da mesma demanda esperam; as outras demandas não.
+- Pasta de arquivos inacessível ou vazia é falha temporária: nenhuma demanda para.
+- Falha que atinge só uma organização aparece para o administrador dela em Administração, Integrações, CMPCP, e some quando o envio volta a funcionar.
+- Migração `0305`, só acrescenta.
+
 ## No DEV desde 01/01/2027 — arquivo perdido não segura a fila (LOTE19, 01/01/2027)
 
 - Arquivo ausente ou ilegível no disco para com o motivo em português, e o resto da demanda segue.

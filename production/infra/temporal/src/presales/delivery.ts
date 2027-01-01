@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
+import { access, readdir } from "node:fs/promises";
 import { redactData, redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
 import {
@@ -397,8 +399,24 @@ export interface UploadResultado {
   detalhe: string | null;
 }
 
-/** Erros de leitura do disco que só alguém mexendo no disco resolve. */
-const SEM_ESPERA = new Set(["ENOENT", "EACCES", "EPERM", "EISDIR", "ENOTDIR"]);
+/** Leituras que falham, com a pasta acessível, antes de desistir: cerca de 36 minutos de espera. */
+export const TETO_DE_LEITURAS = 10;
+
+/** Erros que são do arquivo, quando a pasta de guarda está acessível. */
+const ERRO_DO_ARQUIVO = new Set(["ENOENT", "EACCES", "EPERM", "EISDIR", "ENOTDIR"]);
+
+/** Vai tentar de novo, e a leitura conta para o teto. */
+export class ArquivoIlegivel extends Aguardar {}
+
+/** Pasta vazia também não serve: é o que sobra de um volume que não montou. */
+async function raizAcessivel(raiz: string): Promise<boolean> {
+  try {
+    await access(raiz, constants.R_OK | constants.X_OK);
+    return (await readdir(raiz)).length > 0;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Um documento, uma chamada. A falha de um não derruba o envio inteiro (§4 do escopo da F2): a
@@ -407,7 +425,7 @@ const SEM_ESPERA = new Set(["ENOENT", "EACCES", "EPERM", "EISDIR", "ENOTDIR"]);
  */
 export async function subirDocumento(
   db: Kysely<Database>,
-  input: { organizationId: string; demandDocumentId: string },
+  input: { organizationId: string; demandDocumentId: string; falhasDeLeitura?: number },
 ): Promise<UploadResultado> {
   const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
     trx
@@ -515,16 +533,29 @@ export async function subirDocumento(
   }
 
   let conteudo: Buffer;
+  const raiz = getStorageRoot();
   try {
-    conteudo = await readStoredObject(getStorageRoot(), input.organizationId, linha.storageKey);
+    conteudo = await readStoredObject(raiz, input.organizationId, linha.storageKey);
   } catch (erro) {
-    // Esperar não traz o arquivo de volta: para, aparece na tela e o resto da demanda segue.
+    // Sem a pasta, nenhum arquivo se lê: espera, sem contar para o teto de ninguém.
+    if (!(await raizAcessivel(raiz))) {
+      throw new Aguardar(
+        "O CRM não está alcançando a pasta onde guarda os arquivos. Vai tentar de novo sozinho.",
+      );
+    }
     const codigo = (erro as NodeJS.ErrnoException).code ?? "";
-    if (!SEM_ESPERA.has(codigo)) throw erro;
-    const detalhe =
+    if (!ERRO_DO_ARQUIVO.has(codigo)) throw erro;
+    const falha =
       codigo === "ENOENT"
-        ? "O arquivo não está mais no disco do CRM e não foi enviado. Avise quem administra o sistema."
-        : "O CRM não conseguiu ler o arquivo no disco e ele não foi enviado. Avise quem administra o sistema.";
+        ? "O arquivo não está mais no disco do CRM"
+        : "O CRM não conseguiu ler o arquivo no disco";
+    const leitura = (input.falhasDeLeitura ?? 0) + 1;
+    if (leitura < TETO_DE_LEITURAS) {
+      throw new ArquivoIlegivel(
+        `${falha} (tentativa ${leitura} de ${TETO_DE_LEITURAS}). Vai tentar de novo sozinho.`,
+      );
+    }
+    const detalhe = `${falha}, mesmo depois de ${TETO_DE_LEITURAS} tentativas, e ele não foi enviado. Avise quem administra o sistema.`;
     await marcarUpload(db, input, "falhou", detalhe);
     return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
   }

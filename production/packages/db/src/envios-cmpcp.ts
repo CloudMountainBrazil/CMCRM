@@ -27,6 +27,7 @@ export interface EnvioAberto {
   /** Demanda, aviso, expurgo ou lista: dentro do grupo a ordem vale; entre grupos, não. */
   grupo: string;
   tentativas: number;
+  falhasDeLeitura: number;
   motivo: string | null;
   criadoEm: Date;
   proximaTentativa: Date;
@@ -44,7 +45,8 @@ export async function enviosAbertos(trx: Transaction<Database>): Promise<EnvioAb
            coalesce(s.opportunity_id, d.opportunity_id) as "opportunityId",
            s.idempotency_key as chave, s.body as corpo,
            coalesce(s.grupo, 'demanda:' || s.demand_id) as grupo,
-           s.attempts as tentativas, s.send_error as motivo, s.created_at as "criadoEm",
+           s.attempts as tentativas, s.falhas_de_leitura as "falhasDeLeitura",
+           s.send_error as motivo, s.created_at as "criadoEm",
            s.next_attempt_at as "proximaTentativa",
            (s.stopped_at is not null or (s.kind = 'atualizacao' and s.refused)) as parado
       from presales_update_sends s

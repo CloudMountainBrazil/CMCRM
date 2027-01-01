@@ -92,7 +92,7 @@ export async function lerEnvios(
 /** Quando o CMPCP não respondeu: a hora da próxima tentativa, por mensagem. */
 export async function proximasTentativas(
   trx: Transaction<Database>,
-  kind: "mensagem",
+  kind: EnvioAberto["kind"],
 ): Promise<Map<string, string>> {
   const abertos = await enviosAbertos(trx);
   return new Map(
@@ -100,6 +100,27 @@ export async function proximasTentativas(
       .filter((e) => e.kind === kind && e.motivo && !e.parado)
       .map((e) => [e.refId!, e.proximaTentativa.toISOString()]),
   );
+}
+
+/** LOTE20: a rotina de envio que está falhando nesta organização (a RLS esconde as outras). */
+export interface FalhaDeEnvio {
+  oQue: string;
+  desde: string;
+}
+
+const FALHAS = {
+  envios: "Os envios ao CMPCP estão parados por uma falha do sistema.",
+  verticais: "A lista de verticais não está sendo conferida com o CMPCP.",
+  retencao: "A limpeza dos envios antigos não está rodando.",
+} as const;
+
+export async function lerFalhas(trx: Transaction<Database>): Promise<FalhaDeEnvio[]> {
+  const linhas = await trx
+    .selectFrom("presales_envio_falhas")
+    .select(["rotina", "desde"])
+    .orderBy("desde", "asc")
+    .execute();
+  return linhas.map((l) => ({ oQue: FALHAS[l.rotina], desde: l.desde.toISOString() }));
 }
 
 /** "Enviar de novo" ou "Reenviar": o que espera sai na próxima volta, o parado volta à fila. */

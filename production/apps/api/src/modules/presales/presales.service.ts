@@ -34,7 +34,7 @@ import { PairKeyVerifierService } from "../presales-inbound/pair-key-verifier.se
 import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
 import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
-import { lerEnvios, reabrirEnvios } from "./envios.js";
+import { lerEnvios, lerFalhas, reabrirEnvios } from "./envios.js";
 import {
   CAMPOS_DO_EDITAL,
   faltamNaFicha,
@@ -1311,6 +1311,11 @@ export class PresalesService {
   /** LOTE18: os envios que não chegaram (aba do CMPCP na Administração). */
   envios(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, (trx) => lerEnvios(trx));
+  }
+
+  /** LOTE20: a falha que atinge só esta organização. Lida à parte: a fila pode ser o que falhou. */
+  falhasDeEnvio(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, lerFalhas);
   }
 
   /** "Enviar de novo": o mesmo item, com a mesma identidade. */
