@@ -16,8 +16,6 @@ export interface MensagemInput {
   messageId: string;
 }
 
-const RETENTAR = new Set([408, 425, 429]);
-
 function motivoDaRecusa(status: number, codigo: string): string {
   if (codigo === "demand_not_found") return "O CMPCP não encontrou a demanda desta mensagem.";
   if (codigo === "demand_closed") return "A demanda foi encerrada no CMPCP.";
@@ -126,19 +124,13 @@ export async function entregarMensagem(
       });
       return "entregue";
     }
-    if (RETENTAR.has(r.status) || r.status >= 500 || codigo === "idempotency_in_progress") {
-      throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}`);
-    }
     return falhar(motivoDaRecusa(r.status, codigo));
   }
 
-  const r = await enviarLeitura(pairKey, m.demandRef, m.remoteMessageId!, {
+  await enviarLeitura(pairKey, m.demandRef, m.remoteMessageId!, {
     schema_version: 1,
     read_at: new Date(m.readAt!).toISOString(),
   });
-  if (RETENTAR.has(r.status) || r.status >= 500) {
-    throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}`);
-  }
   // Recusa definitiva de um aviso de leitura não tem o que a pessoa fazer: encerra.
   await gravar({ read_reported_at: new Date().toISOString() });
   return "lida_avisada";

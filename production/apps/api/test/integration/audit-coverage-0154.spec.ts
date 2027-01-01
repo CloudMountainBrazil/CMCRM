@@ -71,6 +71,8 @@ const TABELAS_AUDITADAS_L1 = [
   "pair_erasure_notices",
   // 0295 — arquivos que a retenção ainda vai apagar.
   "retention_file_queue",
+  // 0302 — atualizações de demanda a caminho do CMPCP.
+  "presales_update_sends",
 ];
 /** 0210 — data efetiva confirmada da venda. */
 const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];

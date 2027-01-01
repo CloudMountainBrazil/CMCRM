@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — nenhum envio ao CMPCP se perde (LOTE17, 01/01/2027)
+
+- Com o CMPCP fora por mais tempo que as tentativas, o cancelamento e a atualização da oportunidade deixam de sumir: o cartão da demanda diz que não chegou e oferece enviar de novo o mesmo pedido.
+- O sistema também reenvia sozinho, a cada sinal de vida, o cancelamento, a atualização e o pedido de expurgo que ficaram presos, inclusive cancelamentos presos antes desta versão.
+- Erro temporário (sem resposta, 408, 425, 429, 5xx) não marca mais falha na primeira tentativa: só depois da última.
+- Trilha de auditoria: em criação e exclusão, coluna sem nome aparece em "Detalhe técnico".
+- Migração `0302` (fila `presales_update_sends` e `presales_demand_documents.purge_pending_id`).
+
 ## No DEV desde 01/01/2027 — telas em linguagem de quem usa (LOTE16, 01/01/2027)
 
 - Trilha de auditoria: todo tipo de evento, de objeto e de aviso aparece em português. Código interno, identificador e referência da demanda ficam em "Detalhe técnico", recolhido. A trilha gravada não muda.

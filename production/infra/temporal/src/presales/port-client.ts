@@ -31,10 +31,28 @@ const TEMPO_LIMITE_MS = 30_000;
 const TEMPO_LIMITE_DO_ARQUIVO_MS = 120_000;
 
 export class PortaIndisponivelError extends Error {
-  constructor(mensagem: string) {
+  constructor(
+    mensagem: string,
+    /** Presente quando o CMPCP respondeu; ausente quando não houve resposta. */
+    readonly status?: number,
+  ) {
     super(mensagem);
     this.name = "PortaIndisponivelError";
   }
+}
+
+/**
+ * LOTE17 — a regra ÚNICA de todo envio ao CMPCP, e ela é aplicada aqui e em nenhum outro lugar:
+ *
+ * - sem resposta, 408, 425, 429, 5xx e "idempotency_in_progress" são TEMPORÁRIOS: viram
+ *   `PortaIndisponivelError`. Quem envia não grava falha: tenta de novo, e só o fim das tentativas
+ *   marca (no workflow); o que ficou preso sai pelo heartbeat ou pelo "Enviar de novo".
+ * - o resto volta como resposta: sucesso, ou recusa que não muda sozinha.
+ */
+export function respostaTemporaria(status: number, codigo?: string): boolean {
+  if (status >= 500 || status === 408 || status === 425 || status === 429) return true;
+  if (status === 409 && codigo === "idempotency_in_progress") return true;
+  return status < 200 || (status >= 300 && status < 400);
 }
 
 export interface RespostaDaPorta<T> {
@@ -97,6 +115,14 @@ async function chamar<T>(
     corpo = bruto ? (JSON.parse(bruto) as T) : null;
   } catch {
     corpo = null;
+  }
+  const erro = corpo as { error?: string; message?: string } | null;
+  if (respostaTemporaria(resposta.status, erro?.error)) {
+    const motivo = [erro?.error, erro?.message].filter(Boolean).join(" — ") || bruto.slice(0, 200);
+    throw new PortaIndisponivelError(
+      `o CMPCP respondeu ${resposta.status}: ${motivo || "sem corpo"}`,
+      resposta.status,
+    );
   }
   return { status: resposta.status, corpo, bruto: bruto.slice(0, 500) };
 }

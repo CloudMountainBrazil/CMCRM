@@ -444,6 +444,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "controle do envio da lista de verticais ao CMPCP (migration 0174): versão e último envio pertencem à instalação; a importação do catálogo recria a versão",
   cmpex_outbox:
     "fila de entrega de eventos de venda ao CMPEX (CMPEX F7, migration 0161): estado de entrega da instalação de origem, com bytes já enviados; num restore o CMPEX relê o retrato pela rota de snapshot, e reenviar eventos antigos criaria revisões fora de ordem",
+  presales_update_sends:
+    "fila de envio de atualizações ao CMPCP desta instalação (0302): restaurá-la reenviaria retrato velho",
   retention_file_queue:
     "arquivos que a retenção ainda vai apagar do armazenamento desta instalação (migration 0295)",
   document_reviews:

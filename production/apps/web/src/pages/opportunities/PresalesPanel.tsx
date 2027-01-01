@@ -63,6 +63,8 @@ import {
   requestPresalesCancellation,
   decidePresalesCancellation,
   retryPresalesDemand,
+  retryPresalesCancellation,
+  retryPresalesUpdates,
   ROTULO_DA_ORIENTACAO,
   ROTULO_DO_ESTADO_REMOTO,
   ROTULO_DA_DECISAO_DA_POC,
@@ -517,6 +519,31 @@ function ConfirmacaoDoReenvio({
   );
 }
 
+/** LOTE17: a atualização que não chegou, e o envio do mesmo pedido. */
+function AtualizacaoPresa({
+  erro,
+  somenteLeitura,
+  ocupado,
+  onEnviar,
+}: {
+  erro: string | null | undefined;
+  somenteLeitura: boolean;
+  ocupado: boolean;
+  onEnviar: () => void;
+}) {
+  if (!erro) return null;
+  return (
+    <div className="flex flex-col items-start gap-2" data-testid="presales-atualizacao-presa">
+      <InlineError message={erro} variant="text" />
+      <AcoesDaDemanda somenteLeitura={somenteLeitura}>
+        <Button variant="secondary" disabled={ocupado} onClick={onEnviar}>
+          Enviar atualização de novo
+        </Button>
+      </AcoesDaDemanda>
+    </div>
+  );
+}
+
 export function CartaoDaDemanda({
   demanda,
   medias,
@@ -612,6 +639,12 @@ export function CartaoDaDemanda({
       {demanda.deliveryError ? (
         <InlineError message={demanda.deliveryError} variant="text" />
       ) : null}
+      <AtualizacaoPresa
+        erro={demanda.atualizacaoNaoEnviada}
+        somenteLeitura={somenteLeitura}
+        ocupado={ocupado}
+        onEnviar={() => void agir(() => retryPresalesUpdates(demanda.id))}
+      />
       {demanda.proximaTentativa ? (
         <p className="font-sans type-aux text-warning">
           <AvisoDeEspera
@@ -814,6 +847,20 @@ export function CancelamentoDaDemanda({
       ) : null}
 
       {!pendente && decidido ? <DesfechoDoCancelamento demanda={demanda} c={decidido} /> : null}
+      {!pendente && decidido?.podeReenviar ? (
+        <AcoesDaDemanda somenteLeitura={somenteLeitura}>
+          <div>
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              data-testid="presales-cancelamento-reenviar"
+              onClick={() => void agir(() => retryPresalesCancellation(decidido.id))}
+            >
+              Enviar cancelamento de novo
+            </Button>
+          </div>
+        </AcoesDaDemanda>
+      ) : null}
     </>
   );
 }
@@ -938,6 +985,7 @@ export function cabePedirCancelamento(
 function estadoDoCancelamento(c: DemandaCancelamentoDto): string {
   if (c.acknowledgedAt) return "confirmado pelo CMPCP";
   if (c.outcome === "cancellation_requested") return "aguardando quem assumiu encerrar";
+  if (c.sendError) return "não foi entregue ao CMPCP";
   if (c.sentAt) return "entregue ao CMPCP";
   return "a caminho do CMPCP";
 }

@@ -252,6 +252,7 @@ export const ENTITY_TABLE_OPTIONS = [
   { value: "presales_demands", label: "Demanda de CMPCP" },
   { value: "presales_demand_cancellations", label: "Cancelamento de demanda de CMPCP" },
   { value: "presales_demand_documents", label: "Documento da demanda de CMPCP" },
+  { value: "presales_update_sends", label: "Envio de atualização ao CMPCP" },
   { value: "presales_demand_project_state", label: "Estado do projeto de CMPCP" },
   { value: "opportunity_cmpex_projects", label: "Projeto do CMPEX na oportunidade" },
   { value: "opportunity_addendum_ledger", label: "Aditivo da oportunidade" },
@@ -777,6 +778,8 @@ export const FIELD_LABEL: Record<string, string> = {
   presales_status: "Situação no CMPCP",
   presales_version: "Versão no CMPCP",
   presales_demand_id: "Demanda no CMPCP",
+  purge_pending_id: "Documento a apagar no CMPCP",
+  refused: "Recusado pelo CMPCP",
   presales_project_id: "Projeto no CMPCP",
   presales_proposal_id: "Proposta no CMPCP",
   presales_discarded_at: "Descartada no CMPCP em",
@@ -1370,6 +1373,16 @@ function DetalheTecnico({ entry }: { entry: AuditLogEntryDto }) {
     ([chave, valor]) =>
       typeof valor === "string" && (CAMPOS_DE_CODIGO.has(chave) || chave === "demand_ref"),
   );
+  // Criado ou excluído: coluna sem nome não entra na lista da frase, então aparece aqui.
+  const semNome =
+    entry.changes.new && entry.changes.old
+      ? []
+      : Object.entries(dados).filter(
+          ([chave]) =>
+            chave !== "search_vector" &&
+            !(chave in FIELD_LABEL) &&
+            !codigos.some(([c]) => c === chave),
+        );
   return (
     <details className="mt-1" onToggle={(e) => setAberto(e.currentTarget.open)}>
       <summary className="cursor-pointer type-aux text-text-muted">Detalhe técnico</summary>
@@ -1381,6 +1394,11 @@ function DetalheTecnico({ entry }: { entry: AuditLogEntryDto }) {
           {codigos.map(([chave, valor]) => (
             <li key={chave}>
               {chave}: {String(valor)}
+            </li>
+          ))}
+          {semNome.map(([chave, valor]) => (
+            <li key={chave}>
+              {chave}: {formatFieldValue(chave, valor)}
             </li>
           ))}
         </ul>

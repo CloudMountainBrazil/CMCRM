@@ -103,11 +103,14 @@ import {
   type UploadResultado,
   atualizarDemandaNoPresales,
   cancelarDemandaNoPresales,
+  marcarAtualizacaoEsgotada,
+  marcarCancelamentoEsgotado,
   expurgarNoPresales,
   type AtualizacaoResultado,
   type CancelamentoResultado,
   type ExpurgoResultado,
 } from "./presales/delivery.js";
+import { reenviarEnviosPresos } from "./presales/pendentes.js";
 import {
   entregarMensagem,
   reenviarMensagensPendentes,
@@ -3782,6 +3785,9 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
   // (try/catch interno).
   await verificarParDoPresales(db);
+  await reenviarEnviosPresos(db, (fila, erro) =>
+    logger.warn({ fila, erro }, "lote17: reenvio ao CMPCP falhou"),
+  );
   // R10: o que ficou pendente numa queda é reenviado. Falha aqui não derruba o heartbeat.
   try {
     await reenviarMensagensPendentes(db);
@@ -4938,6 +4944,18 @@ export async function marcarUploadEsgotadoPresalesActivity(
   input: SubirDocumentoInput & { causa: string },
 ): Promise<void> {
   await marcarUploadEsgotado(getDb(), input);
+}
+
+export async function marcarAtualizacaoEsgotadaPresalesActivity(
+  input: Parameters<typeof marcarAtualizacaoEsgotada>[1],
+): Promise<void> {
+  await marcarAtualizacaoEsgotada(getDb(), input);
+}
+
+export async function marcarCancelamentoEsgotadoPresalesActivity(
+  input: Parameters<typeof marcarCancelamentoEsgotado>[1],
+): Promise<void> {
+  await marcarCancelamentoEsgotado(getDb(), input);
 }
 
 export async function reconciliarDemandaPresalesActivity(

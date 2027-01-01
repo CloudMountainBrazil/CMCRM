@@ -392,3 +392,24 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 - A chave do par não se digita no CMCRM: chega na licença assinada do CMSaaS, pedida com a chave da instalação (`activities.ts`, `runCmsaasHeartbeat`). Instalação sem chave do CMSaaS não tem `installation_id` nem par.
 - A mesma chave da instalação autoriza o `ai-proxy`. Para ligar o par sem IA: teto US$ 0 na instalação (CMSaaS), `organizations.ai_enabled=false` e teto local 0, **antes** de entregar a chave. O CMCRM não desliga IA por módulo de licença.
 - Prova de que nada foi pago: `ai_budget_reservations` e `ai_runs` sem linha (a reserva é gravada antes de qualquer chamada paga) e consumo zero da instalação no CMSaaS.
+
+## CMCRM → CMPCP: a regra única de envio (LOTE17, 01/01/2027)
+
+A classificação está só em `production/infra/temporal/src/presales/port-client.ts` (`respostaTemporaria`). Envio novo passa por ele; o teste `infra/temporal/test/lote17-envios.spec.ts` reprova função de envio fora da lista.
+
+- **Temporário** (sem resposta, tempo esgotado, 408, 425, 429, 5xx, redirecionamento, `409 idempotency_in_progress`): nada é marcado durante as tentativas.
+- **Definitivo** (demais 4xx): o motivo é gravado na hora.
+- **Fim das tentativas**: só o workflow marca (`enviarOuMarcar`).
+
+| Envio | Identidade no reenvio | Tentativas | Como sai depois de uma queda longa |
+|---|---|---|---|
+| Criar demanda | `Idempotency-Key` e envelope guardados | 6 | botão Reenviar |
+| Arquivo da demanda | referência do documento e sha256 | 4 | botão Reenviar arquivo |
+| Atualização da oportunidade | chave e corpo em `presales_update_sends` | 6 | botão "Enviar atualização de novo" e sinal de vida |
+| Cancelamento | a demanda (cancelar de novo devolve 200) | 6 | botão "Enviar cancelamento de novo" e sinal de vida |
+| Expurgo de retenção | documentos marcados em `purge_pending_id` | 10 | sinal de vida; sem tela |
+| Mensagem e aviso de leitura | `message_id` | sem teto | sozinho |
+| Aviso de esquecimento | `erasure:<usuário>` | sem teto | sozinho |
+| Lista de verticais | versão da lista | 6 | sinal de vida; sem tela |
+
+Reunião e resposta do cliente não têm envio ao CMPCP. Expurgos perdidos antes desta versão não têm como ser reconstruídos: os identificadores não ficaram gravados.

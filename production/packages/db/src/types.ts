@@ -2384,7 +2384,21 @@ export interface PresalesDemandCancellationsTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+export interface PresalesUpdateSendsTable {
+  id: Generated<string>;
+  organization_id: string;
+  demand_id: string;
+  idempotency_key: string;
+  body: ColumnType<unknown, string | null, string | null>;
+  send_error: string | null;
+  refused: Generated<boolean>;
+  created_at: Generated<Date>;
+  sent_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
 export interface PresalesDemandDocumentsTable {
+  /** LOTE17 (0302): expurgo ainda não confirmado pelo CMPCP. */
+  purge_pending_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<string>;
   organization_id: string;
   demand_id: string;
@@ -3804,6 +3818,7 @@ export interface Database {
   erasure_text_jobs: ErasureTextJobsTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;
+  presales_update_sends: PresalesUpdateSendsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
   presales_demand_events: PresalesDemandEventsTable;
   presales_demand_project_state: PresalesDemandProjectStateTable;

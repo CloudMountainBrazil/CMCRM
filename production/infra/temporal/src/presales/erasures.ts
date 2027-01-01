@@ -32,7 +32,6 @@ async function enviar(pairKey: string, userId: string, erasedAt: string): Promis
     r.corpo.receipt_id !== "";
   if (valido) return null;
   const motivo = `O CMPCP respondeu ${r.status} sem recibo válido.`;
-  if (r.status === 429 || r.status >= 500) return motivo;
   throw new AvisoRecusadoError(motivo);
 }
 
@@ -62,7 +61,11 @@ export async function entregarAvisoDeEsquecimento(
   } catch (erro) {
     if (!(erro instanceof PortaIndisponivelError)) throw erro;
     recusado = erro instanceof AvisoRecusadoError;
-    motivo = recusado ? erro.message : "O CMPCP está fora do ar ou sem endereço configurado.";
+    motivo = recusado
+      ? erro.message
+      : erro.status
+        ? `O CMPCP respondeu ${erro.status} sem recibo válido.`
+        : "O CMPCP está fora do ar ou sem endereço configurado.";
   }
   await withTenant(db, tenant, (trx) =>
     trx

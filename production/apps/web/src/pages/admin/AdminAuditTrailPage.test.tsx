@@ -720,3 +720,32 @@ describe("Trilha de auditoria — código e referência só no detalhe técnico"
     expect(await screen.findByText(`demand_ref: ${REF}`)).toBeInTheDocument();
   });
 });
+
+/** REV16 B1: em criação e exclusão, coluna sem nome aparece no detalhe técnico. */
+describe("Trilha de auditoria — coluna sem rótulo em criação e exclusão", () => {
+  it.each(["new", "old"] as const)("lista a coluna no detalhe (%s)", async (lado) => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        {
+          id: "a",
+          actorUserId: null,
+          actorUserName: "Ana Souza",
+          action: lado === "new" ? "insert" : "delete",
+          entityTable: "presales_demands",
+          entityId: "22222222-2222-2222-2222-222222222222",
+          changes: { old: null, new: null, [lado]: { coluna_sem_nome: 7, search_vector: "x" } },
+          createdAt: "2027-01-01T10:00:00.000Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+    });
+    render(<AdminAuditTrailPage />);
+    const detalhe = (await screen.findByText("Detalhe técnico")).closest("details")!;
+    detalhe.open = true;
+    fireEvent(detalhe, new Event("toggle"));
+    expect(await screen.findByText("coluna_sem_nome: 7")).toBeInTheDocument();
+    expect(screen.queryByText(/search_vector/)).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@ import { redactText } from "integrations-security";
 import { presalesBaseUrl, resolvePairKey, withTenant, type Database } from "db";
 import {
   enviarCatalogoDeVerticais,
+  PortaIndisponivelError,
   type RespostaDaPorta,
   type RespostaDoCatalogo,
 } from "./port-client.js";
@@ -88,6 +89,16 @@ async function registrar(
   });
 }
 
+async function registrarErro(db: Kysely<Database>, organizationId: string, erro: string) {
+  const anterior = await withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("vertical_catalog_state").select("peer_supports").executeTakeFirstOrThrow(),
+  );
+  await registrar(db, organizationId, {
+    peer_supports: anterior.peer_supports,
+    last_error: erro,
+  });
+}
+
 /** O CMPCP tem versão maior (banco daqui voltou no tempo): passa à frente dela. */
 async function alcancar(
   db: Kysely<Database>,
@@ -115,8 +126,16 @@ export async function sincronizarCatalogoDeVerticais(
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     const corpo = await montar(db, organizationId);
     if (!corpo) return "sem_lista";
-    // Falha de transporte lança: a retentativa é do Temporal.
-    const r: RespostaDaPorta<RespostaDoCatalogo> = await enviarCatalogoDeVerticais(pairKey, corpo);
+    // Falha temporária lança: a retentativa é do Temporal, e o heartbeat reenvia a lista.
+    let r: RespostaDaPorta<RespostaDoCatalogo>;
+    try {
+      r = await enviarCatalogoDeVerticais(pairKey, corpo);
+    } catch (erro) {
+      if (erro instanceof PortaIndisponivelError && erro.status) {
+        await registrarErro(db, organizationId, redactText(`vertical-catalog: ${erro.message}`));
+      }
+      throw erro;
+    }
     if (r.status === 200) {
       await registrar(db, organizationId, {
         synced_version: corpo.catalog_version,
@@ -136,14 +155,7 @@ export async function sincronizarCatalogoDeVerticais(
       continue;
     }
     const erro = redactText(`vertical-catalog respondeu ${r.status}: ${r.corpo?.error ?? r.bruto}`);
-    const anterior = await withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("vertical_catalog_state").select("peer_supports").executeTakeFirstOrThrow(),
-    );
-    await registrar(db, organizationId, {
-      peer_supports: anterior.peer_supports,
-      last_error: erro,
-    });
-    if (r.status >= 500) throw new Error(erro);
+    await registrarErro(db, organizationId, erro);
     return "recusado";
   }
   return "recusado";

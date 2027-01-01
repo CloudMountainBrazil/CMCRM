@@ -1253,3 +1253,7 @@ Dois defeitos de teste, sem mudança no produto:
 
 - `acesso-3012` e `fornecedores-l10` exigiam `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` já no ambiente, que o job da API não define. `apps/api/test/setup.ts` sorteia a chave.
 - `relogio-l2-3012` lia a primeira linha do usuário; a varredura global de `daily-digest-sweep`, em paralelo e com o relógio real, podia criar outra.
+
+## LOTE17 (01/01/2027): envio ao CMPCP com o socket derrubado
+
+`production/infra/temporal/test/lote17-envios.spec.ts` (23 casos, CMPCP de imitação que recusa a conexão e volta na mesma porta) e `production/apps/api/test/integration/lote17-reenvio.spec.ts` (5 casos: duplo clique, outra organização, pedido superado, falha ao disparar, trilha sem corpo).

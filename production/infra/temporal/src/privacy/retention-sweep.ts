@@ -261,6 +261,15 @@ async function purgeTenantData(
           ...new Set(enviados.map((e) => e.documentId).filter((id): id is string => Boolean(id))),
         ];
 
+        // A fila do expurgo nasce na mesma transação que apaga: parar no meio não perde o alvo.
+        if (alvosDoExpurgo.length > 0) {
+          await trx
+            .updateTable("presales_demand_documents")
+            .set((eb) => ({ purge_pending_id: eb.ref("document_id") }))
+            .where("document_id", "in", alvosDoExpurgo)
+            .execute();
+        }
+
         await enfileirar(
           trx,
           organizationId,

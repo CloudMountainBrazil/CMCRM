@@ -194,6 +194,7 @@ export const OTHER_PLACES: readonly TextPlace[] = [
     "presales_demand_cancellations",
     "justification decision_note",
   ),
+  ...places("Demandas do CMPCP (cópia guardada aqui)", "presales_update_sends", "body"),
   ...places("Propostas (texto na tela)", "proposals", "conditions"),
   ...places("Propostas (texto na tela)", "proposal_items", "description specification"),
   ...places(

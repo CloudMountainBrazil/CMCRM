@@ -165,6 +165,33 @@ export class PresalesController {
     return this.presales.reenviar(tenantContext, demandId, dto.confirmed);
   }
 
+  @Post("demands/:demandId/updates/retry")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Envia de novo as atualizações que não chegaram ao CMPCP: mesma chave e mesmo corpo",
+  })
+  async reenviarAtualizacoes(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("demandId") demandId: string,
+  ) {
+    await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
+    return this.presales.reenviarAtualizacoes(tenantContext, demandId);
+  }
+
+  @Post("cancellations/:cancellationId/retry")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Envia de novo o MESMO cancelamento aprovado que não chegou ao CMPCP" })
+  reenviarCancelamento(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("cancellationId") cancellationId: string,
+  ) {
+    return this.presales.reenviarCancelamento(tenantContext, viewerEmail, cancellationId);
+  }
+
   @Get("response-times")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

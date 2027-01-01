@@ -189,3 +189,7 @@ O DEV roda `00086425` (01/01/2027, banco em `0300`) numa instalação separada, 
 - **Voltar** para a versão e a base anteriores (`6b161cf9`, livro `0183`): `./voltar.sh`. **Avançar** de novo: `./avancar.sh`. Nada é apagado.
 - Nunca aponte o código antigo para a base nova, nem rode `docker compose up` da instalação antiga com a nova no ar (mesmas portas 3200 e 4273).
 - As variáveis `CMSAAS_BASE_URL` e `CMSAAS_INSTALLATION_API_KEY` ficam em `shared.env`. Elas habilitam a IA pelo CMSaaS: a trava é a IA desligada na organização.
+
+## Envios ao CMPCP presos (LOTE17)
+
+O sinal de vida reenvia o que não tem recibo há mais de 10 minutos (`infra/temporal/src/presales/pendentes.ts`). Filas: `presales_demand_cancellations` (`status='aprovado'`, `sent_at` nulo), `presales_update_sends` (`sent_at` nulo; `refused` = o CMPCP recusou e só sai pelo botão) e `presales_demand_documents.purge_pending_id`. Falha de uma fila aparece no log do worker como `lote17: reenvio ao CMPCP falhou`. A volta da migração 0302 se recusa enquanto houver envio pendente.

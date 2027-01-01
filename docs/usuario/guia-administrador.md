@@ -184,6 +184,8 @@ Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria
 
 ### Demandas que não chegaram ao CMPCP
 
+Cancelamento, atualização e expurgo de retenção presos são reenviados a cada sinal de vida da instalação, sem ação sua. Na demanda, quem tem permissão de escrita também pode enviar de novo pelo botão.
+
 A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.
 
 ## Conversas das oportunidades e arquivo do titular (30/12/2026)

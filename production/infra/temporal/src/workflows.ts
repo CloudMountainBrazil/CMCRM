@@ -112,13 +112,19 @@ export async function retentionSweepWorkflow(
   if (resultado.presalesPurgeTargets.length === 0) {
     return { ...resultado, presalesPurge: null };
   }
-  const presalesPurge = await expurgarPresalesActivity({
-    reason: "retention",
-    targets: resultado.presalesPurgeTargets.map((crmId) => ({
-      kind: "document" as const,
-      crm_id: crmId,
-    })),
-  });
+  let presalesPurge: activities.ExpurgoResultado;
+  try {
+    presalesPurge = await expurgarPresalesActivity({
+      reason: "retention",
+      targets: resultado.presalesPurgeTargets.map((crmId) => ({
+        kind: "document" as const,
+        crm_id: crmId,
+      })),
+    });
+  } catch (err) {
+    // Os alvos continuam marcados no banco e o heartbeat reenvia.
+    presalesPurge = { ok: false, status: 0, purged: [], executedAt: null, detalhe: causaDaFalha(err) };
+  }
   return { ...resultado, presalesPurge };
 }
 
@@ -1049,11 +1055,32 @@ const { subirDocumentoPresalesActivity } = proxyActivities<typeof activities>({
 });
 
 // Sem teto de tentativas: é a gravação que tira a demanda do "Entregando". Com o banco fora, espera.
-const { marcarEntregaEsgotadaPresalesActivity, marcarUploadEsgotadoPresalesActivity } =
-  proxyActivities<typeof activities>({
-    startToCloseTimeout: "1 minute",
-    retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "5 minutes" },
-  });
+const {
+  marcarEntregaEsgotadaPresalesActivity,
+  marcarUploadEsgotadoPresalesActivity,
+  marcarAtualizacaoEsgotadaPresalesActivity,
+  marcarCancelamentoEsgotadoPresalesActivity,
+} = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "5 minutes" },
+});
+
+/**
+ * LOTE17 — o ponto ÚNICO que marca a falha de um envio: só depois que o Temporal esgotou as
+ * tentativas. Todo envio com teto de tentativas passa por aqui.
+ */
+async function enviarOuMarcar<T>(
+  enviar: () => Promise<T>,
+  esgotou: (causa: string) => Promise<void>,
+): Promise<{ ok: true; valor: T } | { ok: false; erro: unknown; causa: string }> {
+  try {
+    return { ok: true, valor: await enviar() };
+  } catch (erro) {
+    const causa = causaDaFalha(erro);
+    await esgotou(causa);
+    return { ok: false, erro, causa };
+  }
+}
 
 /** A mensagem da última tentativa, que o Temporal embrulha em `ActivityFailure`. */
 function causaDaFalha(err: unknown): string {
@@ -1082,21 +1109,14 @@ export interface PresalesDemandDeliveryResult {
 export async function presalesDemandDeliveryWorkflow(
   input: PresalesDemandDeliveryInput,
 ): Promise<PresalesDemandDeliveryResult> {
-  let entrega: activities.EntregaResultado;
-  try {
-    entrega = await entregarDemandaPresalesActivity({
-      organizationId: input.organizationId,
-      demandId: input.demandId,
-    });
-  } catch (err) {
-    const causa = causaDaFalha(err);
-    await marcarEntregaEsgotadaPresalesActivity({
-      organizationId: input.organizationId,
-      demandId: input.demandId,
-      causa,
-    });
-    entrega = { ok: false, status: 0, desfecho: "recusada", demandRef: null, detalhe: causa };
-  }
+  const demanda = { organizationId: input.organizationId, demandId: input.demandId };
+  const envio = await enviarOuMarcar(
+    () => entregarDemandaPresalesActivity(demanda),
+    (causa) => marcarEntregaEsgotadaPresalesActivity({ ...demanda, causa }),
+  );
+  const entrega: activities.EntregaResultado = envio.ok
+    ? envio.valor
+    : { ok: false, status: 0, desfecho: "recusada", demandRef: null, detalhe: envio.causa };
 
   // Sem demanda do outro lado não há para onde subir documento: o contrato recusa upload de
   // documento não declarado (404), e tentar produziria uma lista de falhas que esconde a causa
@@ -1105,30 +1125,22 @@ export async function presalesDemandDeliveryWorkflow(
 
   const documentos: PresalesDemandDeliveryResult["documentos"] = [];
   for (const demandDocumentId of input.demandDocumentIds) {
-    try {
-      const r = await subirDocumentoPresalesActivity({
-        organizationId: input.organizationId,
-        demandDocumentId,
-      });
-      documentos.push({ demandDocumentId, ok: r.ok, desfecho: r.desfecho, detalhe: r.detalhe });
-    } catch (err) {
-      // O `catch` é o ponto inteiro deste laço: esgotadas as tentativas de UM documento, os
-      // outros continuam. Sem ele, o primeiro arquivo problemático levaria os demais junto.
-      documentos.push({
-        demandDocumentId,
-        ok: false,
-        desfecho: "falhou",
-        detalhe: err instanceof Error ? err.message : String(err),
-      });
-      // `patched`: execução que já passou daqui antes desta versão não ganha comando novo.
-      if (patched("presales-upload-esgotado-2512")) {
-        await marcarUploadEsgotadoPresalesActivity({
-          organizationId: input.organizationId,
-          demandDocumentId,
-          causa: causaDaFalha(err),
-        });
-      }
-    }
+    // Esgotadas as tentativas de UM documento, os outros continuam.
+    const arquivo = { organizationId: input.organizationId, demandDocumentId };
+    const r = await enviarOuMarcar(
+      () => subirDocumentoPresalesActivity(arquivo),
+      async (causa) => {
+        // `patched`: execução que já passou daqui antes desta versão não ganha comando novo.
+        if (patched("presales-upload-esgotado-2512")) {
+          await marcarUploadEsgotadoPresalesActivity({ ...arquivo, causa });
+        }
+      },
+    );
+    documentos.push(
+      r.ok
+        ? { demandDocumentId, ok: r.valor.ok, desfecho: r.valor.desfecho, detalhe: r.valor.detalhe }
+        : { demandDocumentId, ok: false, desfecho: "falhou", detalhe: r.causa },
+    );
   }
 
   // Uma leitura final para a tela nascer com o estado real do outro lado, e não com o que este
@@ -1230,7 +1242,12 @@ export interface PresalesDemandUpdateInput {
 export async function presalesDemandUpdateWorkflow(
   input: PresalesDemandUpdateInput,
 ): Promise<activities.AtualizacaoResultado> {
-  return atualizarDemandaPresalesActivity(input);
+  const r = await enviarOuMarcar(
+    () => atualizarDemandaPresalesActivity(input),
+    (causa) => marcarAtualizacaoEsgotadaPresalesActivity({ ...input, causa }),
+  );
+  if (!r.ok) throw r.erro;
+  return r.valor;
 }
 
 export interface PresalesDemandCancelInput {
@@ -1242,7 +1259,12 @@ export interface PresalesDemandCancelInput {
 export async function presalesDemandCancelWorkflow(
   input: PresalesDemandCancelInput,
 ): Promise<activities.CancelamentoResultado> {
-  return cancelarDemandaPresalesActivity(input);
+  const r = await enviarOuMarcar(
+    () => cancelarDemandaPresalesActivity(input),
+    (causa) => marcarCancelamentoEsgotadoPresalesActivity({ ...input, causa }),
+  );
+  if (!r.ok) throw r.erro;
+  return r.valor;
 }
 
 /** Reconciliação sob demanda de uma demanda já entregue (a F3 troca isto por evento empurrado). */

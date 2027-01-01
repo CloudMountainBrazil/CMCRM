@@ -316,6 +316,8 @@ export interface DemandaDto {
   deliveryStatus: "pendente" | "entregando" | "entregue" | "falhou" | "espelho";
   deliveryError: string | null;
   deliveryAttempts: number;
+  /** LOTE17: por que a última atualização não chegou ao CMPCP. */
+  atualizacaoNaoEnviada?: string | null;
   deliveredAt: string | null;
   remoteStatus: string | null;
   remoteAssignedTo: string | null;
@@ -358,6 +360,8 @@ export interface DemandaCancelamentoDto {
   /** Não havia outra pessoa habilitada: o próprio solicitante decide. */
   approverIsRequester?: boolean;
   selfDecided?: boolean;
+  /** LOTE17: aprovado que não chegou ao CMPCP. */
+  podeReenviar?: boolean;
   requestedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;
@@ -435,6 +439,14 @@ export function getPresalesResponseTimes(): Promise<MediasDeRespostaDto> {
 /** Só é chamado depois de a pessoa confirmar o reenvio na tela. */
 export function retryPresalesDemand(demandId: string): Promise<{ ok: boolean }> {
   return apiPost(`/presales/demands/${demandId}/retry`, { confirmed: true });
+}
+
+export function retryPresalesUpdates(demandId: string): Promise<{ ok: boolean }> {
+  return apiPost(`/presales/demands/${demandId}/updates/retry`);
+}
+
+export function retryPresalesCancellation(cancellationId: string): Promise<{ ok: boolean }> {
+  return apiPost(`/presales/cancellations/${cancellationId}/retry`);
 }
 
 export function reconcilePresalesDemand(

@@ -811,8 +811,23 @@ export class PresalesService {
       const decideOProprio =
         pediuAlgum && (await resolverLiderDireto(trx, viewer.id)).userId === viewer.id;
 
+      // LOTE17: atualização que o CMPCP não confirmou (queda) ou recusou.
+      const naoEnviadas = await trx
+        .selectFrom("presales_update_sends")
+        .select(["demand_id as demandId", "send_error as erro"])
+        .where(
+          "demand_id",
+          "in",
+          demandas.map((d) => d.id),
+        )
+        .where("sent_at", "is", null)
+        .where("send_error", "is not", null)
+        .orderBy("created_at", "desc")
+        .execute();
+
       return demandas.map((d) => ({
         ...d,
+        atualizacaoNaoEnviada: naoEnviadas.find((u) => u.demandId === d.id)?.erro ?? null,
         documentos: docs.filter((doc) => doc.demandId === d.id),
         // `details` (migration 0121) só vai quando existe: o tipo do front é `details?:`, e um
         // `null` em cima dele quebraria `Object.entries(evento.details)` em quem o lê sem guarda.
@@ -822,8 +837,16 @@ export class PresalesService {
         projeto: retratoComLinkDoPar(retratos.find((r) => r.demandId === d.id)),
         cancelamentos: cancelamentos
           .filter((c) => c.demandId === d.id)
-          .map(({ requestedById, decidedById, ...c }) => ({
+          .map(({ requestedById, decidedById, ...c }, i, daDemanda) => ({
             ...c,
+            // Só o pedido aprovado mais novo, que falhou e não foi executado lá.
+            podeReenviar:
+              c.status === "aprovado" &&
+              !!c.sendError &&
+              !c.outcome &&
+              !c.acknowledgedAt &&
+              !["returned", "cancelled", "completed"].includes(d.remoteStatus ?? "") &&
+              !daDemanda.slice(0, i).some((n) => n.status === "aprovado"),
             approverIsRequester: c.approverUserId === requestedById,
             selfDecided: !!decidedById && decidedById === requestedById,
             viewerCanDecide:
@@ -1433,6 +1456,117 @@ export class PresalesService {
     return { ok: true };
   }
 
+  /**
+   * LOTE17: o mesmo pedido de cancelamento, já aprovado, de novo. Mesma identidade: a demanda no
+   * CMPCP; cancelar o que já está cancelado devolve o mesmo 200.
+   */
+  async reenviarCancelamento(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    cancellationId: string,
+  ) {
+    const pedido = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_demand_cancellations as c")
+        .innerJoin("presales_demands as d", "d.id", "c.demand_id")
+        .select([
+          "c.demand_id as demandId",
+          "c.decided_at as decidedAt",
+          "d.remote_status as remoteStatus",
+        ])
+        .where("c.id", "=", cancellationId)
+        .executeTakeFirst(),
+    );
+    if (!pedido) throw new NotFoundException("pedido de cancelamento não encontrado");
+    await this.assertDemandaVisivel(tenantContext, viewerEmail, pedido.demandId);
+    if (["returned", "cancelled", "completed"].includes(pedido.remoteStatus ?? "")) {
+      throw new ConflictException("Esta demanda já foi encerrada no CMPCP.");
+    }
+    const retomado = await withTenant(this.db, tenantContext, async (trx) => {
+      const maisNovo = await trx
+        .selectFrom("presales_demand_cancellations")
+        .select("id")
+        .where("demand_id", "=", pedido.demandId)
+        .where("status", "=", "aprovado")
+        .where("decided_at", ">", pedido.decidedAt as never)
+        .executeTakeFirst();
+      if (maisNovo) return false;
+      // A posse pela própria gravação: duplo clique, só o primeiro segue.
+      const r = await trx
+        .updateTable("presales_demand_cancellations")
+        .set({ send_error: null, sent_at: null })
+        .where("id", "=", cancellationId)
+        .where("status", "=", "aprovado")
+        .where("send_error", "is not", null)
+        .where("outcome", "is", null)
+        .where("acknowledged_at", "is", null)
+        .executeTakeFirst();
+      return r.numUpdatedRows > 0n;
+    });
+    if (!retomado) {
+      throw new ConflictException("Não há envio deste cancelamento para repetir.");
+    }
+    try {
+      await this.temporal.cancelarDemanda({
+        organizationId: tenantContext.organizationId,
+        cancellationId,
+      });
+    } catch (erro) {
+      await this.anotarCancelamentoNaoIniciado(tenantContext, cancellationId);
+      throw erro;
+    }
+    return { ok: true };
+  }
+
+  private async anotarCancelamentoNaoIniciado(tenantContext: TenantContext, id: string) {
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("presales_demand_cancellations")
+        .set({ send_error: "o envio ao CMPCP não começou" })
+        .where("id", "=", id)
+        .execute(),
+    );
+  }
+
+  /** LOTE17: as atualizações que não chegaram, na ordem em que nasceram, com a mesma chave e corpo. */
+  async reenviarAtualizacoes(tenantContext: TenantContext, demandId: string) {
+    const presas = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("presales_update_sends")
+        .set({ send_error: null, refused: false })
+        .where("demand_id", "=", demandId)
+        .where("sent_at", "is", null)
+        .where("send_error", "is not", null)
+        .returning(["idempotency_key as idempotencyKey", "body as corpo", "created_at as criada"])
+        .execute(),
+    );
+    if (presas.length === 0) {
+      throw new ConflictException("Não há atualização para enviar de novo.");
+    }
+    presas.sort((a, b) => a.criada.getTime() - b.criada.getTime());
+    for (const { idempotencyKey, corpo } of presas) {
+      try {
+        await this.temporal.atualizarDemanda({
+          organizationId: tenantContext.organizationId,
+          demandId,
+          idempotencyKey,
+          corpo,
+        });
+      } catch (erro) {
+        await withTenant(this.db, tenantContext, (trx) =>
+          trx
+            .updateTable("presales_update_sends")
+            .set({ send_error: "o envio ao CMPCP não começou" })
+            .where("demand_id", "=", demandId)
+            .where("sent_at", "is", null)
+            .execute(),
+        );
+        throw erro;
+      }
+    }
+    return { ok: true };
+  }
+
   /** Lê o estado atual da demanda no PreSales (reconciliação — a F3 troca isto por evento). */
   async reconciliar(tenantContext: TenantContext, demandId: string) {
     return this.temporal.reconciliar({ organizationId: tenantContext.organizationId, demandId });
@@ -1693,14 +1827,8 @@ export class PresalesService {
           cancellationId,
         });
       } catch (erro) {
-        // Sem o envio na fila, ninguém retentaria: a falha fica no pedido e libera pedir de novo.
-        await withTenant(this.db, tenantContext, (trx) =>
-          trx
-            .updateTable("presales_demand_cancellations")
-            .set({ send_error: "o envio ao CMPCP não começou" })
-            .where("id", "=", cancellationId)
-            .execute(),
-        );
+        // Sem o envio na fila, a falha fica no pedido e a tela oferece enviar de novo.
+        await this.anotarCancelamentoNaoIniciado(tenantContext, cancellationId);
         throw erro;
       }
     }
@@ -1773,14 +1901,29 @@ export class PresalesService {
               camposLimpos(trx, opportunityId, corpo.opportunity, alvo),
             )
           : [];
+        const idempotencyKey = chaveDaAtualizacao(alvo.id, agora);
+        const corpoDoAlvo = {
+          ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
+          ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
+        };
+        // LOTE17: a fila antes do disparo. Se o disparo ou o CMPCP falharem, o pedido continua aqui.
+        await withTenant(this.db, tenantContext, (trx) =>
+          trx
+            .insertInto("presales_update_sends")
+            .values({
+              organization_id: tenantContext.organizationId,
+              demand_id: alvo.id,
+              idempotency_key: idempotencyKey,
+              body: JSON.stringify(corpoDoAlvo),
+            })
+            .onConflict((oc) => oc.columns(["organization_id", "idempotency_key"]).doNothing())
+            .execute(),
+        );
         await this.temporal.atualizarDemanda({
           organizationId: tenantContext.organizationId,
           demandId: alvo.id,
-          idempotencyKey: chaveDaAtualizacao(alvo.id, agora),
-          corpo: {
-            ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
-            ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
-          },
+          idempotencyKey,
+          corpo: corpoDoAlvo,
         });
       }
     } catch (err) {
