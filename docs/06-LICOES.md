@@ -864,6 +864,6 @@ O `proxy_pass http://api:3000` literal faz o nginx resolver o nome só na subida
 ## Suíte vermelha sem defeito de produto: relógio, ordem, antivírus e carga (LOTE13, 31/12/2026)
 
 - **O que quebrava:** 4 casos da API, 1 da web e 1 do worker.
-- **Causas:** o teste de ganho reaberto tirava o mês de `new Date()` em UTC e gravava o ganho pelo dia de São Paulo (erra das 21h às 24h do último dia do mês). A caixa de fornecedores exige um clamd de verdade, que o job de API não oferecia. No worker, arquivos em paralelo dividiam a linha única da instalação: uns apagavam a linha dos outros e a fila da trava estourava o `beforeAll`. Na web, um trabalhador por núcleo deixava os testes esperando CPU contra o limite de 5 s.
-- **Conserto:** mês no calendário de São Paulo, serviço `clamav` no job, `fileParallelism: false` no worker e `maxWorkers: "50%"` na web. Nenhum limite de tempo aumentou.
+- **Causas:** o teste de ganho reaberto tirava o mês de `new Date()` em UTC e gravava o ganho pelo dia de São Paulo (erra das 21h às 24h do último dia do mês). A caixa de fornecedores exige um clamd de verdade, que o job de API não oferecia. No worker, arquivos em paralelo dividiam a linha única da instalação: uns apagavam a linha dos outros e a fila da trava estourava o `beforeAll`. Na web, arquivos em paralelo deixavam os testes esperando CPU contra o limite de 5 s (o culpado mudava a cada rodada).
+- **Conserto:** mês no calendário de São Paulo, serviço `clamav` no job, `fileParallelism: false` no worker e também na web (metade dos trabalhadores não bastou). Nenhum limite de tempo aumentou.
 - **Para rodar:** a suíte de `packages/db` pede banco vazio (a volta de migração se recusa quando há histórico), e a da API pede `CLAMAV_HOST`.

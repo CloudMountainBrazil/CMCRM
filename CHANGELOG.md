@@ -7,7 +7,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Com bloqueio em vigor, o administrador troca a chave da API do CMSaaS.** É a única alteração liberada: em Bloqueio Total, na própria tela de bloqueio; em Somente Leitura, na Subscrição. Gravar não libera o sistema. O bloqueio só cai com licença assinada mais nova que o libere, e a trilha registra a troca e o bloqueio em vigor.
 - **Bloqueio Total** mostra a mesma tela em todas as rotas, inclusive a Subscrição, que antes abria com erro.
 - Duas pessoas gravando a primeira chave ao mesmo tempo deixam de receber erro.
-- Testes: mês de São Paulo no ganho reaberto, arquivos do worker em sequência, teste de pedido de titular dividido e antivírus no job de API do CI.
+- Testes: mês de São Paulo no ganho reaberto, arquivos do worker e da web em sequência, teste de pedido de titular dividido e antivírus no job de API do CI.
 - Sem migração.
 
 ## Não publicado — cancelamento, sessão vencida e textos (LOTE12, 31/12/2026)

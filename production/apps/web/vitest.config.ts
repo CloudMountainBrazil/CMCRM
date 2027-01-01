@@ -14,8 +14,9 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "jsdom",
-    // Um trabalhador por núcleo deixava cada teste de tela esperando CPU e estourando os 5 s.
-    maxWorkers: "50%",
+    // Um arquivo por vez, como na API: em paralelo os testes de tela esperavam CPU e um teste de
+    // 1 s passava dos 5 s. Reduzir os trabalhadores não bastou numa máquina dividida.
+    fileParallelism: false,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"],
     css: false,
