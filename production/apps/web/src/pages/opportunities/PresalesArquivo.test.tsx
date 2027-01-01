@@ -68,3 +68,51 @@ describe("'Entregue' só com todos os arquivos no CMPCP", () => {
     expect(screen.getByText("Entregue")).toBeInTheDocument();
   });
 });
+
+/** PAR-B D2: o projeto de uma demanda cancelada não pode seguir como "Rascunho". */
+describe("projeto de demanda cancelada", () => {
+  const cartao = (remoteStatus: string | null) =>
+    render(
+      <CartaoDaDemanda
+        demanda={
+          {
+            id: "d2",
+            demandRef: "DEM-2",
+            sequence: 1,
+            deliveryStatus: "entregue",
+            deliveryError: null,
+            remoteStatus,
+            sheet: { title: "Prova" },
+            sentAt: "2026-12-25T10:00:00Z",
+            remotePendingUpdates: 0,
+            eventos: [],
+            cancelamentos: [],
+            documentos: [],
+            projeto: {
+              status: "draft",
+              ownerName: null,
+              scopeSummary: null,
+              technicalRisks: [],
+              poc: null,
+              workingValue: null,
+              link: null,
+            },
+          } as never
+        }
+        medias={null}
+        onMudou={() => undefined}
+      />,
+    );
+
+  it("cancelada: diz que a demanda foi cancelada, não o status antigo do projeto", () => {
+    cartao("cancelled");
+    expect(screen.getByTestId("presales-projeto-cancelado")).toHaveTextContent("Demanda cancelada");
+    expect(screen.queryByText("Rascunho")).not.toBeInTheDocument();
+  });
+
+  it("em andamento: segue o status do projeto", () => {
+    cartao("in_progress");
+    expect(screen.queryByTestId("presales-projeto-cancelado")).not.toBeInTheDocument();
+    expect(screen.getByText("Rascunho")).toBeInTheDocument();
+  });
+});

@@ -44,6 +44,7 @@ export interface ProposalItemDto {
 export interface ProposalItemTaxesDto {
   icms?: number;
   ipi?: number;
+  ipi_value?: number;
   pis_cofins?: number;
   iss?: number;
   st?: boolean;

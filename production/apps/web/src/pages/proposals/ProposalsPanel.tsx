@@ -164,9 +164,16 @@ function DistributionPieChart({
       {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
          largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
          nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
-      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+      {/* O desenho é uma imagem com nome: sem parada de Tab sem rótulo dentro dele. */}
+      <div
+        role="img"
+        aria-label={`Distribuição: ${data
+          .map((d) => `${d.label} ${Math.round((d.value / total) * 100)}%`)
+          .join(", ")}`}
+        className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface"
+      >
         <ResponsiveContainer width="100%" height="100%">
-          <RechartsPieChart>
+          <RechartsPieChart accessibilityLayer={false}>
             <Tooltip
               content={({ active, payload }) => {
                 if (!active || !payload || payload.length === 0) return null;
@@ -184,6 +191,7 @@ function DistributionPieChart({
             {arcos.map(({ slice, index, startAngle, endAngle }) => (
               <Pie
                 key={slice.key}
+                rootTabIndex={-1}
                 data={[slice]}
                 nameKey="label"
                 dataKey="value"

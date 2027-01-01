@@ -1,6 +1,6 @@
 /**
  * Estados da licença: ponto ÚNICO de decisão, lido pela API e pelo worker. A tabela que estas duas
- * funções cumprem é `LICENCA-ESTADOS.md` (casos E01…E42, um teste por linha).
+ * funções cumprem é `LICENCA-ESTADOS.md` (casos E01…E48, um teste por linha).
  *
  * - `bloqueioEmVigor`: o que está gravado bloqueia? Vencer, perder contato, mexer no relógio ou
  *   girar a chave não soltam — só a licença aceita que o solte.
@@ -13,6 +13,17 @@ type Instante = Date | string | null;
 export const TOLERANCIA_DO_CMSAAS_MS = 15 * 60 * 1000;
 /** Data mais à frente que isto não entra: recusaria como repetidas todas as corretas depois. */
 export const FUTURO_MAXIMO_MS = 24 * 60 * 60 * 1000;
+
+/** Diferença de relógio entre quem grava e quem lê que não conta como "data no futuro". */
+const FOLGA_DO_RELOGIO_MS = 60 * 1000;
+
+/**
+ * Data gravada AQUI (chave da API ou último aceite) depois de agora: o relógio daqui estava
+ * adiantado quando ela foi gravada, e ela não serve para ordenar nada.
+ */
+export function dataLocalNoFuturo(gravada: Instante, agora: Date): boolean {
+  return gravada !== null && new Date(gravada).getTime() > agora.getTime() + FOLGA_DO_RELOGIO_MS;
+}
 
 export function bloqueioEmVigor(
   linha:
@@ -85,6 +96,8 @@ export interface EntradaDaDecisao {
   };
   /** Quando a chave da API foi gravada pela tela (null = nunca). */
   chaveGravadaEm: Instante;
+  /** Marcado ANTES de ler a chave usada no pedido; o reenvio usa a mesma chave e o mesmo instante. */
+  chaveLidaEm: Date;
   pedidoEnviadoEm: Date;
   agora: Date;
 }
@@ -95,9 +108,18 @@ export function decidirLicenca(e: EntradaDaDecisao): RecusaDaLicenca | null {
   const agora = e.agora.getTime();
   const enviado = e.pedidoEnviadoEm.getTime();
   const chave = ms(e.chaveGravadaEm);
-  const verificada = ms(e.gravada.license_verified_at);
+  const verificada = dataLocalNoFuturo(e.gravada.license_verified_at, e.agora)
+    ? null
+    : ms(e.gravada.license_verified_at);
+  // Sem aceite confiável vale a data da licença aceita, que é do relógio do CMSaaS.
   const aceite = verificada ?? ms(e.gravada.license_issued_at);
-  if (chave !== null && chave > enviado) return "chave_trocada";
+  if (
+    chave !== null &&
+    chave > e.chaveLidaEm.getTime() &&
+    !dataLocalNoFuturo(e.chaveGravadaEm, e.agora)
+  ) {
+    return "chave_trocada";
+  }
   // Chave gravada depois do último aceite: o administrador apontou para a licença dela.
   const chaveNova = chave !== null && (aceite === null || chave > aceite);
   if (!chaveNova && e.gravada.installation_id && e.gravada.installation_id !== e.instalacao) {

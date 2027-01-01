@@ -2,12 +2,11 @@ import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import type { Database } from "db";
 import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
+import { anotarSemProva, vereditoDaAssinatura } from "./sem-prova.js";
 import {
   verifyCommandsSignature,
   verifyMessagesSignature,
   type HeartbeatCommand,
-  type HeartbeatLatestRelease,
-  type HeartbeatMessage,
   type HeartbeatResponse,
 } from "./cmsaas-client.js";
 
@@ -82,7 +81,11 @@ export interface ExecutoresDeComando {
 }
 
 /** Tipos com executor. Fora desta lista, o comando é registrado e confirmado sem ação. */
-export const TIPOS_COM_EXECUTOR = ["force_log_collection", "force_vulnerability_scan", "apply_update"] as const;
+export const TIPOS_COM_EXECUTOR = [
+  "force_log_collection",
+  "force_vulnerability_scan",
+  "apply_update",
+] as const;
 
 export interface InboxDeps {
   /**
@@ -97,8 +100,8 @@ export interface InboxDeps {
   ) => Promise<{ status?: number; ok: boolean; message?: string }>;
   /** Ausente = nenhum comando executa, e todos caem em `registrado_sem_executor`. */
   executores?: ExecutoresDeComando;
-  verifyCommands?: (commands: HeartbeatCommand[], latestRelease: HeartbeatLatestRelease | null, signature: string | undefined, kid?: string) => boolean;
-  verifyMessages?: (messages: HeartbeatMessage[], signature: string | undefined, kid?: string) => boolean;
+  verifyCommands?: (data: HeartbeatResponse) => boolean;
+  verifyMessages?: (data: HeartbeatResponse) => boolean;
   novoId?: () => string;
   /**
    * LOTE11: a resposta não trouxe licença aceita (ausente, repetida, de outra instalação…). Os
@@ -129,7 +132,7 @@ export interface InboxResult {
 export const DESFECHO_RECUSADO = "recusado_assinatura";
 
 const DETALHE_RECUSADO =
-  "Recusado: a assinatura do CMSaaS não conferiu. Nada foi executado nem confirmado, e o CMSaaS não reenvia este comando sozinho: peça o envio de novo por lá.";
+  "Recusado: o CMSaaS não mandou, ou não confere, a assinatura que amarra o comando a esta instalação. Nada foi executado nem confirmado, e o CMSaaS não reenvia este comando sozinho: atualize o CMSaaS se preciso e peça o envio de novo por lá.";
 
 const DETALHE_SEM_LICENCA =
   "Recusado: veio numa resposta sem licença válida e atual desta instalação. Nada foi executado nem confirmado.";
@@ -267,6 +270,25 @@ async function executarEGravar(
   }
 }
 
+/**
+ * Texto para exibir só de resposta desta instalação. Com a resposta recusada, vale apenas quando a
+ * licença dela é de verdade uma licença e da instalação amarrada aqui (repetida, data errada).
+ */
+async function instalacaoConfirmada(
+  db: Kysely<Database>,
+  data: HeartbeatResponse,
+  recusa: string | undefined,
+): Promise<boolean> {
+  if (!recusa) return true;
+  if (["sem_licenca", "assinatura", "formato", "outra_instalacao"].includes(recusa)) return false;
+  const linha = await db
+    .selectFrom("platform_installation_status")
+    .select("installation_id")
+    .where("id", "=", "singleton")
+    .executeTakeFirst();
+  return linha?.installation_id === data.license?.installation_id;
+}
+
 export async function processarEntradaDoHeartbeat(
   db: Kysely<Database>,
   data: HeartbeatResponse,
@@ -280,10 +302,9 @@ export async function processarEntradaDoHeartbeat(
   const mensagens = data.messages ?? [];
 
   const resultado: InboxResult = {
-    commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2, data.signing_kid),
+    commandsSignatureOk: verifyCmds(data),
     messagesSignatureOk:
-      deps.recusaDaResposta !== "outra_instalacao" &&
-      verifyMsgs(mensagens, data.messages_signature, data.messages_signing_kid),
+      (await instalacaoConfirmada(db, data, deps.recusaDaResposta)) && verifyMsgs(data),
     comandosRecebidos: comandos.length,
     comandosRegistrados: 0,
     comandosConfirmados: 0,
@@ -292,6 +313,23 @@ export async function processarEntradaDoHeartbeat(
     mensagensNaoVerificadas: 0,
     forcamentos: [],
   };
+
+  // Resposta recusada já tem o motivo dela na tela; só a aceita diz o que falta de assinatura.
+  if (!deps.recusaDaResposta) {
+    await anotarSemProva(db, {
+      comandos: vereditoDaAssinatura(
+        resultado.commandsSignatureOk,
+        data.commands_signature_v3,
+        comandos.length > 0 || Boolean(data.latest_release),
+      ),
+      // Comandos conferidos provam o CMSaaS novo: sem mensagem agora, nada está deixando de chegar.
+      mensagens: vereditoDaAssinatura(
+        resultado.messagesSignatureOk || (resultado.commandsSignatureOk && mensagens.length === 0),
+        data.messages_signature_v2,
+        mensagens.length > 0,
+      ),
+    });
+  }
 
   // --- Mensagens: sempre persistidas, o veredito da assinatura vai junto ---------------------
   for (const mensagem of mensagens) {
@@ -382,11 +420,19 @@ export async function processarEntradaDoHeartbeat(
           .set({ started_at: new Date().toISOString() })
           .where("id", "=", idLocal)
           .execute();
-        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor, comando, idLocal, resultado);
+        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(
+          db,
+          executor,
+          comando,
+          idLocal,
+          resultado,
+        );
       }
     } else {
       idLocal = recusadoAntes ?? novoId();
-      const detalheInicial = executor ? DETALHE_EM_EXECUCAO : (DETALHE_POR_TIPO[comando.type] ?? DETALHE_DESCONHECIDO);
+      const detalheInicial = executor
+        ? DETALHE_EM_EXECUCAO
+        : (DETALHE_POR_TIPO[comando.type] ?? DETALHE_DESCONHECIDO);
       const linha = {
         type: comando.type,
         payload: comando.payload === undefined ? null : JSON.stringify(comando.payload),
@@ -410,7 +456,13 @@ export async function processarEntradaDoHeartbeat(
       resultado.comandosRegistrados += 1;
 
       if (executor) {
-        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor, comando, idLocal, resultado);
+        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(
+          db,
+          executor,
+          comando,
+          idLocal,
+          resultado,
+        );
       } else {
         outcomeAtual = "registrado_sem_executor";
         outcomeDetailAtual = detalheInicial;

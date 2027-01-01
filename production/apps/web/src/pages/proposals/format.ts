@@ -107,14 +107,30 @@ export function formatarPercentual(valor: string | number): string {
  */
 export function detalheDeImpostos(
   taxes:
-    | { icms?: number; ipi?: number; pis_cofins?: number; iss?: number; st?: boolean }
+    | {
+        icms?: number;
+        ipi?: number;
+        ipi_value?: number;
+        pis_cofins?: number;
+        iss?: number;
+        st?: boolean;
+      }
     | null
     | undefined,
+  currency = "BRL",
 ): string | null {
   if (!taxes) return null;
   const partes: string[] = [];
   if (taxes.icms !== undefined) partes.push(`ICMS ${formatarPercentual(taxes.icms)}`);
-  if (taxes.ipi !== undefined) partes.push(`IPI ${formatarPercentual(taxes.ipi)}`);
+  // O valor é o que o CMPCP mandou; proposta sem ele mostra só o percentual.
+  const valorDoIpi =
+    taxes.ipi_value === undefined ? null : formatarMoeda(taxes.ipi_value, currency);
+  if (taxes.ipi !== undefined) {
+    const sufixo = valorDoIpi === null ? "" : ` (${valorDoIpi})`;
+    partes.push(`IPI ${formatarPercentual(taxes.ipi)}${sufixo}`);
+  } else if (valorDoIpi !== null) {
+    partes.push(`IPI ${valorDoIpi}`);
+  }
   if (taxes.pis_cofins !== undefined) {
     partes.push(`PIS/COFINS ${formatarPercentual(taxes.pis_cofins)}`);
   }

@@ -166,10 +166,11 @@ describe("CRM-ENT2 — campos opcionais da proposta entregue (aba Propostas e BO
     expect(spec).not.toHaveAttribute("open");
     const imposto = within(linha).getByTestId("proposta-item-impostos");
     expect(imposto).toHaveTextContent("27,65%");
-    expect(imposto).toHaveAttribute(
-      "title",
+    // Escrito na tela: quem usa teclado ou toque não alcança dica de mouse (prova PAR-TELA-C).
+    expect(imposto).toHaveTextContent(
       "ICMS 18% · IPI 5% · PIS/COFINS 9,25% · ISS 2% · com substituição tributária",
     );
+    expect(imposto).not.toHaveAttribute("title");
     expect(screen.getByTestId("proposta-preco-com-impostos")).toHaveTextContent(
       "Preços com impostos",
     );
@@ -243,5 +244,43 @@ describe("CRM-ENT2 — campos opcionais da proposta entregue (aba Propostas e BO
     const nota = screen.getByTestId("proposta-preco-com-impostos");
     expect(nota).toHaveTextContent("Impostos não informados");
     expect(nota).not.toHaveTextContent(/Preços (com|sem) impostos/u);
+  });
+});
+
+/** PAR-TELA-C: o valor do IPI que o CMPCP manda aparece junto do percentual; sem ele, só o %. */
+describe("valor do IPI por item", () => {
+  const item = (taxes: Record<string, unknown>) =>
+    ({
+      id: "i1",
+      externalCode: "SW",
+      description: "Switch",
+      quantity: "4",
+      unitPrice: "1",
+      discountPercent: "0",
+      lineTotal: "4",
+      taxPercent: null,
+      taxes,
+    }) as never;
+  const tabela = (taxes: Record<string, unknown>) =>
+    render(
+      <ProposalItemsTable
+        items={[item(taxes)]}
+        currency="BRL"
+        totalValue="4"
+        legenda="Itens"
+        semPreco={false}
+      />,
+    );
+
+  it("com o valor: percentual e valor escritos", () => {
+    tabela({ ipi: 6.5, ipi_value: 320.99, st: false });
+    const celula = screen.getByTestId("proposta-item-impostos");
+    expect(celula.textContent?.replace(/\u00a0/g, " ")).toBe("IPI 6,5% (R$ 320,99) · sem ST");
+  });
+  it("proposta antiga, sem o valor: só o percentual, nada calculado", () => {
+    tabela({ ipi: 6.5, st: false });
+    const celula = screen.getByTestId("proposta-item-impostos");
+    expect(celula).toHaveTextContent("IPI 6,5% · sem ST");
+    expect(celula).not.toHaveTextContent("R$");
   });
 });

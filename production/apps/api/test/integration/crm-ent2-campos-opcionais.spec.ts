@@ -285,6 +285,40 @@ describe("CRM-ENT2 — campos opcionais da proposta entregue", () => {
     expect((igual.corpo as { fields_updated?: string[] }).fields_updated).toBeUndefined();
   });
 
+  it("(c2) valor do IPI: gravado e devolvido; a reentrega completa a proposta antiga; texto é 422", async () => {
+    const op = await oportunidadeComDemanda("dem-ent2-ipi");
+    const base = proposta(raiz);
+    await inbound.registrarProposta(par, "dem-ent2-ipi", chave(), base);
+    expect((await linhaDoItem(op)).taxes).not.toHaveProperty("ipi_value");
+
+    const comValor = (ipi_value: unknown) =>
+      proposta({
+        ...raiz,
+        presales_proposal_id: base.presales_proposal_id,
+        items: [{ ...itemNovo, taxes: { ipi: 6.5, ipi_value: 320.99 } }].map((i) => ({
+          ...i,
+          taxes: { ...i.taxes, ipi_value },
+        })),
+      });
+    const r = await inbound.registrarProposta(par, "dem-ent2-ipi", chave(), comValor(320.99));
+    expect((r.corpo as { fields_updated?: string[] }).fields_updated).toContain("item_details");
+    expect((await linhaDoItem(op)).taxes).toEqual({ ipi: 6.5, ipi_value: 320.99 });
+    const bom = await produtos.approvedBom(tenantOf(org, dono), dono.email, op);
+    const p = bom.proposal as unknown as { items: Array<Record<string, unknown>> };
+    expect(p.items[0]).toMatchObject({ taxes: { ipi: 6.5, ipi_value: 320.99 } });
+
+    for (const errado of ["320,99", -1]) {
+      const recusa = await inbound.registrarProposta(
+        par,
+        "dem-ent2-ipi",
+        chave(),
+        comValor(errado),
+      );
+      expect(recusa.status).toBe(422);
+    }
+    expect((await linhaDoItem(op)).taxes).toEqual({ ipi: 6.5, ipi_value: 320.99 });
+  });
+
   it("(d) tipo errado: 422 com mensagem clara, e nada é gravado", async () => {
     const op = await oportunidadeComDemanda("dem-ent2-d");
     const r = await inbound.registrarProposta(

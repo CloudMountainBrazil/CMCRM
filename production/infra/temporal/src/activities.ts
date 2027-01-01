@@ -12,6 +12,7 @@ import { Context as activityContext } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
+import { anotarSemProva } from "./platform/sem-prova.js";
 import { gravarLicencaAceita, type RecusaDaLicenca } from "./platform/license-accept.js";
 import {
   submitHeartbeat,
@@ -3613,6 +3614,7 @@ async function aceitarLicencaDaResposta(
   db: Kysely<Database>,
   data: HeartbeatResponse,
   pedidoEnviadoEm: Date,
+  chaveLidaEm: Date,
 ): Promise<
   { license: LicenseStatusPayload; recusa: null } | { license: undefined; recusa: RecusaDaResposta }
 > {
@@ -3624,7 +3626,7 @@ async function aceitarLicencaDaResposta(
     logger.warn({ recusa: "formato" }, "heartbeat: licença recusada");
     return { license: undefined, recusa: "formato" };
   }
-  const recusa = await gravarLicencaAceita(db, data.license, pedidoEnviadoEm);
+  const recusa = await gravarLicencaAceita(db, data.license, pedidoEnviadoEm, chaveLidaEm);
   if (recusa) {
     logger.warn({ recusa, emitida: data.license.issued_at }, "heartbeat: licença recusada");
     return { license: undefined, recusa };
@@ -3667,6 +3669,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // instalação autenticando com a chave antiga até alguém reiniciar o worker. Uma leitura de uma
   // linha a cada 1800s não é custo que justifique esse risco. `.env` segue como fallback de
   // bootstrap — ver `resolveCmsaasApiKey`.
+  // Marcado ANTES da leitura: chave gravada daqui em diante não é a que este pedido usa.
+  const chaveLidaEm = new Date();
   const credencial = await resolveCmsaasApiKey(db);
   const apiKey = credencial.apiKey;
 
@@ -3732,7 +3736,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     }
   }
   const conferida = httpOk
-    ? await aceitarLicencaDaResposta(db, result.data, enviadoEm)
+    ? await aceitarLicencaDaResposta(db, result.data, enviadoEm, chaveLidaEm)
     : { license: undefined, recusa: null };
   const license = conferida.license;
   // Resposta ultrapassada por outra rodada (sinal manual junto do agendado) não é falha: os
@@ -3847,19 +3851,22 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // um dado de até 30 minutos atrás como se fosse de agora.
   // LOTE9: a versão oferecida só é gravada (e as notas só são buscadas) se a assinatura de
   // `{commands, latest_release}` conferir. Sem isso fica a última oferta conferida.
-  const versaoConferida =
-    Boolean(license) &&
-    verifyCommandsSignature(
-      result.data.commands ?? [],
-      result.data.latest_release ?? null,
-      result.data.commands_signature_v2,
-      result.data.signing_kid,
-    );
+  const versaoConferida = Boolean(license) && verifyCommandsSignature(result.data);
   if (httpOk) {
     try {
+      // Sem versão oferecida não há notas a buscar, e a marca delas não pode ficar para trás.
+      if (versaoConferida && !result.data.latest_release) {
+        await anotarSemProva(db, { notas: null });
+      }
       if (versaoConferida) {
         await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
-          buscarNotas: (releaseId) => fetchReleaseNotes({ baseUrl, apiKey }, releaseId),
+          buscarNotas: async (releaseId) => {
+            const notas = await fetchReleaseNotes({ baseUrl, apiKey }, releaseId);
+            if (notas.ok || notas.semAssinatura) {
+              await anotarSemProva(db, { notas: notas.semAssinatura ?? null });
+            }
+            return notas;
+          },
         });
       } else {
         const atual = getAppVersion();
@@ -3956,7 +3963,12 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         const segundo = await submitHeartbeat({ baseUrl, apiKey }, forcado.body);
         const segundoOk = segundo.status === 200 && segundo.data.success === true;
         if (segundoOk) {
-          const conferidaNoReenvio = await aceitarLicencaDaResposta(db, segundo.data, reenviadoEm);
+          const conferidaNoReenvio = await aceitarLicencaDaResposta(
+            db,
+            segundo.data,
+            reenviadoEm,
+            chaveLidaEm,
+          );
           const recusaNoReenvio =
             conferidaNoReenvio.recusa === "atrasada" ? null : conferidaNoReenvio.recusa;
           if (!recusaNoReenvio) await confirmarJanelaDeLogs(db, forcado.janelaAte);

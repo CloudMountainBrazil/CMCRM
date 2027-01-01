@@ -40,3 +40,43 @@ describe("AdminSubscriptionPage — leitura que falhou", () => {
     expect(screen.queryByText(/Forçar heartbeat/i)).toBeNull();
   });
 });
+
+/** LOTE15: o que o CMSaaS manda sem a assinatura exigida é dito na tela, com o sinal ainda bom. */
+describe("AdminSubscriptionPage — CMSaaS sem a assinatura exigida", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const montar = (cmsaas_unsigned: { item: string; reason: string }[]) => {
+    api.getPlatformOperationsStatus.mockResolvedValue({
+      modules: [],
+      license_status: "active",
+      license_verified: true,
+      last_heartbeat_at: "2027-01-01T10:00:00.000Z",
+      last_heartbeat_ok: true,
+      last_heartbeat_error: null,
+      cmsaas_unsigned,
+    });
+    api.getCmsaasCredential.mockResolvedValue({ source: "database", last4: "0000" });
+    api.getPlatformMessages.mockResolvedValue([]);
+    api.getPlatformCommands.mockResolvedValue([]);
+    api.getIacacheStatus.mockResolvedValue({ pendentes: 0, mortosTotal: 0, mortos: [] });
+    render(<AdminSubscriptionPage />);
+  };
+
+  it("diz o que deixou de chegar e manda atualizar o CMSaaS", async () => {
+    montar([
+      { item: "comandos", reason: "ausente" },
+      { item: "notas", reason: "ausente" },
+    ]);
+    const aviso = await screen.findByTestId("cmsaas-sem-assinatura");
+    expect(aviso).toHaveTextContent("Atualize o CMSaaS");
+    expect(aviso).toHaveTextContent("Comandos remotos");
+    expect(aviso).toHaveTextContent("As notas da versão nova não aparecem");
+    expect(aviso).not.toHaveTextContent("Mensagens do CMSaaS");
+  });
+
+  it("nada faltando, nenhum aviso", async () => {
+    montar([]);
+    await screen.findByText(/Conexão com o CMSaaS/);
+    expect(screen.queryByTestId("cmsaas-sem-assinatura")).toBeNull();
+  });
+});

@@ -49,31 +49,44 @@ describe("contrato de nomes com o CMSaaS (heartbeat)", () => {
     expect(Object.keys(body).filter((campo) => !contrato.pedido.includes(campo))).toEqual([]);
   });
 
-  it("a resposta no formato do CMSaaS confere com o verificador real; com `kid` no lugar de `signing_kid`, não", async () => {
+  it("a resposta no formato do CMSaaS confere com o verificador real; com `kid` no lugar de `commands_signing_kid`, não", async () => {
     const commands = [{ id, type: "force_kb_sync" }];
+    const emitida = new Date().toISOString();
+    const amarra = { installation_id: "inst_contrato", issued_at: emitida };
     const resposta = {
       success: true,
+      license: {
+        ...amarra,
+        status: "active",
+        modules: [],
+        valid_until: emitida,
+        customer_name: "Cliente",
+      },
       commands,
       latest_release: null,
       messages: [],
-      signing_kid: "key_exemplo",
-      commands_signature_v2: assinar({ commands, latest_release: null, kid: "key_exemplo" }),
-      messages_signature: assinar({ messages: [] }),
+      commands_signing_kid: "key_exemplo",
+      commands_signature_v3: assinar({
+        type: "cmsaas.commands",
+        ...amarra,
+        commands,
+        latest_release: null,
+        kid: "key_exemplo",
+      }),
+      messages_signature_v2: assinar({ type: "cmsaas.messages", ...amarra, messages: [] }),
     } satisfies HeartbeatResponse;
     expect(Object.keys(resposta).filter((campo) => !contrato.resposta.includes(campo))).toEqual([]);
 
     const ctx = { estado: { tipo: "nenhum" } as const, legada };
     const deps = {
       ackCommand: vi.fn(async () => ({ ok: true })),
-      verifyCommands: ((c, r, s, k) =>
-        verifyCommandsSignature(c, r, s, k, ctx)) as typeof verifyCommandsSignature,
-      verifyMessages: ((m, s, k) =>
-        verifyMessagesSignature(m, s, k, ctx)) as typeof verifyMessagesSignature,
+      verifyCommands: (d: HeartbeatResponse) => verifyCommandsSignature(d, ctx),
+      verifyMessages: (d: HeartbeatResponse) => verifyMessagesSignature(d, ctx),
     };
-    const { signing_kid, ...semNome } = resposta;
+    const { commands_signing_kid, ...semNome } = resposta;
     const antiga = await processarEntradaDoHeartbeat(
       db,
-      { ...semNome, kid: signing_kid } as HeartbeatResponse,
+      { ...semNome, kid: commands_signing_kid } as HeartbeatResponse,
       deps,
     );
     expect(antiga.commandsSignatureOk).toBe(false);

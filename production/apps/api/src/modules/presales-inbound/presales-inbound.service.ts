@@ -213,6 +213,7 @@ function camposOpcionaisDoItem(
     ? {
         ...(t.icms !== undefined ? { icms: t.icms } : {}),
         ...(t.ipi !== undefined ? { ipi: t.ipi } : {}),
+        ...(t.ipi_value !== undefined ? { ipi_value: t.ipi_value } : {}),
         ...(t.pis_cofins !== undefined ? { pis_cofins: t.pis_cofins } : {}),
         ...(t.iss !== undefined ? { iss: t.iss } : {}),
         ...(t.st !== undefined ? { st: t.st } : {}),

@@ -144,7 +144,7 @@ export function ProposalItemsTable({
               </td>
               {mostraImpostos ? (
                 <td className="px-2.5 py-2 text-right text-text">
-                  <Impostos item={item} />
+                  <Impostos item={item} currency={currency} />
                 </td>
               ) : null}
               <td className="px-2.5 py-2 text-right text-text">
@@ -181,23 +181,17 @@ export function ProposalItemsTable({
 }
 
 /**
- * O imposto total do item (%), com o detalhe por tributo a um passar de mouse — ou a um foco de
- * teclado — de distância. O mesmo texto vai em `aria-label`, para quem não usa mouse. Item sem
- * nenhum dado de imposto mostra "—", e não "0%".
+ * O imposto total do item (%) e, embaixo, o detalhe por tributo, escrito: dica de mouse não é
+ * alcançada por teclado nem por toque. Item sem nenhum dado de imposto mostra "—", e não "0%".
  */
-function Impostos({ item }: { item: ProposalItemDto }) {
-  const detalhe = detalheDeImpostos(item.taxes);
+function Impostos({ item, currency }: { item: ProposalItemDto; currency: string }) {
+  const detalhe = detalheDeImpostos(item.taxes, currency);
   const total = item.taxPercent != null ? formatarPercentual(item.taxPercent) : null;
   if (!total && !detalhe) return <span>—</span>;
   return (
-    <span
-      data-testid="proposta-item-impostos"
-      title={detalhe ?? undefined}
-      aria-label={detalhe ? `${total ?? "Impostos"}: ${detalhe}` : undefined}
-      tabIndex={detalhe ? 0 : undefined}
-      className={detalhe ? "cursor-help underline decoration-dotted underline-offset-2" : ""}
-    >
-      {total ?? "—"}
+    <span data-testid="proposta-item-impostos">
+      {total ? <span className="block">{total}</span> : null}
+      {detalhe ? <span className="block min-w-28 text-text-muted">{detalhe}</span> : null}
     </span>
   );
 }

@@ -494,6 +494,7 @@ function CartaoConexao({
           tenta de novo sozinho.
         </p>
       ) : null}
+      <AvisoSemAssinatura itens={platform?.cmsaas_unsigned ?? []} />
       <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
         <DataPanel
           label="Último sinal de vida"
@@ -556,6 +557,33 @@ function CartaoConexao({
 /** Estado esperado (Loki não configurado), não falha: sem o "ATENÇÃO". */
 function notaDeLogs(aviso?: string): string[] {
   return aviso ? [`Nota: ${aviso}.`] : [];
+}
+
+const EFEITO_SEM_ASSINATURA: Record<string, string> = {
+  comandos:
+    "Comandos remotos e o aviso de versão nova não são aplicados. Peça de novo no CMSaaS os comandos já enviados.",
+  mensagens:
+    "Mensagens do CMSaaS ficam guardadas, mas o texto não é exibido. As recebidas assim não voltam.",
+  notas: "As notas da versão nova não aparecem.",
+};
+
+/** O sinal de vida segue bom: este aviso diz o que deixou de chegar, e por quê. */
+function AvisoSemAssinatura({ itens }: { itens: { item: string; reason: string }[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <div role="status" className="type-aux text-danger" data-testid="cmsaas-sem-assinatura">
+      <p>
+        {itens.every((i) => i.reason === "ausente")
+          ? "O CMSaaS não mandou a assinatura que este sistema exige. Atualize o CMSaaS."
+          : "A assinatura enviada pelo CMSaaS falta ou não confere. Confira a versão do CMSaaS."}
+      </p>
+      <ul className="list-disc pl-5">
+        {itens.map((i) => (
+          <li key={i.item}>{EFEITO_SEM_ASSINATURA[i.item] ?? i.item}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /** Frase única sobre o heartbeat que acabou de rodar — incluindo de onde o WORKER leu a chave. */

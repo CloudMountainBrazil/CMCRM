@@ -694,7 +694,7 @@ export function CartaoDaDemanda({
           ))}
         </ul>
       ) : null}
-      <PainelDoProjeto projeto={demanda.projeto} />
+      <PainelDoProjeto projeto={demanda.projeto} cancelada={demanda.remoteStatus === "cancelled"} />
       <PresalesTimelineAnimada demanda={demanda} />
     </AccountCard>
   );
@@ -966,21 +966,41 @@ const VARIANTE_DA_SEVERIDADE: Record<string, "warning" | "danger" | "inactive"> 
   alta: "danger",
 };
 
+/** O CMPCP não muda o status do projeto no cancelamento: quem vale é o da demanda. */
+function SeloDoProjeto({ status, cancelada }: { status: string; cancelada: boolean }) {
+  if (cancelada) {
+    return (
+      <span data-testid="presales-projeto-cancelado">
+        <Badge variant="danger">Demanda cancelada</Badge>
+      </span>
+    );
+  }
+  return (
+    <Badge variant={status === "completed" ? "success" : "inactive"}>
+      {ROTULO_DO_STATUS_DO_PROJETO[status] ?? status}
+    </Badge>
+  );
+}
+
 /**
  * F3 (D25): o retrato do projeto do lado do PreSales — status, escopo, riscos técnicos e POC.
  *
  * Só aparece depois que o outro lado manda o primeiro `PUT`. Um painel vazio com rótulos e
  * travessões diria que o pré-vendas não fez nada, quando o que houve é que ainda não contou.
  */
-function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
+function PainelDoProjeto({
+  projeto,
+  cancelada,
+}: {
+  projeto: DemandaProjetoDto | null;
+  cancelada: boolean;
+}) {
   if (!projeto) return null;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border-soft p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-sans text-xs font-semibold text-text-soft">Projeto no CMPCP</span>
-        <Badge variant={projeto.status === "completed" ? "success" : "inactive"}>
-          {ROTULO_DO_STATUS_DO_PROJETO[projeto.status] ?? projeto.status}
-        </Badge>
+        <SeloDoProjeto status={projeto.status} cancelada={cancelada} />
         {projeto.ownerName ? (
           <span className="font-sans type-aux text-text-soft">com {projeto.ownerName}</span>
         ) : null}

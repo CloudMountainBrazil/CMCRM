@@ -1,5 +1,7 @@
-import type { Kysely } from "kysely";
-import { decidirLicenca, type Database, type RecusaDaLicenca } from "db";
+import { randomUUID } from "node:crypto";
+import { sql, type Kysely } from "kysely";
+import { dataLocalNoFuturo, decidirLicenca, type Database, type RecusaDaLicenca } from "db";
+import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import type { LicenseStatusPayload } from "./cmsaas-client.js";
 
 export type { RecusaDaLicenca };
@@ -13,8 +15,10 @@ export async function gravarLicencaAceita(
   db: Kysely<Database>,
   licenca: LicenseStatusPayload,
   pedidoEnviadoEm: Date = new Date(),
+  chaveLidaEm: Date = pedidoEnviadoEm,
 ): Promise<RecusaDaLicenca | null> {
-  return db.transaction().execute(async (trx) => {
+  let relogioCorrigido = false;
+  const recusa = await db.transaction().execute(async (trx) => {
     await trx
       .insertInto("platform_installation_status")
       .values({ id: "singleton" })
@@ -37,12 +41,24 @@ export async function gravarLicencaAceita(
       instalacao: licenca.installation_id,
       gravada,
       chaveGravadaEm: credencial?.updated_at ?? null,
+      chaveLidaEm,
       pedidoEnviadoEm,
       agora: new Date(),
     });
     if (recusa) return recusa;
 
-    const agora = new Date().toISOString();
+    const agoraData = new Date();
+    const agora = agoraData.toISOString();
+    // O relógio daqui estava adiantado: as datas gravadas voltam para agora e isso fica registrado.
+    const chaveAdiantada = dataLocalNoFuturo(credencial?.updated_at ?? null, agoraData);
+    relogioCorrigido = chaveAdiantada || dataLocalNoFuturo(gravada.license_verified_at, agoraData);
+    if (chaveAdiantada) {
+      await trx
+        .updateTable("platform_cmsaas_credential")
+        .set({ updated_at: agora })
+        .where("id", "=", "singleton")
+        .execute();
+    }
     await trx
       .updateTable("platform_installation_status")
       .set({
@@ -68,5 +84,28 @@ export async function gravarLicencaAceita(
       .where("id", "=", "singleton")
       .execute();
     return null;
+  });
+  if (!recusa && relogioCorrigido) await registrarRelogioCorrigido(db);
+  return recusa;
+}
+
+/** Um evento na trilha de cada organização: o relógio deste servidor esteve adiantado. */
+async function registrarRelogioCorrigido(db: Kysely<Database>): Promise<void> {
+  const organizacoes = await organizacoesAgendadas(db);
+  await db.transaction().execute(async (trx) => {
+    for (const organizacao of organizacoes) {
+      await sql`select set_config('app.current_org_id', ${organizacao.id}, true)`.execute(trx);
+      await trx
+        .insertInto("audit_log")
+        .values({
+          organization_id: organizacao.id,
+          actor_user_id: null,
+          action: "platform.license.clock_corrected",
+          entity_table: "platform_installation_status",
+          entity_id: randomUUID(),
+          changes: JSON.stringify({ evento: { relogio: "data_gravada_no_futuro" } }),
+        })
+        .execute();
+    }
   });
 }

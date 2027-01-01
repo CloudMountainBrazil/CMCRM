@@ -16,6 +16,7 @@ export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
 export {
   bloqueioEmVigor,
+  dataLocalNoFuturo,
   decidirLicenca,
   formatoDeLicenca,
   licencaEhReplay,

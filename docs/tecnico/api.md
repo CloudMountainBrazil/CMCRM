@@ -324,6 +324,18 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 
 `PUT /platform-operations/credential` é a única gravação de administrador que passa em `read_only` e `full_lockout` (além do envio do sinal de vida). Corpo `{ apiKey }`; campo a mais dá 400. Sem login, 401; sem ser administrador, 403. Não altera o bloqueio. A trilha grava `platform.credential.updated` com `bloqueioEmVigor`.
 
+## Assinaturas do CMSaaS (LOTE15)
+
+CMSaaS mínimo: `e88b5b21`. Envelopes Ed25519 sobre o JSON canônico profundo; `kid` só quando o `..._signing_kid` vem.
+
+| Campo | Envelope |
+|---|---|
+| `commands_signature_v3` | `type: cmsaas.commands`, `installation_id`, `issued_at`, `commands`, `latest_release` |
+| `messages_signature_v2` | `type: cmsaas.messages`, `installation_id`, `issued_at`, `messages` |
+| `release_notes_signature` | `type: cmsaas.release_notes`, `release_id`, `version`, `release_notes_md` |
+
+`installation_id` e `issued_at` são os da `license` da mesma resposta. `GET /platform-operations/status` traz `cmsaas_unsigned: [{ item: comandos|mensagens|notas, reason: ausente|invalida }]`; lista vazia quando nada faltou. A marca some quando o item volta assinado.
+
 ## Estado da licença (LOTE14)
 
 `GET /platform-operations/status`: `block_mode` é o bloqueio **em vigor**; `block_pending_confirmation` traz o modo herdado que espera o CMSaaS confirmar (sem efeito até lá). O `link` de proposta e de projeto vindos do CMPCP nunca é de rede interna (vem trocado pelo endereço público do par, ou nulo).

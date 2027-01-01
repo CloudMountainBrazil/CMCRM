@@ -199,4 +199,20 @@ describe("platform-operations: status real de instalação/heartbeat (Supertest)
       await tabela();
     }
   });
+
+  it("LOTE15: o que veio sem a assinatura exigida sai no status, item por item", async () => {
+    await getMigratorDb()
+      .insertInto("platform_installation_status")
+      .values({
+        id: "singleton",
+        cmsaas_unsigned: JSON.stringify({
+          comandos: { motivo: "ausente", em: new Date().toISOString() },
+        }),
+      })
+      .execute();
+    const resposta = await request(authenticatedApp.getHttpServer())
+      .get("/platform-operations/status")
+      .expect(200);
+    expect(resposta.body.cmsaas_unsigned).toEqual([{ item: "comandos", reason: "ausente" }]);
+  });
 });

@@ -2162,6 +2162,8 @@ export interface PlatformInstallationStatusTable {
   >;
   /** LOTE14: quando o faturamento chegou sem assinatura e foi descartado. */
   ia_kb_billing_refused_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** LOTE15: `{item: {motivo, em}}` do que veio sem a assinatura exigida. */
+  cmsaas_unsigned: ColumnType<unknown, string | null | undefined, string | null>;
   modules: ColumnType<unknown, string, string> | null;
   plan_name: string | null;
   contract_start_date: ColumnType<Date, string | undefined | null, string | null> | null;

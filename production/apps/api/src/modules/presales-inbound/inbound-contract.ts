@@ -1085,6 +1085,8 @@ export interface ItemDeProposta {
 export interface ImpostosDoItem {
   icms?: number;
   ipi?: number;
+  /** Valor do IPI do item, como o CMPCP manda (moeda da proposta). O CMCRM não calcula nem soma. */
+  ipi_value?: number;
   pis_cofins?: number;
   iss?: number;
   st?: boolean;
@@ -1226,6 +1228,8 @@ function impostosDoItem(v: unknown, campo: string, erros: string[]): ImpostosDoI
     const n = numeroNaFaixa(v[chave], `${campo}.${chave}`, 0, 100, 2, erros);
     if (n !== undefined) out[chave] = n;
   }
+  const ipiValor = numeroNaFaixa(v.ipi_value, `${campo}.ipi_value`, 0, 1e12, 2, erros);
+  if (ipiValor !== undefined) out.ipi_value = ipiValor;
   const st = booleanoOpcional(v.st, `${campo}.st`, erros);
   if (st !== undefined) out.st = st;
   return Object.keys(out).length > 0 ? out : undefined;

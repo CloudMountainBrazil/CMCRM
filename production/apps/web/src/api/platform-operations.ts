@@ -21,6 +21,8 @@ export interface PlatformInstallationStatusDto {
   heartbeat_failures?: number;
   heartbeat_failing_since?: string | null;
   last_heartbeat_error: string | null;
+  /** O que o CMSaaS mandou sem a assinatura exigida e por isso não entrou. */
+  cmsaas_unsigned?: { item: string; reason: string }[];
 }
 
 /** Fase 12 (doc 10 §3): `null` quando nenhum heartbeat rodou ainda (worker do Temporal ainda não subiu ou instalação não registrada no CMSaaS) — telas consumidoras tratam como estado vazio real, nunca fabricam dado. */

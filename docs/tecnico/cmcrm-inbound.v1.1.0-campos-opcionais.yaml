@@ -47,6 +47,7 @@ components:
           maximum: 100
           multipleOf: 0.01
           description: Imposto total do item, em %, 2 casas (ex. 27.65). Só vem quando o motor fiscal do tenant está ligado.
+        # taxes.ipi_value (number >= 0, opcional): valor do IPI do item, na moeda da proposta.
         taxes:
           type: object
           description: Detalhe dos impostos do item. Só vem com o motor fiscal ligado. Chaves ausentes = não informado (nunca 0).

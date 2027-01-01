@@ -5025,3 +5025,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - Decisão da gestão (A2): chave gravada depois do último aceite desfaz a amarração com a instalação. Substitui a regra do LOTE13 de que chave de outra instalação não entra.
 - Data no futuro: recusada acima de 24 h. Data futura já gravada se corrige gravando a chave, e só com licença datada de agora (±15 min).
 - Limite que fica: banco restaurado aceita resposta capturada mais nova que a restaurada. Fechar exige o CMSaaS assinar um desafio do pedido.
+
+## LOTE15 (01/01/2027): assinatura nova obrigatória e relógio adiantado
+
+- Comandos, mensagens e notas passam a exigir as assinaturas amarradas à instalação (`commands_signature_v3`, `messages_signature_v2`, `release_notes_signature`). As antigas não são mais aceitas, sem período de transição (decisão da gestão). CMSaaS mínimo: `e88b5b21`.
+- O que chega sem prova não entra e não derruba o sinal de vida. Fica em `platform_installation_status.cmsaas_unsigned` (migração `0300`) e aparece na Subscrição.
+- O instante que decide se a resposta é da chave anterior é marcado antes da leitura da chave, e vale para o reenvio.
+- Data de chave ou de aceite mais de 1 minuto no futuro indica relógio que esteve adiantado: deixa de ordenar, volta para agora quando entra uma licença assinada e gera `platform.license.clock_corrected`.

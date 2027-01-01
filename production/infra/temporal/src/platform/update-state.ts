@@ -129,7 +129,7 @@ export async function registrarReleaseOferecida(
   if (idNovo && (mudou || !anterior?.latest_release_notes_md) && deps.buscarNotas) {
     const resultado = await deps.buscarNotas(idNovo);
     notasBuscadas = true;
-    // As notas não são assinadas: só entram se forem da versão que a oferta conferida anuncia.
+    // A assinatura é conferida por quem busca; aqui, só a versão que a oferta conferida anuncia.
     notas =
       resultado.ok && resultado.version === latestRelease?.version
         ? (resultado.notes ?? null)

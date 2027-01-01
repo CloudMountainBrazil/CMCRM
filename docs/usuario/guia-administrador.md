@@ -122,6 +122,12 @@ A busca do titular também traz pessoas arquivadas, marcadas como "(arquivada)":
 
 **Comandos recebidos do CMSaaS.** A lista mostra cada comando que a plataforma mandou e o que a instalação fez com ele. **Recusado: assinatura não conferiu** quer dizer que nada foi executado. O CMSaaS não reenvia esse comando sozinho: peça à CloudMountain que envie de novo. A recusa também entra na auditoria como "Comando do CMSaaS recusado". A suspensão da licença não depende desses comandos.
 
+**Aviso de assinatura.** Se o CMSaaS mandar comandos, mensagens ou notas sem a assinatura exigida, o cartão "Conexão com o CMSaaS" diz o que não entrou. A licença continua sendo verificada. Peça à CloudMountain a atualização do CMSaaS. Depois dela, peça de novo os comandos. As mensagens recebidas antes ficam sem texto.
+
+## Proposta e projeto vindos do CMPCP
+
+Na tabela de itens, a coluna "Impostos" traz o percentual total e o detalhe por tributo. Para o IPI aparece também o valor, quando o CMPCP o manda; o CMCRM não calcula valor de imposto. No cartão da demanda cancelada, o projeto aparece como "Demanda cancelada".
+
 ## Quando a verificação da licença falha
 
 O sistema verifica a licença no CMSaaS sozinho, a cada intervalo configurado (30 minutos por padrão). Em Administração > Assinatura aparecem a hora da última verificação, o resultado e, quando falha, o motivo e desde quando vem falhando. Na terceira falha seguida, cada administrador recebe um aviso no sino, um só por sequência. Uma verificação bem-sucedida zera a contagem. O botão "Enviar sinal de vida agora" tenta na hora.

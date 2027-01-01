@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — assinaturas do CMSaaS e relógio (LOTE15, 01/01/2027)
+
+- **Exige o CMSaaS `e88b5b21` ou posterior.** Com um CMSaaS anterior, o sinal de vida e a licença seguem, mas não entram: comandos remotos, o aviso de versão nova, as notas da versão, o texto das mensagens e o faturamento de IA. A Subscrição diz o que faltou. Comando e mensagem recusados não são reenviados pelo CMSaaS.
+- Comandos, mensagens e notas só valem com a assinatura amarrada a esta instalação.
+- Chave gravada enquanto o sinal de vida saía, inclusive antes do reenvio, deixa de receber a resposta da chave antiga.
+- Servidor que esteve com o relógio adiantado volta a aceitar a licença e a chave nova; a correção fica na trilha.
+- Proposta recebida do CMPCP: o detalhe dos impostos de cada item aparece escrito, sem depender de passar o mouse, e o IPI traz também o valor quando o CMPCP o manda (proposta antiga segue só com o percentual). O gráfico da proposta deixa de prender o Tab em partes sem nome.
+- Projeto de demanda cancelada mostra "Demanda cancelada" no lugar do status antigo.
+- Migração `0300`.
+
 ## Não publicado — estados da licença (LOTE14, 01/01/2027)
 
 - **Bloqueio antigo não volta sozinho na atualização.** Se o bloqueio gravado por uma versão anterior já estava vencido, o sistema continua liberado, registra isso na trilha e espera o CMSaaS confirmar.

@@ -80,15 +80,20 @@ export interface HeartbeatResponse {
    * que o campo não pareça esquecido a quem ler a resposta real do CMSaaS.
    */
   commands_signature?: string;
-  /** CDC14-F2-001: a assinatura que de fato cobre o conteúdo. É esta que o CMCRM exige. */
+  /** CDC14-F2-001: cobre o conteúdo, mas não diz de quem nem de quando. Não é mais aceita. */
   commands_signature_v2?: string;
+  /** LOTE15: a que o CMCRM exige, amarrada à instalação e à resposta. */
+  commands_signature_v3?: string;
+  commands_signing_kid?: string;
   /**
    * Fase 2, item 2: o campo que a interface antiga não conhecia. `message` (singular, mais abaixo)
    * é a mensagem de ERRO da resposta — nunca foi isto, e confundir os dois foi como as mensagens
    * do CMSaaS ficaram um ano sendo descartadas em silêncio.
    */
   messages?: HeartbeatMessage[];
+  /** Antiga, não é mais aceita. */
   messages_signature?: string;
+  messages_signature_v2?: string;
   latest_release?: HeartbeatLatestRelease | null;
   ia_kb_billing?: IaKbBillingCycle | null;
   /** LOTE11: ainda não enviados pelo CMSaaS (PEDIDO-CMSAAS-ASSINATURA.md). Sem eles o faturamento não entra. */
@@ -97,7 +102,11 @@ export interface HeartbeatResponse {
   /** O que este heartbeat mandou em `ai_task_config` e o CMSaaS NÃO gravou (Fase 1, item 6). */
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
-  ai_task_catalog_adotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
+  ai_task_catalog_adotado?: {
+    acrescentadas: string[];
+    removidas: string[];
+    atualizadas: string[];
+  } | null;
   /** D18: keyset das chaves de licença, assinado pela RAIZ (ou pela reserva) — ver `avaliarKeyset`. Campo irmão, aditivo. */
   license_keyset?: Record<string, unknown> | null;
   license_keyset_signature?: string;
@@ -216,12 +225,25 @@ function ed25519PublicaValida(spkiB64: string): boolean {
   }
 }
 
-function verificarEd25519(spkiB64: string, dados: string, signatureB64: string | undefined): boolean {
+function verificarEd25519(
+  spkiB64: string,
+  dados: string,
+  signatureB64: string | undefined,
+): boolean {
   if (!signatureB64) return false;
   try {
-    const publicKey = createPublicKey({ key: Buffer.from(spkiB64, "base64"), format: "der", type: "spki" });
+    const publicKey = createPublicKey({
+      key: Buffer.from(spkiB64, "base64"),
+      format: "der",
+      type: "spki",
+    });
     if (publicKey.asymmetricKeyType !== "ed25519") return false;
-    return cryptoVerify(null, Buffer.from(dados, "utf8"), publicKey, Buffer.from(signatureB64, "base64"));
+    return cryptoVerify(
+      null,
+      Buffer.from(dados, "utf8"),
+      publicKey,
+      Buffer.from(signatureB64, "base64"),
+    );
   } catch {
     return false;
   }
@@ -229,7 +251,9 @@ function verificarEd25519(spkiB64: string, dados: string, signatureB64: string |
 
 /** As raízes configuradas no build (principal + reserva), sem as não configuradas. */
 export function raizesDeKeyset(): string[] {
-  return [CMSAAS_KEYSET_ROOT_PUBLIC_KEY, CMSAAS_KEYSET_RESERVE_PUBLIC_KEY].filter((r) => r.length > 0);
+  return [CMSAAS_KEYSET_ROOT_PUBLIC_KEY, CMSAAS_KEYSET_RESERVE_PUBLIC_KEY].filter(
+    (r) => r.length > 0,
+  );
 }
 
 /** SHA-256 hex dos bytes canônicos — identifica o conteúdo do keyset (mesma versão, mesmo hash). */
@@ -248,7 +272,8 @@ function formaDaChaveDoKeyset(c: unknown): string | null {
   if (c === null || typeof c !== "object" || Array.isArray(c)) return null;
   const ch = c as Record<string, unknown>;
   if (typeof ch.kid !== "string" || ch.kid.length === 0) return null;
-  if (typeof ch.public_key_spki_b64 !== "string" || !SPKI_ED25519_B64.test(ch.public_key_spki_b64)) return null;
+  if (typeof ch.public_key_spki_b64 !== "string" || !SPKI_ED25519_B64.test(ch.public_key_spki_b64))
+    return null;
   if (!ed25519PublicaValida(ch.public_key_spki_b64)) return null;
   if (ch.status !== "active" && ch.status !== "accepted" && ch.status !== "revoked") return null;
   if (dataValida(ch.not_before) === null) return null;
@@ -261,7 +286,8 @@ export function validarFormaDoKeyset(entrada: unknown): KeysetDeLicenca | null {
   if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
   const k = entrada as Record<string, unknown>;
   if (k.type !== "cmsaas.license_keyset" || k.schema_version !== 1) return null;
-  if (typeof k.version !== "number" || !Number.isSafeInteger(k.version) || k.version < 1) return null;
+  if (typeof k.version !== "number" || !Number.isSafeInteger(k.version) || k.version < 1)
+    return null;
   if (dataValida(k.issued_at) === null) return null;
   if (typeof k.root_kid !== "string" || k.root_kid.length === 0) return null;
   if (!Array.isArray(k.license_public_keys) || k.license_public_keys.length === 0) return null;
@@ -304,12 +330,16 @@ export function avaliarKeyset(entrada: {
   if (keyset.license_public_keys.some((c) => entrada.raizes.includes(c.public_key_spki_b64))) {
     return { aplicar: false, motivo: "raiz_como_chave_de_licenca" };
   }
-  if (Date.parse(keyset.issued_at) > agoraMs + KEYSET_CLOCK_SKEW_MS) return { aplicar: false, motivo: "relogio_futuro" };
+  if (Date.parse(keyset.issued_at) > agoraMs + KEYSET_CLOCK_SKEW_MS)
+    return { aplicar: false, motivo: "relogio_futuro" };
   const hash = hashDoKeyset(keyset);
   if (entrada.atual) {
     if (keyset.version < entrada.atual.version) return { aplicar: false, motivo: "downgrade" };
     if (keyset.version === entrada.atual.version) {
-      return { aplicar: false, motivo: hash === entrada.atual.hash ? "ja_aplicado" : "conteudo_divergente" };
+      return {
+        aplicar: false,
+        motivo: hash === entrada.atual.hash ? "ja_aplicado" : "conteudo_divergente",
+      };
     }
   }
   return { aplicar: true, keyset, hash, signatureB64: entrada.signatureB64 };
@@ -319,7 +349,11 @@ export function avaliarKeyset(entrada: {
  * A chave pública (SPKI) que um `kid` pode usar AGORA, ou null. `revoked` nunca; `accepted` só até
  * `accept_until`; `active` só a partir de `not_before`; ±5 min de relógio nas duas bordas.
  */
-export function chaveDoKeyset(keyset: KeysetDeLicenca, kid: string, agora: Date = new Date()): string | null {
+export function chaveDoKeyset(
+  keyset: KeysetDeLicenca,
+  kid: string,
+  agora: Date = new Date(),
+): string | null {
   const agoraMs = agora.getTime();
   const c = keyset.license_public_keys.find((x) => x.kid === kid);
   if (!c || c.status === "revoked") return null;
@@ -327,7 +361,10 @@ export function chaveDoKeyset(keyset: KeysetDeLicenca, kid: string, agora: Date 
   if (c.status === "accepted") {
     if (c.accept_until === null) return null; // `accepted` sem prazo não existe: falha fechado
     if (agoraMs > Date.parse(c.accept_until) + KEYSET_CLOCK_SKEW_MS) return null;
-  } else if (c.accept_until !== null && agoraMs > Date.parse(c.accept_until) + KEYSET_CLOCK_SKEW_MS) {
+  } else if (
+    c.accept_until !== null &&
+    agoraMs > Date.parse(c.accept_until) + KEYSET_CLOCK_SKEW_MS
+  ) {
     return null;
   }
   return c.public_key_spki_b64;
@@ -398,7 +435,11 @@ export interface ContextoDeVerificacao {
   legada?: string;
 }
 
-function verificarComKid(dados: unknown, signatureBase64: string | undefined, ctx?: ContextoDeVerificacao): boolean {
+function verificarComKid(
+  dados: unknown,
+  signatureBase64: string | undefined,
+  ctx?: ContextoDeVerificacao,
+): boolean {
   if (!signatureBase64 || dados === null || typeof dados !== "object") return false;
   try {
     const kid = (dados as Record<string, unknown>).kid;
@@ -448,19 +489,35 @@ export function diagnosticarFalhaDaLicenca(
 ): FalhaDaLicenca {
   const estado = ctx?.estado ?? estadoDoKeyset;
   const agora = ctx?.agora ?? new Date();
-  const kidBruto = payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>).kid : undefined;
+  const kidBruto =
+    payload !== null && typeof payload === "object"
+      ? (payload as Record<string, unknown>).kid
+      : undefined;
   const kid_assinatura = typeof kidBruto === "string" && kidBruto.length > 0 ? kidBruto : null;
-  const vigentes = estado.tipo === "aplicado"
-    ? estado.keyset.license_public_keys.filter((c) => chaveDoKeyset(estado.keyset, c.kid, agora) !== null).map((c) => c.kid)
-    : [];
-  const kid_esperado = estado.tipo === "nenhum" ? "legada" : estado.tipo === "invalido" ? "(keyset invalido)" : vigentes.join(",") || "(nenhum vigente)";
-  const falha = (motivo: MotivoDeFalhaDaLicenca): FalhaDaLicenca => ({ motivo, kid_assinatura, kid_esperado });
+  const vigentes =
+    estado.tipo === "aplicado"
+      ? estado.keyset.license_public_keys
+          .filter((c) => chaveDoKeyset(estado.keyset, c.kid, agora) !== null)
+          .map((c) => c.kid)
+      : [];
+  const kid_esperado =
+    estado.tipo === "nenhum"
+      ? "legada"
+      : estado.tipo === "invalido"
+        ? "(keyset invalido)"
+        : vigentes.join(",") || "(nenhum vigente)";
+  const falha = (motivo: MotivoDeFalhaDaLicenca): FalhaDaLicenca => ({
+    motivo,
+    kid_assinatura,
+    kid_esperado,
+  });
   if (!signatureBase64) return falha("sem_assinatura");
   if (payload === null || typeof payload !== "object") return falha("payload_invalido");
   if (estado.tipo === "invalido") return falha("keyset_invalido");
   if (estado.tipo === "aplicado") {
     if (!kid_assinatura) return falha("kid_ausente");
-    if (!estado.keyset.license_public_keys.some((c) => c.kid === kid_assinatura)) return falha("kid_nao_listado");
+    if (!estado.keyset.license_public_keys.some((c) => c.kid === kid_assinatura))
+      return falha("kid_nao_listado");
     if (!vigentes.includes(kid_assinatura)) return falha("kid_fora_de_vigencia");
   }
   return falha("assinatura_nao_confere");
@@ -531,7 +588,11 @@ export function canonicalJsonDeep(value: unknown): string {
  * chave DIÁRIA listada no keyset, nunca a raiz (o keyset recusa listar uma raiz). Sem keyset
  * APLICADO (nenhum ou inválido), ninguém: o envelope offline nunca abre com a chave legada.
  */
-export function chavePublicaDoKid(kid: string, estado: EstadoDoKeyset = estadoDoKeyset, agora: Date = new Date()): string | null {
+export function chavePublicaDoKid(
+  kid: string,
+  estado: EstadoDoKeyset = estadoDoKeyset,
+  agora: Date = new Date(),
+): string | null {
   // M1 (SEGINFO): a chave LEGADA está replicada no treino e nos backups — não pode abrir o envelope
   // que carrega a chave do provedor. Sem keyset APLICADO (nenhum ou inválido) não há envelope: falha
   // fechado. Licença e comandos seguem pela legada na transição (`escolherChavePublica`).
@@ -539,50 +600,88 @@ export function chavePublicaDoKid(kid: string, estado: EstadoDoKeyset = estadoDo
   return escolherChavePublica(kid, estado, agora);
 }
 
-function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined, ctx?: ContextoDeVerificacao): boolean {
+function verifyEnvelope(
+  envelope: unknown,
+  signatureBase64: string | undefined,
+  ctx?: ContextoDeVerificacao,
+): boolean {
   return verificarComKid(envelope, signatureBase64, ctx);
 }
 
 /**
- * Falha FECHADA: sem `commands_signature_v2` válida, nenhum comando é executado ou confirmado
- * nesta rodada; `heartbeat-inbox.ts` o grava como recusado (tela de Subscrição e trilha). Mas **não há reenvio**: no CMSaaS (`fleet-manager`,
- * `server/routes/heartbeat.ts`), o heartbeat busca só comandos com `status: "pending"` (~linha
- * 762) e marca `status: "delivered"` no instante do ENVIO, não da confirmação (~linha 906). Um
- * comando entregue numa rodada em que esta assinatura falha não é "pending" na próxima — ele some
- * para sempre: sem ack e sem reenvio. A recuperação depende de alguém pedir o comando de novo no
- * CMSaaS (ver docs/08-PENDENCIAS.md).
- *
- * Como a mensagem (`verifyMessagesSignature`, abaixo), o comando recusado é guardado com o
- * veredito, mas o não verificado nunca executa.
+ * LOTE15: comandos, mensagens e notas só valem com a assinatura que os amarra à instalação e à
+ * resposta (`installation_id` e `issued_at` da licença). As assinaturas antigas não dizem de quem
+ * são nem de quando, e por isso não são mais aceitas. Quem chama confere também que a instalação é
+ * a daqui (licença aceita).
  */
-export function verifyCommandsSignature(
-  commands: HeartbeatCommand[],
-  latestRelease: HeartbeatLatestRelease | null,
-  signatureBase64: string | undefined,
-  kid?: string,
-  ctx?: ContextoDeVerificacao,
-): boolean {
-  // D18: o `kid` entra no envelope assinado (dentro do payload), só quando o CMSaaS o mandou.
-  return verifyEnvelope(kid ? { commands, latest_release: latestRelease, kid } : { commands, latest_release: latestRelease }, signatureBase64, ctx);
+function envelopeDaResposta(
+  type: string,
+  data: Pick<HeartbeatResponse, "license">,
+  conteudo: Record<string, unknown>,
+  kid: string | undefined,
+): Record<string, unknown> | null {
+  const { installation_id, issued_at } = data.license ?? {};
+  if (!installation_id || !issued_at) return null;
+  return { type, installation_id, issued_at, ...conteudo, ...(kid ? { kid } : {}) };
 }
 
 /**
- * Mensagem é texto de origem remota exibido a todo usuário sob o nome da fornecedora — phishing
- * com credibilidade emprestada, e por isso passou a ser assinada nesta fase (item 4, S3).
- *
- * A consequência de falhar aqui é DIFERENTE da de um comando, e o desenho reflete isso: o CMSaaS
- * grava a entrega no instante em que coloca a mensagem no corpo da resposta, então **a entrega é
- * única** e recusar significa destruir o dado para sempre. Quem chama isto persiste a mensagem de
- * qualquer jeito e usa o resultado para decidir se ela pode ser MOSTRADA — verificada vira aviso
- * no shell; não verificada fica só no histórico da Subscrição, marcada, para o administrador.
+ * Falha FECHADA: sem `commands_signature_v3` válida, nenhum comando é executado ou confirmado e a
+ * versão oferecida não é gravada. O CMSaaS **não reenvia** um comando já entregue: a recusa fica em
+ * `platform_commands` e na trilha, para alguém pedir o comando de novo lá.
  */
-export function verifyMessagesSignature(
-  messages: HeartbeatMessage[],
-  signatureBase64: string | undefined,
-  kid?: string,
+export function verifyCommandsSignature(
+  data: HeartbeatResponse,
   ctx?: ContextoDeVerificacao,
 ): boolean {
-  return verifyEnvelope(kid ? { messages, kid } : { messages }, signatureBase64, ctx);
+  const envelope = envelopeDaResposta(
+    "cmsaas.commands",
+    data,
+    { commands: data.commands ?? [], latest_release: data.latest_release ?? null },
+    data.commands_signing_kid,
+  );
+  return verifyEnvelope(envelope, data.commands_signature_v3, ctx);
+}
+
+/**
+ * Mensagem é texto de origem remota exibido a todo usuário sob o nome da fornecedora. A entrega é
+ * única, então a não verificada é guardada do mesmo jeito e só não é MOSTRADA.
+ */
+export function verifyMessagesSignature(
+  data: HeartbeatResponse,
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  const envelope = envelopeDaResposta(
+    "cmsaas.messages",
+    data,
+    { messages: data.messages ?? [] },
+    data.messages_signing_kid,
+  );
+  return verifyEnvelope(envelope, data.messages_signature_v2, ctx);
+}
+
+export interface RespostaDasNotas {
+  release_notes_md?: string;
+  version?: string;
+  name?: string | null;
+  release_notes_signature?: string;
+  release_notes_signing_kid?: string;
+}
+
+/** As notas são assinadas com o id da versão pedida: texto de outra versão não serve. */
+export function verifyReleaseNotesSignature(
+  releaseId: string,
+  data: RespostaDasNotas,
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  const envelope = {
+    type: "cmsaas.release_notes",
+    release_id: releaseId,
+    version: data.version,
+    release_notes_md: data.release_notes_md,
+    ...(data.release_notes_signing_kid ? { kid: data.release_notes_signing_kid } : {}),
+  };
+  return verifyEnvelope(envelope, data.release_notes_signature, ctx);
 }
 
 /**
@@ -726,7 +825,10 @@ export interface HeartbeatRequest {
 }
 
 /** `POST /heartbeat` real (client-initiated, instalação → CMSaaS, ADR 0011 §5) — sem retry aqui (a Activity que chama isto já tem `proxyActivities` retry, doc 10 §3). */
-export async function submitHeartbeat(opts: CmsaasClientOptions, body: HeartbeatRequest): Promise<{ status: number; data: HeartbeatResponse }> {
+export async function submitHeartbeat(
+  opts: CmsaasClientOptions,
+  body: HeartbeatRequest,
+): Promise<{ status: number; data: HeartbeatResponse }> {
   const rawBody = JSON.stringify(body);
   const signature = signHeartbeatBody(opts.apiKey, rawBody);
   const response = await fetch(`${opts.baseUrl}/api/heartbeat`, {
@@ -758,32 +860,59 @@ export async function ackCommand(
   body: { status: "completed" | "failed"; reason?: string },
 ): Promise<{ status: number; ok: boolean; message?: string }> {
   try {
-    const response = await fetch(`${opts.baseUrl}/api/heartbeat/commands/${encodeURIComponent(commandId)}/ack`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
-    return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };
+    const response = await fetch(
+      `${opts.baseUrl}/api/heartbeat/commands/${encodeURIComponent(commandId)}/ack`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const data = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+    };
+    return {
+      status: response.status,
+      ok: response.status === 200 && data.success === true,
+      message: data.message,
+    };
   } catch (error) {
     // Mesma disciplina das demais chamadas: falha de rede vira resultado estruturado, não
     // exceção crua. Um ack perdido não é perda de dado — o CMSaaS reenvia o comando, e o registro
     // local (`platform_commands`) já guardou o que aconteceu.
-    return { status: 0, ok: false, message: `falha de rede ao confirmar o comando: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      status: 0,
+      ok: false,
+      message: `falha de rede ao confirmar o comando: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
 /** `GET /heartbeat/license-status` — poll leve do CMSaaS (sem corpo, sem HMAC). Usado pela ação "Testar conexão" da Subscrição: prova a credencial e a rota sem pagar o custo de um heartbeat inteiro. */
-export async function checkCmsaasConnection(opts: CmsaasClientOptions): Promise<{ status: number; ok: boolean; message?: string }> {
+export async function checkCmsaasConnection(
+  opts: CmsaasClientOptions,
+): Promise<{ status: number; ok: boolean; message?: string }> {
   try {
     const response = await fetch(`${opts.baseUrl}/api/heartbeat/license-status`, {
       method: "GET",
       headers: { Authorization: `Bearer ${opts.apiKey}` },
     });
-    const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
-    return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };
+    const data = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+    };
+    return {
+      status: response.status,
+      ok: response.status === 200 && data.success === true,
+      message: data.message,
+    };
   } catch (error) {
-    return { status: 0, ok: false, message: `falha de rede ao falar com o CMSaaS: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      status: 0,
+      ok: false,
+      message: `falha de rede ao falar com o CMSaaS: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -802,19 +931,46 @@ export async function checkCmsaasConnection(opts: CmsaasClientOptions): Promise<
 export async function fetchReleaseNotes(
   opts: CmsaasClientOptions,
   releaseId: string,
-): Promise<{ ok: boolean; notes?: string; version?: string; name?: string | null; message?: string }> {
+  ctx?: ContextoDeVerificacao,
+): Promise<{
+  ok: boolean;
+  notes?: string;
+  version?: string;
+  name?: string | null;
+  message?: string;
+  /** Vieram sem a assinatura que as prove, ou com uma que não confere. */
+  semAssinatura?: "ausente" | "invalida";
+}> {
   try {
-    const response = await fetch(`${opts.baseUrl}/api/heartbeat/releases/${encodeURIComponent(releaseId)}`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${opts.apiKey}` },
-    });
+    const response = await fetch(
+      `${opts.baseUrl}/api/heartbeat/releases/${encodeURIComponent(releaseId)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${opts.apiKey}` },
+      },
+    );
     if (response.status !== 200) {
       const data = (await response.json().catch(() => ({}))) as { message?: string };
       return { ok: false, message: data.message ?? `HTTP ${response.status}` };
     }
-    const data = (await response.json()) as { release_notes_md?: string; version?: string; name?: string | null };
-    return { ok: true, notes: data.release_notes_md, version: data.version, name: data.name ?? null };
+    const data = (await response.json()) as RespostaDasNotas;
+    if (!verifyReleaseNotesSignature(releaseId, data, ctx)) {
+      return {
+        ok: false,
+        semAssinatura: data.release_notes_signature ? "invalida" : "ausente",
+        message: "as notas da versão vieram sem assinatura que confira",
+      };
+    }
+    return {
+      ok: true,
+      notes: data.release_notes_md,
+      version: data.version,
+      name: data.name ?? null,
+    };
   } catch (error) {
-    return { ok: false, message: `falha de rede ao buscar as notas da release: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      ok: false,
+      message: `falha de rede ao buscar as notas da release: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }

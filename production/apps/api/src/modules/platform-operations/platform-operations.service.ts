@@ -24,6 +24,8 @@ export interface PlatformInstallationStatusDto {
   heartbeat_failures: number;
   heartbeat_failing_since: string | null;
   last_heartbeat_error: string | null;
+  /** O que o CMSaaS mandou sem a assinatura exigida e por isso não entrou. */
+  cmsaas_unsigned: { item: string; reason: string }[];
 }
 
 /**
@@ -134,6 +136,9 @@ export class PlatformOperationsService {
         ? new Date(row.heartbeat_failing_since).toISOString()
         : null,
       last_heartbeat_error: row.last_heartbeat_error,
+      cmsaas_unsigned: Object.entries(
+        (row.cmsaas_unsigned as Record<string, { motivo: string }> | null) ?? {},
+      ).map(([item, marca]) => ({ item, reason: marca.motivo })),
     };
   }
 
