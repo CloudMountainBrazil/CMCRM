@@ -402,6 +402,9 @@ export interface UploadResultado {
 /** Leituras que falham, com a pasta acessível, antes de desistir: cerca de 36 minutos de espera. */
 export const TETO_DE_LEITURAS = 10;
 
+/** Só estes contam para o teto: dizem respeito ao arquivo ou ao disco onde ele está. */
+const ERROS_DO_ARQUIVO = new Set(["EIO", "ESTALE", "ENOENT", "EACCES", "EPERM", "EISDIR"]);
+
 /** Vai tentar de novo, e a leitura conta para o teto. */
 export class ArquivoIlegivel extends Aguardar {}
 
@@ -546,8 +549,13 @@ export async function subirDocumento(
         "O CRM não está alcançando a pasta onde guarda os arquivos. Vai tentar de novo sozinho.",
       );
     }
-    // Qualquer erro de leitura (EIO, ESTALE…) tem teto.
     const codigo = (erro as NodeJS.ErrnoException).code ?? "";
+    // Falta de recurso (EMFILE, ENOMEM…) ou erro sem código não é do arquivo: repete sem teto.
+    if (!ERROS_DO_ARQUIVO.has(codigo)) {
+      throw new Aguardar(
+        "O CRM não conseguiu ler o arquivo no disco agora. Vai tentar de novo sozinho.",
+      );
+    }
     const falha =
       codigo === "ENOENT"
         ? "O arquivo não está mais no disco do CRM"

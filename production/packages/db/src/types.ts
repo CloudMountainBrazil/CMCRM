@@ -2408,6 +2408,10 @@ export interface PresalesUpdateSendsTable {
   sent_at: ColumnType<Date | null, string | null | undefined, string | null>;
   /** LOTE20 (0305): leituras do arquivo que falharam com a pasta acessível. */
   falhas_de_leitura: Generated<number>;
+  /** LOTE22 (0307): quem tem o item agora. */
+  posse: ColumnType<string | null, string | null | undefined, string | null>;
+  /** LOTE22 (0307): alguém mandou de novo depois desta posse. */
+  pedido_novo: Generated<boolean>;
 }
 
 /** LOTE20 (0305): a rotina de envio que está falhando só nesta organização. */
@@ -2415,6 +2419,8 @@ export interface PresalesEnvioFalhasTable {
   organization_id: string;
   rotina: "envios" | "verticais" | "retencao";
   desde: Generated<Date>;
+  /** LOTE22 (0307): por worker, até quando vale o que ele viu falhar. */
+  vistas: Generated<unknown>;
 }
 
 export interface PresalesDemandDocumentsTable {

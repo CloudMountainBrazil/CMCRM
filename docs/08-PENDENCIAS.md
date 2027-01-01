@@ -1487,6 +1487,12 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - Com o envio do cancelamento falho, "Cancelar demanda" continua ao lado de "Enviar cancelamento de novo".
 - Expurgos perdidos antes da 0302 não têm como ser reconstruídos.
 
+## LOTE22 (01/01/2027)
+
+- Provado com Postgres descartável e dois processos worker. O DEV publicado tem um worker: o comportamento com dois não foi visto lá.
+- Depois de reiniciar o worker, um aviso de verticais ou de limpeza que o processo anterior deixou pode durar até 32 min.
+- `presales_envio_falhas` (LOTE20) não estava declarada na exportação da organização; declarada como excluída neste lote.
+
 ## LOTE21 (01/01/2027)
 
 - Provado só em teste: os cinco pontos, com dois workers simulados no mesmo processo. O DEV publicado tem um worker.

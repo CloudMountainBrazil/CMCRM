@@ -236,7 +236,11 @@ describe("LOTE21: a fila", () => {
     const d = await demanda();
     await anexo(d, "EIO-voo", "arquivo");
     await contagem(d, 7);
-    prova.antesDeLer = () => clicar(d);
+    // Um clique só: com um a cada leitura, o envio voltaria para já sem parar.
+    prova.antesDeLer = async () => {
+      prova.antesDeLer = async () => {};
+      await clicar(d);
+    };
     try {
       await entregarPendentes(getAppDb());
     } finally {
@@ -391,7 +395,10 @@ describe("LOTE21: a fila", () => {
     } finally {
       await sql.raw(`drop function if exists lote21_ret() cascade`).execute(db);
     }
+    // Quem não viu a falha não apaga o aviso de quem viu (LOTE22); quem viu, e se recupera, sim.
     await a.apagarEnviosAntigos(getAppDb(), () => {});
+    expect(await falhas()).toEqual([{ rotina: "retencao" }]);
+    await b.apagarEnviosAntigos(getAppDb(), () => {});
     expect(await falhas()).toEqual([]);
   });
 
@@ -419,15 +426,15 @@ describe("LOTE21: a fila", () => {
     expect(await falhas()).toEqual([{ rotina: "envios" }]);
     await b.entregarPendentes(getAppDb(), () => {});
     expect(await falhas()).toEqual([{ rotina: "envios" }]);
-    // A posse vence, o item sai e o aviso também, mesmo por quem nunca viu a falha.
+    // A posse vence, o item sai por quem nunca viu a falha, e quem viu o desfaz na volta.
     await db
       .updateTable("presales_update_sends")
       .set({ locked_until: null })
       .where("demand_id", "=", d)
       .execute();
     await b.entregarPendentes(getAppDb(), () => {});
-    await b.entregarPendentes(getAppDb(), () => {});
     expect((await estado(d)).outcome).toBe("enviado");
+    await a.entregarPendentes(getAppDb(), () => {});
     expect(await falhas()).toEqual([]);
   });
 });

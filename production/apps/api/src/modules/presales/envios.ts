@@ -135,6 +135,8 @@ export async function reabrirEnvios(
       send_error: null,
       attempts: 0,
       falhas_de_leitura: 0,
+      // Em posse ou não: a tentativa em curso vê o pedido e não para o item.
+      pedido_novo: true,
       next_attempt_at: new Date().toISOString(),
       // `refused` só muda na atualização: nos outros tipos fecha a linha para o código anterior.
       refused: sql<boolean>`kind <> 'atualizacao'`,

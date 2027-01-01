@@ -186,7 +186,7 @@ Também não é trocado o nome que pode ser de outra pessoa (por exemplo, "Maria
 
 Em **Administração, Integrações, CMPCP**, a lista **Envios parados** mostra tudo o que ainda não chegou ao CMPCP, inclusive expurgo e verticais: o que é, de qual oportunidade, desde quando, o motivo e a próxima tentativa. O sistema reenvia sozinho o que falhou por queda; o que o CMPCP recusou espera o botão **Enviar de novo**. Um arquivo que sumiu do disco ou não pode ser lido também para aqui depois das tentativas, e então os outros envios da demanda continuam.
 
-Se o CRM não consegue ler um arquivo anexado, ele tenta 10 vezes, em cerca de 36 minutos, antes de parar; se o arquivo volta a abrir nesse prazo, a demanda segue sozinha. Quando uma falha atinge só a sua organização, um aviso vermelho aparece acima da lista, com a data de início, e some quando o envio volta a funcionar. Se ele não sumir, avise o suporte.
+Se o arquivo anexado sumiu, está sem permissão ou o disco dá erro, o CRM tenta 10 vezes, em cerca de 36 minutos, antes de parar; se o arquivo volta a abrir nesse prazo, a demanda segue sozinha. Falta momentânea de memória ou de arquivos abertos no servidor não conta para esse limite. Quando uma falha atinge só a sua organização, um aviso vermelho aparece acima da lista, com a data de início, e some quando o envio volta a funcionar. Se ele não sumir, avise o suporte.
 
 A demanda ainda não entregue não muda, porque o reenvio precisa do mesmo conteúdo. A cópia muda na entrega; **se ela não for entregue, o nome permanece**. Se a demanda falhou, use **Descartar demanda**: a cópia passa a ser a sem o nome e ela não é mais enviada.
 

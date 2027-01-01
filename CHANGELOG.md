@@ -2,6 +2,13 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — enviar de novo durante a tentativa (LOTE22, 01/01/2027)
+
+- **Enviar de novo** clicado enquanto o envio está em andamento não se perde: se a tentativa falhar ou for recusada, o sistema tenta de novo na hora, com as contagens zeradas. Se der certo, conclui sem enviar outra vez.
+- O aviso de falha dos envios some quando não há falha, mesmo com um envio em andamento, e dois workers não ficam criando e apagando o aviso.
+- Falta momentânea de recurso no servidor na leitura de um arquivo não conta para o limite de 10 leituras.
+- Migração `0307`: acrescenta colunas e uma função.
+
 ## No DEV desde 01/01/2027 — contagem de leituras e conferências por organização (LOTE21, 01/01/2027)
 
 - **Enviar de novo** recomeça a contagem de leituras do arquivo. Clicar várias vezes durante a espera não aproxima o envio da parada.

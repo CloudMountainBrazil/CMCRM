@@ -5037,6 +5037,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 
 Duas rodadas consertando envio por envio reprovaram. Decisão do contrato: todo envio entra na transação do ato numa só tabela e sai por um só laço do worker, sem Temporal. Custo aceito: até 3 s entre o ato e a saída, e voltar à imagem anterior deixa a fila nova sem entrega.
 
+## LOTE22 (01/01/2027): o banco decide o resultado da tentativa
+
+O clique durante a tentativa falhou duas vezes com o worker decidindo a partir do que tinha lido. O resultado passa a ser um comando só, condicionado à posse (`posse`) e ao clique feito desde ela (`pedido_novo`): entregue, conclui; com clique e sem entrega, volta zerado para já; sem a posse, não vale. O clique marca o item mesmo em posse, em vez de criar um segundo (a lista de verticais é a exceção, porque o conteúdo muda). O aviso da organização existe enquanto algum worker tiver testemunho válido (`cmcrm_falha_de_envio`), para um worker saudável não apagar o de outro. Custo aceito: testemunho de worker que morreu dura 2 min (envios) ou o intervalo da rotina mais 2 min (até 32 min). No erro de leitura, o teto de 10 vale para erro do arquivo ou do disco (`EIO`, `ESTALE`, `ENOENT`, `EACCES`, `EPERM`, `EISDIR`); o resto repete sem teto.
+
 ## LOTE21 (01/01/2027): a situação da fila vem do banco
 
 Com dois workers, o que um lembrava deixava o aviso preso na tela. O aviso passa a ser gravado a cada volta (repetir não cria linha nem trilha), e o de envios só sai quando nenhum item aberto está em posse, que é o rastro de uma gravação que falhou. A agenda das conferências continua na memória de cada worker: reiniciar só antecipa uma conferência.
