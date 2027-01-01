@@ -5032,3 +5032,8 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - O que chega sem prova não entra e não derruba o sinal de vida. Fica em `platform_installation_status.cmsaas_unsigned` (migração `0300`) e aparece na Subscrição.
 - O instante que decide se a resposta é da chave anterior é marcado antes da leitura da chave, e vale para o reenvio.
 - Data de chave ou de aceite mais de 1 minuto no futuro indica relógio que esteve adiantado: deixa de ordenar, volta para agora quando entra uma licença assinada e gera `platform.license.clock_corrected`.
+
+## LOTE18 (01/01/2027): uma fila e um entregador para o CMPCP
+
+Duas rodadas consertando envio por envio reprovaram. Decisão do contrato: todo envio entra na transação do ato numa só tabela e sai por um só laço do worker, sem Temporal. Custo aceito: até 3 s entre o ato e a saída, e voltar à imagem anterior deixa a fila nova sem entrega.
+

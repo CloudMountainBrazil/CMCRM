@@ -27,7 +27,7 @@ import {
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
-import { OpportunityMessagingTemporalClientService } from "./opportunity-messaging-temporal-client.service.js";
+import { proximasTentativas } from "../presales/envios.js";
 import type {
   OpportunityMessageAttachmentDto,
   OpportunityMessageDto,
@@ -158,8 +158,6 @@ export class OpportunityMessagingService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
-    @Inject(OpportunityMessagingTemporalClientService)
-    private readonly temporal: OpportunityMessagingTemporalClientService,
     @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
   ) {}
 
@@ -352,12 +350,13 @@ export class OpportunityMessagingService {
         ),
       };
     });
-    const messages = await Promise.all(
-      conversa.messages.map(async (m) =>
-        m.deliveryStatus === "pendente"
-          ? { ...m, proximaTentativa: await this.temporal.tentativaDoEnvio(m.id) }
-          : m,
-      ),
+    const proximas = await withTenant(this.db, tenantContext, (trx) =>
+      proximasTentativas(trx, "mensagem"),
+    );
+    const messages = conversa.messages.map((m) =>
+      m.deliveryStatus === "pendente" && proximas.has(m.id)
+        ? { ...m, proximaTentativa: { em: proximas.get(m.id)! } }
+        : m,
     );
     return { ...conversa, messages };
   }
@@ -412,17 +411,6 @@ export class OpportunityMessagingService {
     };
   }
 
-  /** Começa a entrega; se o Temporal não responder, a linha fica `pendente` e o heartbeat reenvia. */
-  private async dispararEntrega(organizationId: string, messageId: string): Promise<void> {
-    try {
-      await this.temporal.startDelivery({ organizationId, messageId });
-    } catch (err) {
-      this.logger.warn(
-        `entrega da mensagem ${messageId} não iniciada: ${err instanceof Error ? err.name : "erro"}`,
-      );
-    }
-  }
-
   async sendComercialMessage(
     tenantContext: TenantContext,
     viewerEmail: string,
@@ -447,7 +435,7 @@ export class OpportunityMessagingService {
 
     // Repetição do mesmo pedido devolve a mesma mensagem, mesmo que o envio já não esteja disponível.
     const repetida = await this.lerMensagem(tenantContext, messageId);
-    if (repetida) return this.repeticao(tenantContext, repetida, opportunityId, demandId, body);
+    if (repetida) return this.repeticao(repetida, opportunityId, demandId, body);
 
     const envio = await this.condicaoDeEnvio(tenantContext, opportunityId);
     if (!envio.disponivel) throw new ConflictException(envio.motivo);
@@ -488,20 +476,18 @@ export class OpportunityMessagingService {
     // Sem linha visível: o identificador já existe fora desta organização.
     if (!gravada)
       throw new ConflictException("Pedido recusado: atualize a página e envie de novo.");
-    if (!criada) return this.repeticao(tenantContext, gravada, opportunityId, demandId, body);
+    if (!criada) return this.repeticao(gravada, opportunityId, demandId, body);
 
-    await this.dispararEntrega(tenantContext.organizationId, messageId);
     this.emitMessageCreated(tenantContext.organizationId, opportunityId);
     return gravada;
   }
 
-  private async repeticao(
-    tenantContext: TenantContext,
+  private repeticao(
     gravada: OpportunityMessageDto,
     opportunityId: string,
     demandId: string,
     body: string,
-  ): Promise<OpportunityMessageDto> {
+  ): OpportunityMessageDto {
     if (
       gravada.senderSide !== "comercial" ||
       gravada.opportunityId !== opportunityId ||
@@ -509,9 +495,6 @@ export class OpportunityMessagingService {
       gravada.body !== body
     ) {
       throw new ConflictException("Este pedido já foi usado por outra mensagem.");
-    }
-    if (gravada.deliveryStatus === "pendente") {
-      await this.dispararEntrega(tenantContext.organizationId, gravada.id);
     }
     return gravada;
   }
@@ -586,7 +569,6 @@ export class OpportunityMessagingService {
         .where("delivery_status", "=", "falhou")
         .execute(),
     );
-    await this.dispararEntrega(tenantContext.organizationId, m.id);
     this.emitMessageCreated(tenantContext.organizationId, opportunityId);
     return { ...m, deliveryStatus: "pendente", deliveryError: null };
   }
@@ -605,12 +587,9 @@ export class OpportunityMessagingService {
         .where("opportunity_id", "=", opportunityId)
         .where("sender_side", "=", "presales")
         .where("read_at", "is", null)
-        .returning(["id", "remote_message_id as remota"])
+        .returning(["id"])
         .execute(),
     );
-    for (const m of lidas) {
-      if (m.remota) await this.dispararEntrega(tenantContext.organizationId, m.id);
-    }
     return { lidas: lidas.length };
   }
 

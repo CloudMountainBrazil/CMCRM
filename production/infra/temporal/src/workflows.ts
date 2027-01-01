@@ -75,15 +75,6 @@ export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
   return runSlaSweep();
 }
 
-// F7 do doc 16 (D35) — o expurgo em cascata. Declarado aqui, e não junto dos outros dois do
-// ciclo de vida, porque quem o dispara é o `retentionSweepWorkflow` logo abaixo. Ele tenta MAIS
-// que qualquer outra chamada desta frente: é a única em que desistir deixa dado vivo do outro
-// lado depois de o CRM já o ter apagado daqui.
-const { expurgarPresalesActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "5 minutes",
-  retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 10 },
-});
-
 /**
  * Alvo do Schedule diário `cmcrm-retention-sweep` (`ensure-retention-schedule.ts`) e também
  * do botão "Executar agora" da Administração, que passa `organizationId` para limitar a
@@ -91,41 +82,9 @@ const { expurgarPresalesActivity } = proxyActivities<typeof activities>({
  */
 export async function retentionSweepWorkflow(
   input: activities.RunRetentionSweepInput = {},
-): Promise<
-  activities.RetentionSweepResult & { presalesPurge: activities.ExpurgoResultado | null }
-> {
-  const resultado = await runRetentionSweepActivity(input);
-
-  /*
-   * F7 do doc 16 (D35) — o EXPURGO EM CASCATA, e é aqui que ele tem de estar.
-   *
-   * A varredura apagou o documento DAQUI; se ele tinha viajado ao PreSales, a cópia de lá vai
-   * junto — senão apagar aqui é conformidade de mentira. Fica no WORKFLOW, e não dentro da
-   * varredura, por uma razão só: esta é a única chamada da frente inteira em que desistir cedo
-   * produz inconsistência de CONFORMIDADE. Ela ganha activity própria, com dez tentativas e
-   * espera crescente, e a retentativa dela é independente da varredura — que, reexecutada, não
-   * reencontraria estes ids, porque as linhas já não existem.
-   *
-   * Uma chamada só, com a lista inteira: o contrato aceita vários alvos exatamente para que uma
-   * retenção de centenas de arquivos não abra centenas de conexões ao outro produto.
-   */
-  if (resultado.presalesPurgeTargets.length === 0) {
-    return { ...resultado, presalesPurge: null };
-  }
-  let presalesPurge: activities.ExpurgoResultado;
-  try {
-    presalesPurge = await expurgarPresalesActivity({
-      reason: "retention",
-      targets: resultado.presalesPurgeTargets.map((crmId) => ({
-        kind: "document" as const,
-        crm_id: crmId,
-      })),
-    });
-  } catch (err) {
-    // Os alvos continuam marcados no banco e o heartbeat reenvia.
-    presalesPurge = { ok: false, status: 0, purged: [], executedAt: null, detalhe: causaDaFalha(err) };
-  }
-  return { ...resultado, presalesPurge };
+): Promise<activities.RetentionSweepResult> {
+  // O expurgo no CMPCP (D35) entra na fila de saída na mesma transação que apaga o documento.
+  return runRetentionSweepActivity(input);
 }
 
 /**
@@ -349,7 +308,9 @@ const {
 // Ordem do dono, 23/09/2026 — enriquecimento da Oportunidade a partir do edital. Grupo próprio
 // (mesmo timeout da chamada de IA de reunião acima) porque é uma chamada de raciocínio, mais
 // lenta que scan/extração/embedding.
-const { proposeOpportunityEnrichmentActivity, proposeOpportunityDraftActivity } = proxyActivities<typeof activities>({
+const { proposeOpportunityEnrichmentActivity, proposeOpportunityDraftActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
@@ -937,7 +898,10 @@ const { conciliarReservasDeIaActivity } = proxyActivities<typeof activities>({
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
-export async function conciliarReservasDeIaWorkflow(): Promise<{ liquidadas: number; liberadas: number }> {
+export async function conciliarReservasDeIaWorkflow(): Promise<{
+  liquidadas: number;
+  liberadas: number;
+}> {
   return conciliarReservasDeIaActivity();
 }
 
@@ -1032,173 +996,19 @@ export async function readAiMeetingIngestWorkflow(
 }
 
 // =============================================================================================
-// F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a entrega da demanda ao
-// PreSales, em segundo plano e com retentativa (D10).
-//
-// A divisão em duas configurações de retry não é cosmética. A CRIAÇÃO da demanda é o que decide
-// se o pedido existe do outro lado, e vale insistir bastante: enquanto ela não passa, não há nada
-// para o pré-vendas assumir. O UPLOAD de cada documento é acessório ao pedido — a demanda já está
-// na fila com o texto extraído dentro (D36) —, então ele tenta menos e, sobretudo, falha SOZINHO:
-// um edital que não subiu não pode derrubar o envio inteiro (§4 do escopo da fase).
+// CMPCP. Envio nenhum é workflow: tudo o que vai ao CMPCP sai pela fila do banco
+// (`presales/entregador.ts`). Aqui ficam só as leituras que uma pessoa espera na tela.
 // =============================================================================================
 
-const { entregarDemandaPresalesActivity, reconciliarDemandaPresalesActivity } = proxyActivities<
-  typeof activities
->({
+const { reconciliarDemandaPresalesActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
 });
-
-const { subirDocumentoPresalesActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "5 minutes",
-  retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 4 },
-});
-
-// Sem teto de tentativas: é a gravação que tira a demanda do "Entregando". Com o banco fora, espera.
-const {
-  marcarEntregaEsgotadaPresalesActivity,
-  marcarUploadEsgotadoPresalesActivity,
-  marcarAtualizacaoEsgotadaPresalesActivity,
-  marcarCancelamentoEsgotadoPresalesActivity,
-} = proxyActivities<typeof activities>({
-  startToCloseTimeout: "1 minute",
-  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "5 minutes" },
-});
-
-/**
- * LOTE17 — o ponto ÚNICO que marca a falha de um envio: só depois que o Temporal esgotou as
- * tentativas. Todo envio com teto de tentativas passa por aqui.
- */
-async function enviarOuMarcar<T>(
-  enviar: () => Promise<T>,
-  esgotou: (causa: string) => Promise<void>,
-): Promise<{ ok: true; valor: T } | { ok: false; erro: unknown; causa: string }> {
-  try {
-    return { ok: true, valor: await enviar() };
-  } catch (erro) {
-    const causa = causaDaFalha(erro);
-    await esgotou(causa);
-    return { ok: false, erro, causa };
-  }
-}
-
-/** A mensagem da última tentativa, que o Temporal embrulha em `ActivityFailure`. */
-function causaDaFalha(err: unknown): string {
-  const causa = (err as { cause?: unknown } | null)?.cause ?? err;
-  return causa instanceof Error ? causa.message : String(causa);
-}
 
 const { verificarParPresalesActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "1 minute",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
 });
-
-export interface PresalesDemandDeliveryInput {
-  organizationId: string;
-  demandId: string;
-  /** Ids de `presales_demand_documents`, na ordem em que o vendedor os vê. */
-  demandDocumentIds: string[];
-}
-
-export interface PresalesDemandDeliveryResult {
-  entrega: activities.EntregaResultado;
-  documentos: { demandDocumentId: string; ok: boolean; desfecho: string; detalhe: string | null }[];
-  remoteStatus: string | null;
-}
-
-export async function presalesDemandDeliveryWorkflow(
-  input: PresalesDemandDeliveryInput,
-): Promise<PresalesDemandDeliveryResult> {
-  const demanda = { organizationId: input.organizationId, demandId: input.demandId };
-  const envio = await enviarOuMarcar(
-    () => entregarDemandaPresalesActivity(demanda),
-    (causa) => marcarEntregaEsgotadaPresalesActivity({ ...demanda, causa }),
-  );
-  const entrega: activities.EntregaResultado = envio.ok
-    ? envio.valor
-    : { ok: false, status: 0, desfecho: "recusada", demandRef: null, detalhe: envio.causa };
-
-  // Sem demanda do outro lado não há para onde subir documento: o contrato recusa upload de
-  // documento não declarado (404), e tentar produziria uma lista de falhas que esconde a causa
-  // real, que é uma só.
-  if (!entrega.ok) return { entrega, documentos: [], remoteStatus: null };
-
-  const documentos: PresalesDemandDeliveryResult["documentos"] = [];
-  for (const demandDocumentId of input.demandDocumentIds) {
-    // Esgotadas as tentativas de UM documento, os outros continuam.
-    const arquivo = { organizationId: input.organizationId, demandDocumentId };
-    const r = await enviarOuMarcar(
-      () => subirDocumentoPresalesActivity(arquivo),
-      async (causa) => {
-        // `patched`: execução que já passou daqui antes desta versão não ganha comando novo.
-        if (patched("presales-upload-esgotado-2512")) {
-          await marcarUploadEsgotadoPresalesActivity({ ...arquivo, causa });
-        }
-      },
-    );
-    documentos.push(
-      r.ok
-        ? { demandDocumentId, ok: r.valor.ok, desfecho: r.valor.desfecho, detalhe: r.valor.detalhe }
-        : { demandDocumentId, ok: false, desfecho: "falhou", detalhe: r.causa },
-    );
-  }
-
-  // Uma leitura final para a tela nascer com o estado real do outro lado, e não com o que este
-  // workflow supõe. Falhar aqui não desfaz nada do que foi entregue.
-  let remoteStatus: string | null;
-  try {
-    const r = await reconciliarDemandaPresalesActivity({
-      organizationId: input.organizationId,
-      demandId: input.demandId,
-    });
-    remoteStatus = r.remoteStatus;
-  } catch {
-    remoteStatus = null;
-  }
-  return { entrega, documentos, remoteStatus };
-}
-
-const { presalesVerticalCatalogSyncActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
-  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
-});
-
-/** 0174 — a lista de verticais mudou: manda a lista inteira ao CMPCP. */
-export async function presalesVerticalCatalogSyncWorkflow(input: {
-  organizationId: string;
-}): Promise<string> {
-  return presalesVerticalCatalogSyncActivity(input);
-}
-
-const { entregarMensagemPresalesActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
-  // Sem teto de tentativas: a mensagem fica `pendente` até o CMPCP responder ou o par acabar.
-  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "15 minutes" },
-});
-
-export interface PresalesMessageInput {
-  organizationId: string;
-  messageId: string;
-}
-
-/** R10: uma mensagem (ou o aviso de leitura dela) a caminho do CMPCP. */
-export async function presalesMessageWorkflow(input: PresalesMessageInput): Promise<string> {
-  return entregarMensagemPresalesActivity(input);
-}
-
-const { entregarAvisoDeEsquecimentoActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
-  // Sem teto: o aviso nunca vira falha definitiva; a espera cresce até 15 minutos.
-  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumInterval: "15 minutes" },
-});
-
-/** R10, seção 13: o aviso de uma eliminação a caminho do CMPCP. */
-export async function pairErasureNoticeWorkflow(input: {
-  organizationId: string;
-  userId: string;
-}): Promise<string> {
-  return entregarAvisoDeEsquecimentoActivity(input);
-}
 
 /** Verificação sob demanda do par, disparada pela tela (o botão "verificar agora"). */
 export async function presalesPairVerifyWorkflow(): Promise<{
@@ -1208,63 +1018,6 @@ export async function presalesPairVerifyWorkflow(): Promise<{
   erro: string | null;
 }> {
   return verificarParPresalesActivity();
-}
-
-// =============================================================================================
-// F7 do doc 16 — o ciclo de vida: atualização pós-envio (D27/D29), cancelamento (D18) e expurgo
-// em cascata (D35).
-//
-// Três workflows de UMA activity cada, e é de propósito: nenhuma das três tem passo composto
-// como a entrega tem (criar, subir N documentos, reconciliar). O que elas ganham do Temporal é o
-// que a API não tem — retentativa com espera crescente e estado durável entre reinicializações do
-// worker —, e não orquestração.
-//
-// O expurgo tenta MAIS que os outros dois, e a razão é a única na frente inteira: quando ele
-// falha, o dado continua vivo do outro lado depois de o CRM já o ter apagado daqui. É a única
-// superfície em que desistir cedo produz uma inconsistência de CONFORMIDADE, e não de tela.
-// =============================================================================================
-
-const { atualizarDemandaPresalesActivity, cancelarDemandaPresalesActivity } = proxyActivities<
-  typeof activities
->({
-  startToCloseTimeout: "2 minutes",
-  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
-});
-
-export interface PresalesDemandUpdateInput {
-  organizationId: string;
-  demandId: string;
-  idempotencyKey: string;
-  corpo: unknown;
-}
-
-/** O que mudou na oportunidade depois do envio (D27) — e a perda, que é um caso dela (D29). */
-export async function presalesDemandUpdateWorkflow(
-  input: PresalesDemandUpdateInput,
-): Promise<activities.AtualizacaoResultado> {
-  const r = await enviarOuMarcar(
-    () => atualizarDemandaPresalesActivity(input),
-    (causa) => marcarAtualizacaoEsgotadaPresalesActivity({ ...input, causa }),
-  );
-  if (!r.ok) throw r.erro;
-  return r.valor;
-}
-
-export interface PresalesDemandCancelInput {
-  organizationId: string;
-  cancellationId: string;
-}
-
-/** O cancelamento aprovado pelo líder direto, a caminho do PreSales (D18). */
-export async function presalesDemandCancelWorkflow(
-  input: PresalesDemandCancelInput,
-): Promise<activities.CancelamentoResultado> {
-  const r = await enviarOuMarcar(
-    () => cancelarDemandaPresalesActivity(input),
-    (causa) => marcarCancelamentoEsgotadoPresalesActivity({ ...input, causa }),
-  );
-  if (!r.ok) throw r.erro;
-  return r.valor;
 }
 
 /** Reconciliação sob demanda de uma demanda já entregue (a F3 troca isto por evento empurrado). */

@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, Sse, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Sse,
+  UseGuards,
+} from "@nestjs/common";
 import type { Observable } from "rxjs";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
@@ -11,6 +22,7 @@ import { RascunharFichaDto } from "./dto/rascunhar-ficha.dto.js";
 import { CriarDemandaDto, ReenviarDemandaDto } from "./dto/criar-demanda.dto.js";
 import { NotificarMudancaInternaDto } from "./dto/notificar-mudanca-interna.dto.js";
 import { DecidirCancelamentoDto, PedirCancelamentoDto } from "./dto/cancelar-demanda.dto.js";
+import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { PresalesService } from "./presales.service.js";
 
 /**
@@ -165,31 +177,26 @@ export class PresalesController {
     return this.presales.reenviar(tenantContext, demandId, dto.confirmed);
   }
 
-  @Post("demands/:demandId/updates/retry")
-  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @Get("envios")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Envia de novo as atualizações que não chegaram ao CMPCP: mesma chave e mesmo corpo",
+    summary: "Envios ao CMPCP que ainda não chegaram, com motivo e próxima tentativa",
   })
-  async reenviarAtualizacoes(
-    @TenantCtx() tenantContext: TenantContext,
-    @ViewerEmail() viewerEmail: string,
-    @Param("demandId") demandId: string,
-  ) {
-    await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
-    return this.presales.reenviarAtualizacoes(tenantContext, demandId);
+  envios(@TenantCtx() tenantContext: TenantContext) {
+    return this.presales.envios(tenantContext);
   }
 
-  @Post("cancellations/:cancellationId/retry")
+  @Post("envios/:id/retry")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Envia de novo o MESMO cancelamento aprovado que não chegou ao CMPCP" })
-  reenviarCancelamento(
+  @ApiOperation({ summary: "Envia de novo o MESMO item da fila de saída ao CMPCP" })
+  reenviarEnvio(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("cancellationId") cancellationId: string,
+    @Param("id", ParseUUIDPipe) id: string,
   ) {
-    return this.presales.reenviarCancelamento(tenantContext, viewerEmail, cancellationId);
+    return this.presales.reenviarEnvio(tenantContext, viewerEmail, id);
   }
 
   @Get("response-times")

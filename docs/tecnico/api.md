@@ -339,3 +339,10 @@ CMSaaS mínimo: `e88b5b21`. Envelopes Ed25519 sobre o JSON canônico profundo; `
 ## Estado da licença (LOTE14)
 
 `GET /platform-operations/status`: `block_mode` é o bloqueio **em vigor**; `block_pending_confirmation` traz o modo herdado que espera o CMSaaS confirmar (sem efeito até lá). O `link` de proposta e de projeto vindos do CMPCP nunca é de rede interna (vem trocado pelo endereço público do par, ou nulo).
+
+## Fila de envio ao CMPCP (LOTE18, 01/01/2027)
+
+- `GET /presales/envios` (Administrador): o que ainda não chegou, com o que é, oportunidade, desde quando, motivo e próxima tentativa.
+- `POST /presales/envios/:id/retry` (permissão de escrita e visibilidade da oportunidade; sem demanda, só Administrador): envia de novo o mesmo item. Fora da fila: 404. Atrás de um envio parado da mesma demanda: 409.
+- As demandas de `GET /presales/opportunities/:id/demands` trazem `envios` e `cancelamentoNaFila`.
+- Removidas: `/presales/demands/:id/updates/retry` e `/presales/cancellations/:id/retry`.

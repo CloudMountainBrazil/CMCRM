@@ -292,3 +292,4 @@ export {
 } from "./document-scope.js";
 export { scanWithClamav, type ScanResult, type ScanVerdict } from "./clamav.js";
 export { resolveMeetingRowCondition } from "./meeting-scope.js";
+export * from "./envios-cmpcp.js";

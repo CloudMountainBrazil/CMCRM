@@ -214,7 +214,7 @@ function MessageBubble({
         {estado ? ` · ${estado}` : ""}
       </span>
       {message.deliveryStatus === "pendente" && message.proximaTentativa ? (
-        <AvisoDeEspera oQue="mensagem" botao="Tentar de novo" em={message.proximaTentativa.em} />
+        <AvisoDeEspera em={message.proximaTentativa.em} />
       ) : null}
       {message.deliveryStatus === "falhou" ? (
         <span className="mt-1 flex flex-wrap items-center gap-2">

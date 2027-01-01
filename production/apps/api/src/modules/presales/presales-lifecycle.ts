@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Kysely, Transaction } from "kysely";
-import type { Database, TenantContext } from "db";
-import { withTenant } from "db";
+import type { Transaction } from "kysely";
+import type { Database } from "db";
 
 /**
  * F7 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014 §2.9) — o ciclo de
@@ -130,18 +129,14 @@ export function retratoDaOportunidade(o: {
 }
 
 /**
- * As demandas desta oportunidade que ainda podem receber uma atualização.
+ * As demandas desta oportunidade que ainda podem receber uma atualização. A que ainda não foi
+ * entregue entra: na fila, a atualização espera a própria demanda chegar.
  *
- * `entregue` porque não se atualiza o que nunca chegou; `remote_status` não terminal porque o
- * outro lado responde 409 `demand_closed` a uma demanda encerrada — e mandar para receber 409 é
- * gastar uma chamada de rede para descobrir o que já se sabia.
- *
- * A demanda ESPELHO (F6) fica de fora pelo primeiro filtro: `delivery_status = 'espelho'`, porque
- * nada foi entregue daqui.
+ * `remote_status` terminal fica de fora (o outro lado responde `demand_closed`), e a ESPELHO (F6)
+ * também: nada foi entregue daqui.
  */
 export async function demandasAtualizaveis(
-  db: Kysely<Database>,
-  tenantContext: TenantContext,
+  trx: Transaction<Database>,
   opportunityId: string,
 ): Promise<
   Array<{
@@ -152,20 +147,19 @@ export async function demandasAtualizaveis(
     sentAt: Date;
   }>
 > {
-  const linhas = await withTenant(db, tenantContext, async (trx) =>
-    trx
-      .selectFrom("presales_demands")
-      .select(["id", "demand_ref as demandRef", "envelope", "sent_at as sentAt"])
-      .where("opportunity_id", "=", opportunityId)
-      .where("delivery_status", "=", "entregue")
-      .where((eb) =>
-        eb.or([
-          eb("remote_status", "is", null),
-          eb("remote_status", "not in", ["returned", "cancelled", "completed"]),
-        ]),
-      )
-      .execute(),
-  );
+  const linhas = await trx
+    .selectFrom("presales_demands")
+    .select(["id", "demand_ref as demandRef", "envelope", "sent_at as sentAt"])
+    .where("opportunity_id", "=", opportunityId)
+    .where("delivery_status", "in", ["pendente", "entregando", "falhou", "entregue"])
+    .where("discarded_at", "is", null)
+    .where((eb) =>
+      eb.or([
+        eb("remote_status", "is", null),
+        eb("remote_status", "not in", ["returned", "cancelled", "completed"]),
+      ]),
+    )
+    .execute();
   return linhas.map((demanda) => ({
     ...demanda,
     sentAt: demanda.sentAt as unknown as Date,

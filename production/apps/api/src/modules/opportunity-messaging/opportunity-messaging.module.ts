@@ -4,7 +4,6 @@ import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { OpportunityMessagingController } from "./opportunity-messaging.controller.js";
 import { OpportunityMessagingService } from "./opportunity-messaging.service.js";
-import { OpportunityMessagingTemporalClientService } from "./opportunity-messaging-temporal-client.service.js";
 
 /**
  * F5 — mensageria interna Comercial↔PreSales, thread por oportunidade (migration 0081).
@@ -17,7 +16,7 @@ import { OpportunityMessagingTemporalClientService } from "./opportunity-messagi
 @Module({
   imports: [IdentityModule, PermissionsModule, OpportunitiesModule],
   controllers: [OpportunityMessagingController],
-  providers: [OpportunityMessagingService, OpportunityMessagingTemporalClientService],
+  providers: [OpportunityMessagingService],
   exports: [OpportunityMessagingService],
 })
 export class OpportunityMessagingModule {}

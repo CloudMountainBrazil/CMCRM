@@ -55,19 +55,52 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
   let perderResposta = false;
 
   /** O que o "Temporal" faz com cada disparo: entregar, ou cair antes. */
-  let fila: Array<{ demandId: string; demandDocumentIds: string[] }> = [];
+  async function naFila() {
+    const itens = await getMigratorDb()
+      .selectFrom("presales_update_sends")
+      .select(["id", "ref_id as demandId"])
+      .where("organization_id", "=", org.id)
+      .where("kind", "=", "demanda")
+      .where("done_at", "is", null)
+      .where("stopped_at", "is", null)
+      .orderBy("ordem", "asc")
+      .execute();
+    return Promise.all(
+      itens.map(async (i) => ({
+        id: i.id,
+        demandId: i.demandId!,
+        demandDocumentIds: (
+          await getMigratorDb()
+            .selectFrom("presales_demand_documents")
+            .select("id")
+            .where("demand_id", "=", i.demandId!)
+            .execute()
+        ).map((d) => d.id),
+      })),
+    );
+  }
+  const fechar = (id: string, valores: { done_at?: string; stopped_at?: string }) =>
+    getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set(valores)
+      .where("id", "=", id)
+      .execute();
   async function executarFila() {
     const desfechos: string[] = [];
-    for (const item of fila.splice(0)) {
+    for (const item of await naFila()) {
       const r = await entregarDemanda(getAppDb(), {
         organizationId: org.id,
         demandId: item.demandId,
       });
       desfechos.push(r.desfecho);
-      if (!r.ok) continue;
+      if (!r.ok) {
+        await fechar(item.id, { stopped_at: new Date().toISOString() });
+        continue;
+      }
       for (const demandDocumentId of item.demandDocumentIds) {
         await subirDocumento(getAppDb(), { organizationId: org.id, demandDocumentId });
       }
+      await fechar(item.id, { done_at: new Date().toISOString() });
     }
     return desfechos;
   }
@@ -123,9 +156,7 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
     );
     envio = new PresalesService(
       getAppDb(),
-      {
-        entregarDemanda: async (item: (typeof fila)[number]) => void fila.push(item),
-      } as never,
+      {} as never,
       { emit: () => true } as never,
       new ConfigService({}),
       {} as never,
@@ -141,7 +172,6 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
     pedidos.clear();
     conteudos.length = 0;
     chamadas = 0;
-    fila = [];
   });
 
   afterAll(async () => {
@@ -204,6 +234,15 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
       .where("opportunity_id", "=", c.oportunidade)
       .execute();
 
+  beforeEach(async () => {
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ done_at: new Date().toISOString() })
+      .where("organization_id", "=", org.id)
+      .where("done_at", "is", null)
+      .execute();
+  });
+
   it("dois cliques: a mesma confirmação devolve a mesma demanda e o CMPCP recebe um pedido", async () => {
     const c = await cenario();
     const corpo = pedido(c);
@@ -240,11 +279,10 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
     expect(novo.sequence).toBe(2);
   });
 
-  it("queda antes do disparo: repetir dispara a mesma demanda", async () => {
+  it("sem disparo nenhum, o pedido já está na fila; repetir não cria outro", async () => {
     const c = await cenario();
     const corpo = pedido(c);
     const a = await enviar(c, corpo);
-    fila = [];
     const b = await enviar(c, corpo);
     expect(b.id).toBe(a.id);
     expect(await executarFila()).toEqual(["criada"]);
@@ -254,10 +292,8 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
   it("queda depois de o CMPCP gravar: a nova tentativa não abre segundo pedido", async () => {
     const c = await cenario();
     await enviar(c, pedido(c));
-    const item = fila[0]!;
     perderResposta = true;
     await expect(executarFila()).rejects.toThrow("não foi possível falar com o CMPCP");
-    fila = [item];
     expect(await executarFila()).toEqual(["ja_existia"]);
     expect(chamadas).toBe(2);
     expect(pedidos.size).toBe(1);
@@ -287,7 +323,7 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
   it("arquivo trocado entre a demanda entregue e o upload fica de fora, até nova confirmação", async () => {
     const c = await cenario();
     await enviar(c, pedido(c));
-    const item = fila[0]!;
+    const item = (await naFila())[0]!;
     await entregarDemanda(getAppDb(), { organizationId: org.id, demandId: item.demandId });
     await marcar(c.doc, { checksum_sha256: "e".repeat(64) });
     const r = await subirDocumento(getAppDb(), {
@@ -315,7 +351,7 @@ describe("L5: um pedido por confirmação, e nada sai sem conferir de novo", () 
     expect((await demandas(c))[0]!.delivery_error).toContain("chave do par");
     expect(chamadas).toBe(0);
     await expect(envio.reenviar(ctx(vendedor), a.id)).rejects.toThrow("confirme o reenvio");
-    expect(fila).toEqual([]);
+    expect(await naFila()).toEqual([]);
     await envio.reenviar(ctx(vendedor), a.id, true);
     expect(await executarFila()).toEqual(["criada"]);
     const trilha = await db()

@@ -5,14 +5,9 @@ import { useEffect } from "react";
  * próxima tentativa, a tela se atualiza sozinha.
  */
 export function AvisoDeEspera({
-  oQue,
-  botao,
   em,
   onPassouAHora,
 }: {
-  oQue: "demanda" | "mensagem";
-  /** Nome do botão que aparece quando as tentativas acabam. */
-  botao: string;
   em: string | null;
   onPassouAHora?: () => void;
 }) {
@@ -27,9 +22,7 @@ export function AvisoDeEspera({
     : ", em instantes";
   return (
     <span role="status" className="block" data-testid="cmpcp-sem-resposta">
-      O CMPCP não respondeu.{" "}
-      {oQue === "demanda" ? "O envio está guardado" : "A mensagem está guardada"} e o sistema tenta
-      de novo sozinho{quando}. Se as tentativas acabarem, use o botão “{botao}”.
+      O CMPCP não respondeu. A mensagem está guardada e o sistema tenta de novo sozinho{quando}.
     </span>
   );
 }

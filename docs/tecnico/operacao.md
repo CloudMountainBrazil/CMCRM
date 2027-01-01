@@ -190,6 +190,6 @@ O DEV roda `00086425` (01/01/2027, banco em `0300`) numa instalação separada, 
 - Nunca aponte o código antigo para a base nova, nem rode `docker compose up` da instalação antiga com a nova no ar (mesmas portas 3200 e 4273).
 - As variáveis `CMSAAS_BASE_URL` e `CMSAAS_INSTALLATION_API_KEY` ficam em `shared.env`. Elas habilitam a IA pelo CMSaaS: a trava é a IA desligada na organização.
 
-## Envios ao CMPCP presos (LOTE17)
+## Envios ao CMPCP (LOTE18)
 
-O sinal de vida reenvia o que não tem recibo há mais de 10 minutos (`infra/temporal/src/presales/pendentes.ts`). Filas: `presales_demand_cancellations` (`status='aprovado'`, `sent_at` nulo), `presales_update_sends` (`sent_at` nulo; `refused` = o CMPCP recusou e só sai pelo botão) e `presales_demand_documents.purge_pending_id`. Falha de uma fila aparece no log do worker como `lote17: reenvio ao CMPCP falhou`. A volta da migração 0302 se recusa enquanto houver envio pendente.
+O worker entrega a fila `presales_update_sends` a cada 3 s, sem Temporal. Item aberto é o de `done_at` nulo; `stopped_at` preenchido é recusa definitiva e só sai por "Enviar de novo" (Administração, Integrações, aba CMPCP). `send_error` traz o motivo. Falha do próprio entregador aparece no log do worker. A volta da migração `0303` se recusa enquanto houver envio na fila. A imagem anterior roda sobre o banco novo, mas não entrega o que estiver nesta fila fora das atualizações.

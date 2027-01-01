@@ -4,10 +4,9 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { decifrarTexto } from "db";
 import { desligarParComCmpcp, ligarParComCmpcp } from "../helpers/r10-cmpcp.js";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { OpportunityMessagingService } from "../../src/modules/opportunity-messaging/opportunity-messaging.service.js";
-import { OpportunityMessagingTemporalClientService } from "../../src/modules/opportunity-messaging/opportunity-messaging-temporal-client.service.js";
 import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
 import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
 import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
@@ -43,7 +42,17 @@ describe("R10: mensagens com o CMPCP", () => {
   let moduleRef: TestingModule;
   let mensagens: OpportunityMessagingService;
   let inbound: PresalesInboundService;
-  const entregas = vi.fn(async (_: { messageId: string }) => undefined);
+  /** O que está na fila de saída desta organização: mensagens e avisos de leitura. */
+  const entregas = async () =>
+    (
+      await getMigratorDb()
+        .selectFrom("presales_update_sends")
+        .select("ref_id")
+        .where("organization_id", "=", org.id)
+        .where("kind", "in", ["mensagem", "leitura"])
+        .where("done_at", "is", null)
+        .execute()
+    ).map((e) => e.ref_id);
   const db = () => getMigratorDb();
   const tenant = () => tenantOf(org, bdm);
   const linhas = () =>
@@ -111,10 +120,7 @@ describe("R10: mensagens com o CMPCP", () => {
         DbModule,
         PresalesInboundModule,
       ],
-    })
-      .overrideProvider(OpportunityMessagingTemporalClientService)
-      .useValue({ startDelivery: entregas, tentativaDoEnvio: async () => null })
-      .compile();
+    }).compile();
     mensagens = moduleRef.get(OpportunityMessagingService, { strict: false });
     inbound = moduleRef.get(PresalesInboundService);
   });
@@ -160,7 +166,7 @@ describe("R10: mensagens com o CMPCP", () => {
     expect(gravadas).toHaveLength(1);
     expect(gravadas[0]!.demand_id).toBe(demandaB.id);
     expect(gravadas[0]!.body).not.toContain("lote 2");
-    expect(entregas).toHaveBeenCalledWith({ organizationId: org.id, messageId: id });
+    expect((await entregas()).filter((e) => e === id)).toHaveLength(1);
   });
 
   it("demanda encerrada ou de fora da oportunidade não recebe; outra organização não vê", async () => {
@@ -271,9 +277,9 @@ describe("R10: mensagens com o CMPCP", () => {
     expect(depois.corpo).toMatchObject({ read_at: corpo.read_at });
     expect((await inbound.registrarLeitura(PAR, "dem-r10-a", minha!.id, corpo)).status).toBe(404);
 
-    entregas.mockClear();
+    const antes = (await entregas()).length;
     expect(await mensagens.marcarLidas(tenant(), bdm.email, oportunidade)).toEqual({ lidas: 1 });
-    expect(entregas).toHaveBeenCalledTimes(1);
+    expect(await entregas()).toHaveLength(antes + 1);
     expect(await mensagens.marcarLidas(tenant(), bdm.email, oportunidade)).toEqual({ lidas: 0 });
   });
 

@@ -4,7 +4,6 @@ import {
   ConflictException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnprocessableEntityException,
@@ -27,6 +26,7 @@ import {
   reservadorDeSaldoDeIa,
   arquivoLiberado,
   linkDoPar,
+  enviosAbertos,
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -34,6 +34,7 @@ import { PairKeyVerifierService } from "../presales-inbound/pair-key-verifier.se
 import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
 import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
+import { lerEnvios, reabrirEnvios } from "./envios.js";
 import {
   CAMPOS_DO_EDITAL,
   faltamNaFicha,
@@ -227,10 +228,23 @@ export function motivoDaFalha(erro: string | null): string {
   return `${quem}, por isso ele não vai junto; abra Documentos e tente de novo`;
 }
 
+/** A resposta do envio: a entrega já está na fila, gravada com a demanda. */
+function resultadoDoEnvio(criada: {
+  id: string;
+  demandRef: string;
+  sequence: number;
+  docsGravados: string[];
+}) {
+  return {
+    id: criada.id,
+    demandRef: criada.demandRef,
+    sequence: criada.sequence,
+    documentos: criada.docsGravados.length,
+  };
+}
+
 @Injectable()
 export class PresalesService {
-  private readonly logger = new Logger(PresalesService.name);
-
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
@@ -581,80 +595,7 @@ export class PresalesService {
   }
 
   /** O histórico de demandas da oportunidade (D26): várias, com ordem e estado de cada uma. */
-  /**
-   * Demanda em "Entregando" (ou arquivo "aguardando" numa entregue) sem execução viva não anda
-   * mais sozinha: vira falha, com motivo, para a tela oferecer o Reenviar. Nada é reenviado aqui.
-   */
-  private async liberarEntregasParadas(tenantContext: TenantContext, opportunityId: string) {
-    const suspeitas = await withTenant(this.db, tenantContext, async (trx) =>
-      trx
-        .selectFrom("presales_demands as dem")
-        .select(["dem.id", "dem.delivery_status as deliveryStatus"])
-        .where("dem.opportunity_id", "=", opportunityId)
-        .where((eb) =>
-          eb.or([
-            eb("dem.delivery_status", "=", "entregando"),
-            eb.and([
-              eb("dem.delivery_status", "=", "entregue"),
-              eb.exists(
-                eb
-                  .selectFrom("presales_demand_documents as d")
-                  .select("d.id")
-                  .whereRef("d.demand_id", "=", "dem.id")
-                  .where("d.upload_status", "=", "pendente"),
-              ),
-            ]),
-          ]),
-        )
-        .execute(),
-    );
-    for (const demanda of suspeitas) {
-      if ((await this.temporal.entregaEmAndamento(demanda.id)) !== false) continue;
-      // O filtro pelo estado protege a entrega que terminou entre a leitura e esta gravação.
-      await withTenant(this.db, tenantContext, async (trx) => {
-        if (demanda.deliveryStatus === "entregando") {
-          await trx
-            .updateTable("presales_demands")
-            .set({
-              delivery_status: "falhou",
-              delivery_error: "O envio parou sem a confirmação do CMPCP. Use Reenviar.",
-            })
-            .where("id", "=", demanda.id)
-            .where("delivery_status", "=", "entregando")
-            .execute();
-          return;
-        }
-        await trx
-          .updateTable("presales_demand_documents")
-          .set({
-            upload_status: "falhou",
-            upload_error: "O arquivo não chegou ao CMPCP: o envio parou. Use Reenviar arquivo.",
-          })
-          .where("demand_id", "=", demanda.id)
-          .where("upload_status", "=", "pendente")
-          .execute();
-      });
-    }
-  }
-
   async listarDemandas(tenantContext: TenantContext, opportunityId: string, viewerEmail?: string) {
-    await this.liberarEntregasParadas(tenantContext, opportunityId);
-    const lista = await this.lerDemandas(tenantContext, opportunityId, viewerEmail);
-    return Promise.all(
-      lista.map(async (d) => ({
-        ...d,
-        proximaTentativa: ["pendente", "entregando"].includes(d.deliveryStatus)
-          ? await this.temporal.tentativaDaEntrega(d.id)
-          : null,
-      })),
-    );
-  }
-
-  private async lerDemandas(
-    tenantContext: TenantContext,
-    opportunityId: string,
-    viewerEmail?: string,
-  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = viewerEmail
         ? await trx
@@ -811,23 +752,17 @@ export class PresalesService {
       const decideOProprio =
         pediuAlgum && (await resolverLiderDireto(trx, viewer.id)).userId === viewer.id;
 
-      // LOTE17: atualização que o CMPCP não confirmou (queda) ou recusou.
-      const naoEnviadas = await trx
-        .selectFrom("presales_update_sends")
-        .select(["demand_id as demandId", "send_error as erro"])
-        .where(
-          "demand_id",
-          "in",
-          demandas.map((d) => d.id),
-        )
-        .where("sent_at", "is", null)
-        .where("send_error", "is not", null)
-        .orderBy("created_at", "desc")
-        .execute();
+      // LOTE18: o que desta oportunidade ainda não chegou ao CMPCP.
+      const demandIds = demandas.map((d) => d.id);
+      const envios = await lerEnvios(trx, { demandIds });
+      const cancelamentosNaFila = new Set(
+        (await enviosAbertos(trx)).filter((e) => e.kind === "cancelamento").map((e) => e.demandId),
+      );
 
       return demandas.map((d) => ({
         ...d,
-        atualizacaoNaoEnviada: naoEnviadas.find((u) => u.demandId === d.id)?.erro ?? null,
+        envios: envios.filter((e) => e.demandId === d.id),
+        cancelamentoNaFila: cancelamentosNaFila.has(d.id),
         documentos: docs.filter((doc) => doc.demandId === d.id),
         // `details` (migration 0121) só vai quando existe: o tipo do front é `details?:`, e um
         // `null` em cima dele quebraria `Object.entries(evento.details)` em quem o lê sem guarda.
@@ -837,16 +772,8 @@ export class PresalesService {
         projeto: retratoComLinkDoPar(retratos.find((r) => r.demandId === d.id)),
         cancelamentos: cancelamentos
           .filter((c) => c.demandId === d.id)
-          .map(({ requestedById, decidedById, ...c }, i, daDemanda) => ({
+          .map(({ requestedById, decidedById, ...c }) => ({
             ...c,
-            // Só o pedido aprovado mais novo, que falhou e não foi executado lá.
-            podeReenviar:
-              c.status === "aprovado" &&
-              !!c.sendError &&
-              !c.outcome &&
-              !c.acknowledgedAt &&
-              !["returned", "cancelled", "completed"].includes(d.remoteStatus ?? "") &&
-              !daDemanda.slice(0, i).some((n) => n.status === "aprovado"),
             approverIsRequester: c.approverUserId === requestedById,
             selfDecided: !!decidedById && decidedById === requestedById,
             viewerCanDecide:
@@ -980,10 +907,8 @@ export class PresalesService {
   /**
    * Cria a demanda e entrega em segundo plano (D10).
    *
-   * A ordem importa: a demanda é gravada ANTES de o workflow começar. Se o Temporal estiver fora
-   * do ar, o pedido do vendedor não se perde — ele fica `pendente` e visível, e reenviar é um
-   * botão. O contrário (disparar e gravar depois) produziria demanda entregue do outro lado sem
-   * registro nenhum deste.
+   * A demanda e o item da fila de saída nascem na mesma transação (gatilho da 0303): com o
+   * CMPCP ou o Temporal fora, o pedido do vendedor não se perde e sai quando der.
    */
   async criarDemanda(
     tenantContext: TenantContext,
@@ -1294,7 +1219,7 @@ export class PresalesService {
       };
     });
     if (criada.existente) return this.devolverRepetida(tenantContext, criada.existente);
-    return this.iniciarEntrega(tenantContext, criada.criada!);
+    return resultadoDoEnvio(criada.criada!);
   }
 
   private async impressaoDaChave(): Promise<string | null> {
@@ -1316,51 +1241,12 @@ export class PresalesService {
         .execute(),
     );
     const criada = { ...demanda, docsGravados: docs.map((d) => d.id) };
-    if (demanda.pendente) return this.iniciarEntrega(tenantContext, criada);
+    if (demanda.pendente) return resultadoDoEnvio(criada);
     return {
       id: demanda.id,
       demandRef: demanda.demandRef,
       sequence: demanda.sequence,
       documentos: docs.length,
-    };
-  }
-
-  private async iniciarEntrega(
-    tenantContext: TenantContext,
-    criada: { id: string; demandRef: string; sequence: number; docsGravados: string[] },
-  ) {
-    // O workflow começa DEPOIS do commit, e nunca dentro dele: uma activity que rode antes do
-    // commit lê um banco onde a demanda ainda não existe e devolve "demanda não encontrada" —
-    // uma falha que só aparece sob carga, e some quando alguém vai reproduzir.
-    //
-    // Gravar primeiro e disparar depois também é o que preserva o pedido do vendedor quando o
-    // Temporal está fora do ar: a demanda fica `pendente`, visível na tela, e reenviar é um botão.
-    try {
-      await this.temporal.entregarDemanda({
-        organizationId: tenantContext.organizationId,
-        demandId: criada.id,
-        demandDocumentIds: criada.docsGravados,
-      });
-    } catch (erro) {
-      this.logger.error(
-        `cdc16-f2: falha ao iniciar a entrega da demanda ${criada.demandRef}: ${erro instanceof Error ? erro.message : String(erro)}`,
-      );
-      await withTenant(this.db, tenantContext, async (trx) => {
-        await trx
-          .updateTable("presales_demands")
-          .set({
-            delivery_error: "não foi possível iniciar a entrega em segundo plano — use Reenviar",
-          })
-          .where("id", "=", criada.id)
-          .execute();
-      });
-    }
-
-    return {
-      id: criada.id,
-      demandRef: criada.demandRef,
-      sequence: criada.sequence,
-      documentos: criada.docsGravados.length,
     };
   }
 
@@ -1397,19 +1283,9 @@ export class PresalesService {
     }
     const fingerprint = await this.impressaoDaChave();
 
-    const docs = await withTenant(this.db, tenantContext, async (trx) =>
-      trx
-        .selectFrom("presales_demand_documents")
-        .select(["id"])
-        .where("demand_id", "=", demandId)
-        .where("upload_status", "!=", "ja_existia")
-        .execute(),
-    );
-
     const entregue = demanda.deliveryStatus === "entregue";
-    // Os arquivos voltam a "pendente" ANTES de a entrega começar: a tela muda na hora, e um envio
-    // rápido não é sobrescrito depois.
-    const retomados = await withTenant(this.db, tenantContext, async (trx) => {
+    // A fila reabre na mesma transação que volta os estados (gatilhos da 0303).
+    await withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("presales_demands")
         .set({
@@ -1419,151 +1295,54 @@ export class PresalesService {
         })
         .where("id", "=", demandId)
         .execute();
-      if (!entregue) return [];
-      const linhas = await trx
-        .updateTable("presales_demand_documents")
-        .set({ upload_status: "pendente", upload_error: null })
-        .where("demand_id", "=", demandId)
-        .where("upload_status", "=", "falhou")
-        .returning("id")
-        .execute();
-      return linhas.map((l) => l.id);
-    });
-
-    try {
-      await this.temporal.entregarDemanda({
-        organizationId: tenantContext.organizationId,
-        demandId,
-        demandDocumentIds: docs.map((d) => d.id),
-      });
-    } catch (erro) {
-      if (retomados.length > 0) {
-        await withTenant(this.db, tenantContext, async (trx) => {
-          await trx
-            .updateTable("presales_demand_documents")
-            .set({
-              upload_status: "falhou",
-              upload_error:
-                "O arquivo não chegou ao CMPCP: não foi possível iniciar o reenvio. Use Reenviar arquivo.",
-            })
-            .where("id", "in", retomados)
-            .where("upload_status", "=", "pendente")
-            .execute();
-        });
+      if (entregue) {
+        await trx
+          .updateTable("presales_demand_documents")
+          .set({ upload_status: "pendente", upload_error: null })
+          .where("demand_id", "=", demandId)
+          .where("upload_status", "=", "falhou")
+          .execute();
       }
-      throw erro;
-    }
+      await reabrirEnvios(trx, { demandId });
+    });
     return { ok: true };
   }
 
-  /**
-   * LOTE17: o mesmo pedido de cancelamento, já aprovado, de novo. Mesma identidade: a demanda no
-   * CMPCP; cancelar o que já está cancelado devolve o mesmo 200.
-   */
-  async reenviarCancelamento(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    cancellationId: string,
-  ) {
-    const pedido = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .selectFrom("presales_demand_cancellations as c")
-        .innerJoin("presales_demands as d", "d.id", "c.demand_id")
-        .select([
-          "c.demand_id as demandId",
-          "c.decided_at as decidedAt",
-          "d.remote_status as remoteStatus",
-        ])
-        .where("c.id", "=", cancellationId)
-        .executeTakeFirst(),
-    );
-    if (!pedido) throw new NotFoundException("pedido de cancelamento não encontrado");
-    await this.assertDemandaVisivel(tenantContext, viewerEmail, pedido.demandId);
-    if (["returned", "cancelled", "completed"].includes(pedido.remoteStatus ?? "")) {
-      throw new ConflictException("Esta demanda já foi encerrada no CMPCP.");
-    }
-    const retomado = await withTenant(this.db, tenantContext, async (trx) => {
-      const maisNovo = await trx
-        .selectFrom("presales_demand_cancellations")
-        .select("id")
-        .where("demand_id", "=", pedido.demandId)
-        .where("status", "=", "aprovado")
-        .where("decided_at", ">", pedido.decidedAt as never)
-        .executeTakeFirst();
-      if (maisNovo) return false;
-      // A posse pela própria gravação: duplo clique, só o primeiro segue.
-      const r = await trx
-        .updateTable("presales_demand_cancellations")
-        .set({ send_error: null, sent_at: null })
-        .where("id", "=", cancellationId)
-        .where("status", "=", "aprovado")
-        .where("send_error", "is not", null)
-        .where("outcome", "is", null)
-        .where("acknowledged_at", "is", null)
-        .executeTakeFirst();
-      return r.numUpdatedRows > 0n;
-    });
-    if (!retomado) {
-      throw new ConflictException("Não há envio deste cancelamento para repetir.");
-    }
-    try {
-      await this.temporal.cancelarDemanda({
-        organizationId: tenantContext.organizationId,
-        cancellationId,
-      });
-    } catch (erro) {
-      await this.anotarCancelamentoNaoIniciado(tenantContext, cancellationId);
-      throw erro;
-    }
-    return { ok: true };
+  /** LOTE18: os envios que não chegaram (aba do CMPCP na Administração). */
+  envios(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) => lerEnvios(trx));
   }
 
-  private async anotarCancelamentoNaoIniciado(tenantContext: TenantContext, id: string) {
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .updateTable("presales_demand_cancellations")
-        .set({ send_error: "o envio ao CMPCP não começou" })
-        .where("id", "=", id)
-        .execute(),
-    );
-  }
-
-  /** LOTE17: as atualizações que não chegaram, na ordem em que nasceram, com a mesma chave e corpo. */
-  async reenviarAtualizacoes(tenantContext: TenantContext, demandId: string) {
-    const presas = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .updateTable("presales_update_sends")
-        .set({ send_error: null, refused: false })
-        .where("demand_id", "=", demandId)
-        .where("sent_at", "is", null)
-        .where("send_error", "is not", null)
-        .returning(["idempotency_key as idempotencyKey", "body as corpo", "created_at as criada"])
-        .execute(),
-    );
-    if (presas.length === 0) {
-      throw new ConflictException("Não há atualização para enviar de novo.");
+  /** "Enviar de novo": o mesmo item, com a mesma identidade. */
+  async reenviarEnvio(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const item = (await withTenant(this.db, tenantContext, enviosAbertos)).find((e) => e.id === id);
+    if (!item) throw new NotFoundException("Este envio não está mais na fila.");
+    if (item.demandId) {
+      await this.assertDemandaVisivel(tenantContext, viewerEmail, item.demandId);
+    } else {
+      const quem = await withTenant(this.db, tenantContext, (trx) =>
+        trx.selectFrom("users").select("role").where("email", "=", viewerEmail).executeTakeFirst(),
+      );
+      if (quem?.role !== "org_admin") throw new NotFoundException("envio não encontrado");
     }
-    presas.sort((a, b) => a.criada.getTime() - b.criada.getTime());
-    for (const { idempotencyKey, corpo } of presas) {
-      try {
-        await this.temporal.atualizarDemanda({
-          organizationId: tenantContext.organizationId,
-          demandId,
-          idempotencyKey,
-          corpo,
-        });
-      } catch (erro) {
-        await withTenant(this.db, tenantContext, (trx) =>
-          trx
-            .updateTable("presales_update_sends")
-            .set({ send_error: "o envio ao CMPCP não começou" })
-            .where("demand_id", "=", demandId)
-            .where("sent_at", "is", null)
-            .execute(),
-        );
-        throw erro;
+    if (item.bloqueado) {
+      throw new ConflictException("Este envio espera o anterior da mesma demanda.");
+    }
+    // Demanda e arquivo parados passam pelas conferências do reenvio (par e antivírus).
+    if (item.parado && (item.kind === "demanda" || item.kind === "arquivo")) {
+      await this.reenviar(tenantContext, item.demandId!, true);
+    }
+    await withTenant(this.db, tenantContext, async (trx) => {
+      if (item.kind === "mensagem") {
+        await trx
+          .updateTable("opportunity_messages")
+          .set({ delivery_status: "pendente", delivery_error: null })
+          .where("id", "=", item.refId!)
+          .where("delivery_status", "=", "falhou")
+          .execute();
       }
-    }
+      await reabrirEnvios(trx, { id });
+    });
     return { ok: true };
   }
 
@@ -1641,11 +1420,18 @@ export class PresalesService {
         .where("status", "=", "aprovado")
         .where("send_error", "is", null)
         .executeTakeFirst();
-      if (aprovado) {
+      const naFila = await trx
+        .selectFrom("presales_update_sends")
+        .select("id")
+        .where("demand_id", "=", demanda.id)
+        .where("kind", "=", "cancelamento")
+        .where("done_at", "is", null)
+        .executeTakeFirst();
+      if (aprovado || naFila) {
         throw new ConflictException({
           statusCode: 409,
           error: "cancellation_approved",
-          message: "o cancelamento desta demanda já foi aprovado e está sendo encaminhado",
+          message: "já há um cancelamento desta demanda aprovado, esperando o envio ao CMPCP",
         });
       }
 
@@ -1818,120 +1604,91 @@ export class PresalesService {
       return linha;
     });
 
-    if (decisao.aprovado && !cancelamentoLocal) {
-      // Só agora sai daqui — e sai pelo worker, com retentativa: o PreSales pode estar fora do ar,
-      // e a decisão do líder não pode depender disso.
-      try {
-        await this.temporal.cancelarDemanda({
-          organizationId: tenantContext.organizationId,
-          cancellationId,
-        });
-      } catch (erro) {
-        // Sem o envio na fila, a falha fica no pedido e a tela oferece enviar de novo.
-        await this.anotarCancelamentoNaoIniciado(tenantContext, cancellationId);
-        throw erro;
-      }
-    }
-
     return { id: cancellationId, status: decisao.aprovado ? "aprovado" : "recusado" };
   }
 
   /**
-   * A oportunidade mudou depois do envio: o PreSales é AVISADO (D27), e a perda é um caso disto
-   * (D29).
-   *
-   * Nunca lança para quem chamou. Quem chama é o fluxo do CRM — mover a oportunidade de etapa,
-   * editar o valor —, e esse trabalho não pode falhar porque a integração está fora do ar. É a
-   * mesma regra que atravessa a frente inteira, e o preço é dito em voz alta: com o PreSales
-   * inalcançável, o worker retenta; esgotadas as tentativas, a atualização não chega e o
-   * pré-vendas continua com o retrato anterior, que é o que ele tinha antes de qualquer coisa.
+   * A oportunidade mudou depois do envio: o CMPCP é AVISADO (D27), e a perda é um caso disto
+   * (D29). Grava na fila de saída DENTRO da transação do ato: quem entrega é o worker.
    */
   async avisarMudancaDaOportunidade(
-    tenantContext: TenantContext,
+    trx: Transaction<Database>,
+    organizationId: string,
     viewerEmail: string,
     opportunityId: string,
     nota: string,
   ): Promise<void> {
-    try {
-      const alvos = await demandasAtualizaveis(this.db, tenantContext, opportunityId);
-      if (alvos.length === 0) return;
+    const alvos = await demandasAtualizaveis(trx, opportunityId);
+    if (alvos.length === 0) return;
 
-      const contexto = await withTenant(this.db, tenantContext, async (trx) => {
-        const oportunidade = await trx
-          .selectFrom("opportunities")
-          .leftJoin("stages", "stages.id", "opportunities.stage_id")
-          .select([
-            "opportunities.id",
-            "opportunities.name",
-            "opportunities.deal_type as dealType",
-            "opportunities.value",
-            "opportunities.currency",
-            "opportunities.probability",
-            "opportunities.expected_close_date as expectedCloseDate",
-            "opportunities.risks",
-            "opportunities.origin",
-            "stages.name as stageName",
-          ])
-          .where("opportunities.id", "=", opportunityId)
-          .executeTakeFirst();
-        const autor = await trx
-          .selectFrom("users")
-          .select(["id", "name"])
-          .where("email", "=", viewerEmail)
-          .executeTakeFirst();
-        return { oportunidade, autor };
+    const oportunidade = await trx
+      .selectFrom("opportunities")
+      .leftJoin("stages", "stages.id", "opportunities.stage_id")
+      .select([
+        "opportunities.id",
+        "opportunities.name",
+        "opportunities.deal_type as dealType",
+        "opportunities.value",
+        "opportunities.currency",
+        "opportunities.probability",
+        "opportunities.expected_close_date as expectedCloseDate",
+        "opportunities.risks",
+        "opportunities.origin",
+        "stages.name as stageName",
+      ])
+      .where("opportunities.id", "=", opportunityId)
+      .executeTakeFirst();
+    if (!oportunidade) return;
+    const autor = await trx
+      .selectFrom("users")
+      .select(["id", "name"])
+      .where("email", "=", viewerEmail)
+      .executeTakeFirst();
+
+    const agora = new Date();
+    const corpo = {
+      opportunity: retratoDaOportunidade(oportunidade as never),
+      ...(autor ? { changed_by: { crm_user_id: autor.id, name: autor.name ?? "CRM" } } : {}),
+      changed_at: agora.toISOString(),
+    };
+
+    // R2-03: só quem anunciou suporte recebe a limpeza explícita.
+    const { demandClearSupported } = await lerEstadoDoPar(trx);
+    for (const alvo of alvos) {
+      const limpar = demandClearSupported
+        ? await camposLimpos(trx, opportunityId, corpo.opportunity, alvo)
+        : [];
+      // A que ainda espera será superada por esta: o que ela tinha a dizer (a perda, por
+      // exemplo) vai junto.
+      const esperando = await trx
+        .selectFrom("presales_update_sends")
+        .select("body")
+        .where("demand_id", "=", alvo.id)
+        .where("kind", "=", "atualizacao")
+        .where("done_at", "is", null)
+        .where("sent_at", "is", null)
+        .orderBy("ordem", "asc")
+        .execute();
+      const notas = esperando.flatMap((e) => {
+        const n = (e.body as { notas?: string[]; note?: string } | null) ?? {};
+        return n.note ? n.note.split("\n") : [];
       });
-      if (!contexto.oportunidade) return;
-
-      const agora = new Date();
-      const corpo = {
-        opportunity: retratoDaOportunidade(contexto.oportunidade as never),
-        ...(contexto.autor
-          ? { changed_by: { crm_user_id: contexto.autor.id, name: contexto.autor.name ?? "CRM" } }
-          : {}),
-        changed_at: agora.toISOString(),
-        note: nota,
-      };
-
-      // R2-03: só quem anunciou suporte recebe a limpeza explícita.
-      const { demandClearSupported } = await lerEstadoDoPar(this.db);
-      for (const alvo of alvos) {
-        const limpar = demandClearSupported
-          ? await withTenant(this.db, tenantContext, (trx) =>
-              camposLimpos(trx, opportunityId, corpo.opportunity, alvo),
-            )
-          : [];
-        const idempotencyKey = chaveDaAtualizacao(alvo.id, agora);
-        const corpoDoAlvo = {
-          ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
-          ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
-        };
-        // LOTE17: a fila antes do disparo. Se o disparo ou o CMPCP falharem, o pedido continua aqui.
-        await withTenant(this.db, tenantContext, (trx) =>
-          trx
-            .insertInto("presales_update_sends")
-            .values({
-              organization_id: tenantContext.organizationId,
-              demand_id: alvo.id,
-              idempotency_key: idempotencyKey,
-              body: JSON.stringify(corpoDoAlvo),
-            })
-            .onConflict((oc) => oc.columns(["organization_id", "idempotency_key"]).doNothing())
-            .execute(),
-        );
-        await this.temporal.atualizarDemanda({
-          organizationId: tenantContext.organizationId,
-          demandId: alvo.id,
-          idempotencyKey,
-          corpo: corpoDoAlvo,
-        });
-      }
-    } catch (err) {
-      this.logger.warn(
-        `cdc16 F7: falha ao avisar o CMPCP sobre a mudança da oportunidade ${opportunityId}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
+      const note = [...new Set([...notas, nota])].slice(-5).join("\n");
+      await trx
+        .insertInto("presales_update_sends")
+        .values({
+          organization_id: organizationId,
+          demand_id: alvo.id,
+          opportunity_id: opportunityId,
+          grupo: `demanda:${alvo.id}`,
+          idempotency_key: `${chaveDaAtualizacao(alvo.id, agora)}-${randomUUID().slice(0, 8)}`,
+          body: JSON.stringify({
+            ...comMargemDoEnvio(corpo, alvo.margemDoEnvio),
+            note,
+            ...(limpar.length > 0 ? { opportunity_clear: limpar } : {}),
+          }),
+        })
+        .execute();
     }
   }
 

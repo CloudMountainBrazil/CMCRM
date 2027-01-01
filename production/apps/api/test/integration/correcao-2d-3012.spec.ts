@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { registrarVerificacao, resolveCmsaasApiKey } from "db";
+import { registrarVerificacao, resolveCmsaasApiKey, withTenant } from "db";
 import { AiAnalysisService } from "../../src/modules/ai-analysis/ai-analysis.service.js";
 import { DocumentsService } from "../../src/modules/documents/documents.service.js";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
@@ -102,7 +102,6 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
       getAppDb(),
       {
         entregarDemanda: async () => undefined,
-        atualizarDemanda: async (p: (typeof patches)[number]) => void patches.push(p),
       } as never,
       { emit: () => true } as never,
       config,
@@ -334,6 +333,28 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
     expect(await nomes()).not.toContain("apelido");
   });
 
+  /** O aviso entra na fila na transação do ato: o teste lê o que ficou gravado. */
+  async function avisarMudanca(oportunidadeId: string, nota: string) {
+    const fila = () =>
+      getMigratorDb()
+        .selectFrom("presales_update_sends")
+        .select(["id", "demand_id as demandId", "body as corpo"])
+        .where("organization_id", "=", org.id)
+        .where("kind", "=", "atualizacao")
+        .where("done_at", "is", null);
+    await withTenant(getAppDb(), ctx(vendedor), (trx) =>
+      envio.avisarMudancaDaOportunidade(trx, org.id, vendedor.email, oportunidadeId, nota),
+    );
+    const novos = await fila().execute();
+    patches.push(...(novos as never[]));
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ done_at: new Date().toISOString() })
+      .where("organization_id", "=", org.id)
+      .where("done_at", "is", null)
+      .execute();
+  }
+
   it("R2-03: opportunity_clear só com o aviso do CMPCP, e só do que tinha valor", async () => {
     await db()
       .updateTable("opportunities")
@@ -380,7 +401,7 @@ describe("etapa 2D: anexo no lead, ficha só com o marcado, apelido e limpeza de
         queueEnabled: true,
         demandClearSupported: suporta,
       });
-      await envio.avisarMudancaDaOportunidade(ctx(vendedor), vendedor.email, oportunidade, "x");
+      await avisarMudanca(oportunidade, "x");
       return patches.find((p) => p.demandId === r.id)!.corpo;
     };
     expect(await avisar(false)).not.toHaveProperty("opportunity_clear");

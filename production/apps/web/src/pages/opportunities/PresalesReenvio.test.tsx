@@ -1,12 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const reenviarCancelamento = vi.fn(() => Promise.resolve({ ok: true }));
-const reenviarAtualizacoes = vi.fn(() => Promise.resolve({ ok: true }));
+const reenviar = vi.fn(() => Promise.resolve({ ok: true }));
 vi.mock("../../api/presales.js", async (original) => ({
   ...(await original<typeof import("../../api/presales.js")>()),
-  retryPresalesCancellation: reenviarCancelamento,
-  retryPresalesUpdates: reenviarAtualizacoes,
+  retryPresalesEnvio: reenviar,
 }));
 vi.mock("../../shared/ComEscrita.js", () => ({
   ComEscrita: ({ children }: { children: unknown }) => <>{children}</>,
@@ -16,9 +14,24 @@ vi.mock("../../shared/permissao.js", async (original) => ({
   usePodeEscrever: () => true,
 }));
 
-const { CartaoDaDemanda } = await import("./PresalesPanel.js");
+const { CartaoDaDemanda, cabePedirCancelamento } = await import("./PresalesPanel.js");
 
-const demanda = (podeReenviar: boolean, atualizacao: string | null) =>
+const envio = (id: string, tipo: string, oQue: string, extra: object = {}) => ({
+  id,
+  tipo,
+  oQue,
+  parado: true,
+  demandId: "d1",
+  opportunityId: "o1",
+  oportunidade: "Prova",
+  desde: "2027-01-01T10:00:00Z",
+  motivo: "O CMPCP recusou o pedido (código 422).",
+  proximaTentativa: null,
+  podeEnviarDeNovo: true,
+  ...extra,
+});
+
+const demanda = (envios: object[], cancelamentoNaFila = false) =>
   ({
     id: "d1",
     demandRef: "DEM-1",
@@ -29,49 +42,44 @@ const demanda = (podeReenviar: boolean, atualizacao: string | null) =>
     sheet: { title: "Prova" },
     sentAt: "2027-01-01T10:00:00Z",
     remotePendingUpdates: 0,
-    atualizacaoNaoEnviada: atualizacao,
+    envios,
+    cancelamentoNaFila,
     eventos: [],
     projeto: null,
     documentos: [],
-    cancelamentos: [
-      {
-        id: "c1",
-        status: "aprovado",
-        justification: "motivo do pedido",
-        createdAt: "2027-01-01T10:00:00Z",
-        decidedAt: "2027-01-01T10:05:00Z",
-        sentAt: null,
-        acknowledgedAt: null,
-        outcome: null,
-        sendError: podeReenviar ? "O cancelamento não chegou ao CMPCP." : null,
-        podeReenviar,
-      },
-    ],
+    cancelamentos: [],
   }) as never;
 
-describe("LOTE17: a tela diz que não foi e oferece enviar de novo", () => {
-  it("cancelamento e atualização que não chegaram", async () => {
-    render(
-      <CartaoDaDemanda
-        demanda={demanda(true, "A atualização não chegou ao CMPCP.")}
-        medias={null}
-        onMudou={() => undefined}
-      />,
-    );
-    expect(screen.getByText(/Situação: não foi entregue ao CMPCP/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Enviar cancelamento de novo" }));
-    await waitFor(() => expect(reenviarCancelamento).toHaveBeenCalledWith("c1"));
-    const botao = screen.getByRole("button", { name: "Enviar atualização de novo" });
-    await waitFor(() => expect(botao).toBeEnabled());
-    fireEvent.click(botao);
-    await waitFor(() => expect(reenviarAtualizacoes).toHaveBeenCalledWith("d1"));
+const cartao = (d: never) =>
+  render(<CartaoDaDemanda demanda={d} medias={null} onMudou={() => undefined} />);
+
+describe("LOTE18: o cartão mostra o que não chegou e manda de novo", () => {
+  it("atualização parada: motivo em português e um clique", async () => {
+    cartao(demanda([envio("e1", "atualizacao", "Atualização da oportunidade")]));
+    expect(screen.getByText("Atualização da oportunidade")).toBeInTheDocument();
+    expect(screen.getByText(/recusou o pedido/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
+    await waitFor(() => expect(reenviar).toHaveBeenCalledWith("e1"));
   });
 
-  it("enquanto tenta, diz a caminho e não oferece o reenvio", () => {
-    render(
-      <CartaoDaDemanda demanda={demanda(false, null)} medias={null} onMudou={() => undefined} />,
+  it("arquivo só sai depois de confirmar", async () => {
+    reenviar.mockClear();
+    cartao(demanda([envio("e2", "arquivo", "Arquivo edital.pdf")]));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
+    expect(reenviar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar o envio" }));
+    await waitFor(() => expect(reenviar).toHaveBeenCalledWith("e2"));
+  });
+
+  it("o que espera o anterior não tem botão", () => {
+    cartao(
+      demanda([envio("e3", "mensagem", "Mensagem", { parado: false, podeEnviarDeNovo: false })]),
     );
-    expect(screen.getByText(/Situação: a caminho do CMPCP/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /de novo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enviar de novo" })).toBeNull();
+  });
+
+  it("Cancelar demanda some quando já há cancelamento esperando", () => {
+    expect(cabePedirCancelamento(demanda([]))).toBe(true);
+    expect(cabePedirCancelamento(demanda([], true))).toBe(false);
   });
 });

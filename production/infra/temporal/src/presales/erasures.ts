@@ -1,20 +1,21 @@
 import { resolvePairKey, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
-import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
-import { enviarEsquecimento, PortaIndisponivelError, verificarPar } from "./port-client.js";
+import {
+  Aguardar,
+  enviarEsquecimento,
+  PortaIndisponivelError,
+  verificarPar,
+} from "./port-client.js";
 
 /**
  * R10, seção 13: a saída do aviso de esquecimento. Vai só identificador e instante. Sem recibo
  * válido (queda, qualquer recusa, par sem endereço, CMPCP antigo) a linha continua pendente, com o
- * motivo à vista, e a exceção faz o Temporal tentar de novo. Nunca vira falha definitiva.
+ * motivo à vista, e a fila (`entregador.ts`) tenta de novo. Nunca vira falha definitiva.
  */
 export interface AvisoInput {
   organizationId: string;
   userId: string;
 }
-
-/** O CMPCP respondeu e recusou ESTE aviso: os demais podem sair. */
-class AvisoRecusadoError extends PortaIndisponivelError {}
 
 async function enviar(pairKey: string, userId: string, erasedAt: string): Promise<string | null> {
   const par = await verificarPar(pairKey);
@@ -32,7 +33,7 @@ async function enviar(pairKey: string, userId: string, erasedAt: string): Promis
     r.corpo.receipt_id !== "";
   if (valido) return null;
   const motivo = `O CMPCP respondeu ${r.status} sem recibo válido.`;
-  throw new AvisoRecusadoError(motivo);
+  throw new Aguardar(motivo);
 }
 
 export async function entregarAvisoDeEsquecimento(
@@ -52,7 +53,6 @@ export async function entregarAvisoDeEsquecimento(
   if (!aviso) return "nada";
 
   let motivo: string | null;
-  let recusado = false;
   try {
     const pairKey = await resolvePairKey(db);
     motivo = pairKey
@@ -60,12 +60,12 @@ export async function entregarAvisoDeEsquecimento(
       : "Sem ligação ativa com o CMPCP.";
   } catch (erro) {
     if (!(erro instanceof PortaIndisponivelError)) throw erro;
-    recusado = erro instanceof AvisoRecusadoError;
-    motivo = recusado
-      ? erro.message
-      : erro.status
-        ? `O CMPCP respondeu ${erro.status} sem recibo válido.`
-        : "O CMPCP está fora do ar ou sem endereço configurado.";
+    motivo =
+      erro instanceof Aguardar
+        ? erro.message
+        : erro.status
+          ? `O CMPCP respondeu ${erro.status} sem recibo válido.`
+          : "O CMPCP está fora do ar ou sem endereço configurado.";
   }
   await withTenant(db, tenant, (trx) =>
     trx
@@ -79,36 +79,6 @@ export async function entregarAvisoDeEsquecimento(
       .where("delivered_at", "is", null)
       .execute(),
   );
-  if (motivo) throw new (recusado ? AvisoRecusadoError : PortaIndisponivelError)(motivo);
+  if (motivo) throw new Aguardar(motivo);
   return "entregue";
-}
-
-/** A cada heartbeat: o que ficou sem workflow (reaplicação, Temporal fora) sai por aqui. */
-export async function reenviarAvisosPendentes(db: Kysely<Database>): Promise<number> {
-  const organizacoes = await organizacoesAgendadas(db);
-  let entregues = 0;
-  for (const { id: organizationId } of organizacoes) {
-    const pendentes = await withTenant(db, { organizationId }, (trx) =>
-      trx
-        .selectFrom("pair_erasure_notices")
-        .select("user_id as userId")
-        .where("origin", "=", "cmcrm")
-        .where("delivered_at", "is", null)
-        .orderBy("created_at", "asc")
-        .limit(50)
-        .execute(),
-    );
-    for (const { userId } of pendentes) {
-      try {
-        if ((await entregarAvisoDeEsquecimento(db, { organizationId, userId })) === "entregue") {
-          entregues++;
-        }
-      } catch (erro) {
-        if (erro instanceof AvisoRecusadoError) continue;
-        if (!(erro instanceof PortaIndisponivelError)) throw erro;
-        return entregues;
-      }
-    }
-  }
-  return entregues;
 }

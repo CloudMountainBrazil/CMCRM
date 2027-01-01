@@ -1,4 +1,4 @@
-import { Inject, Injectable, Module, Logger } from "@nestjs/common";
+import { Inject, Injectable, Module } from "@nestjs/common";
 import { PrivacyTemporalClientService } from "../privacy/privacy-temporal-client.service.js";
 
 /**
@@ -33,8 +33,6 @@ export interface UserAuditPurger {
 
 @Injectable()
 export class TemporalUserAuditPurger implements UserAuditPurger {
-  private readonly logger = new Logger("TemporalUserAuditPurger");
-
   constructor(
     @Inject(PrivacyTemporalClientService) private readonly temporal: PrivacyTemporalClientService,
   ) {}
@@ -47,12 +45,6 @@ export class TemporalUserAuditPurger implements UserAuditPurger {
     // AUD12, item 2: toda eliminação de conta (tela e R19) passa por aqui; o livro fora do banco
     // recebe só ids e é idempotente (a repetição da eliminação não duplica a linha).
     await this.temporal.recordErasure({ organizationId, kind: "usuario", subjectId: localUserId });
-    // R10, seção 13: a fila já está no banco; se o workflow não subir, o heartbeat a leva.
-    try {
-      await this.temporal.startPairErasureNotice({ organizationId, userId: localUserId });
-    } catch {
-      this.logger.warn("aviso de esquecimento ao CMPCP fica para o próximo heartbeat");
-    }
     if (scope.adiada) return { auditEntriesDeleted: 0 };
     return this.temporal.purgeSubjectAudit(
       organizationId,

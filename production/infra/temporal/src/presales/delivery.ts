@@ -11,7 +11,6 @@ import {
 } from "db";
 import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
 import { readStoredObject } from "../storage/filesystem-storage.js";
-import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import {
   atualizarDemanda,
   cancelarDemanda,
@@ -20,7 +19,10 @@ import {
   lerDemanda,
   subirConteudo,
   verificarPar,
+  Aguardar,
+  motivoDaRecusa,
   PortaIndisponivelError,
+  RecusaDefinitiva,
 } from "./port-client.js";
 
 /**
@@ -30,7 +32,7 @@ import {
  *
  * **O que o vendedor vê é o estado real.** Nenhuma função aqui grava `entregue` sem ter recebido
  * 201 ou 200 do outro lado, e nenhuma marca `falhou` por uma queda de rede — essa vira exceção,
- * que é o que o retry do Temporal existe para tratar. As duas coisas erradas seriam simétricas:
+ * que é o que a fila de saída (`entregador.ts`) trata. As duas coisas erradas seriam simétricas:
  * dizer que entregou quando não entregou, e desistir de algo que ia dar certo na tentativa
  * seguinte.
  *
@@ -45,7 +47,7 @@ export interface EntregaResultado {
   ok: boolean;
   status: number;
   /** `criada` (201) e `ja_existia` (200) são os dois desfechos de sucesso do contrato. */
-  desfecho: "criada" | "ja_existia" | "recusada" | "sem_par";
+  desfecho: "criada" | "ja_existia" | "recusada" | "sem_par" | "sem_efeito";
   demandRef: string | null;
   detalhe: string | null;
 }
@@ -144,7 +146,7 @@ export async function entregarDemanda(
     return {
       ok: false,
       status: 0,
-      desfecho: "recusada",
+      desfecho: "sem_efeito",
       demandRef: null,
       detalhe: "demanda não encontrada",
     };
@@ -166,7 +168,7 @@ export async function entregarDemanda(
     return {
       ok: false,
       status: 0,
-      desfecho: "recusada",
+      desfecho: "sem_efeito",
       demandRef: demanda.demand_ref,
       detalhe: "demanda descartada",
     };
@@ -300,7 +302,7 @@ export async function entregarDemanda(
   // 4xx: o outro lado respondeu, e respondeu não. Retentar não muda nada — uma ficha
   // incompleta continua incompleta, e uma chave revogada continua revogada.
   if (r.status >= 400) {
-    const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
+    const detalhe = motivoDaRecusa(r.status, r.corpo?.error);
     await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
     return {
       ok: false,
@@ -387,65 +389,6 @@ async function marcarFalha(
   }
 }
 
-/** A causa técnica da última tentativa, dita para quem vende. */
-function causaEmPortugues(causa: string): string {
-  const status = /respondeu (\d{3})/.exec(causa)?.[1];
-  if (status) return `o CMPCP respondeu com erro ${status}`;
-  if (/falar com o CMPCP|fetch failed|timeout|timed out/i.test(causa))
-    return "o CMPCP está fora do ar ou sem rede";
-  return "o envio falhou antes de o CMPCP confirmar";
-}
-
-/**
- * Acabaram as tentativas do Temporal: a demanda deixa de dizer "Entregando" e ganha motivo e
- * Reenviar. Só mexe em quem ainda não foi entregue.
- */
-export async function marcarEntregaEsgotada(
-  db: Kysely<Database>,
-  input: { organizationId: string; demandId: string; causa: string },
-): Promise<void> {
-  const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
-    trx
-      .updateTable("presales_demands")
-      .set({
-        delivery_status: "falhou",
-        delivery_error: `Não entregue depois de várias tentativas: ${causaEmPortugues(input.causa)}. Use Reenviar.`,
-      })
-      .where("id", "=", input.demandId)
-      .where("delivery_status", "in", ["pendente", "entregando"])
-      .returning("opportunity_id")
-      .executeTakeFirst(),
-  );
-  if (!linha) return;
-  notificarApiDaMudancaDeEntrega({
-    organizationId: input.organizationId,
-    opportunityId: linha.opportunity_id,
-    demandId: input.demandId,
-    reason: "failed",
-  });
-}
-
-/** O mesmo para um arquivo: a demanda está no CMPCP, ele não. */
-export async function marcarUploadEsgotado(
-  db: Kysely<Database>,
-  input: { organizationId: string; demandDocumentId: string; causa: string },
-): Promise<void> {
-  const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
-    trx
-      .selectFrom("presales_demand_documents")
-      .select("upload_status")
-      .where("id", "=", input.demandDocumentId)
-      .executeTakeFirst(),
-  );
-  if (!linha || linha.upload_status === "enviado" || linha.upload_status === "ja_existia") return;
-  await marcarUpload(
-    db,
-    input,
-    "falhou",
-    `O arquivo não chegou ao CMPCP: ${causaEmPortugues(input.causa)}. Use Reenviar arquivo.`,
-  );
-}
-
 export interface UploadResultado {
   ok: boolean;
   status: number;
@@ -477,6 +420,7 @@ export async function subirDocumento(
         "dem.demand_ref",
         "dem.opportunity_id",
         "dem.delivery_key_fingerprint",
+        "dem.discarded_at",
         "doc.storage_key as storageKey",
         "doc.status as docStatus",
         "doc.scan_verdict as veredito",
@@ -492,6 +436,16 @@ export async function subirDocumento(
       documentRef: null,
       detalhe: "documento da demanda não encontrado",
     };
+  // Demanda descartada no esquecimento: nenhum arquivo dela sai.
+  if (linha.discarded_at) {
+    return {
+      ok: true,
+      status: 0,
+      desfecho: "ja_existia",
+      documentRef: linha.document_ref,
+      detalhe: "demanda descartada",
+    };
+  }
   if (linha.upload_status === "enviado" || linha.upload_status === "ja_existia") {
     return {
       ok: true,
@@ -588,7 +542,7 @@ export async function subirDocumento(
     return { ok: true, status: r.status, desfecho, documentRef: linha.document_ref, detalhe: null };
   }
   if (r.status >= 400) {
-    const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
+    const detalhe = motivoDaRecusa(r.status, r.corpo?.error);
     await marcarUpload(db, input, "falhou", detalhe);
     return {
       ok: false,
@@ -694,218 +648,77 @@ export async function reconciliarDemanda(
 
 // ═══ F7 — o ciclo de vida: atualização, cancelamento e expurgo ═══════════════
 //
-// As três saem daqui, e não da API, pela mesma razão de sempre nesta frente: são chamadas de rede
-// para outro produto, e prender a transação de quem clicou pelo tempo da rede do outro lado faria
-// o trabalho DAQUI falhar por um problema DE LÁ. O caso oposto — a busca de empresa da F6, em que
-// há uma pessoa parada na tela esperando o resultado — continua sendo síncrono, e é a exceção que
-// confirma a regra.
+// Saem daqui, chamadas pela fila (`entregador.ts`): o retorno encerra o item, `RecusaDefinitiva`
+// o para e qualquer `PortaIndisponivelError` o deixa para a próxima tentativa.
 
-export interface AtualizacaoResultado {
-  ok: boolean;
-  status: number;
-  desfecho: "aceita" | "encerrada" | "recusada" | "sem_par";
-  pendingUpdates: number | null;
-  detalhe: string | null;
-}
+const SEM_PAR = "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.";
+
+type FimDoEnvio = "enviado" | "sem_efeito";
 
 /**
- * F7 (D27/D29): manda ao PreSales o que mudou na oportunidade depois do envio.
- *
- * O corpo vem PRONTO de quem chamou — a API monta o retrato no instante do fato, que é quando ele
- * é verdade. Montá-lo aqui leria a oportunidade de novo, mais tarde, e mandaria um retrato que já
- * não é o da mudança que disparou a chamada.
- *
- * `409 demand_closed` NÃO é falha desta chamada: significa que a demanda acabou do outro lado, e
- * insistir não muda isso. É registrado e o desfecho é `encerrada` — a diferença importa para a
- * tela, que precisa dizer "não havia mais o que atualizar", e não "falhou".
+ * F7 (D27/D29): manda ao CMPCP o que mudou na oportunidade depois do envio. O corpo é o retrato
+ * gravado no ato; `409 demand_closed` não é falha: a demanda acabou do outro lado.
  */
 export async function atualizarDemandaNoPresales(
   db: Kysely<Database>,
   input: { organizationId: string; demandId: string; idempotencyKey: string; corpo: unknown },
-): Promise<AtualizacaoResultado> {
+): Promise<FimDoEnvio> {
   const tenant = { organizationId: input.organizationId };
-  const { demanda, fila, superada } = await withTenant(db, tenant, async (trx) => {
-    const demanda = await trx
+  const demanda = await withTenant(db, tenant, (trx) =>
+    trx
       .selectFrom("presales_demands")
-      .select(["id", "demand_ref", "delivery_status"])
+      .select(["demand_ref", "delivery_status", "discarded_at"])
       .where("id", "=", input.demandId)
-      .executeTakeFirst();
-    const fila = await trx
-      .selectFrom("presales_update_sends")
-      .select(["id", "body", "created_at", "sent_at"])
-      .where("idempotency_key", "=", input.idempotencyKey)
-      .executeTakeFirst();
-    // Uma atualização mais nova já chegou: esta é um retrato velho e não pode passar por cima.
-    const superada = fila
-      ? await trx
-          .selectFrom("presales_update_sends")
-          .select("id")
-          .where("demand_id", "=", input.demandId)
-          .where("created_at", ">", fila.created_at as never)
-          .where("sent_at", "is not", null)
-          .where("refused", "=", false)
-          .executeTakeFirst()
-      : undefined;
-    return { demanda, fila, superada: superada !== undefined };
-  });
-
-  /** Encerra o item da fila: sai o corpo, fica a identidade. */
-  const encerrar = () =>
-    anotarNaFila(db, input, {
-      sent_at: new Date().toISOString(),
-      body: null,
-      send_error: null,
-      refused: false,
-    });
-  const recusar = async (status: number, detalhe: string): Promise<AtualizacaoResultado> => {
-    await anotarNaFila(db, input, { send_error: redactData(detalhe), refused: true });
-    return { ok: false, status, desfecho: "recusada", pendingUpdates: null, detalhe };
-  };
-  const semEnvio = (desfecho: "recusada" | "encerrada", detalhe: string) => ({
-    ok: false,
-    status: 0,
-    desfecho,
-    pendingUpdates: null,
-    detalhe,
-  });
-
-  if (!demanda) return semEnvio("recusada", "demanda não encontrada");
-  if (fila?.sent_at || superada) {
-    if (!fila?.sent_at) await encerrar();
-    return semEnvio("encerrada", "esta atualização já foi enviada ou superada por outra");
-  }
-  // Uma demanda que nunca foi entregue não tem o que atualizar do outro lado — e uma ESPELHO (F6)
-  // nunca viajou daqui. Nos dois casos o PATCH responderia 404, e a chamada é dispensada antes.
-  if (demanda.delivery_status !== "entregue") {
-    await encerrar();
-    return semEnvio(
-      "recusada",
-      `a demanda está em '${demanda.delivery_status}': não há o que atualizar do outro lado`,
-    );
-  }
-
-  const pairKey = await chaveOuNada(db);
-  if (!pairKey) {
-    const detalhe = "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.";
-    await anotarNaFila(db, input, { send_error: detalhe });
-    return { ok: false, status: 0, desfecho: "sem_par", pendingUpdates: null, detalhe };
-  }
-
-  // O corpo da fila, e não o do workflow: primeira tentativa e reenvio mandam os mesmos bytes.
-  const r = await atualizarDemanda(
-    pairKey,
-    demanda.demand_ref,
-    input.idempotencyKey,
-    fila?.body ?? input.corpo,
+      .executeTakeFirst(),
   );
+  // Espelho (F6) nunca viajou daqui; descartada não viaja mais.
+  if (!demanda || demanda.discarded_at || demanda.delivery_status === "espelho") {
+    return "sem_efeito";
+  }
+  if (demanda.delivery_status !== "entregue")
+    throw new Aguardar("A demanda ainda não foi entregue.");
+  const pairKey = await chaveOuNada(db);
+  if (!pairKey) throw new Aguardar(SEM_PAR);
 
+  const r = await atualizarDemanda(pairKey, demanda.demand_ref, input.idempotencyKey, input.corpo);
   if (r.status === 202) {
-    const pendentes = r.corpo?.pending_updates ?? 0;
-    await withTenant(db, tenant, async (trx) => {
-      await trx
+    await withTenant(db, tenant, (trx) =>
+      trx
         .updateTable("presales_demands")
-        .set({ remote_pending_updates: pendentes, last_patch_at: new Date().toISOString() })
+        .set({
+          remote_pending_updates: r.corpo?.pending_updates ?? 0,
+          last_patch_at: new Date().toISOString(),
+        })
         .where("id", "=", input.demandId)
-        .execute();
-    });
-    await encerrar();
-    return {
-      ok: true,
-      status: r.status,
-      desfecho: "aceita",
-      pendingUpdates: pendentes,
-      detalhe: null,
-    };
+        .execute(),
+    );
+    return "enviado";
   }
-
-  if (r.status === 409 && r.corpo?.error === "demand_closed") {
-    await encerrar();
-    return { ...semEnvio("encerrada", motivo(r.corpo, r.bruto)), status: r.status };
-  }
-
-  if (r.status >= 400) return recusar(r.status, `${r.status}: ${motivo(r.corpo, r.bruto)}`);
+  if (r.status === 409 && r.corpo?.error === "demand_closed") return "sem_efeito";
+  if (r.status >= 400) throw new RecusaDefinitiva(motivoDaRecusa(r.status, r.corpo?.error));
   throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status} fora do contrato`, r.status);
 }
 
-async function anotarNaFila(
-  db: Kysely<Database>,
-  input: { organizationId: string; idempotencyKey: string },
-  valores: Record<string, unknown>,
-): Promise<void> {
-  await withTenant(db, { organizationId: input.organizationId }, (trx) =>
-    trx
-      .updateTable("presales_update_sends")
-      .set(valores as never)
-      .where("idempotency_key", "=", input.idempotencyKey)
-      .where("sent_at", "is", null)
-      .execute(),
-  );
-}
-
-/** Acabaram as tentativas: a tela passa a dizer que não foi e a oferecer o envio do mesmo pedido. */
-export async function marcarAtualizacaoEsgotada(
-  db: Kysely<Database>,
-  input: {
-    organizationId: string;
-    demandId: string;
-    idempotencyKey: string;
-    corpo: unknown;
-    causa: string;
-  },
-): Promise<void> {
-  const erro = `A atualização não chegou ao CMPCP: ${causaEmPortugues(input.causa)}.`;
-  await withTenant(db, { organizationId: input.organizationId }, (trx) =>
-    trx
-      .insertInto("presales_update_sends")
-      .values({
-        organization_id: input.organizationId,
-        demand_id: input.demandId,
-        idempotency_key: input.idempotencyKey,
-        body: JSON.stringify(input.corpo),
-        send_error: erro,
-      })
-      // Já enviada ou recusada: o que está gravado vale mais que o fim das tentativas.
-      .onConflict((oc) =>
-        oc
-          .columns(["organization_id", "idempotency_key"])
-          .doUpdateSet({ send_error: erro })
-          .where("presales_update_sends.sent_at", "is", null)
-          .where("presales_update_sends.refused", "=", false),
-      )
-      .execute(),
-  );
-}
-
-export interface CancelamentoResultado {
-  ok: boolean;
-  status: number;
-  /** Os dois desfechos do contrato, mais os de erro. */
-  desfecho: "cancelled" | "cancellation_requested" | "encerrada" | "recusada" | "sem_par";
-  detalhe: string | null;
-}
-
 /**
- * F7 (D18): manda ao PreSales o cancelamento que o líder direto já aprovou AQUI.
- *
- * A alçada é conferida deste lado, e é aqui que ela pode ser conferida: quem sabe quem é o líder
- * de quem são as equipes, a hierarquia e o papel de administrador desta organização. O outro lado
- * recebe `approved_by` e o guarda — pedir a ele que valide o organograma de uma organização que
- * ele não conhece seria teatro de controle.
+ * F7 (D18): manda ao CMPCP o cancelamento que o líder direto já aprovou AQUI. A alçada é conferida
+ * deste lado; o outro recebe `approved_by` e o guarda.
  */
 export async function cancelarDemandaNoPresales(
   db: Kysely<Database>,
   input: { organizationId: string; cancellationId: string },
-): Promise<CancelamentoResultado> {
-  const pedido = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+): Promise<FimDoEnvio> {
+  const tenant = { organizationId: input.organizationId };
+  const pedido = await withTenant(db, tenant, (trx) =>
     trx
       .selectFrom("presales_demand_cancellations as c")
       .innerJoin("presales_demands as d", "d.id", "c.demand_id")
       .leftJoin("users as aprovador", "aprovador.id", "c.decided_by_user_id")
       .leftJoin("users as solicitante", "solicitante.id", "c.requested_by_user_id")
       .select([
-        "c.id as id",
         "c.justification as justification",
         "c.status as status",
+        "c.sent_at as sentAt",
+        "c.send_error as sendError",
         "c.decided_by_user_id as decidedBy",
         "aprovador.name as approverName",
         "aprovador.email as approverEmail",
@@ -917,46 +730,12 @@ export async function cancelarDemandaNoPresales(
       .where("c.id", "=", input.cancellationId)
       .executeTakeFirst(),
   );
-  if (!pedido)
-    return {
-      ok: false,
-      status: 0,
-      desfecho: "recusada",
-      detalhe: "pedido de cancelamento não encontrado",
-    };
-  if (pedido.status !== "aprovado") {
-    return {
-      ok: false,
-      status: 0,
-      desfecho: "recusada",
-      detalhe: `o pedido está em '${pedido.status}'`,
-    };
+  if (!pedido || pedido.status !== "aprovado" || pedido.deliveryStatus !== "entregue") {
+    return "sem_efeito";
   }
-  if (pedido.deliveryStatus !== "entregue") {
-    return {
-      ok: false,
-      status: 0,
-      desfecho: "recusada",
-      detalhe: `a demanda está em '${pedido.deliveryStatus}': não há o que cancelar do outro lado`,
-    };
-  }
-
-  /** Falha fica no pedido (o sucesso a limpa): é o que permite pedir de novo se ninguém retentar. */
-  const anotarFalha = (erro: string) =>
-    withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-      await trx
-        .updateTable("presales_demand_cancellations")
-        .set({ send_error: redactData(erro) })
-        .where("id", "=", input.cancellationId)
-        .execute();
-    });
-
+  if (pedido.sentAt && !pedido.sendError) return "enviado";
   const pairKey = await chaveOuNada(db);
-  if (!pairKey) {
-    const detalhe = "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.";
-    await anotarFalha(detalhe);
-    return { ok: false, status: 0, desfecho: "sem_par", detalhe };
-  }
+  if (!pairKey) throw new Aguardar(SEM_PAR);
 
   const corpo = {
     justification: pedido.justification,
@@ -980,121 +759,56 @@ export async function cancelarDemandaNoPresales(
     r = await cancelarDemanda(pairKey, pedido.demandRef, corpo);
   }
 
-  const agora = new Date().toISOString();
+  const gravar = (valores: Record<string, unknown>) =>
+    withTenant(db, tenant, (trx) =>
+      trx
+        .updateTable("presales_demand_cancellations")
+        .set({ sent_at: new Date().toISOString(), ...valores } as never)
+        .where("id", "=", input.cancellationId)
+        .execute(),
+    );
   if (r.status === 200) {
-    const desfecho = r.corpo?.outcome === "cancelled" ? "cancelled" : "cancellation_requested";
-    await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-      await trx
-        .updateTable("presales_demand_cancellations")
-        .set({ sent_at: agora, outcome: desfecho, send_error: null })
-        .where("id", "=", input.cancellationId)
-        .execute();
-      // O ciclo da demanda quem move é o EVENTO que volta (`cancellation_ack`), e não esta
-      // resposta: o outro lado é o dono do estado dele. O que se guarda aqui é o desfecho do
-      // PEDIDO — se ele foi executado na hora ou se ficou com quem assumiu.
+    // O ciclo da demanda quem move é o evento que volta; aqui fica o desfecho do PEDIDO.
+    await gravar({
+      outcome: r.corpo?.outcome === "cancelled" ? "cancelled" : "cancellation_requested",
+      send_error: null,
     });
-    return { ok: true, status: r.status, desfecho, detalhe: null };
+    return "enviado";
   }
-
-  const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
   if (r.status >= 400) {
-    await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-      await trx
-        .updateTable("presales_demand_cancellations")
-        .set({ sent_at: agora, send_error: redactData(detalhe) })
-        .where("id", "=", input.cancellationId)
-        .execute();
-    });
-    return {
-      ok: false,
-      status: r.status,
-      desfecho: r.status === 409 ? "encerrada" : "recusada",
-      detalhe,
-    };
+    const detalhe = motivoDaRecusa(r.status, r.corpo?.error);
+    await gravar({ send_error: detalhe });
+    throw new RecusaDefinitiva(detalhe);
   }
   throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status} fora do contrato`, r.status);
 }
 
-/** Acabaram as tentativas: o pedido ganha o motivo e o "Enviar de novo". */
-export async function marcarCancelamentoEsgotado(
-  db: Kysely<Database>,
-  input: { organizationId: string; cancellationId: string; causa: string },
-): Promise<void> {
-  await withTenant(db, { organizationId: input.organizationId }, (trx) =>
-    trx
-      .updateTable("presales_demand_cancellations")
-      .set({
-        send_error: `O cancelamento não chegou ao CMPCP: ${causaEmPortugues(input.causa)}.`,
-      })
-      .where("id", "=", input.cancellationId)
-      .where("status", "=", "aprovado")
-      .where("sent_at", "is", null)
-      .execute(),
-  );
-}
-
-export interface ExpurgoResultado {
-  ok: boolean;
-  status: number;
-  purged: Array<{ crm_id: string; deleted: number }>;
-  executedAt: string | null;
-  detalhe: string | null;
-}
-
 /**
- * F7 (D35): o expurgo em cascata, quando o CRM apaga documento ou empresa.
- *
- * A varredura marca cada alvo (`purge_pending_id`) antes de apagar o documento daqui; a marca só sai
- * com o 200 do CMPCP. Temporário lança, para o Temporal retentar; o que sobrar sai pelo heartbeat.
- * Recusa definitiva devolve o motivo e mantém a marca: conformidade não desiste.
+ * F7 (D35): o expurgo em cascata. A varredura marca o alvo (`purge_pending_id`) antes de apagar o
+ * documento daqui; a marca só sai com o 200 do CMPCP. Conformidade não desiste.
  */
 export async function expurgarNoPresales(
   db: Kysely<Database>,
-  input: {
-    reason: "retention" | "data_subject_request";
-    targets: Array<{ kind: "document" | "company"; crm_id: string }>;
-  },
-): Promise<ExpurgoResultado> {
-  if (input.targets.length === 0) {
-    return { ok: true, status: 0, purged: [], executedAt: null, detalhe: "nenhum alvo" };
-  }
+  organizationId: string,
+  corpo: unknown,
+): Promise<FimDoEnvio> {
+  const pedido = corpo as Parameters<typeof expurgar>[1];
+  const ids = pedido.targets.map((t) => t.crm_id);
   const pairKey = await chaveOuNada(db);
-  if (!pairKey) {
-    return {
-      ok: false,
-      status: 0,
-      purged: [],
-      executedAt: null,
-      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
-    };
-  }
-  const r = await expurgar(pairKey, input);
+  if (!pairKey) throw new Aguardar(SEM_PAR);
+  const r = await expurgar(pairKey, pedido);
+  if (r.status >= 400) throw new RecusaDefinitiva(motivoDaRecusa(r.status, r.corpo?.error));
   if (r.status !== 200) {
-    return {
-      ok: false,
-      status: r.status,
-      purged: [],
-      executedAt: null,
-      detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}`,
-    };
+    throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status} fora do contrato`, r.status);
   }
-  const ids = input.targets.map((t) => t.crm_id);
-  for (const { id: organizationId } of await organizacoesAgendadas(db)) {
-    await withTenant(db, { organizationId }, (trx) =>
-      trx
-        .updateTable("presales_demand_documents")
-        .set({ purge_pending_id: null })
-        .where("purge_pending_id", "in", ids)
-        .execute(),
-    );
-  }
-  return {
-    ok: true,
-    status: r.status,
-    purged: r.corpo?.purged ?? [],
-    executedAt: r.corpo?.executed_at ?? null,
-    detalhe: null,
-  };
+  await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .updateTable("presales_demand_documents")
+      .set({ purge_pending_id: null })
+      .where("purge_pending_id", "in", ids)
+      .execute(),
+  );
+  return "enviado";
 }
 
 function getStorageRoot(): string {

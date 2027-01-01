@@ -1,3 +1,4 @@
+import { withTenant } from "db";
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test } from "@nestjs/testing";
@@ -46,7 +47,6 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
     getAppDb(),
     {
       entregarDemanda: async () => undefined,
-      atualizarDemanda: async (p: (typeof patches)[number]) => void patches.push(p),
     } as never,
     { emit: () => true } as never,
     {} as never,
@@ -286,6 +286,28 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
     expect(await quantas()).toBe(antes);
   });
 
+  /** O aviso entra na fila na transação do ato: o teste lê o que ficou gravado. */
+  async function avisarMudanca(oportunidadeId: string, nota: string) {
+    const fila = () =>
+      getMigratorDb()
+        .selectFrom("presales_update_sends")
+        .select(["id", "demand_id as demandId", "body as corpo"])
+        .where("organization_id", "=", org.id)
+        .where("kind", "=", "atualizacao")
+        .where("done_at", "is", null);
+    await withTenant(getAppDb(), ctx(vendedor), (trx) =>
+      envio.avisarMudancaDaOportunidade(trx, org.id, vendedor.email, oportunidadeId, nota),
+    );
+    const novos = await fila().execute();
+    patches.push(...(novos as never[]));
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ done_at: new Date().toISOString() })
+      .where("organization_id", "=", org.id)
+      .where("done_at", "is", null)
+      .execute();
+  }
+
   it("R2-03: a atualização devolve a margem informada no envio; sem margem, não inventa", async () => {
     const com = await enviar({ documentIds: [], marginPercent: 0 });
     const sem = await enviar({ documentIds: [] });
@@ -294,8 +316,11 @@ describe("etapa 2C: carteira nos textos de IA, anexos e campos comerciais", () =
       .set({ delivery_status: "entregue" })
       .where("id", "in", [com.id, sem.id])
       .execute();
-    await envio.avisarMudancaDaOportunidade(ctx(vendedor), vendedor.email, negocioBeta, "etapa");
-    const margens = patches.map((p) => p.corpo.opportunity.margin_percent);
+    await avisarMudanca(negocioBeta, "etapa");
+    // A demanda ainda não entregue também recebe (espera a própria na fila): só estas duas.
+    const margens = patches
+      .filter((p) => [com.id, sem.id].includes((p as unknown as { demandId: string }).demandId))
+      .map((p) => p.corpo.opportunity.margin_percent);
     expect(margens.filter((m) => m === 0)).toHaveLength(1);
     expect(margens.filter((m) => m === undefined)).toHaveLength(1);
   });

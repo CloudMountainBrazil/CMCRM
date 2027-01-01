@@ -894,24 +894,18 @@ export class OpportunitiesService {
         beforeNativeFields,
       );
 
-      return {
-        detalhe: await this.selectDetail(trx, id).executeTakeFirstOrThrow(),
-        mexeu: Object.keys(mudancas).length > 0,
-      };
-    }).then(async ({ detalhe, mexeu }) => {
-      // F7 (D27): prazo renegociado, valor revisto, riscos acrescentados — tudo isto chega ao
-      // pré-vendas como atualização VISÍVEL, sem sobrescrever o trabalho dele. Só quando alguma
-      // coluna mudou de verdade: uma chamada que não mexeu em nada não é uma mudança, e o outro
-      // lado descartaria o PATCH sem criar linha nenhuma — mas a chamada de rede aconteceria.
-      if (mexeu) {
+      // F7 (D27): o que mudou chega ao pré-vendas como atualização visível. Entra na fila de
+      // saída nesta mesma transação; edição que não mexeu em nada não é mudança.
+      if (Object.keys(mudancas).length > 0 || dto.value !== undefined) {
         await this.presales.avisarMudancaDaOportunidade(
-          tenantContext,
+          trx,
+          tenantContext.organizationId,
           viewerEmail,
           id,
           "A oportunidade foi editada no CRM depois do envio.",
         );
       }
-      return detalhe;
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
   }
 
@@ -1218,28 +1212,20 @@ export class OpportunitiesService {
         triggerEvent: `opportunity.stage_changed:${existing.stageId}->${dto.stageId}`,
       });
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
-    }).then(async (detalhe) => {
       /*
-       * F7 do doc 16 (D27, e D29 para a perda). O aviso sai DEPOIS da transação e sem prendê-la:
-       * mover a oportunidade de etapa é trabalho DAQUI, e não pode falhar porque o PreSales está
-       * fora do ar. `avisarMudancaDaOportunidade` nunca lança — o que ela faz de errado, no pior
-       * caso, é registrar um aviso no log.
-       *
-       * A PERDA é um caso disto, e não um caminho próprio: "oportunidade perdida AVISA, e quem
-       * assumiu decide encerrar ou concluir" (D29). Um endpoint de "perdida" que fechasse a
-       * demanda do outro lado é exatamente o que a D29 recusa — e a spec não declara caminho
-       * nenhum para isso, então inventá-lo seria mudar o contrato na implementação.
+       * F7 do doc 16 (D27, e D29 para a perda). "Oportunidade perdida AVISA, e quem assumiu decide
+       * encerrar ou concluir": a perda é uma atualização, não um caminho próprio. Entra na fila
+       * de saída nesta mesma transação.
        */
-      const perdida = detalhe.status === "perdida";
+      const detalhe = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
       const motivo = detalhe.outcomeReason ? `: ${detalhe.outcomeReason}` : ".";
-      const avisoDaPerda = `A oportunidade foi marcada como PERDIDA no CRM${motivo} Isto é um aviso — quem assumiu decide encerrar ou concluir.`;
       await this.presales.avisarMudancaDaOportunidade(
-        tenantContext,
+        trx,
+        tenantContext.organizationId,
         viewerEmail,
         id,
-        perdida
-          ? avisoDaPerda
+        detalhe.status === "perdida"
+          ? `A oportunidade foi marcada como PERDIDA no CRM${motivo} Isto é um aviso — quem assumiu decide encerrar ou concluir.`
           : reaberta
             ? "A oportunidade foi REABERTA no CRM (voltou de ganha/perdida para uma etapa aberta)."
             : "A oportunidade mudou de etapa no CRM.",

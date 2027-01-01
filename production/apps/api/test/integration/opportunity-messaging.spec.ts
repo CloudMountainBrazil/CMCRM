@@ -13,7 +13,6 @@ import { take, timeout } from "rxjs/operators";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OpportunityMessagingModule } from "../../src/modules/opportunity-messaging/opportunity-messaging.module.js";
 import { OpportunityMessagingService } from "../../src/modules/opportunity-messaging/opportunity-messaging.service.js";
-import { OpportunityMessagingTemporalClientService } from "../../src/modules/opportunity-messaging/opportunity-messaging-temporal-client.service.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import {
@@ -38,22 +37,6 @@ import {
 } from "../helpers/r10-cmpcp.js";
 import { putObject } from "../../src/modules/documents/storage/filesystem-storage.js";
 
-/**
- * Módulo `opportunity-messaging` (949 linhas, 4 arquivos, o maior dos cinco) sem nenhuma
- * cobertura até esta suíte — ordem do dono de 19/09/2026. Mensageria interna Comercial↔PreSales,
- * thread por oportunidade (migration 0081).
- *
- * `POST .../messages` é multipart (`readUploads`, `@fastify/multipart`), e o plugin só é
- * registrado em `main.ts`, nunca no módulo em si — subir a rota via Supertest sem bootstrapar o
- * processo inteiro quebraria em `request.files()` (mesmo obstáculo já documentado em
- * `documents-path-traversal.spec.ts`, que por isso chama o SERVIÇO direto no upload). Aqui as
- * duas rotas GET (sem multipart) sobem via Supertest de verdade; envio de mensagem, anexo,
- * mensageria do lado PreSales, SSE e o alimentador do Meu Dia — que não têm handler HTTP
- * dependente de multipart, ou não têm rota HTTP nenhuma — são exercitados chamando
- * `OpportunityMessagingService` direto, obtido do MESMO app já inicializado (`app.get(...)`).
- * `OpportunityMessagingTemporalClientService` é substituído por um fake: o disparo real do scan
- * ClamAV via Temporal está fora do escopo deste módulo (cobertura própria seria do worker).
- */
 function overrideAuthAs(user: SyntheticUser, org: SyntheticOrg) {
   return {
     canActivate: (context: ExecutionContext) => {
@@ -64,8 +47,6 @@ function overrideAuthAs(user: SyntheticUser, org: SyntheticOrg) {
     },
   };
 }
-
-const fakeTemporal = { startDelivery: async () => undefined, tentativaDoEnvio: async () => null };
 
 async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -78,8 +59,6 @@ async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFa
   })
     .overrideGuard(JwtAuthGuard)
     .useValue(overrideAuthAs(user, org))
-    .overrideProvider(OpportunityMessagingTemporalClientService)
-    .useValue(fakeTemporal)
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   await app.init();

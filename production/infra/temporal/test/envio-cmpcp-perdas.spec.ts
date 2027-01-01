@@ -4,8 +4,6 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { Worker } from "@temporalio/worker";
 import { aplicarChaveDaLicenca, createPool } from "db";
 import { config } from "dotenv";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -21,14 +19,13 @@ import {
   getMigratorDb,
   type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
-import { tentativaPendente } from "../../../apps/api/src/modules/shared/tentativa-pendente.js";
 import { cancelarDemandaNoPresales } from "../src/presales/delivery.js";
+import { entregarPendentes } from "../src/presales/entregador.js";
 
 /** 25/12/2026 — nenhuma demanda e nenhum arquivo ficam parados em silêncio. */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
 process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
-const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.url));
 
 /** CMPCP de imitação, idempotente como o contrato: por Idempotency-Key e por documento. */
 type Modo =
@@ -66,7 +63,6 @@ async function apagarParESoltarInstalacao() {
 }
 
 describe("envio ao CMPCP que não se perde", () => {
-  let env: TestWorkflowEnvironment;
   let org: SyntheticOrg;
   let raiz: string;
   let opportunityId: string;
@@ -123,7 +119,6 @@ describe("envio ao CMPCP que não se perde", () => {
     opportunityId = await createSyntheticOpportunity(org, companyId, stage, "Envio");
     await mkdir(path.join(raiz, org.id), { recursive: true });
     await writeFile(path.join(raiz, org.id, "edital.pdf"), conteudo);
-    env = await TestWorkflowEnvironment.createTimeSkipping();
     conexaoDoLock = await createPool(process.env.MIGRATOR_DATABASE_URL!, 1).connect();
   }, 300_000);
 
@@ -137,13 +132,19 @@ describe("envio ao CMPCP que não se perde", () => {
     demandas.clear();
     arquivos.clear();
     cancelamentos.length = 0;
+    // A fila é da instalação: o que um caso deixou não sai no seguinte.
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ done_at: new Date().toISOString() })
+      .where("organization_id", "=", org.id)
+      .where("done_at", "is", null)
+      .execute();
   });
 
   afterEach(apagarParESoltarInstalacao);
 
   afterAll(async () => {
     conexaoDoLock?.release();
-    await env?.teardown();
     await new Promise((ok) => servidor.close(ok));
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
@@ -203,24 +204,24 @@ describe("envio ao CMPCP que não se perde", () => {
     return { demandId: demanda.id, anexoId: anexo.id };
   }
 
-  /** Uma execução do workflow real, com as activities reais e as retentativas reais. */
+  /** Uma volta do entregador, com o "Enviar de novo" no que parou e a hora já chegada. */
   async function entregar(d: { demandId: string; anexoId: string }) {
-    const activities = await import("../src/activities.js");
-    const fila = `envio-${d.demandId}`;
-    const worker = await Worker.create({
-      connection: env.nativeConnection,
-      taskQueue: fila,
-      workflowsPath,
-      activities,
-    });
-    await worker.runUntil(
-      env.client.workflow.execute("presalesDemandDeliveryWorkflow", {
-        workflowId: `presales-demand-${d.demandId}`,
-        taskQueue: fila,
-        args: [{ organizationId: org.id, demandId: d.demandId, demandDocumentIds: [d.anexoId] }],
-      }),
-    );
+    await getMigratorDb()
+      .updateTable("presales_update_sends")
+      .set({ stopped_at: null, next_attempt_at: new Date().toISOString() })
+      .where("demand_id", "=", d.demandId)
+      .where("done_at", "is", null)
+      .execute();
+    await entregarPendentes(getAppDb());
   }
+
+  const naFila = (d: { demandId: string }) =>
+    getMigratorDb()
+      .selectFrom("presales_update_sends")
+      .select(["kind", "send_error", "stopped_at", "done_at"])
+      .where("demand_id", "=", d.demandId)
+      .orderBy("ordem", "asc")
+      .execute();
 
   const estado = async (d: { demandId: string; anexoId: string }) => ({
     ...(await getMigratorDb()
@@ -255,78 +256,48 @@ describe("envio ao CMPCP que não se perde", () => {
       .execute();
   }, 120_000);
 
-  it("A: CMPCP fora do ar até esgotar vira 'falhou' com motivo", async () => {
+  it("A: CMPCP fora do ar não esgota: espera com o motivo e sai uma vez quando volta", async () => {
     const d = await novaDemanda();
     modo = "fora";
     await entregar(d);
-    const s = await estado(d);
-    expect(s.delivery_status).toBe("falhou");
-    expect(s.delivery_error).toMatch(/fora do ar ou sem rede.*Reenviar/);
+    await entregar(d);
+    expect((await estado(d)).delivery_status).toBe("entregando");
+    const [criacao] = await naFila(d);
+    expect(criacao).toMatchObject({ kind: "demanda", stopped_at: null, done_at: null });
+    expect(criacao!.send_error).toBe("O CMPCP está fora do ar ou sem rede.");
+    expect(demandas.size).toBe(0);
+    modo = "ok";
+    await entregar(d);
+    expect(await estado(d)).toMatchObject({
+      delivery_status: "entregue",
+      upload_status: "enviado",
+    });
+    expect([demandas.size, arquivos.size]).toEqual([1, 1]);
   }, 120_000);
 
   it.each([
-    ["arquivo-fora", /erro 503.*Reenviar arquivo/],
-    ["arquivo-recusado", /422/],
+    ["arquivo-fora", /erro 503/, "pendente", false],
+    ["arquivo-recusado", /código 422/, "falhou", true],
   ] as const)(
-    "B: %s deixa o arquivo como falha com motivo, e o reenvio sobe só ele",
-    async (falha, motivo) => {
+    "B: %s deixa o motivo na fila e, depois, sobe só o arquivo",
+    async (falha, motivo, upload, parado) => {
       const d = await novaDemanda();
       modo = falha;
       await entregar(d);
-      let s = await estado(d);
-      expect(s).toMatchObject({ delivery_status: "entregue", upload_status: "falhou" });
-      expect(s.upload_error).toMatch(motivo);
+      expect(await estado(d)).toMatchObject({
+        delivery_status: "entregue",
+        upload_status: upload,
+      });
+      const item = (await naFila(d)).find((i) => i.kind === "arquivo")!;
+      expect(item.send_error).toMatch(motivo);
+      expect(item.stopped_at !== null).toBe(parado);
       modo = "ok";
       await entregar(d);
-      s = await estado(d);
-      expect(s).toMatchObject({ upload_status: "enviado", upload_error: null });
+      expect(await estado(d)).toMatchObject({ upload_status: "enviado", upload_error: null });
       expect([demandas.size, arquivos.size]).toEqual([1, 1]);
     },
     120_000,
   );
-
-  it("LOTE16: queda até a falha definitiva, com hora da próxima; Reenviar em duplo clique cria uma só", async () => {
-    const d = await novaDemanda();
-    modo = "fora";
-    const activities = await import("../src/activities.js");
-    const fila = `queda-${d.demandId}`;
-    const worker = await Worker.create({
-      connection: env.nativeConnection,
-      taskQueue: fila,
-      workflowsPath,
-      activities,
-    });
-    const iniciar = () =>
-      env.client.workflow.start("presalesDemandDeliveryWorkflow", {
-        workflowId: `presales-demand-${d.demandId}`,
-        taskQueue: fila,
-        args: [{ organizationId: org.id, demandId: d.demandId, demandDocumentIds: [d.anexoId] }],
-      });
-
-    await worker.runUntil(async () => {
-      const execucao = await iniciar();
-      let espera = null;
-      for (let i = 0; i < 100 && !espera; i++) {
-        await new Promise((ok) => setTimeout(ok, 100));
-        espera = await tentativaPendente(env.client.workflow, execucao.workflowId);
-      }
-      expect(espera?.em, "hora da próxima tentativa").toBeTruthy();
-      await execucao.result();
-      expect((await estado(d)).delivery_status).toBe("falhou");
-      expect(demandas.size).toBe(0);
-      expect(await tentativaPendente(env.client.workflow, execucao.workflowId)).toBeNull();
-
-      // Duplo clique: o mesmo id de execução deixa só uma entrega andar.
-      modo = "ok";
-      const cliques = await Promise.allSettled([iniciar(), iniciar()]);
-      const aceitos = cliques.filter((c) => c.status === "fulfilled");
-      expect(aceitos).toHaveLength(1);
-      await (aceitos[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof iniciar>>>).value.result();
-    });
-
-    expect((await estado(d)).delivery_status).toBe("entregue");
-    expect(demandas.size).toBe(1);
-  }, 180_000);
 
   it.each([
     ["ok", 1],
@@ -361,7 +332,7 @@ describe("envio ao CMPCP que não se perde", () => {
         organizationId: org.id,
         cancellationId: pedido.id,
       });
-      expect(r.ok).toBe(true);
+      expect(r).toBe("enviado");
       expect(cancelamentos).toHaveLength(chamadas);
       expect(cancelamentos[0]!.requested_by).toMatchObject({ crm_user_id: userId });
       if (chamadas === 2) expect(cancelamentos[1]).not.toHaveProperty("requested_by");
@@ -369,11 +340,11 @@ describe("envio ao CMPCP que não se perde", () => {
     60_000,
   );
 
-  it("C: o CMPCP recebeu e a resposta se perdeu — reenviar não duplica", async () => {
+  it("C: o CMPCP recebeu e a resposta se perdeu — repetir não duplica", async () => {
     const d = await novaDemanda();
     modo = "resposta-perdida";
     await entregar(d);
-    expect((await estado(d)).delivery_status).toBe("falhou");
+    expect((await estado(d)).delivery_status).toBe("entregando");
     expect(demandas.size).toBe(1);
     modo = "ok";
     await entregar(d);
@@ -384,13 +355,13 @@ describe("envio ao CMPCP que não se perde", () => {
     expect([demandas.size, arquivos.size]).toEqual([1, 1]);
   }, 120_000);
 
-  it("D: o CMPCP gravou o arquivo e a resposta se perdeu — reenviar não duplica", async () => {
+  it("D: o CMPCP gravou o arquivo e a resposta se perdeu — repetir não duplica", async () => {
     const d = await novaDemanda();
     modo = "arquivo-resposta-perdida";
     await entregar(d);
     expect(await estado(d)).toMatchObject({
       delivery_status: "entregue",
-      upload_status: "falhou",
+      upload_status: "pendente",
     });
     expect([demandas.size, arquivos.size]).toEqual([1, 1]);
     modo = "ok";

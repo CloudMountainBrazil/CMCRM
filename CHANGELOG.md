@@ -2,6 +2,15 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — uma fila só para o CMPCP (LOTE18, 01/01/2027)
+
+- Todo envio ao CMPCP entra numa fila gravada junto com o ato e sai na ordem da demanda. Queda do CMPCP, do Temporal ou do worker atrasa o envio, sem perdê-lo.
+- Recusa do CMPCP para o envio com o motivo em português. A aba CMPCP da Administração lista o que não chegou; o cartão da demanda mostra o que é dela.
+- "Cancelar demanda" some enquanto há cancelamento esperando o envio.
+- Corrigido: mudar só o valor da oportunidade também avisa o CMPCP.
+- Saíram os workflows de envio ao CMPCP e os reenvios pelo sinal de vida.
+- Migração `0303`, só acrescenta.
+
 ## No DEV desde 01/01/2027 — nenhum envio ao CMPCP se perde (LOTE17, 01/01/2027)
 
 - Com o CMPCP fora por mais tempo que as tentativas, o cancelamento e a atualização da oportunidade deixam de sumir: o cartão da demanda diz que não chegou e oferece enviar de novo o mesmo pedido.

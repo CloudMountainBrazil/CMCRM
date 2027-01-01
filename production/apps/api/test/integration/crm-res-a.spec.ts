@@ -1,7 +1,7 @@
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { DbModule } from "../../src/db/db.module.js";
 import { PresalesModule } from "../../src/modules/presales/presales.module.js";
@@ -155,13 +155,15 @@ describe("CRM-RES-A", () => {
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
 
+  const naFila = (demandId: string) =>
+    getMigratorDb()
+      .selectFrom("presales_update_sends")
+      .select("id")
+      .where("demand_id", "=", demandId)
+      .where("kind", "=", "cancelamento")
+      .execute();
+
   it("R4: cancelar demanda espelho fecha local, com aprovação, sem chamar o PreSales", async () => {
-    const enviar = vi
-      .spyOn(
-        (presales as unknown as { temporal: { cancelarDemanda: () => unknown } }).temporal,
-        "cancelarDemanda",
-      )
-      .mockResolvedValue(undefined as never);
     const id = await novaDemanda({
       delivery_status: "espelho",
       source: "presales",
@@ -183,7 +185,7 @@ describe("CRM-RES-A", () => {
       delivery_status: "espelho",
       remote_status: "cancelled",
     });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(await naFila(id)).toHaveLength(0);
     const c = await getMigratorDb()
       .selectFrom("presales_demand_cancellations")
       .select(["status", "outcome", "acknowledged_at"])
@@ -194,13 +196,6 @@ describe("CRM-RES-A", () => {
   });
 
   it("R4: demanda já enviada ao PreSales segue o fluxo atual (vai ao worker)", async () => {
-    const enviar = vi
-      .spyOn(
-        (presales as unknown as { temporal: { cancelarDemanda: () => unknown } }).temporal,
-        "cancelarDemanda",
-      )
-      .mockResolvedValue(undefined as never);
-    enviar.mockClear();
     const id = await novaDemanda({ delivery_status: "entregue", remote_status: "queued" });
     const ctx = tenantOf(org, user);
     const pedido = await presales.pedirCancelamento(
@@ -210,7 +205,7 @@ describe("CRM-RES-A", () => {
       "justificativa com mais de dez",
     );
     await presales.decidirCancelamento(ctx, user.email, pedido.id, { aprovado: true });
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(await naFila(id)).toHaveLength(1);
     expect((await estado(id)).remote_status).toBe("queued");
   });
 });

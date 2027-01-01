@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ListaDeEnvios, useAtualizarEnquantoEspera } from "../../shared/ListaDeEnvios.js";
 import { Badge, Button, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -6,6 +7,9 @@ import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
   getPresalesStatus,
   verifyPresalesPair,
+  listPresalesEnvios,
+  retryPresalesEnvio,
+  type EnvioParado,
   type PresalesStatusDto,
 } from "../../api/presales.js";
 
@@ -21,6 +25,56 @@ function formatDateTime(iso: string | null): string {
  * F12 tinha posto isso em toda oportunidade, e o dono apontou que era repetição de infraestrutura,
  * não informação de venda.
  */
+/** LOTE18: o lugar único dos envios que não chegaram, com o botão para mandar de novo. */
+function EnviosParados() {
+  const [envios, setEnvios] = useState<EnvioParado[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  const carregar = useCallback(() => {
+    listPresalesEnvios()
+      .then((lista) => {
+        setEnvios(lista);
+        setErro(null);
+      })
+      .catch((e: unknown) => setErro(mensagemDeCarregamento(e, "os envios parados")));
+  }, []);
+  useEffect(carregar, [carregar]);
+  useAtualizarEnquantoEspera((envios?.length ?? 0) > 0, carregar);
+
+  async function reenviar(envio: EnvioParado) {
+    setOcupado(true);
+    try {
+      await retryPresalesEnvio(envio.id);
+      carregar();
+    } catch (e) {
+      setErro(mensagemDeAcao(e, "enviar de novo"));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="envios-parados">
+      <h3 id="envios-parados" className="font-sans text-sm font-semibold text-text">
+        Envios parados{envios?.length ? ` (${envios.length})` : ""}
+      </h3>
+      {erro ? <InlineError message={erro} variant="banner" /> : null}
+      {envios && envios.length === 0 ? (
+        <p className="font-sans type-aux text-text-soft">
+          Nenhum envio parado: tudo o que foi feito aqui já chegou ao CMPCP ou está saindo agora.
+        </p>
+      ) : null}
+      <ListaDeEnvios
+        envios={envios ?? []}
+        ocupado={ocupado}
+        mostrarOportunidade
+        onReenviar={(e) => void reenviar(e)}
+      />
+    </section>
+  );
+}
+
 export function PresalesIntegrationTab() {
   const [status, setStatus] = useState<PresalesStatusDto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -126,6 +180,8 @@ export function PresalesIntegrationTab() {
           </div>
         </dl>
       </div>
+
+      <EnviosParados />
     </div>
   );
 }

@@ -92,43 +92,10 @@ import {
   type ErasureLedgerEntry,
   type ErasureOrigin,
 } from "db";
-import {
-  entregarDemanda,
-  reconciliarDemanda,
-  subirDocumento,
-  marcarEntregaEsgotada,
-  marcarUploadEsgotado,
-  verificarParDoPresales,
-  type EntregaResultado,
-  type UploadResultado,
-  atualizarDemandaNoPresales,
-  cancelarDemandaNoPresales,
-  marcarAtualizacaoEsgotada,
-  marcarCancelamentoEsgotado,
-  expurgarNoPresales,
-  type AtualizacaoResultado,
-  type CancelamentoResultado,
-  type ExpurgoResultado,
-} from "./presales/delivery.js";
-import { reenviarEnviosPresos } from "./presales/pendentes.js";
-import {
-  entregarMensagem,
-  reenviarMensagensPendentes,
-  type DesfechoDaMensagem,
-  type MensagemInput,
-} from "./presales/messages.js";
-import {
-  entregarAvisoDeEsquecimento,
-  reenviarAvisosPendentes,
-  type AvisoInput,
-} from "./presales/erasures.js";
-import { sincronizarCatalogoDeVerticais } from "./presales/vertical-catalog.js";
+import { getDb } from "./shared/db.js";
+import { reconciliarDemanda, verificarParDoPresales } from "./presales/delivery.js";
 import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api-of-message-event.js";
 
-// Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
-export type { EntregaResultado, UploadResultado };
-// F7 do doc 16 — os workflows do ciclo de vida declaram estes três como retorno.
-export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
 import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
 import {
   transcreverViaGateway,
@@ -281,20 +248,6 @@ import {
  */
 const FALLBACK_REASSIGN_THRESHOLD_DAYS = Number(process.env.SLA_REASSIGN_THRESHOLD_DAYS ?? 14);
 const FALLBACK_ALERT_THRESHOLD_DAYS = Number(process.env.SLA_ALERT_THRESHOLD_DAYS ?? 7);
-
-let dbInstance: Kysely<Database> | undefined;
-
-function getDb(): Kysely<Database> {
-  if (!dbInstance) {
-    const connectionString = process.env.APP_DATABASE_URL;
-    if (!connectionString)
-      throw new Error(
-        "APP_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)",
-      );
-    dbInstance = createDb(createPool(connectionString, 5));
-  }
-  return dbInstance;
-}
 
 /**
  * Pool da role `cmcrm_retention` (migration 0038) — existe só para apagar `audit_log`, que é
@@ -3785,29 +3738,6 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
   // (try/catch interno).
   await verificarParDoPresales(db);
-  await reenviarEnviosPresos(db, (fila, erro) =>
-    logger.warn({ fila, erro }, "lote17: reenvio ao CMPCP falhou"),
-  );
-  // R10: o que ficou pendente numa queda é reenviado. Falha aqui não derruba o heartbeat.
-  try {
-    await reenviarMensagensPendentes(db);
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.name : "erro" },
-      "r10: reenvio das mensagens pendentes falhou",
-    );
-  }
-  try {
-    await reenviarAvisosPendentes(db);
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.name : "erro" },
-      "r10: reenvio dos avisos de esquecimento falhou",
-    );
-  }
-  // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
-  await conferirCatalogosDeVerticais(db);
-
   // LOTE9/LOTE11: a licença já foi gravada por `gravarLicencaAceita`; sem licença aceita a rodada é
   // falha e o resto da linha fica como estava. O texto de erro da resposta não é assinado: grava-se
   // só o código HTTP.
@@ -4906,7 +4836,8 @@ export async function processReadAiMeetingActivity(
 }
 
 // =============================================================================================
-// F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o envio ao PreSales.
+// F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — leituras do CMPCP. Os envios
+// não são activities: saem pela fila (`presales/entregador.ts`).
 //
 // Fronteira fina de propósito: a lógica mora em `presales/delivery.ts`, que é testável sem
 // Temporal. Aqui ficam só o `getDb()` e o nome pelo qual o workflow chama.
@@ -4917,81 +4848,10 @@ export interface EntregarDemandaInput {
   demandId: string;
 }
 
-export async function entregarDemandaPresalesActivity(
-  input: EntregarDemandaInput,
-): Promise<EntregaResultado> {
-  return entregarDemanda(getDb(), input);
-}
-
-export interface SubirDocumentoInput {
-  organizationId: string;
-  demandDocumentId: string;
-}
-
-export async function subirDocumentoPresalesActivity(
-  input: SubirDocumentoInput,
-): Promise<UploadResultado> {
-  return subirDocumento(getDb(), input);
-}
-
-export async function marcarEntregaEsgotadaPresalesActivity(
-  input: EntregarDemandaInput & { causa: string },
-): Promise<void> {
-  await marcarEntregaEsgotada(getDb(), input);
-}
-
-export async function marcarUploadEsgotadoPresalesActivity(
-  input: SubirDocumentoInput & { causa: string },
-): Promise<void> {
-  await marcarUploadEsgotado(getDb(), input);
-}
-
-export async function marcarAtualizacaoEsgotadaPresalesActivity(
-  input: Parameters<typeof marcarAtualizacaoEsgotada>[1],
-): Promise<void> {
-  await marcarAtualizacaoEsgotada(getDb(), input);
-}
-
-export async function marcarCancelamentoEsgotadoPresalesActivity(
-  input: Parameters<typeof marcarCancelamentoEsgotado>[1],
-): Promise<void> {
-  await marcarCancelamentoEsgotado(getDb(), input);
-}
-
 export async function reconciliarDemandaPresalesActivity(
   input: EntregarDemandaInput,
 ): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
   return reconciliarDemanda(getDb(), input);
-}
-
-/** Nunca lança: a conferência não pode derrubar o heartbeat. */
-async function conferirCatalogosDeVerticais(db: ReturnType<typeof getDb>): Promise<void> {
-  try {
-    const organizations = await withScheduler(db, (trx) =>
-      trx.selectFrom("organizations").select("id").execute(),
-    );
-    for (const { id } of organizations) {
-      try {
-        await sincronizarCatalogoDeVerticais(db, id);
-      } catch (erro) {
-        logger.warn(
-          { erro: erro instanceof Error ? erro.message : String(erro) },
-          "0174: falha ao enviar a lista de verticais",
-        );
-      }
-    }
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.message : String(erro) },
-      "0174: falha na conferência da lista de verticais",
-    );
-  }
-}
-
-export async function presalesVerticalCatalogSyncActivity(input: {
-  organizationId: string;
-}): Promise<string> {
-  return sincronizarCatalogoDeVerticais(getDb(), input.organizationId);
 }
 
 export async function verificarParPresalesActivity(): Promise<{
@@ -5003,44 +4863,9 @@ export async function verificarParPresalesActivity(): Promise<{
   return verificarParDoPresales(getDb());
 }
 
-// F7 do doc 16 — o ciclo de vida. Mesma fronteira fina: a lógica vive em `presales/delivery.ts`.
-
-export interface AtualizarDemandaInput {
-  organizationId: string;
-  demandId: string;
-  idempotencyKey: string;
-  corpo: unknown;
-}
-
-export async function atualizarDemandaPresalesActivity(
-  input: AtualizarDemandaInput,
-): Promise<AtualizacaoResultado> {
-  return atualizarDemandaNoPresales(getDb(), input);
-}
-
-export interface CancelarDemandaInput {
-  organizationId: string;
-  cancellationId: string;
-}
-
-export async function cancelarDemandaPresalesActivity(
-  input: CancelarDemandaInput,
-): Promise<CancelamentoResultado> {
-  return cancelarDemandaNoPresales(getDb(), input);
-}
-
-export interface ExpurgarInput {
-  reason: "retention" | "data_subject_request";
-  targets: Array<{ kind: "document" | "company"; crm_id: string }>;
-}
-
-export async function expurgarPresalesActivity(input: ExpurgarInput): Promise<ExpurgoResultado> {
-  return expurgarNoPresales(getDb(), input);
-}
-
 // =============================================================================================
 // U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) — motor de automação. Mesma
-// fronteira fina de `atualizarDemandaPresalesActivity`/`verificarParDoPresalesActivity` acima:
+// fronteira fina de `verificarParPresalesActivity` acima:
 // a lógica real vive em `automations/sweep.ts`, esta activity só resolve `getDb()` e delega.
 // =============================================================================================
 import { runAutomationSweep, type AutomationSweepResult } from "./automations/sweep.js";
@@ -5223,14 +5048,4 @@ export async function conciliarReservasDeIaActivity(): Promise<{
     total.liberadas += r.liberadas;
   }
   return total;
-}
-
-export async function entregarMensagemPresalesActivity(
-  input: MensagemInput,
-): Promise<DesfechoDaMensagem> {
-  return entregarMensagem(getDb(), input);
-}
-
-export async function entregarAvisoDeEsquecimentoActivity(input: AvisoInput): Promise<string> {
-  return entregarAvisoDeEsquecimento(getDb(), input);
 }

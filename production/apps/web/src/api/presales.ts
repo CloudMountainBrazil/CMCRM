@@ -316,8 +316,10 @@ export interface DemandaDto {
   deliveryStatus: "pendente" | "entregando" | "entregue" | "falhou" | "espelho";
   deliveryError: string | null;
   deliveryAttempts: number;
-  /** LOTE17: por que a última atualização não chegou ao CMPCP. */
-  atualizacaoNaoEnviada?: string | null;
+  /** LOTE18: o que desta demanda ainda não chegou ao CMPCP. */
+  envios?: EnvioParado[];
+  /** LOTE18: há um cancelamento aprovado esperando o envio. */
+  cancelamentoNaFila?: boolean;
   deliveredAt: string | null;
   remoteStatus: string | null;
   remoteAssignedTo: string | null;
@@ -341,8 +343,6 @@ export interface DemandaDto {
   lastPatchAt: string | null;
   /** F7 (D18): os pedidos de cancelamento desta demanda, do mais recente ao mais antigo. */
   cancelamentos: DemandaCancelamentoDto[];
-  /** O CMPCP não respondeu e o envio será repetido; `em` é a hora da próxima tentativa. */
-  proximaTentativa?: { em: string | null } | null;
 }
 
 /** F7 (D18) — o pedido de cancelamento e o veredito do líder direto. */
@@ -360,8 +360,6 @@ export interface DemandaCancelamentoDto {
   /** Não havia outra pessoa habilitada: o próprio solicitante decide. */
   approverIsRequester?: boolean;
   selfDecided?: boolean;
-  /** LOTE17: aprovado que não chegou ao CMPCP. */
-  podeReenviar?: boolean;
   requestedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;
@@ -441,12 +439,27 @@ export function retryPresalesDemand(demandId: string): Promise<{ ok: boolean }> 
   return apiPost(`/presales/demands/${demandId}/retry`, { confirmed: true });
 }
 
-export function retryPresalesUpdates(demandId: string): Promise<{ ok: boolean }> {
-  return apiPost(`/presales/demands/${demandId}/updates/retry`);
+/** Um envio da fila de saída que ainda não chegou ao CMPCP. */
+export interface EnvioParado {
+  id: string;
+  tipo: string;
+  parado: boolean;
+  oQue: string;
+  demandId: string | null;
+  opportunityId: string | null;
+  oportunidade: string | null;
+  desde: string;
+  motivo: string;
+  proximaTentativa: string | null;
+  podeEnviarDeNovo: boolean;
 }
 
-export function retryPresalesCancellation(cancellationId: string): Promise<{ ok: boolean }> {
-  return apiPost(`/presales/cancellations/${cancellationId}/retry`);
+export function listPresalesEnvios(): Promise<EnvioParado[]> {
+  return apiGet<EnvioParado[]>("/presales/envios");
+}
+
+export function retryPresalesEnvio(envioId: string): Promise<{ ok: boolean }> {
+  return apiPost(`/presales/envios/${envioId}/retry`);
 }
 
 export function reconcilePresalesDemand(

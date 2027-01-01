@@ -1,5 +1,5 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
-import { AvisoDeEspera } from "../../shared/AvisoDeEspera.js";
+import { ListaDeEnvios, useAtualizarEnquantoEspera } from "../../shared/ListaDeEnvios.js";
 import { nomeDaDemanda } from "../../shared/codigos.js";
 import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InputNumero } from "../../shared/Formulario.js";
@@ -63,8 +63,7 @@ import {
   requestPresalesCancellation,
   decidePresalesCancellation,
   retryPresalesDemand,
-  retryPresalesCancellation,
-  retryPresalesUpdates,
+  retryPresalesEnvio,
   ROTULO_DA_ORIENTACAO,
   ROTULO_DO_ESTADO_REMOTO,
   ROTULO_DA_DECISAO_DA_POC,
@@ -121,6 +120,10 @@ const ESTADOS_DE_UPLOAD: Record<string, string> = {
 };
 
 /** "Entregue" só quando a demanda E todos os arquivos do envio estão no CMPCP. */
+function reenviavel(demanda: DemandaDto): boolean {
+  return demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente";
+}
+
 function estadoDaEntrega(demanda: DemandaDto) {
   if (demanda.deliveryStatus === "entregue") {
     if (demanda.documentos.some((d) => d.uploadStatus === "falhou"))
@@ -219,6 +222,10 @@ function usePresalesData(opportunityId: string | undefined) {
 
   const recarregarDebounced = useDebounced(recarregar, 400);
   usePresalesLiveUpdates(opportunityId, recarregarDebounced, recarregarDebounced);
+  useAtualizarEnquantoEspera(
+    demandas?.some((d) => (d.envios?.length ?? 0) > 0) ?? false,
+    recarregarDebounced,
+  );
 
   return { status, demandas, erro, medias, propostas, recarregar };
 }
@@ -519,29 +526,10 @@ function ConfirmacaoDoReenvio({
   );
 }
 
-/** LOTE17: a atualização que não chegou, e o envio do mesmo pedido. */
-function AtualizacaoPresa({
-  erro,
-  somenteLeitura,
-  ocupado,
-  onEnviar,
-}: {
-  erro: string | null | undefined;
-  somenteLeitura: boolean;
-  ocupado: boolean;
-  onEnviar: () => void;
-}) {
-  if (!erro) return null;
-  return (
-    <div className="flex flex-col items-start gap-2" data-testid="presales-atualizacao-presa">
-      <InlineError message={erro} variant="text" />
-      <AcoesDaDemanda somenteLeitura={somenteLeitura}>
-        <Button variant="secondary" disabled={ocupado} onClick={onEnviar}>
-          Enviar atualização de novo
-        </Button>
-      </AcoesDaDemanda>
-    </div>
-  );
+/** O motivo da entrega, quando a lista de envios não o está dizendo. */
+function ErroDaEntrega({ demanda }: { demanda: DemandaDto }) {
+  if (!demanda.deliveryError || demanda.envios?.some((e) => e.tipo === "demanda")) return null;
+  return <InlineError message={demanda.deliveryError} variant="text" />;
 }
 
 export function CartaoDaDemanda({
@@ -593,7 +581,7 @@ export function CartaoDaDemanda({
             </Badge>
           ) : null}
           <AcoesDaDemanda somenteLeitura={somenteLeitura}>
-            {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
+            {reenviavel(demanda) ? (
               <Button
                 variant="secondary"
                 disabled={ocupado}
@@ -636,25 +624,14 @@ export function CartaoDaDemanda({
       <PresalesFunilStepper demanda={demanda} />
 
       {erro ? <InlineError message={erro} variant="text" /> : null}
-      {demanda.deliveryError ? (
-        <InlineError message={demanda.deliveryError} variant="text" />
-      ) : null}
-      <AtualizacaoPresa
-        erro={demanda.atualizacaoNaoEnviada}
-        somenteLeitura={somenteLeitura}
+      <ErroDaEntrega demanda={demanda} />
+      <ListaDeEnvios
+        envios={demanda.envios ?? []}
         ocupado={ocupado}
-        onEnviar={() => void agir(() => retryPresalesUpdates(demanda.id))}
+        somenteLeitura={somenteLeitura}
+        semBotao={reenviavel(demanda) ? "demanda" : undefined}
+        onReenviar={(e) => void agir(() => retryPresalesEnvio(e.id))}
       />
-      {demanda.proximaTentativa ? (
-        <p className="font-sans type-aux text-warning">
-          <AvisoDeEspera
-            oQue="demanda"
-            botao="Reenviar"
-            em={demanda.proximaTentativa.em}
-            onPassouAHora={onMudou}
-          />
-        </p>
-      ) : null}
       {demanda.remoteReturnedReason ? (
         <p className="font-sans type-aux text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
       ) : null}
@@ -847,20 +824,6 @@ export function CancelamentoDaDemanda({
       ) : null}
 
       {!pendente && decidido ? <DesfechoDoCancelamento demanda={demanda} c={decidido} /> : null}
-      {!pendente && decidido?.podeReenviar ? (
-        <AcoesDaDemanda somenteLeitura={somenteLeitura}>
-          <div>
-            <Button
-              variant="secondary"
-              disabled={ocupado}
-              data-testid="presales-cancelamento-reenviar"
-              onClick={() => void agir(() => retryPresalesCancellation(decidido.id))}
-            >
-              Enviar cancelamento de novo
-            </Button>
-          </div>
-        </AcoesDaDemanda>
-      ) : null}
     </>
   );
 }
@@ -964,10 +927,14 @@ function DesfechoDoCancelamento({
 
 /** Aprovado e a caminho (ou com quem assumiu): pedir de novo só se o envio falhou. */
 export function cabePedirCancelamento(
-  demanda: Pick<DemandaDto, "deliveryStatus" | "remoteStatus" | "cancelamentos">,
+  demanda: Pick<
+    DemandaDto,
+    "deliveryStatus" | "remoteStatus" | "cancelamentos" | "cancelamentoNaFila"
+  >,
 ): boolean {
   return (
     demanda.deliveryStatus === "entregue" &&
+    !demanda.cancelamentoNaFila &&
     !demanda.cancelamentos?.some(
       (c) => c.status === "pendente" || (c.status === "aprovado" && !c.sendError),
     ) &&

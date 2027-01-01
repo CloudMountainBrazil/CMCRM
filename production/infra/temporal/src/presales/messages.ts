@@ -1,13 +1,19 @@
 import { decifrarTexto, lerEstadoDoPar, resolvePairKey, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
-import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
-import { enviarMensagem, enviarLeitura, PortaIndisponivelError } from "./port-client.js";
+import {
+  Aguardar,
+  enviarMensagem,
+  enviarLeitura,
+  motivoDaRecusa,
+  PortaIndisponivelError,
+  RecusaDefinitiva,
+} from "./port-client.js";
 import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
 
 /**
- * R10, contrato de mensagens v1: a saída persistente para o CMPCP. A linha da mensagem é a fila:
- * só vira `entregue` com recibo válido; o que pode dar certo depois continua `pendente` e vira
- * exceção, para o Temporal retentar; recusa definitiva vira `falhou`, com motivo legível.
+ * R10, contrato de mensagens v1: a saída para o CMPCP, chamada pela fila (`entregador.ts`). A
+ * mensagem só vira `entregue` com recibo válido; o que pode dar certo depois continua `pendente` e
+ * vira exceção; recusa definitiva vira `falhou`, com motivo legível, e para a fila.
  */
 export type DesfechoDaMensagem = "entregue" | "falhou" | "lida_avisada" | "nada";
 
@@ -16,7 +22,7 @@ export interface MensagemInput {
   messageId: string;
 }
 
-function motivoDaRecusa(status: number, codigo: string): string {
+function motivoDaMensagem(status: number, codigo: string): string {
   if (codigo === "demand_not_found") return "O CMPCP não encontrou a demanda desta mensagem.";
   if (codigo === "demand_closed") return "A demanda foi encerrada no CMPCP.";
   if (status === 401 || status === 403) {
@@ -76,7 +82,7 @@ export async function entregarMensagem(
       opportunityId: m.opportunityId,
     });
   };
-  const falhar = async (motivo: string): Promise<DesfechoDaMensagem> => {
+  const recusar = async (motivo: string): Promise<DesfechoDaMensagem> => {
     await gravar({ delivery_status: "falhou", delivery_error: motivo });
     return "falhou";
   };
@@ -85,27 +91,37 @@ export async function entregarMensagem(
   const par = await lerEstadoDoPar(db);
   if (!pairKey) {
     // O aviso de leitura espera um novo par; a mensagem falha, e a pessoa vê por quê.
-    return enviar ? falhar("A ligação com o CMPCP foi desfeita.") : "nada";
+    if (!enviar) throw new Aguardar("A ligação com o CMPCP não está ativa.");
+    return recusar("A ligação com o CMPCP foi desfeita.");
   }
   if (!par.demandMessagesSupported) {
     // Par recém-trocado ainda não verificado: espera. Verificado e sem o anúncio: não envia.
     if (par.queueEnabled === null) throw new PortaIndisponivelError("par ainda não verificado");
-    return enviar ? falhar("O CMPCP não recebe mensagens nesta versão.") : "nada";
+    return enviar ? recusar("O CMPCP não recebe mensagens nesta versão.") : "nada";
   }
 
   if (enviar) {
-    const corpo = {
-      schema_version: 1,
-      message_id: m.id,
-      demand_ref: m.demandRef,
-      crm_opportunity_id: m.opportunityId,
-      body: decifrarTexto(
+    let texto: string | null;
+    try {
+      texto = decifrarTexto(
         input.organizationId,
         "opportunity_messages.body",
         m.id,
         m.body,
         m.cifraChave,
-      ),
+      );
+    } catch {
+      // Problema só desta mensagem (ex.: chave de cifra): para, e as outras seguem.
+      const motivo = "Não foi possível preparar o envio. Avise quem administra.";
+      await gravar({ delivery_error: motivo });
+      throw new RecusaDefinitiva(motivo);
+    }
+    const corpo = {
+      schema_version: 1,
+      message_id: m.id,
+      demand_ref: m.demandRef,
+      crm_opportunity_id: m.opportunityId,
+      body: texto,
       actor: { crm_user_id: m.senderUserId ?? "", name: m.senderName },
       sent_at: new Date(m.createdAt).toISOString(),
     };
@@ -124,67 +140,15 @@ export async function entregarMensagem(
       });
       return "entregue";
     }
-    return falhar(motivoDaRecusa(r.status, codigo));
+    return recusar(motivoDaMensagem(r.status, codigo));
   }
 
-  await enviarLeitura(pairKey, m.demandRef, m.remoteMessageId!, {
+  const r = await enviarLeitura(pairKey, m.demandRef, m.remoteMessageId!, {
     schema_version: 1,
     read_at: new Date(m.readAt!).toISOString(),
   });
-  // Recusa definitiva de um aviso de leitura não tem o que a pessoa fazer: encerra.
+  // Recusado não é dado como avisado: a fila para e mostra (REV17 B1).
+  if (r.status >= 400) throw new RecusaDefinitiva(motivoDaRecusa(r.status, r.corpo?.error));
   await gravar({ read_reported_at: new Date().toISOString() });
   return "lida_avisada";
-}
-
-/**
- * O que sobrou de uma queda (API que gravou e não iniciou o workflow, Temporal fora): chamado a
- * cada heartbeat. O CMPCP deduplica por `message_id`, então repetir é seguro.
- */
-export async function reenviarMensagensPendentes(db: Kysely<Database>): Promise<number> {
-  if (!(await resolvePairKey(db))) return 0;
-  const organizacoes = await organizacoesAgendadas(db);
-  const antes = new Date(Date.now() - 60_000).toISOString();
-  let feitas = 0;
-  for (const { id: organizationId } of organizacoes) {
-    const paradas = await withTenant(db, { organizationId }, (trx) =>
-      trx
-        .selectFrom("opportunity_messages")
-        .select("id")
-        .where((eb) =>
-          eb.or([
-            eb("delivery_status", "=", "pendente"),
-            eb.and([
-              eb("sender_side", "=", "presales"),
-              eb("remote_message_id", "is not", null),
-              eb("read_at", "is not", null),
-              eb("read_reported_at", "is", null),
-            ]),
-          ]),
-        )
-        .where("created_at", "<", antes as never)
-        .orderBy("created_at", "asc")
-        .limit(50)
-        .execute(),
-    );
-    for (const { id: messageId } of paradas) {
-      try {
-        if ((await entregarMensagem(db, { organizationId, messageId })) !== "nada") feitas++;
-      } catch (err) {
-        if (err instanceof PortaIndisponivelError) return feitas; // CMPCP fora: o próximo heartbeat tenta.
-        // Falha só desta mensagem (ex.: chave de cifra): anota na linha e segue para as outras.
-        console.error(
-          `mensagem ${messageId} não enviada: ${err instanceof Error ? err.name : "erro"}`,
-        );
-        await withTenant(db, { organizationId }, (trx) =>
-          trx
-            .updateTable("opportunity_messages")
-            .set({ delivery_error: "Não foi possível preparar o envio. Avise quem administra." })
-            .where("id", "=", messageId)
-            .where("delivery_status", "=", "pendente")
-            .execute(),
-        );
-      }
-    }
-  }
-  return feitas;
 }

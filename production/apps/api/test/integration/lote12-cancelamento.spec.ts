@@ -178,9 +178,15 @@ describe("LOTE12: pedido do único administrador, ponta a ponta", () => {
     });
   });
 
-  it("LOTE16: aprovado não aceita outro pedido; com o envio falho, aceita", async () => {
+  it("LOTE18: aprovado e esperando o envio não aceita outro pedido, nem com o envio falho", async () => {
     const ctx = tenantOf(org, admin);
     const id = await demanda();
+    // Só a demanda que saiu daqui vai à fila; a espelho se encerra no CMCRM.
+    await getMigratorDb()
+      .updateTable("presales_demands")
+      .set({ delivery_status: "entregue" })
+      .where("id", "=", id)
+      .execute();
     const pedir = () => presales.pedirCancelamento(ctx, admin.email, id, "cliente desistiu mesmo");
     const primeiro = await pedir();
     const marcar = (valores: Record<string, unknown>) =>
@@ -194,6 +200,9 @@ describe("LOTE12: pedido do único administrador, ponta a ponta", () => {
       response: { error: "cancellation_approved" },
     });
     await marcar({ send_error: "o CMPCP não respondeu" });
-    await expect(pedir()).resolves.toMatchObject({ status: "pendente" });
+    // O item continua na fila: quem resolve é o "Enviar de novo", não um segundo pedido.
+    await expect(pedir()).rejects.toMatchObject({
+      response: { error: "cancellation_approved" },
+    });
   });
 });

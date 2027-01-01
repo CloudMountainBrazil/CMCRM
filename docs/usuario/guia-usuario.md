@@ -201,7 +201,7 @@ Arquivo vai pela demanda, não pela mensagem. Sem ligação ativa com o CMPCP ou
 
 ## Abas CMPCP e Mensagens na oportunidade
 
-Se o CMPCP estiver fora do ar, o envio fica guardado e o sistema tenta de novo. Quando as tentativas acabam, o cartão da demanda diz o que não chegou e mostra o botão para enviar de novo o mesmo pedido: **Reenviar** (demanda), **Reenviar arquivo**, **Enviar atualização de novo** ou **Enviar cancelamento de novo**. Enviar de novo não cria outro pedido no CMPCP.
+Se o CMPCP estiver fora do ar, o envio fica guardado e o sistema tenta de novo sozinho, sem limite de tentativas. O cartão da demanda mostra o que ainda não chegou, desde quando, o motivo e a hora da próxima tentativa. Se o CMPCP recusar, o envio para e o cartão oferece **Enviar de novo** (para a demanda, **Reenviar**). Enviar de novo não cria outro pedido no CMPCP. Enquanto um cancelamento aprovado espera o envio, **Cancelar demanda** não aparece.
 
 Cada envio ao CMPCP é confirmado por você. Clicar duas vezes, ou enviar o mesmo conteúdo em duas abas, gera uma demanda só. **Reenviar** mostra os arquivos e pede **Confirmar reenvio**. Arquivo que mudou depois da sua conferência, ou que o antivírus ainda não liberou, não é enviado.
 

@@ -2387,10 +2387,22 @@ export interface PresalesDemandCancellationsTable {
 export interface PresalesUpdateSendsTable {
   id: Generated<string>;
   organization_id: string;
-  demand_id: string;
+  /** LOTE18 (0303): a fila única; nulo no que não pertence a uma demanda. */
+  demand_id: string | null;
   idempotency_key: string;
-  body: ColumnType<unknown, string | null, string | null>;
+  body: ColumnType<unknown, string | null | undefined, string | null>;
   send_error: string | null;
+  kind: Generated<string>;
+  ref_id: string | null;
+  grupo: string | null;
+  ordem: Generated<string>;
+  opportunity_id: string | null;
+  attempts: Generated<number>;
+  next_attempt_at: ColumnType<Date, string | undefined, string>;
+  locked_until: ColumnType<Date | null, string | null | undefined, string | null>;
+  done_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  outcome: string | null;
+  stopped_at: ColumnType<Date | null, string | null | undefined, string | null>;
   refused: Generated<boolean>;
   created_at: Generated<Date>;
   sent_at: ColumnType<Date | null, string | null | undefined, string | null>;

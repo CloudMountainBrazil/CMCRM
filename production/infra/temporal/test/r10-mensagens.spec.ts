@@ -5,7 +5,8 @@ import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cifrarTexto, createDb, createPool, resolvePairKey } from "db";
 import { verificarParDoPresales } from "../src/presales/delivery.js";
-import { entregarMensagem, reenviarMensagensPendentes } from "../src/presales/messages.js";
+import { entregarPendentes } from "../src/presales/entregador.js";
+import { entregarMensagem } from "../src/presales/messages.js";
 import { subirSubstituto, type Substituto } from "./helpers/cmpcp-substituto.js";
 
 vi.mock("db", async (original) => ({
@@ -61,6 +62,16 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
   const entregar = (messageId: string) => entregarMensagem(db, { organizationId: org, messageId });
+  /** A fila, com a hora da próxima tentativa já chegada. */
+  const filaAgora = async () => {
+    await migrator
+      .updateTable("presales_update_sends")
+      .set({ next_attempt_at: new Date().toISOString() })
+      .where("organization_id", "=", org)
+      .where("done_at", "is", null)
+      .execute();
+    await entregarPendentes(db);
+  };
 
   beforeAll(async () => {
     conexao = await pool.connect();
@@ -214,7 +225,7 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
       remote_message_id: randomUUID(),
       read_at: velha,
     });
-    expect(await reenviarMensagensPendentes(db)).toBeGreaterThanOrEqual(2);
+    await filaAgora();
     expect((await linha(parada)).delivery_status).toBe("entregue");
     expect(cmpcp.mensagens.has(historico)).toBe(false);
     expect((await linha(recebida)).read_reported_at).not.toBeNull();
@@ -225,7 +236,7 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
     const velha = new Date(Date.now() - 180_000).toISOString();
     const ruim = await mensagem({ created_at: velha, cifra_chave: "vsumida" });
     const boa = await mensagem({ created_at: new Date(Date.now() - 120_000).toISOString() });
-    await reenviarMensagensPendentes(db);
+    await filaAgora();
     expect((await linha(boa)).delivery_status).toBe("entregue");
     expect(await linha(ruim)).toMatchObject({
       delivery_status: "pendente",

@@ -41,12 +41,32 @@ export class PortaIndisponivelError extends Error {
   }
 }
 
+/** Temporário com motivo próprio, já em português: a fila o mostra como está. */
+export class Aguardar extends PortaIndisponivelError {}
+
+/** Não muda sozinho: a fila para, guarda o motivo e a tela oferece enviar de novo. */
+export class RecusaDefinitiva extends Error {
+  override name = "RecusaDefinitiva";
+}
+
+/** A recusa do CMPCP dita para quem vende: sem nome técnico, só o código para o suporte. */
+export function motivoDaRecusa(status: number, codigo?: string): string {
+  const fim = ` (código ${status}).`;
+  if (codigo === "demand_closed") return `A demanda já foi encerrada no CMPCP${fim}`;
+  if (status === 401 || status === 403) {
+    return `O CMPCP recusou a ligação entre os dois produtos. Avise quem administra o sistema${fim}`;
+  }
+  if (status === 404) return `O CMPCP não encontrou o destino deste envio${fim}`;
+  if (status === 409) return `O CMPCP recusou porque não combina com o que já recebeu${fim}`;
+  if (status === 413) return `O conteúdo é grande demais para o CMPCP${fim}`;
+  return `O CMPCP recusou o conteúdo enviado${fim}`;
+}
+
 /**
  * LOTE17 — a regra ÚNICA de todo envio ao CMPCP, e ela é aplicada aqui e em nenhum outro lugar:
  *
  * - sem resposta, 408, 425, 429, 5xx e "idempotency_in_progress" são TEMPORÁRIOS: viram
- *   `PortaIndisponivelError`. Quem envia não grava falha: tenta de novo, e só o fim das tentativas
- *   marca (no workflow); o que ficou preso sai pelo heartbeat ou pelo "Enviar de novo".
+ *   `PortaIndisponivelError`, e a fila (`entregador.ts`) tenta de novo, sem teto.
  * - o resto volta como resposta: sucesso, ou recusa que não muda sozinha.
  */
 export function respostaTemporaria(status: number, codigo?: string): boolean {

@@ -6,6 +6,8 @@ import "dotenv/config";
 import "./observability/tracing.js";
 import { NativeConnection, Worker } from "@temporalio/worker";
 import * as activities from "./activities.js";
+import { getDb } from "./shared/db.js";
+import { iniciarEntregador } from "./presales/entregador.js";
 import { activityLoggingInterceptor } from "./observability/activity-logging-interceptor.js";
 import { logger } from "./observability/logger.js";
 
@@ -20,6 +22,9 @@ const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
  * para o Schedule continuar existindo.
  */
 async function main() {
+  // A saída ao CMPCP vem do banco e começa antes do Temporal: não depende dele.
+  iniciarEntregador(getDb(), (erro) => logger.warn({ erro }, "envios ao CMPCP: volta falhou"));
+
   const connection = await NativeConnection.connect({
     address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
   });
@@ -40,6 +45,9 @@ async function main() {
 }
 
 main().catch((err) => {
-  logger.error({ err: err instanceof Error ? err.stack : String(err) }, "worker encerrou com erro fatal");
+  logger.error(
+    { err: err instanceof Error ? err.stack : String(err) },
+    "worker encerrou com erro fatal",
+  );
   process.exit(1);
 });

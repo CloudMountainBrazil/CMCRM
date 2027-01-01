@@ -1,0 +1,295 @@
+import { enviosAbertos, withTenant, type Database, type EnvioAberto } from "db";
+import { sql, type Kysely } from "kysely";
+import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
+import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
+import {
+  atualizarDemandaNoPresales,
+  cancelarDemandaNoPresales,
+  entregarDemanda,
+  expurgarNoPresales,
+  reconciliarDemanda,
+  subirDocumento,
+} from "./delivery.js";
+import { entregarAvisoDeEsquecimento } from "./erasures.js";
+import { entregarMensagem } from "./messages.js";
+import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
+import { Aguardar, PortaIndisponivelError, RecusaDefinitiva } from "./port-client.js";
+import { sincronizarCatalogoDeVerticais } from "./vertical-catalog.js";
+
+/**
+ * LOTE18 — o ÚNICO entregador ao CMPCP. Lê a fila do banco e não depende do Temporal, do CMSaaS
+ * nem do sinal de vida.
+ *
+ * - Por grupo, um de cada vez e em ordem; grupos e organizações não esperam uns pelos outros.
+ * - A posse (`locked_until`) impede dois entregadores de levar o mesmo grupo.
+ * - Sem resposta ou erro temporário: espera crescente, com a mesma chave. Não há teto de tentativas.
+ * - Recusa definitiva: para, guarda o motivo em português e aparece na tela.
+ */
+const POSSE = sql`interval '3 minutes'`;
+const ESPERA_MAXIMA_MS = 15 * 60_000;
+const INTERVALO_MS = 3_000;
+const CONFERENCIA_MS = 30 * 60_000;
+const EM_PARALELO = 8;
+
+export function esperaAposFalha(tentativas: number): number {
+  return Math.min(5_000 * 2 ** Math.max(0, tentativas - 1), ESPERA_MAXIMA_MS);
+}
+
+/** A causa técnica de uma falha temporária, dita para quem vende. */
+function causaEmPortugues(erro: unknown): string {
+  if (erro instanceof Aguardar) return erro.message;
+  if (!(erro instanceof PortaIndisponivelError)) {
+    return "Não foi possível preparar o envio. Avise quem administra o sistema.";
+  }
+  if (erro.status) return `O CMPCP respondeu com erro ${erro.status}.`;
+  return "O CMPCP está fora do ar ou sem rede.";
+}
+
+type Fim = "enviado" | "sem_efeito";
+type Item = EnvioAberto & { organizationId: string };
+
+/** Uma tentativa. Devolve o fim; lança `RecusaDefinitiva` (para) ou qualquer outro erro (espera). */
+async function enviar(db: Kysely<Database>, item: Item): Promise<Fim> {
+  const { organizationId } = item;
+  const ref = item.refId!;
+  switch (item.kind) {
+    case "demanda": {
+      const r = await entregarDemanda(db, { organizationId, demandId: ref });
+      if (r.desfecho === "sem_efeito") return "sem_efeito";
+      if (!r.ok) throw new RecusaDefinitiva(r.detalhe ?? "O CMPCP recusou a demanda.");
+      // O retrato do outro lado é leitura: se falhar, o evento ou o "Atualizar" o trazem.
+      await reconciliarDemanda(db, { organizationId, demandId: ref }).catch(() => undefined);
+      return "enviado";
+    }
+    case "arquivo": {
+      const r = await subirDocumento(db, { organizationId, demandDocumentId: ref });
+      if (!r.ok) throw new RecusaDefinitiva(r.detalhe ?? "O CMPCP recusou o arquivo.");
+      return "enviado";
+    }
+    case "atualizacao":
+      return atualizarDemandaNoPresales(db, {
+        organizationId,
+        demandId: item.demandId!,
+        idempotencyKey: item.chave,
+        corpo: item.corpo,
+      });
+    case "cancelamento":
+      return cancelarDemandaNoPresales(db, { organizationId, cancellationId: ref });
+    case "mensagem":
+    case "leitura": {
+      const r = await entregarMensagem(db, { organizationId, messageId: ref });
+      if (r === "falhou") {
+        const linha = await withTenant(db, { organizationId }, (trx) =>
+          trx
+            .selectFrom("opportunity_messages")
+            .select("delivery_error")
+            .where("id", "=", ref)
+            .executeTakeFirst(),
+        );
+        throw new RecusaDefinitiva(linha?.delivery_error ?? "O CMPCP recusou a mensagem.");
+      }
+      return r === "nada" ? "sem_efeito" : "enviado";
+    }
+    case "esquecimento": {
+      const r = await entregarAvisoDeEsquecimento(db, { organizationId, userId: ref });
+      return r === "nada" ? "sem_efeito" : "enviado";
+    }
+    case "expurgo":
+      return expurgarNoPresales(db, organizationId, item.corpo);
+    case "verticais": {
+      const r = await sincronizarCatalogoDeVerticais(db, organizationId);
+      if (r === "recusado") throw new RecusaDefinitiva("O CMPCP recusou a lista de verticais.");
+      return r === "sincronizado" ? "enviado" : "sem_efeito";
+    }
+  }
+}
+
+function avisarTela(item: Item) {
+  if (!item.opportunityId) return;
+  if (item.kind === "mensagem") {
+    notificarApiDaMensagem({
+      organizationId: item.organizationId,
+      opportunityId: item.opportunityId,
+    });
+  } else if (item.demandId) {
+    notificarApiDaMudancaDeEntrega({
+      organizationId: item.organizationId,
+      opportunityId: item.opportunityId,
+      demandId: item.demandId,
+      reason: "failed",
+    });
+  }
+}
+
+/** Posse do item: um por grupo, só o que está na hora. */
+async function tomar(db: Kysely<Database>, item: Item): Promise<boolean> {
+  return withTenant(db, { organizationId: item.organizationId }, async (trx) => {
+    await sql`select pg_advisory_xact_lock(hashtext(${item.grupo}))`.execute(trx);
+    const { rows } = await sql`
+      update presales_update_sends s set locked_until = now() + ${POSSE}
+       where s.id = ${item.id} and s.done_at is null and s.stopped_at is null
+         and s.next_attempt_at <= now() and (s.locked_until is null or s.locked_until <= now())
+         and not exists (select 1 from presales_update_sends o
+           where o.organization_id = s.organization_id and o.id <> s.id and o.done_at is null
+             and coalesce(o.grupo, 'demanda:' || o.demand_id) = ${item.grupo}
+             and o.locked_until > now())
+      returning s.id`.execute(trx);
+    return rows.length > 0;
+  });
+}
+
+async function gravar(db: Kysely<Database>, item: Item, valores: Record<string, unknown>) {
+  await withTenant(db, { organizationId: item.organizationId }, (trx) =>
+    trx
+      .updateTable("presales_update_sends")
+      .set({ locked_until: null, ...valores } as never)
+      .where("id", "=", item.id)
+      .where("done_at", "is", null)
+      .execute(),
+  );
+}
+
+async function concluir(db: Kysely<Database>, item: Item, outcome: string) {
+  const agora = new Date().toISOString();
+  await gravar(db, item, {
+    done_at: agora,
+    outcome,
+    sent_at: agora,
+    send_error: null,
+    ...(item.kind === "atualizacao" ? { body: null, refused: false } : {}),
+  });
+}
+
+/** Saiu um retrato mais novo: o antigo que parou não pode mais ser reenviado por cima dele. */
+async function aposentarAnteriores(db: Kysely<Database>, item: Item) {
+  if (item.kind !== "atualizacao" && item.kind !== "verticais") return;
+  await withTenant(db, { organizationId: item.organizationId }, (trx) =>
+    sql`update presales_update_sends set done_at = now(), outcome = 'superado', locked_until = null
+         where done_at is null and kind = ${item.kind} and stopped_at is not null
+           and coalesce(grupo, 'demanda:' || demand_id) = ${item.grupo}
+           and ordem < (select ordem from presales_update_sends where id = ${item.id})`.execute(
+      trx,
+    ),
+  );
+}
+
+/** Há retrato mais novo do mesmo tipo esperando: este é velho e não sai. */
+async function superado(db: Kysely<Database>, item: Item): Promise<boolean> {
+  if (item.kind !== "atualizacao" && item.kind !== "verticais") return false;
+  const abertos = await withTenant(db, { organizationId: item.organizationId }, enviosAbertos);
+  const meus = abertos.filter((e) => e.grupo === item.grupo && e.kind === item.kind);
+  return meus.findIndex((e) => e.id === item.id) < meus.length - 1;
+}
+
+async function processar(db: Kysely<Database>, item: Item): Promise<boolean> {
+  if (!(await tomar(db, item))) return false;
+  try {
+    if (await superado(db, item)) await concluir(db, item, "superado");
+    else {
+      await concluir(db, item, await enviar(db, item));
+      await aposentarAnteriores(db, item);
+    }
+  } catch (erro) {
+    if (erro instanceof RecusaDefinitiva) {
+      await gravar(db, item, {
+        stopped_at: new Date().toISOString(),
+        send_error: erro.message,
+        attempts: item.tentativas + 1,
+        refused: true,
+      });
+    } else {
+      if (!(erro instanceof PortaIndisponivelError)) {
+        console.error(
+          `envio ${item.id} (${item.kind}) falhou: ${erro instanceof Error ? erro.name : "erro"}`,
+        );
+      }
+      await gravar(db, item, {
+        send_error: causaEmPortugues(erro),
+        attempts: item.tentativas + 1,
+        next_attempt_at: new Date(Date.now() + esperaAposFalha(item.tentativas + 1)).toISOString(),
+      });
+    }
+    avisarTela(item);
+  }
+  return true;
+}
+
+/** O que está na vez e na hora, de todas as organizações. */
+async function naVez(db: Kysely<Database>): Promise<Item[]> {
+  const itens: Item[] = [];
+  for (const { id: organizationId } of await organizacoesAgendadas(db)) {
+    const abertos = await withTenant(db, { organizationId }, enviosAbertos);
+    const agora = Date.now();
+    itens.push(
+      ...abertos
+        .filter((e) => e.daVez && !e.parado && e.proximaTentativa.getTime() <= agora + 1_000)
+        .map((e) => ({ ...e, organizationId })),
+    );
+  }
+  return itens;
+}
+
+/** Entrega tudo o que pode sair agora e espera terminar. */
+export async function entregarPendentes(db: Kysely<Database>): Promise<void> {
+  for (;;) {
+    const feitos = await Promise.all((await naVez(db)).map((item) => processar(db, item)));
+    if (!feitos.some(Boolean)) return;
+  }
+}
+
+/** A lista de verticais vai inteira de tempos em tempos (contrato §4): entra na mesma fila. */
+export async function conferirListasDeVerticais(db: Kysely<Database>): Promise<void> {
+  for (const { id: organizationId } of await organizacoesAgendadas(db)) {
+    await withTenant(db, { organizationId }, (trx) =>
+      sql`insert into presales_update_sends (organization_id, kind, ref_id, grupo,
+            idempotency_key, sent_at, refused)
+          select s.organization_id, 'verticais', s.organization_id, 'verticais',
+                 'verticais:' || gen_random_uuid(), now(), true
+            from vertical_catalog_state s
+           where s.organization_id = ${organizationId} and s.version > 0
+             and not exists (select 1 from presales_update_sends f
+               where f.kind = 'verticais' and f.done_at is null)
+             and (s.synced_version is distinct from s.version or not s.peer_supports
+               or not exists (select 1 from presales_update_sends f
+                 where f.kind = 'verticais' and f.done_at > now() - interval '24 hours'))`.execute(
+        trx,
+      ),
+    );
+  }
+}
+
+/** O laço do worker. Um grupo preso ocupa só a própria vaga. */
+export function iniciarEntregador(
+  db: Kysely<Database>,
+  avisar: (erro: string) => void,
+): () => void {
+  const emVoo = new Set<string>();
+  let parar = false;
+  let conferidoEm = 0;
+  const nome = (erro: unknown) => (erro instanceof Error ? erro.message : "erro");
+
+  const volta = async () => {
+    if (Date.now() - conferidoEm >= CONFERENCIA_MS) {
+      await conferirListasDeVerticais(db);
+      conferidoEm = Date.now();
+    }
+    for (const item of await naVez(db)) {
+      const vaga = `${item.organizationId}:${item.grupo}`;
+      if (emVoo.has(vaga) || emVoo.size >= EM_PARALELO) continue;
+      emVoo.add(vaga);
+      void processar(db, item)
+        .catch((erro) => avisar(nome(erro)))
+        .finally(() => emVoo.delete(vaga));
+    }
+  };
+  const girar = () => {
+    if (parar) return;
+    void volta()
+      .catch((erro) => avisar(nome(erro)))
+      .finally(() => setTimeout(girar, INTERVALO_MS).unref());
+  };
+  girar();
+  return () => {
+    parar = true;
+  };
+}

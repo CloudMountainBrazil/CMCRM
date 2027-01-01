@@ -13,7 +13,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { OpportunityMessagingModule } from "../../src/modules/opportunity-messaging/opportunity-messaging.module.js";
-import { OpportunityMessagingTemporalClientService } from "../../src/modules/opportunity-messaging/opportunity-messaging-temporal-client.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
@@ -66,8 +65,6 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
           return true;
         },
       })
-      .overrideProvider(OpportunityMessagingTemporalClientService)
-      .useValue({ startDelivery: async () => undefined, tentativaDoEnvio: async () => null })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.register(fastifyMultipart);

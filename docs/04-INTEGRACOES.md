@@ -294,10 +294,8 @@ Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a 
 
 ## CMPCP: entrega da demanda e dos arquivos sem perda muda (25/12/2026)
 
-- Esgotadas as tentativas (6 na demanda, 4 por arquivo), o workflow `presalesDemandDeliveryWorkflow` grava
+- **Substituído pelo LOTE18** (ver "fila única de envio"): não há teto de tentativas; só recusa definitiva marca
   `falhou` com o motivo. O reenvio usa a mesma `Idempotency-Key` e o mesmo envelope; o arquivo é idempotente pelo sha256.
-- Ao listar as demandas, a API consulta a execução `presales-demand-<id>` no Temporal. Sem execução viva, o que
-  estava em `entregando` (ou arquivo `pendente` em demanda entregue) vira `falhou`. Temporal sem resposta: nada muda.
 
 ## CMPCP: quem decide o que aparece na tela (25/12/2026)
 
@@ -376,7 +374,7 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 
 - `X-Pair-Key` e `Idempotency-Key: erasure:{user_id}`. Campo a mais dá 422. Recibo 201 com `receipt_id`; repetir devolve o original.
 - Cada lado anuncia `erasure_notice_version: 1` no `pair/verify`. Sem o anúncio, a origem não envia e pergunta de novo.
-- O aviso é gravado na transação da eliminação, só se houver par, e nunca vira falha definitiva: `pairErasureNoticeWorkflow` repete com espera de até 15 min e o heartbeat retoma o que sobrou.
+- O aviso é gravado na transação da eliminação, só se houver par, e sai pela fila única de envio (LOTE18).
 - No CMCRM o pedido recebido vale um por empresa (as que o par já exerceu; sem nenhuma, todas), avisa os administradores e espera decisão. Sem retroativo e sem aviso de volta.
 
 ## TCE-PE: itens (P0F)
@@ -393,23 +391,26 @@ Emissor lido: CMPCP `junta-3012`, `server/utils/crmProposal.ts` (só leitura). P
 - A mesma chave da instalação autoriza o `ai-proxy`. Para ligar o par sem IA: teto US$ 0 na instalação (CMSaaS), `organizations.ai_enabled=false` e teto local 0, **antes** de entregar a chave. O CMCRM não desliga IA por módulo de licença.
 - Prova de que nada foi pago: `ai_budget_reservations` e `ai_runs` sem linha (a reserva é gravada antes de qualquer chamada paga) e consumo zero da instalação no CMSaaS.
 
-## CMCRM → CMPCP: a regra única de envio (LOTE17, 01/01/2027)
+## CMCRM → CMPCP: fila única de envio (LOTE18, 01/01/2027)
 
-A classificação está só em `production/infra/temporal/src/presales/port-client.ts` (`respostaTemporaria`). Envio novo passa por ele; o teste `infra/temporal/test/lote17-envios.spec.ts` reprova função de envio fora da lista.
+- **Uma fila:** `presales_update_sends` (migração `0303`). A linha nasce na transação do ato da pessoa: por gatilho do banco (demanda, arquivo, cancelamento, mensagem, leitura, esquecimento, verticais, expurgo) ou pela API (atualização da oportunidade).
+- **Um entregador:** `production/infra/temporal/src/presales/entregador.ts`, no worker. Não depende do Temporal, do CMSaaS nem do sinal de vida.
+- **Ordem:** um envio por vez por demanda, na ordem dos atos; demandas e organizações não esperam umas pelas outras. Atualização mais nova marca a que ainda não saiu como superada. Só a criação de demanda parada segura os envios seguintes dela.
+- **Temporário** (sem resposta, tempo esgotado, 408, 425, 429, 5xx, redirecionamento, `409 idempotency_in_progress`): repete com a mesma identidade, espera de 5 s dobrando até 15 min, sem teto.
+- **Definitivo** (demais 4xx): para, grava o motivo em português e aparece na tela até alguém enviar de novo.
+- A classificação está só em `port-client.ts` (`respostaTemporaria`). `infra/temporal/test/lote18-fila.spec.ts` reprova função de envio fora da lista.
+- **Saíram:** os workflows de entrega, atualização, cancelamento, mensagem, esquecimento e verticais, e os reenvios do sinal de vida.
+- **Conferência das verticais:** a cada 30 min o worker põe a lista na fila se ela não chegou ou se não houve envio em 24 h.
 
-- **Temporário** (sem resposta, tempo esgotado, 408, 425, 429, 5xx, redirecionamento, `409 idempotency_in_progress`): nada é marcado durante as tentativas.
-- **Definitivo** (demais 4xx): o motivo é gravado na hora.
-- **Fim das tentativas**: só o workflow marca (`enviarOuMarcar`).
+| Envio | Identidade no reenvio |
+|---|---|
+| Criar demanda | `Idempotency-Key` e envelope guardados |
+| Arquivo | referência do documento e sha256 |
+| Atualização da oportunidade | chave e corpo na fila |
+| Cancelamento | a demanda |
+| Mensagem e aviso de leitura | `message_id` |
+| Aviso de esquecimento | `erasure:<usuário>` |
+| Expurgo de retenção | id do documento |
+| Lista de verticais | versão da lista |
 
-| Envio | Identidade no reenvio | Tentativas | Como sai depois de uma queda longa |
-|---|---|---|---|
-| Criar demanda | `Idempotency-Key` e envelope guardados | 6 | botão Reenviar |
-| Arquivo da demanda | referência do documento e sha256 | 4 | botão Reenviar arquivo |
-| Atualização da oportunidade | chave e corpo em `presales_update_sends` | 6 | botão "Enviar atualização de novo" e sinal de vida |
-| Cancelamento | a demanda (cancelar de novo devolve 200) | 6 | botão "Enviar cancelamento de novo" e sinal de vida |
-| Expurgo de retenção | documentos marcados em `purge_pending_id` | 10 | sinal de vida; sem tela |
-| Mensagem e aviso de leitura | `message_id` | sem teto | sozinho |
-| Aviso de esquecimento | `erasure:<usuário>` | sem teto | sozinho |
-| Lista de verticais | versão da lista | 6 | sinal de vida; sem tela |
-
-Reunião e resposta do cliente não têm envio ao CMPCP. Expurgos perdidos antes desta versão não têm como ser reconstruídos: os identificadores não ficaram gravados.
+Reunião e resposta do cliente não têm envio ao CMPCP.

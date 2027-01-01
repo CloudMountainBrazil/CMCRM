@@ -6,7 +6,8 @@ import type { AddressInfo } from "node:net";
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb, createPool } from "db";
-import { entregarAvisoDeEsquecimento, reenviarAvisosPendentes } from "../src/presales/erasures.js";
+import { entregarPendentes } from "../src/presales/entregador.js";
+import { entregarAvisoDeEsquecimento } from "../src/presales/erasures.js";
 
 vi.mock("db", async (original) => ({
   ...(await original<typeof import("db")>()),
@@ -85,6 +86,28 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
     await migrator.destroy();
   });
 
+  /** A fila, com a hora já chegada: quantos avisos ela entregou. */
+  async function filaAgora() {
+    const entregues = async () =>
+      (
+        await migrator
+          .selectFrom("pair_erasure_notices")
+          .select("id")
+          .where("organization_id", "=", org)
+          .where("delivered_at", "is not", null)
+          .execute()
+      ).length;
+    const antes = await entregues();
+    await migrator
+      .updateTable("presales_update_sends")
+      .set({ next_attempt_at: new Date().toISOString() })
+      .where("organization_id", "=", org)
+      .where("done_at", "is", null)
+      .execute();
+    await entregarPendentes(db);
+    return (await entregues()) - antes;
+  }
+
   it("par antigo, queda, recusa e resposta sem recibo: continua pendente com o motivo", async () => {
     anuncia = false;
     await expect(entregar()).rejects.toThrow(/ainda não recebe/);
@@ -96,7 +119,7 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
       expect(l.delivered_at).toBeNull();
       expect(l.delivery_error).toBeTruthy();
     }
-    expect(await reenviarAvisosPendentes(db)).toBe(0);
+    expect(await filaAgora()).toBe(0);
     expect(recebidos).toEqual([]);
   });
 
@@ -124,7 +147,7 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
       .where("user_id", "=", pessoa)
       .execute();
     modo = "normal";
-    expect(await reenviarAvisosPendentes(db)).toBe(1);
+    expect(await filaAgora()).toBe(1);
     expect(recebidos.at(-1)?.chave).toBe(`erasure:${seguinte}`);
     await migrator
       .deleteFrom("pair_erasure_notices")
@@ -141,7 +164,7 @@ describe("R10 §13: entrega do aviso de esquecimento (substituto)", () => {
 
   it("quando o outro lado responde com recibo, sai sozinho, uma vez, só id e instante", async () => {
     modo = "normal";
-    expect(await reenviarAvisosPendentes(db)).toBe(1);
+    expect(await filaAgora()).toBe(1);
     expect(await entregar()).toBe("nada");
     expect(recebidos).toEqual([
       {

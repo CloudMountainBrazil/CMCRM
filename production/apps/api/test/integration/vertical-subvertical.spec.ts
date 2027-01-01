@@ -54,7 +54,6 @@ describe("vertical e subvertical da oportunidade", () => {
   let hospitais: string;
   let varejo: string;
   let fechar: () => Promise<void>;
-  const sincronizadas: string[] = [];
   const db = () => getMigratorDb();
   const tenant = () => tenantOf(org, admin);
 
@@ -122,10 +121,9 @@ describe("vertical e subvertical da oportunidade", () => {
     analytics = ref.get(AnalyticsService, { strict: false });
     inbound = ref.get(PresalesInboundService, { strict: false });
     const temporal = {
-      sincronizarCatalogo: async (id: string) => void sincronizadas.push(id),
       entregarDemanda: async () => undefined,
     };
-    catalogo = new VerticalsService(getAppDb(), temporal as never);
+    catalogo = new VerticalsService(getAppDb());
     sugestoes = new OpportunityEnrichmentSuggestionsService(getAppDb(), opps);
     envio = new PresalesService(
       getAppDb(),
@@ -168,7 +166,14 @@ describe("vertical e subvertical da oportunidade", () => {
       .where("organization_id", "=", org.id)
       .executeTakeFirstOrThrow();
     expect(Number(estado.version)).toBe(3);
-    expect(sincronizadas).toContain(org.id);
+    const naFila = await getMigratorDb()
+      .selectFrom("presales_update_sends")
+      .select("id")
+      .where("organization_id", "=", org.id)
+      .where("kind", "=", "verticais")
+      .where("done_at", "is", null)
+      .execute();
+    expect(naFila).toHaveLength(1);
   });
 
   it("o banco recusa item de outra organização e subvertical de outra vertical", async () => {

@@ -126,7 +126,7 @@ export async function sincronizarCatalogoDeVerticais(
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     const corpo = await montar(db, organizationId);
     if (!corpo) return "sem_lista";
-    // Falha temporária lança: a retentativa é do Temporal, e o heartbeat reenvia a lista.
+    // Falha temporária lança: a fila de saída (`entregador.ts`) tenta de novo.
     let r: RespostaDaPorta<RespostaDoCatalogo>;
     try {
       r = await enviarCatalogoDeVerticais(pairKey, corpo);

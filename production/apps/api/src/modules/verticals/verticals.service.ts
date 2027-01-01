@@ -8,7 +8,6 @@ import {
 import { sql, type Kysely, type Transaction } from "kysely";
 import { chaveDoNome, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { PresalesTemporalClientService } from "../presales/presales-temporal-client.service.js";
 import type { CreateVerticalDto, UpdateVerticalDto } from "./dto/vertical.dto.js";
 import { listarSubverticais, listarVerticais } from "./vertical-choice.js";
 
@@ -41,10 +40,7 @@ async function textosAntigos(trx: Transaction<Database>) {
 
 @Injectable()
 export class VerticalsService {
-  constructor(
-    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
-    @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
-  ) {}
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async list(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -255,7 +251,6 @@ export class VerticalsService {
       }
       throw erro;
     }
-    void this.temporal.sincronizarCatalogo(tenantContext.organizationId);
     return resultado;
   }
 }
