@@ -2,7 +2,7 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
-## Não publicado — telas em linguagem de quem usa (LOTE16, 01/01/2027)
+## No DEV desde 01/01/2027 — telas em linguagem de quem usa (LOTE16, 01/01/2027)
 
 - Trilha de auditoria: todo tipo de evento, de objeto e de aviso aparece em português. Código interno, identificador e referência da demanda ficam em "Detalhe técnico", recolhido. A trilha gravada não muda.
 - Subscrição: o aviso de que o CMSaaS está desatualizado diz o que não chega e quem resolve, sem confundir com o contrato. Comandos recebidos aparecem com nome em português.
