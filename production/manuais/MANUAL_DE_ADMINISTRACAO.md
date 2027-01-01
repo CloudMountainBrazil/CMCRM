@@ -1009,6 +1009,8 @@ Na lista **Comandos recebidos do CMSaaS**, o selo **Recusado: assinatura não co
 | --- | --- | --- |
 | Assinatura em Somente Leitura | Dá para consultar, não para gravar | Abra **Subscrição** e regularize com a CloudMountain |
 | Assinatura em Bloqueio Total | O acesso está suspenso | Regularize com a CloudMountain |
+| Bloqueio continua sem contato com a CloudMountain | O bloqueio só sai com uma licença nova | Restabeleça o contato e aguarde o próximo sinal de vida |
+| A resposta traz a licença de outra instalação | A chave da API foi trocada | Se a troca foi de propósito, grave a chave de novo em **Subscrição** |
 | Não foi possível verificar a licença desta instalação agora | Falha passageira. Nada se perde | Clique em **Tentar de novo**. Se continuar, chame o suporte |
 | Aviso do CMSaaS | Recado da CloudMountain | Leia e clique em **Dispensar**, se houver o botão |
 | Aviso de que a IA está indisponível | A plataforma de IA não respondeu | Trabalhe sem a IA e tente mais tarde |
@@ -1017,7 +1019,7 @@ Na lista **Comandos recebidos do CMSaaS**, o selo **Recusado: assinatura não co
 | Não foi possível entrar pelo CMIaM | A entrada não se completou | Use o endereço oficial e tente de novo |
 | Falha no histórico de uma automação | A regra não conseguiu agir | Abra **Histórico**, leia o erro e corrija a regra |
 
-Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o que aconteceu. Anexe a captura de tela só se ela não mostrar dado que não deva sair. Clique em **Enviar relato** e guarde o código.
+Para avisar o suporte, clique em **Reportar problema**, no rodapé. Escreva o que aconteceu. A descrição aceita até 5.000 caracteres e o anexo até 8 MB. O endereço da página vai sem parâmetros. A imagem vai como está: anexe a captura de tela só se ela não mostrar dado que não deva sair. Clique em **Enviar relato** e guarde o código.
 
 ## Como faço para ver a saúde do sistema? {#saude}
 

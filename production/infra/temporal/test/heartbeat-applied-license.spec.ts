@@ -21,7 +21,7 @@ describe("montarLicencaAplicada: o que a instalação tem APLICADO, para o CMSaa
     });
   });
 
-  it("license_verified = false (assinatura falhou no último heartbeat que chegou): verified=false, nada em vigor", () => {
+  it("license_verified = false (assinatura falhou no último heartbeat que chegou): verified=false, o bloqueio segue em vigor", () => {
     const aplicada = montarLicencaAplicada({
       last_log_sync_at: null,
       vuln_scan_json: null,
@@ -33,13 +33,11 @@ describe("montarLicencaAplicada: o que a instalação tem APLICADO, para o CMSaa
       license_valid_until: new Date(Date.now() + 86_400_000),
     });
 
-    // block_mode/modules continuam presentes na coluna (do último heartbeat que um dia
-    // verificou) mas não são reportados como EM VIGOR — não verificada é stale demais para
-    // confiar, mesmo critério de `LicenseEnforcementGuard`/`deriveLicenseStatus`.
+    // LOTE11: o bloqueio gravado só veio de licença assinada e continua valendo.
     expect(aplicada).toEqual({
       verified: false,
       status: "unverified",
-      block_mode: null,
+      block_mode: "read_only",
       modules: [],
       valid_until: null,
       verified_at: null,

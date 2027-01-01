@@ -109,4 +109,48 @@ describe("ReportProblemService.report", () => {
     expect(JSON.stringify(corpoEnviado)).not.toContain("org-B-ataque");
     expect(JSON.stringify(corpoEnviado)).not.toContain("user-invasor");
   });
+
+  it("LOTE11: URL sai sem parâmetros, da página, do texto e do contexto", async () => {
+    process.env.CMSAAS_INSTALLATION_API_KEY = "chave-de-teste";
+    const fetchMock = vi.fn().mockResolvedValue(respostaRelatoOk("CONF-11"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const service = new ReportProblemService(dbSemCredencial(), configComBaseUrl());
+    await service.report(TENANT, {
+      description: "abri https://crm.exemplo/app/x?busca=fulano#aba e quebrou",
+      pageUrl: "https://crm.exemplo/app/contatos?email=fulano%40exemplo.com#secao",
+      context: { chamadas: ["GET http://api.exemplo/a?cpf=123"] },
+    });
+
+    const corpo = JSON.parse(String(fetchMock.mock.calls[0]![1].body));
+    expect(corpo.diagnostic_context.pageUrl).toBe("https://crm.exemplo/app/contatos");
+    expect(corpo.what_happened).toBe("abri https://crm.exemplo/app/x e quebrou");
+    expect(corpo.diagnostic_context.chamadas).toEqual(["GET http://api.exemplo/a"]);
+    expect(JSON.stringify(corpo)).not.toContain("fulano");
+  });
+
+  it.each([
+    ["descrição", { description: "x".repeat(5001) }],
+    ["contexto", { description: "ok", context: { a: "x".repeat(10_001) } }],
+    ["endereço", { description: "ok", pageUrl: `https://crm.exemplo/${"x".repeat(2001)}` }],
+    [
+      "anexo",
+      {
+        description: "ok",
+        attachment: {
+          fileName: "a.png",
+          declaredMimeType: "image/png",
+          data: Buffer.alloc(8 * 1024 * 1024 + 1),
+        },
+      },
+    ],
+  ])("LOTE11: %s acima do limite não sai da instalação", async (_nome, entrada) => {
+    process.env.CMSAAS_INSTALLATION_API_KEY = "chave-de-teste";
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const service = new ReportProblemService(dbSemCredencial(), configComBaseUrl());
+    await expect(service.report(TENANT, entrada)).rejects.toThrow(/limite|passa/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -1472,3 +1472,11 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - As imagens de api e worker levam `tar` 8.0.2 (dois alertas altos) dentro do `pnpm` 12.25.1 do cache do corepack. Não vem do lockfile; fecha ao subir a versão do `pnpm` (`packageManager`, Dockerfiles e CI).
 - As imagens do DEV (`dae7b3f5`/`65c3f262`) seguem com `sharp` 0.34.5 até a próxima publicação.
 - Sem correção no fornecedor nesta data: pacotes do sistema com alerta nas imagens (1 crítico na api, 5 no worker).
+
+## 31/12/2026 — LOTE11
+
+- O CMSaaS não assina `ia_kb_billing`: até assinar, o orçamento não se ajusta pelo faturado e o cartão fica no último valor.
+- `commands`, `latest_release`, `messages` e notas são assinados sem instalação nem data. O CMCRM só os aceita junto de licença aceita, mas quem intercepta a rede ainda pode juntar um envelope antigo a uma licença nova. Depende do CMSaaS.
+- Com bloqueio em vigor não há tela para trocar a chave da API: se o CMSaaS revogar a chave durante o bloqueio, a licença que o solta não chega.
+- Falta de chave da API grava a falha mas não conta para o aviso das três seguidas (já era assim).
+- `billed_cost_usd` de cada resposta do `ai-proxy` soma no orçamento sem assinatura.

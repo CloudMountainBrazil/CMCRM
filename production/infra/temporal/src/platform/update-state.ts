@@ -88,7 +88,7 @@ export async function gravarEstadoDeAtualizacao(db: Kysely<Database>, patch: Est
 
 export interface RegistrarReleaseOferecidaDeps {
   /** Busca as notas da release. Só é chamada quando a release oferecida MUDA. */
-  buscarNotas?: (releaseId: string) => Promise<{ ok: boolean; notes?: string }>;
+  buscarNotas?: (releaseId: string) => Promise<{ ok: boolean; notes?: string; version?: string }>;
 }
 
 /**
@@ -111,13 +111,15 @@ export async function registrarReleaseOferecida(
   const agora = new Date().toISOString();
   const anterior = await db
     .selectFrom("platform_update_state")
-    .select(["latest_release_id", "latest_release_notes_md"])
+    .select(["latest_release_id", "latest_release_version", "latest_release_notes_md"])
     .where("id", "=", "singleton")
     .executeTakeFirst();
 
   const idAnterior = anterior?.latest_release_id ?? null;
   const idNovo = latestRelease?.id ?? null;
-  const mudou = idAnterior !== idNovo;
+  const mudou =
+    idAnterior !== idNovo ||
+    (anterior?.latest_release_version ?? null) !== (latestRelease?.version ?? null);
 
   let notas: string | null | undefined = undefined;
   let notasBuscadas = false;
@@ -127,8 +129,12 @@ export async function registrarReleaseOferecida(
   if (idNovo && (mudou || !anterior?.latest_release_notes_md) && deps.buscarNotas) {
     const resultado = await deps.buscarNotas(idNovo);
     notasBuscadas = true;
-    notas = resultado.ok ? (resultado.notes ?? null) : null;
-  } else if (!idNovo) {
+    // As notas não são assinadas: só entram se forem da versão que a oferta conferida anuncia.
+    notas =
+      resultado.ok && resultado.version === latestRelease?.version
+        ? (resultado.notes ?? null)
+        : null;
+  } else if (!idNovo || mudou) {
     notas = null;
   }
 

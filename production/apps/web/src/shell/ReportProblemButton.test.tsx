@@ -83,4 +83,22 @@ describe("ReportProblemButton", () => {
     await user.click(screen.getByRole("button", { name: "Enviar relato" }));
     expect(await screen.findByText("OK-1")).toBeInTheDocument();
   });
+
+  it("LOTE11: o endereço sai sem parâmetros, o texto tem limite e o anexo é avisado", async () => {
+    reportProblemMock.mockResolvedValue({ confirmationCode: "XPTO-10" });
+    window.history.pushState({}, "", "/app/contatos?email=fulano%40exemplo.com#aba");
+    const user = userEvent.setup();
+    render(<ReportProblemButton />);
+
+    await user.click(screen.getByRole("button", { name: "Reportar problema" }));
+    expect(screen.getByText(/a imagem vai como está/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("O que aconteceu?")).toHaveAttribute("maxlength", "5000");
+    await user.type(screen.getByLabelText("O que aconteceu?"), "erro");
+    await user.click(screen.getByRole("button", { name: "Enviar relato" }));
+
+    expect(reportProblemMock).toHaveBeenCalledWith(
+      expect.objectContaining({ pageUrl: `${window.location.origin}/app/contatos` }),
+    );
+    window.history.pushState({}, "", "/");
+  });
 });

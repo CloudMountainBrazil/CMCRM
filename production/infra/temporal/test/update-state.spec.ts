@@ -84,7 +84,7 @@ async function estado() {
 describe("registrarReleaseOferecida", () => {
   it("guarda o que o CMSaaS oferece — o campo que a Fase 2 verificava e descartava", async () => {
     const resultado = await registrarReleaseOferecida(db, releaseOferecida("rel_1"), VERSAO_ATUAL, {
-      buscarNotas: async () => ({ ok: true, notes: "## v0.5.0\n\nmuda isto e aquilo" }),
+      buscarNotas: async () => ({ ok: true, notes: "## v0.5.0\n\nmuda isto e aquilo", version: "v0.5.0" }),
     });
 
     expect(resultado.mudou).toBe(true);
@@ -104,7 +104,7 @@ describe("registrarReleaseOferecida", () => {
     await registrarReleaseOferecida(db, releaseOferecida("rel_1"), VERSAO_ATUAL, {
       buscarNotas: async () => {
         buscas += 1;
-        return { ok: true, notes: "notas" };
+        return { ok: true, notes: "notas", version: "v0.5.0" };
       },
     });
     const primeira = await estado();
@@ -114,7 +114,7 @@ describe("registrarReleaseOferecida", () => {
     const segundo = await registrarReleaseOferecida(db, releaseOferecida("rel_1"), VERSAO_ATUAL, {
       buscarNotas: async () => {
         buscas += 1;
-        return { ok: true, notes: "notas" };
+        return { ok: true, notes: "notas", version: "v0.5.0" };
       },
     });
 
@@ -141,7 +141,7 @@ describe("registrarReleaseOferecida", () => {
     await registrarReleaseOferecida(db, releaseOferecida("rel_1"), VERSAO_ATUAL, {
       buscarNotas: async () => {
         buscas += 1;
-        return { ok: true, notes: "chegaram agora" };
+        return { ok: true, notes: "chegaram agora", version: "v0.5.0" };
       },
     });
 
@@ -151,7 +151,7 @@ describe("registrarReleaseOferecida", () => {
 
   it("release retratada LIMPA o estado, em vez de deixar a última conhecida oferecida para sempre", async () => {
     await registrarReleaseOferecida(db, releaseOferecida("rel_1"), VERSAO_ATUAL, {
-      buscarNotas: async () => ({ ok: true, notes: "notas" }),
+      buscarNotas: async () => ({ ok: true, notes: "notas", version: "v0.5.0" }),
     });
     expect((await estado())?.latest_release_id).toBe("rel_1");
 
@@ -275,8 +275,9 @@ describe("apply_update pelo caminho do inbox (a ponta que o CMSaaS aciona)", () 
       .executeTakeFirst();
 
     expect(acked).toBe(true);
-    expect(comando?.outcome).toBe("executado");
-    // "executado" aqui significa "o executor rodou", e o detalhe diz o que ele fez. A distinção
+    // LOTE11: registrar o pedido não é aplicar; o desfecho e o ack dizem isso.
+    expect(comando?.outcome).toBe("nao_executado");
+    // A distinção
     // importa: um `completed` na tela do CMSaaS não pode ser lido como "o CMCRM foi atualizado".
     expect(comando?.outcome_detail).toContain("NÃO aplicado");
 

@@ -57,7 +57,8 @@ export function ReportProblemButton() {
     try {
       const result = await reportProblem({
         description,
-        pageUrl: window.location.href,
+        // Sem parâmetros nem âncora: ali vão busca, token e dado de pessoa.
+        pageUrl: `${window.location.origin}${window.location.pathname}`,
         screenshot: screenshot ?? undefined,
       });
       setConfirmationCode(result.confirmationCode);
@@ -82,7 +83,7 @@ export function ReportProblemButton() {
       description={
         confirmationCode
           ? undefined
-          : "Conte o que aconteceu. O relato vai para o suporte, com a página atual identificada."
+          : "Conte o que aconteceu. O relato vai para o suporte, com o endereço da página, sem parâmetros."
       }
       open={open}
       onOpenChange={handleOpenChange}
@@ -111,6 +112,7 @@ export function ReportProblemButton() {
             <Textarea
               id="report-problem-description"
               rows={4}
+              maxLength={5000}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
@@ -127,6 +129,10 @@ export function ReportProblemButton() {
               <span className="type-aux text-text-muted">{screenshot.name}</span>
             ) : null}
           </div>
+          <p className="type-aux text-text-muted">
+            A imagem vai como está: antes de enviar, confira se ela não mostra dado que não deve
+            sair.
+          </p>
           {captureError ? <InlineError message={captureError} /> : null}
           {error ? <InlineError message={error} /> : null}
           <Acoes rotulo="Enviar relato" rotuloEnviando="Enviando…" enviando={submitting} />

@@ -315,3 +315,7 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 ## P0F
 
 `GET /leads/:id/licitacao` traz `bid.repetida`. Fontes de `GET /licitacoes` trazem `atribuicao` e `licenca`. Propostas trazem `netTotalValue`, `cbsValue`, `ibsValue`. `POST /leads/:id/vincular-oportunidade` repetido na mesma oportunidade responde o vínculo já feito.
+
+## Relato de problema: limites (LOTE11, 31/12/2026)
+
+`POST /report-problem` recusa com 400, antes de enviar ao CMSaaS: descrição acima de 5.000 caracteres, contexto acima de 10.000, endereço acima de 2.000 e anexo acima de 8 MB. URLs saem sem `?` e `#`; o anexo segue como está.

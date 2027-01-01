@@ -12,8 +12,8 @@ describe("licencaEhReplay: anti-replay da licença do CMSaaS", () => {
     expect(licencaEhReplay("2026-11-27T10:30:00.000Z", "2026-11-27T10:00:00.000Z")).toBe(false);
   });
 
-  it("mesma licença reemitida (issued_at igual): aceita, é idempotente", () => {
-    expect(licencaEhReplay("2026-11-27T10:00:00.000Z", new Date("2026-11-27T10:00:00.000Z"))).toBe(false);
+  it("resposta repetida (issued_at igual): recusa — o CMSaaS assina um instante novo a cada pedido", () => {
+    expect(licencaEhReplay("2026-11-27T10:00:00.000Z", new Date("2026-11-27T10:00:00.000Z"))).toBe(true);
   });
 
   it("resposta antiga reaplicada (issued_at anterior ao gravado): recusa", () => {

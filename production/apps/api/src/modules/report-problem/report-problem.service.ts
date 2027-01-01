@@ -16,6 +16,40 @@ export interface ReportProblemInput {
   attachment?: ScreenshotAttachment;
 }
 
+/** Acima disto o relato é recusado aqui, antes de qualquer envio. */
+const LIMITE = {
+  descricao: 5_000,
+  contexto: 10_000,
+  endereco: 2_000,
+  anexoBytes: 8 * 1024 * 1024,
+};
+
+/** Tira `?…` e `#…` de qualquer URL dentro do texto: é onde moram token, busca e dado de pessoa. */
+const semParametros = (texto: string) =>
+  texto.replace(/\b(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi, "$1");
+
+function limparUrls(valor: unknown): unknown {
+  if (typeof valor === "string") return semParametros(valor);
+  if (Array.isArray(valor)) return valor.map(limparUrls);
+  if (valor !== null && typeof valor === "object") {
+    return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, limparUrls(v)]));
+  }
+  return valor;
+}
+
+function conferirLimites(input: ReportProblemInput): void {
+  const passou = (o: string, limite: string) => {
+    throw new BadRequestException(`${o} passa do limite de ${limite}`);
+  };
+  if (input.description.length > LIMITE.descricao)
+    passou("a descrição", `${LIMITE.descricao} caracteres`);
+  if (JSON.stringify(input.context ?? {}).length > LIMITE.contexto)
+    passou("o contexto", `${LIMITE.contexto} caracteres`);
+  if ((input.pageUrl?.length ?? 0) > LIMITE.endereco)
+    passou("o endereço da página", `${LIMITE.endereco} caracteres`);
+  if ((input.attachment?.data.length ?? 0) > LIMITE.anexoBytes) passou("o anexo", "8 MB");
+}
+
 /**
  * `report-problem` (B4a) — o usuário relata um problema de dentro do CMCRM; o relato tem de
  * chegar ao CMSaaS, que é quem atende. Esta service é o ÚNICO ponto que aplica a redação
@@ -38,7 +72,8 @@ export class ReportProblemService {
     tenantContext: TenantContext,
     input: ReportProblemInput,
   ): Promise<ReportProblemResponseDto> {
-    const description = redactFreeText(input.description);
+    conferirLimites(input);
+    const description = redactFreeText(semParametros(input.description));
     // `input.context` vem de `JSON.parse` no controller, sem lista de chaves permitidas — um
     // cliente pode mandar, por fora da UI (ex.: curl direto na rota), `{ organizationId: "org-B" }`
     // tentando atribuir o relato a outra organização. Por isso o spread do cliente vem PRIMEIRO
@@ -46,8 +81,8 @@ export class ReportProblemService {
     // `input.context` contenha, `organizationId`/`userId` SEMPRE saem do TenantContext, nunca da
     // entrada do usuário. (`pageUrl` não é identidade — mantido do input por conveniência.)
     const context = redactStructuredFields({
-      ...input.context,
-      pageUrl: input.pageUrl ?? null,
+      ...(limparUrls(input.context ?? {}) as Record<string, unknown>),
+      pageUrl: input.pageUrl?.split(/[?#]/)[0] ?? null,
       organizationId: tenantContext.organizationId,
       userId: tenantContext.actorUserId ?? tenantContext.userId ?? null,
     }) as Record<string, unknown>;

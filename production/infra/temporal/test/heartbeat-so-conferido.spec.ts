@@ -23,7 +23,7 @@ process.env.CMSAAS_INSTALLATION_API_KEY ??= "chave-cmsaas-de-teste";
 
 const conferencia = vi.hoisted(() => ({ licenca: false, comandos: false }));
 const submitMock = vi.fn();
-const notasMock = vi.fn(async () => ({ ok: true, notes: "notas da versão conferida" }));
+const notasMock = vi.fn(async () => ({ ok: true, notes: "notas da versão conferida", version: "v-boa" }));
 vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/platform/cmsaas-client.js")>();
   return {
@@ -32,6 +32,7 @@ vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
     fetchReleaseNotes: (...a: unknown[]) => notasMock(...(a as [])),
     verificarLicencaComLog: (...a: Parameters<typeof original.verificarLicencaComLog>) =>
       conferencia.licenca || original.verificarLicencaComLog(...a),
+    verifyIaKbBillingSignature: () => conferencia.licenca,
     verifyCommandsSignature: (...a: Parameters<typeof original.verifyCommandsSignature>) =>
       conferencia.comandos || original.verifyCommandsSignature(...a),
   };
@@ -75,7 +76,7 @@ function resposta(marca: string, emitida: string) {
     data: {
       success: true,
       license: {
-        installation_id: `inst-${marca}`,
+        installation_id: "inst-da-casa",
         customer_name: `Cliente ${marca}`,
         customer_city: `Cidade ${marca}`,
         customer_state: "SP",

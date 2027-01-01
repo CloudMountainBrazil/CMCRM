@@ -168,7 +168,7 @@ describe("processamento da entrada do heartbeat", () => {
     expect(resultado.commandsSignatureOk).toBe(true);
     expect(resultado.comandosRegistrados).toBe(1);
     expect(resultado.comandosConfirmados).toBe(1);
-    expect(ackCommand).toHaveBeenCalledWith(commandId, { status: "completed", reason: expect.stringContaining("NÃO aplicado") });
+    expect(ackCommand).toHaveBeenCalledWith(commandId, { status: "failed", reason: expect.stringContaining("NÃO aplicado") });
 
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(gravado?.type).toBe("apply_update");
@@ -204,7 +204,7 @@ describe("processamento da entrada do heartbeat", () => {
 
     const ackQueFunciona = vi.fn(async () => ({ ok: true }));
     const segunda = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), { ackCommand: ackQueFunciona, verifyCommands: () => true });
-    expect(ackQueFunciona).toHaveBeenCalledWith(commandId, { status: "completed", reason: expect.stringContaining("NÃO aplicado") });
+    expect(ackQueFunciona).toHaveBeenCalledWith(commandId, { status: "failed", reason: expect.stringContaining("NÃO aplicado") });
     expect(segunda.comandosConfirmados).toBe(1);
     const apósSucesso = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(apósSucesso?.ack_ok).toBe(true);

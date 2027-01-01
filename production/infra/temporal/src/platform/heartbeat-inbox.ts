@@ -56,9 +56,10 @@ import {
  * dizendo "não executado" sobre algo que executou, que é o mesmo defeito de sinal trocado que a
  * Fase 2 evitou do outro lado.
  *
- * O `ack` continua significando "recebi e resolvi o que fazer com isto" — a mesma semântica do
- * PreSales — e é enviado mesmo quando o executor falha: o CMSaaS reentregar um comando cujo
- * executor falha por um motivo permanente seria um laço.
+ * O `ack` leva `completed` só para o que foi executado; o resto (sem executor, tipo desconhecido,
+ * falha e `apply_update`, que só registra o pedido) vai como `failed`, com o motivo (LOTE11). Ele é
+ * enviado mesmo quando o executor falha: o CMSaaS reentregar um comando que falha por motivo
+ * permanente seria um laço.
  */
 
 /**
@@ -99,6 +100,12 @@ export interface InboxDeps {
   verifyCommands?: (commands: HeartbeatCommand[], latestRelease: HeartbeatLatestRelease | null, signature: string | undefined, kid?: string) => boolean;
   verifyMessages?: (messages: HeartbeatMessage[], signature: string | undefined, kid?: string) => boolean;
   novoId?: () => string;
+  /**
+   * LOTE11: a resposta não trouxe licença aceita (ausente, repetida, de outra instalação…). Os
+   * comandos ficam registrados como recusados, sem executar nem confirmar. Mensagem continua
+   * guardada (entrega única); a de outra instalação não é mostrada.
+   */
+  recusaDaResposta?: string;
 }
 
 export interface InboxResult {
@@ -124,6 +131,9 @@ export const DESFECHO_RECUSADO = "recusado_assinatura";
 const DETALHE_RECUSADO =
   "Recusado: a assinatura do CMSaaS não conferiu. Nada foi executado nem confirmado, e o CMSaaS não reenvia este comando sozinho: peça o envio de novo por lá.";
 
+const DETALHE_SEM_LICENCA =
+  "Recusado: veio numa resposta sem licença válida e atual desta instalação. Nada foi executado nem confirmado.";
+
 /** O conteúdo não foi verificado: só estes nomes chegam à tela; o resto vira `desconhecido`. */
 const TIPOS_CONHECIDOS = new Set<string>([...TIPOS_COM_EXECUTOR, "force_kb_sync"]);
 
@@ -137,6 +147,7 @@ async function registrarRecusados(
   db: Kysely<Database>,
   comandos: HeartbeatCommand[],
   novoId: () => string,
+  motivo: "assinatura_nao_conferiu" | "resposta_recusada",
 ): Promise<void> {
   if (comandos.length === 0) return;
   const organizacoes = await organizacoesAgendadas(db);
@@ -151,7 +162,7 @@ async function registrarRecusados(
           type: tipo,
           payload: null,
           outcome: DESFECHO_RECUSADO,
-          outcome_detail: DETALHE_RECUSADO,
+          outcome_detail: motivo === "resposta_recusada" ? DETALHE_SEM_LICENCA : DETALHE_RECUSADO,
           started_at: null,
         })
         .onConflict((oc) => oc.column("cmsaas_command_id").doNothing())
@@ -168,7 +179,7 @@ async function registrarRecusados(
             action: "platform.command.rejected",
             entity_table: "platform_commands",
             entity_id: gravado.id,
-            changes: JSON.stringify({ evento: { type: tipo, motivo: "assinatura_nao_conferiu" } }),
+            changes: JSON.stringify({ evento: { type: tipo, motivo } }),
           })
           .execute();
       }
@@ -203,7 +214,7 @@ const DETALHE_DESCONHECIDO =
 export const LIMITE_EM_EXECUCAO_MINUTOS = 60;
 
 /** Desfechos que não mudam mais: a reentrega deles não chama executor de novo, só repete o ack. */
-const DESFECHOS_TERMINAIS = ["executado", "falhou", "registrado_sem_executor"];
+const DESFECHOS_TERMINAIS = ["executado", "nao_executado", "falhou", "registrado_sem_executor"];
 
 /** O schema do ack do outro lado aceita `reason` com no máximo 500 caracteres. */
 function truncarReason(detalhe: string | null): string | undefined {
@@ -211,8 +222,12 @@ function truncarReason(detalhe: string | null): string | undefined {
   return detalhe.length > 500 ? detalhe.slice(0, 500) : detalhe;
 }
 
-function statusDoAck(outcome: string): "completed" | "failed" {
-  return outcome === "falhou" ? "failed" : "completed";
+/**
+ * `completed` só para o que foi feito. `apply_update` nunca: o executor só registra o pedido e o
+ * plano (não há o que aplique) — inclusive nas linhas antigas gravadas como `executado`.
+ */
+function statusDoAck(outcome: string, tipo: string): "completed" | "failed" {
+  return outcome === "executado" && tipo !== "apply_update" ? "completed" : "failed";
 }
 
 /**
@@ -230,13 +245,14 @@ async function executarEGravar(
 ): Promise<[string, string]> {
   try {
     const detalhe = await executor();
+    const desfecho = comando.type === "apply_update" ? "nao_executado" : "executado";
     await db
       .updateTable("platform_commands")
-      .set({ outcome: "executado", outcome_detail: detalhe })
+      .set({ outcome: desfecho, outcome_detail: detalhe })
       .where("id", "=", idLocal)
       .execute();
     resultado.forcamentos.push({ idLocal, tipo: comando.type });
-    return ["executado", detalhe];
+    return [desfecho, detalhe];
   } catch (erro) {
     // Falha do executor NÃO impede o ack. O CMSaaS reentregar um comando cujo executor falha
     // por um motivo permanente (Loki fora, registro do pnpm inacessível) seria um laço que
@@ -265,7 +281,9 @@ export async function processarEntradaDoHeartbeat(
 
   const resultado: InboxResult = {
     commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2, data.signing_kid),
-    messagesSignatureOk: verifyMsgs(mensagens, data.messages_signature, data.messages_signing_kid),
+    messagesSignatureOk:
+      deps.recusaDaResposta !== "outra_instalacao" &&
+      verifyMsgs(mensagens, data.messages_signature, data.messages_signing_kid),
     comandosRecebidos: comandos.length,
     comandosRegistrados: 0,
     comandosConfirmados: 0,
@@ -302,8 +320,13 @@ export async function processarEntradaDoHeartbeat(
   }
 
   // --- Comandos: falha fechada -----------------------------------------------------------------
-  if (!resultado.commandsSignatureOk) {
-    await registrarRecusados(db, comandos, novoId);
+  if (!resultado.commandsSignatureOk || deps.recusaDaResposta) {
+    await registrarRecusados(
+      db,
+      comandos,
+      novoId,
+      resultado.commandsSignatureOk ? "resposta_recusada" : "assinatura_nao_conferiu",
+    );
     return resultado;
   }
 
@@ -352,12 +375,14 @@ export async function processarEntradaDoHeartbeat(
           // Ainda executando (ou parece estar): não terminou, e afirmar um desfecho aqui mentiria.
           continue;
         }
+        // Sem executor nesta chamada não há o que retomar: fica para quem tem.
+        if (!executor) continue;
         await db
           .updateTable("platform_commands")
           .set({ started_at: new Date().toISOString() })
           .where("id", "=", idLocal)
           .execute();
-        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor!, comando, idLocal, resultado);
+        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor, comando, idLocal, resultado);
       }
     } else {
       idLocal = recusadoAntes ?? novoId();
@@ -393,7 +418,7 @@ export async function processarEntradaDoHeartbeat(
     }
 
     const ack = await deps.ackCommand(comando.id, {
-      status: statusDoAck(outcomeAtual),
+      status: statusDoAck(outcomeAtual, comando.type),
       reason: truncarReason(outcomeDetailAtual),
     });
     // 409 = o CMSaaS já considera o comando vencido: é encerramento, não falha — sem isso a

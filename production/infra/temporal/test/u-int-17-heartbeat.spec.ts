@@ -45,6 +45,7 @@ vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
   return {
     ...original,
     submitHeartbeat: (...args: unknown[]) => submitHeartbeatMock(...(args as [])),
+    verificarLicencaComLog: () => true,
   };
 });
 
@@ -183,6 +184,21 @@ describe("falha de rede no sinal de vida não fica muda", () => {
       .execute();
     expect(avisos).toEqual([{ title: "A verificação da licença está falhando" }]);
 
+    // LOTE11: sucesso é licença aceita; um 200 sem licença segue contando como falha.
+    submitHeartbeatMock.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        success: true as const,
+        license: {
+          installation_id: (falhando.installation_id as string | null) ?? "inst-sinal",
+          status: "active",
+          modules: [],
+          issued_at: new Date().toISOString(),
+          valid_until: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+        signature: "AAAA",
+      },
+    } as never);
     await runCmsaasHeartbeat();
     const depois = await estado();
     expect(depois.last_heartbeat_ok).toBe(true);

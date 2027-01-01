@@ -91,6 +91,9 @@ export interface HeartbeatResponse {
   messages_signature?: string;
   latest_release?: HeartbeatLatestRelease | null;
   ia_kb_billing?: IaKbBillingCycle | null;
+  /** LOTE11: ainda não enviados pelo CMSaaS (PEDIDO-CMSAAS-ASSINATURA.md). Sem eles o faturamento não entra. */
+  ia_kb_billing_signature?: string;
+  ia_kb_billing_signing_kid?: string;
   /** O que este heartbeat mandou em `ai_task_config` e o CMSaaS NÃO gravou (Fase 1, item 6). */
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
@@ -580,6 +583,26 @@ export function verifyMessagesSignature(
   ctx?: ContextoDeVerificacao,
 ): boolean {
   return verifyEnvelope(kid ? { messages, kid } : { messages }, signatureBase64, ctx);
+}
+
+/**
+ * LOTE11: o faturamento só mexe no orçamento assinado. O envelope leva a instalação e o instante
+ * da LICENÇA da mesma resposta: assinatura de outra resposta ou de outra instalação não serve.
+ */
+export function verifyIaKbBillingSignature(
+  billing: unknown,
+  licenca: { installation_id: string; issued_at: string },
+  signatureBase64: string | undefined,
+  kid?: string,
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  const envelope = {
+    type: "cmsaas.ia_kb_billing",
+    installation_id: licenca.installation_id,
+    issued_at: licenca.issued_at,
+    ia_kb_billing: billing,
+  };
+  return verifyEnvelope(kid ? { ...envelope, kid } : envelope, signatureBase64, ctx);
 }
 
 export interface CmsaasClientOptions {

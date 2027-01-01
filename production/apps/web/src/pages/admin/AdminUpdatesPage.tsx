@@ -253,6 +253,9 @@ export function AdminUpdatesPage() {
                 <h4 className="type-card-title text-text">
                   O que muda em {status.releaseOferecida.versao}
                 </h4>
+                <p className="type-aux text-text-muted">
+                  Texto enviado pelo CMSaaS, sem assinatura.
+                </p>
                 {/*
                   Texto de origem remota: renderizado como texto puro, com quebras preservadas —
                   nunca `dangerouslySetInnerHTML`. Mesma disciplina das mensagens da Subscrição.

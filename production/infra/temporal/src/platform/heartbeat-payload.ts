@@ -113,9 +113,11 @@ async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefine
 export function montarLicencaAplicada(
   estado: LinhaDeEstado | undefined,
 ): NonNullable<HeartbeatRequest["applied_license"]> {
-  const verified = estado?.license_verified === true;
-  if (!verified) {
-    return { verified: false, status: "unverified", block_mode: null, modules: [], valid_until: null, verified_at: null };
+  // O mesmo critério de `getEffectiveBlockMode`: o bloqueio gravado vale até uma licença mais nova.
+  const blockMode =
+    estado?.block_mode === "read_only" || estado?.block_mode === "full_lockout" ? estado.block_mode : null;
+  if (estado?.license_verified !== true) {
+    return { verified: false, status: "unverified", block_mode: blockMode, modules: [], valid_until: null, verified_at: null };
   }
 
   const validUntil = estado.license_valid_until ? new Date(estado.license_valid_until) : null;
@@ -123,7 +125,6 @@ export function montarLicencaAplicada(
   let status: "active" | "suspended" | "expired" = "active";
   if (vencida) status = "expired";
   else if (estado.license_status === "suspended") status = "suspended";
-  const blockMode = estado.block_mode === "read_only" || estado.block_mode === "full_lockout" ? estado.block_mode : null;
 
   return {
     verified: true,

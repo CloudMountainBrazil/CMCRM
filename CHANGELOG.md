@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — bloqueio, licença e relato de problema (LOTE11, 31/12/2026)
+
+- **Bloqueio recebido fica** até chegar licença assinada mais nova que o solte. Perder contato, vencer a licença, mudar o relógio ou trocar chave não soltam. Instalação sem bloqueio segue como antes, mesmo sem contato.
+- **Licença só da própria instalação e nunca repetida.** Sem licença aceita, o sinal de vida conta como falha e não traz versão nem comando. Gravar a chave da API de novo, sem bloqueio, solta a amarração com a instalação anterior.
+- **Comando que não executa** é devolvido ao CMSaaS como falho, com o motivo, inclusive o pedido de atualização.
+- **Faturamento de IA** só entra assinado. Enquanto o CMSaaS não assinar, o cartão e o orçamento ficam no último valor gravado (instalação nova: mês civil).
+- **Notas da versão** só quando são da versão oferecida e conferida; a tela avisa que o texto não é assinado.
+- **Reportar problema:** limites de tamanho (descrição 5.000 caracteres, anexo 8 MB), endereços sem parâmetros e aviso de que a imagem vai como está.
+- Sem migração.
+
 ## Não publicado — só o que confere é gravado (LOTE9, 31/12/2026)
 
 - **Resposta do CMSaaS sem assinatura válida não muda nada:** licença, bloqueio, módulos, plano, datas, faturamento de IA e versão oferecida ficam como na última resposta conferida. A licença ainda vence na data dela. Antes, uma assinatura que falhava apagava o bloqueio em vigor e gravava a versão oferecida.

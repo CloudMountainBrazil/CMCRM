@@ -12,11 +12,14 @@ import { Context as activityContext } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { licencaEhReplay } from "./platform/license-replay.js";
+import { gravarLicencaAceita, type RecusaDaLicenca } from "./platform/license-accept.js";
 import {
   submitHeartbeat,
   verifyCommandsSignature,
   verificarLicencaComLog,
+  verifyIaKbBillingSignature,
+  type HeartbeatResponse,
+  type LicenseStatusPayload,
   ackCommand,
   fetchReleaseNotes,
   avaliarKeyset,
@@ -3584,6 +3587,51 @@ async function aplicarKeysetRecebido(
   logger.info({ version: d.keyset.version }, "keyset: license_keyset aplicado");
 }
 
+type RecusaDaResposta = "sem_licenca" | "assinatura" | RecusaDaLicenca;
+
+const ERRO_DA_RECUSA: Record<RecusaDaResposta, string> = {
+  sem_licenca:
+    "O CMSaaS respondeu sem licença. Nada foi aplicado; vale a última licença conferida.",
+  assinatura:
+    "A assinatura da resposta do CMSaaS não conferiu. Nada dela foi aplicado; vale a última licença conferida.",
+  repetida:
+    "O CMSaaS devolveu uma resposta repetida ou mais antiga que a última aceita. Nada dela foi aplicado.",
+  outra_instalacao:
+    "A resposta do CMSaaS traz a licença de outra instalação. Nada dela foi aplicado. Se a chave da API foi trocada de propósito, grave a chave de novo em Assinatura.",
+};
+
+/** Confere a assinatura e grava a licença; vale para a resposta do sinal e para a do reenvio. */
+async function aceitarLicencaDaResposta(
+  db: Kysely<Database>,
+  data: HeartbeatResponse,
+): Promise<
+  | { license: LicenseStatusPayload; recusa: null }
+  | { license: undefined; recusa: RecusaDaResposta }
+> {
+  if (!data.license || !data.signature) return { license: undefined, recusa: "sem_licenca" };
+  if (!verificarLicencaComLog(data.license, data.signature, logger)) {
+    return { license: undefined, recusa: "assinatura" };
+  }
+  const recusa = await gravarLicencaAceita(db, data.license);
+  if (recusa) {
+    logger.warn({ recusa, emitida: data.license.issued_at }, "heartbeat: licença recusada");
+    return { license: undefined, recusa };
+  }
+  return { license: data.license, recusa: null };
+}
+
+/** M3: só devolve o faturamento com licença aceita E assinatura própria que confere. */
+function faturamentoAssinado(data: HeartbeatResponse, license: LicenseStatusPayload | undefined) {
+  if (!license || !data.ia_kb_billing) return undefined;
+  const ok = verifyIaKbBillingSignature(
+    data.ia_kb_billing,
+    license,
+    data.ia_kb_billing_signature,
+    data.ia_kb_billing_signing_kid,
+  );
+  return ok ? data.ia_kb_billing : undefined;
+}
+
 /**
  * Sem GUC de tenant/scheduler (`withTenant`/`withScheduler`) — `platform_installation_status`
  * (migration 0014) não tem `organization_id` nem RLS, dado da instalação inteira, não de um
@@ -3671,30 +3719,10 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       );
     }
   }
-  let licenseVerified = false;
-  let replaySuspeito = false;
-  if (httpOk && result.data.license && result.data.signature) {
-    licenseVerified = verificarLicencaComLog(result.data.license, result.data.signature, logger);
-    if (licenseVerified) {
-      // A assinatura prova a ORIGEM, não a atualidade: uma resposta antiga, autêntica, reaplicada
-      // por quem controla a rede/CMSaaS_BASE_URL reviveria módulos e `valid_until` já revogados.
-      // Recusa a licença mais velha que a já gravada (primeiro boot: nada gravado, aceita).
-      const gravada = await db
-        .selectFrom("platform_installation_status")
-        .select("license_issued_at")
-        .where("id", "=", "singleton")
-        .executeTakeFirst();
-      if (licencaEhReplay(result.data.license.issued_at, gravada?.license_issued_at)) {
-        replaySuspeito = true;
-        logger.warn(
-          { emitida: result.data.license.issued_at, gravada: gravada?.license_issued_at },
-          "replay suspected: licença com issued_at anterior ao já gravado — recusada, estado atual mantido",
-        );
-      }
-    }
-  }
-
-  const license = httpOk && licenseVerified && !replaySuspeito ? result.data.license : undefined;
+  const conferida = httpOk
+    ? await aceitarLicencaDaResposta(db, result.data)
+    : { license: undefined, recusa: null };
+  const license = conferida.license;
 
   // F2 do doc 16 (D39): a chave do par chega DENTRO deste envelope, e é guardada só quando a
   // assinatura Ed25519 verificou — `license` acima já é `undefined` quando não verificou. Uma
@@ -3754,48 +3782,22 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
   await conferirCatalogosDeVerticais(db);
 
-  // LOTE9: ponto único do que vem do CMSaaS. Só entra no banco o que veio de `license` (assinatura
-  // conferida e não repetida); o resto da linha fica como estava. Assinatura que não confere (por
-  // exemplo, o CMSaaS já só com a chave nova) mantém a última licença conferida, que ainda vence
-  // em `valid_until`. O texto de erro da resposta não é assinado: grava-se só o código HTTP.
-  const assinaturaRecusada = httpOk && Boolean(result.data.license) && !licenseVerified;
+  // LOTE9/LOTE11: a licença já foi gravada por `gravarLicencaAceita`; sem licença aceita a rodada é
+  // falha e o resto da linha fica como estava. O texto de erro da resposta não é assinado: grava-se
+  // só o código HTTP.
   let erroDoSinal: string | null = null;
   if (!httpOk) erroDoSinal = erroDaRespostaDoCmsaas(result.status);
-  else if (assinaturaRecusada)
-    erroDoSinal =
-      "A assinatura da resposta do CMSaaS não conferiu. Nada dela foi aplicado; vale a última licença conferida.";
+  else if (conferida.recusa) erroDoSinal = ERRO_DA_RECUSA[conferida.recusa];
+  const faturamento = faturamentoAssinado(result.data, license);
   await upsertPlatformInstallationStatus(db, {
-    ...(license
-      ? {
-          installation_id: license.installation_id,
-          customer_name: license.customer_name,
-          customer_city: license.customer_city ?? null,
-          customer_state: license.customer_state ?? null,
-          customer_logo_base64: license.customer_logo_base64 ?? null,
-          license_status: license.status,
-          block_mode: license.block_mode ?? null,
-          modules: JSON.stringify(license.modules),
-          plan_name: license.plan_name ?? null,
-          contract_start_date: license.contract_start_date ?? null,
-          contract_end_date: license.contract_end_date ?? null,
-          license_issued_at: license.issued_at,
-          license_valid_until: license.valid_until,
-          license_verified: true,
-          license_verified_at: new Date().toISOString(),
-          // O CMSaaS não assina `ia_kb_billing`: só vale junto de uma licença conferida.
-          ia_kb_billing: result.data.ia_kb_billing
-            ? JSON.stringify(result.data.ia_kb_billing)
-            : undefined,
-        }
-      : {}),
-    last_heartbeat_ok: httpOk,
+    ia_kb_billing: faturamento ? JSON.stringify(faturamento) : undefined,
+    last_heartbeat_ok: Boolean(license),
     last_heartbeat_error: erroDoSinal,
   });
 
-  await contarFalhasSeguidas(db, httpOk && !assinaturaRecusada);
+  await contarFalhasSeguidas(db, Boolean(license));
 
-  if (license && result.data.ia_kb_billing)
-    await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
+  if (faturamento) await reconciliarOrcamentoComHeartbeat(db, faturamento, enviadoEm);
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
   // carrega envelope assinado nenhum, e tentar processá-la só produziria ruído de "assinatura
@@ -3808,7 +3810,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // Fase 3: o cursor de log só avança quando o CMSaaS ACEITOU o envio. Um heartbeat que falhou não
   // cobriu janela nenhuma — avançar aqui apagaria aqueles logs para sempre, sem erro em lugar
   // nenhum, que é a mesma classe de defeito da entrega única de mensagem que a Fase 2 tratou.
-  if (httpOk) await confirmarJanelaDeLogs(db, payload.janelaAte);
+  if (license) await confirmarJanelaDeLogs(db, payload.janelaAte);
 
   // Fase 5 (ADR 0013 §2.8): `latest_release` chega em toda resposta, dentro do envelope assinado
   // v2, e até aqui era VERIFICADO e descartado. A tela de Atualizações roda no processo da API,
@@ -3821,8 +3823,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // LOTE9: a versão oferecida só é gravada (e as notas só são buscadas) se a assinatura de
   // `{commands, latest_release}` conferir. Sem isso fica a última oferta conferida.
   const versaoConferida =
-    httpOk &&
-    !replaySuspeito &&
+    Boolean(license) &&
     verifyCommandsSignature(
       result.data.commands ?? [],
       result.data.latest_release ?? null,
@@ -3833,11 +3834,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     try {
       if (versaoConferida) {
         await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
-          buscarNotas: (releaseId) =>
-            fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({
-              ok: r.ok,
-              notes: r.notes,
-            })),
+          buscarNotas: (releaseId) => fetchReleaseNotes({ baseUrl, apiKey }, releaseId),
         });
       } else {
         const atual = getAppVersion();
@@ -3886,8 +3883,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   let inbox: CmsaasHeartbeatResult["inbox"];
   let reenviadoPorComando = false;
   if (httpOk) {
-    inbox = await processarEntradaDoHeartbeat(db, result.data, {
-      ackCommand: (commandId, body) =>
+    const entrada = {
+      ackCommand: (commandId: string, body: { status: "completed" | "failed"; reason?: string }) =>
         ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({
           status: r.status,
           ok: r.ok,
@@ -3910,8 +3907,12 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         // real e grava tudo no histórico — sem aplicar, porque não há onde aplicar. O detalhe
         // devolvido é o que a tela do CMSaaS vai ler em `outcome_detail`, e ele diz "NÃO
         // aplicado" com todas as letras.
-        aplicarAtualizacao: (payload) => executarApplyUpdate(db, payload, getAppVersion()),
+        aplicarAtualizacao: (payload: unknown) => executarApplyUpdate(db, payload, getAppVersion()),
       },
+    };
+    inbox = await processarEntradaDoHeartbeat(db, result.data, {
+      ...entrada,
+      recusaDaResposta: conferida.recusa ?? undefined,
     });
 
     // O comando chega DENTRO da resposta do heartbeat, ou seja, sempre depois de o corpo desta
@@ -3919,10 +3920,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     // até 30 minutos — a "latência nomeada" que o plano cobra da Fase 5, resolvida aqui para os
     // dois comandos que esta fase passou a executar.
     //
-    // `permitirForcamento: false` no reenvio: se a segunda resposta trouxer outro comando de
-    // forçar, ele é registrado e atendido no ciclo seguinte, em vez de abrir recursão. As
-    // mensagens da segunda resposta CONTINUAM sendo processadas — a entrega é única do lado do
-    // CMSaaS, e ignorá-las aqui destruiria dado (Fase 2, ADR 0013 §2.2).
+    // O reenvio roda uma vez só (sem recursão). A resposta dele passa pela MESMA conferência de
+    // licença e os comandos dela têm os mesmos executores: confirmar sem executar os perderia.
     if (inbox.forcamentos.length > 0) {
       reenviadoPorComando = true;
       let desfecho: string;
@@ -3931,15 +3930,17 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         const segundo = await submitHeartbeat({ baseUrl, apiKey }, forcado.body);
         const segundoOk = segundo.status === 200 && segundo.data.success === true;
         if (segundoOk) {
-          await confirmarJanelaDeLogs(db, forcado.janelaAte);
-          await processarEntradaDoHeartbeat(db, segundo.data, {
-            ackCommand: (commandId, body) =>
-              ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({
-                status: r.status,
-                ok: r.ok,
-                message: r.message,
-              })),
+          const conferidaNoReenvio = await aceitarLicencaDaResposta(db, segundo.data);
+          if (conferidaNoReenvio.license) await confirmarJanelaDeLogs(db, forcado.janelaAte);
+          const doReenvio = await processarEntradaDoHeartbeat(db, segundo.data, {
+            ...entrada,
+            recusaDaResposta: conferidaNoReenvio.recusa ?? undefined,
           });
+          await registrarDesfechoDoForcamento(
+            db,
+            doReenvio.forcamentos,
+            "O dado coletado vai no próximo sinal de vida.",
+          );
           desfecho = `Reenvio concluído: ${forcado.logsEnviados} log(s) e ${forcado.findingsEnviados} achado(s) entregues ao CMSaaS.`;
         } else {
           desfecho = `Reenvio RECUSADO pelo CMSaaS (HTTP ${segundo.status}); o dado coletado vai no próximo heartbeat.`;
@@ -3952,9 +3953,9 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   }
 
   return {
-    ok: httpOk,
+    ok: Boolean(license),
     httpStatus: result.status,
-    licenseVerified: licenseVerified && !replaySuspeito,
+    licenseVerified: Boolean(license),
     parDoPresales,
     error: erroDoSinal ?? undefined,
     inbox,
@@ -4149,21 +4150,6 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
 }
 
 interface PlatformInstallationStatusPatch {
-  installation_id?: string;
-  customer_name?: string;
-  customer_city?: string | null;
-  customer_state?: string | null;
-  customer_logo_base64?: string | null;
-  license_status?: string;
-  block_mode?: string | null;
-  modules?: string;
-  plan_name?: string | null;
-  contract_start_date?: string | null;
-  contract_end_date?: string | null;
-  license_issued_at?: string;
-  license_valid_until?: string;
-  license_verified?: boolean;
-  license_verified_at?: string;
   ia_kb_billing?: string;
   last_heartbeat_ok: boolean;
   last_heartbeat_error: string | null;

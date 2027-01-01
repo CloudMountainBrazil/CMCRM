@@ -4999,3 +4999,9 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - O histórico no CMSaaS passa a cobrir as duas bases. A pilha antiga e a nova não podem ficar no ar juntas (`voltar.sh` para a nova antes).
 - Teto de IA US$ 0 no CMSaaS e IA desligada na organização.
 - Alternativa descartada: instalação e par novos.
+
+## LOTE11 (31/12/2026): bloqueio, licença e o que o CMSaaS não assina
+
+- O bloqueio gravado não expira. `valid_until` continua valendo para o status exibido, não para soltar bloqueio. Substitui o critério de 08/11/2026 (bloqueio só com licença verificada e dentro da validade).
+- A instalação se amarra à primeira licença aceita. Saída para troca legítima: gravar a chave de novo, só sem bloqueio.
+- Faturamento sem assinatura não entra; o formato pedido ao CMSaaS é aditivo, para versões instaladas continuarem conferindo o que já conferem.

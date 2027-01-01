@@ -332,10 +332,13 @@ function badgeDeAck(ackOk: boolean | null): {
 }
 
 function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
+  const naoFeito = ["nao_executado", "registrado_sem_executor", "falhou"].includes(comando.outcome);
   const ack =
     comando.outcome === "recusado_assinatura"
-      ? { variant: "danger" as const, texto: "Recusado: assinatura não conferiu" }
-      : badgeDeAck(comando.ackOk);
+      ? { variant: "danger" as const, texto: "Recusado" }
+      : naoFeito && comando.ackOk
+        ? { variant: "inactive" as const, texto: "Não executado, avisado ao CMSaaS" }
+        : badgeDeAck(comando.ackOk);
   return (
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">

@@ -177,18 +177,29 @@ describe("LicenseEnforcementGuard: block_mode da licença passa a ser aplicado (
     );
   });
 
-  it("block_mode de licença NÃO verificada é stale demais para confiar: sem enforcement", async () => {
+  it("LOTE11: o bloqueio recebido não cai com licença sem verificar (chave girada)", async () => {
     await seedBlockMode("full_lockout", { verified: false });
     const guard = new LicenseEnforcementGuard(getAppDb());
 
-    await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+    await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
   });
 
-  it("block_mode de licença VENCIDA também é stale demais para confiar: sem enforcement", async () => {
+  it("LOTE11: nem com valid_until vencido (contato perdido) ou relógio adiantado", async () => {
     await seedBlockMode("full_lockout", { validUntil: new Date("2020-01-01T00:00:00Z") });
+    const agora = vi.spyOn(Date, "now").mockReturnValue(new Date("2099-01-01").getTime());
+    try {
+      const guard = new LicenseEnforcementGuard(getAppDb());
+      await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
+  it("LOTE11: cliente em dia que perdeu contato (sem bloqueio, licença vencida) segue livre", async () => {
+    await seedBlockMode(null, { validUntil: new Date("2020-01-01T00:00:00Z") });
     const guard = new LicenseEnforcementGuard(getAppDb());
 
-    await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+    await expect(guard.canActivate(ctx("POST", "/api/companies"))).resolves.toBe(true);
   });
 
   it("S-INT-02: full_lockout derruba a porta do PreSales com 503 (não 403, o CMPCP só repete 5xx) e corpo do contrato", async () => {
@@ -320,7 +331,7 @@ describe("LicenseEnforcementGuard: block_mode da licença passa a ser aplicado (
     }
   });
 
-  it("SEGINFO (1): licença inválida/revogada/vencida/kid desconhecido (o banco RESPONDE verified=false ou vencida) obedece a resposta, não o último modo bom", async () => {
+  it("SEGINFO (1): o banco RESPONDE sem bloqueio e a resposta vale, não o último modo bom", async () => {
     const { db } = dbQuebravel();
     const guard = new LicenseEnforcementGuard(db);
     const agora = vi.spyOn(Date, "now");
@@ -330,14 +341,9 @@ describe("LicenseEnforcementGuard: block_mode da licença passa a ser aplicado (
       em("2026-12-07T12:00:00Z");
       await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
 
-      // o worker reescreve verified=false (assinatura inválida, revogada, kid desconhecido)
-      await seedBlockMode("full_lockout", { verified: false });
+      // o worker grava a licença nova que solta o bloqueio: vale a resposta do banco, não o cache
+      await seedBlockMode(null);
       em("2026-12-07T12:01:00Z"); // passou o cache de 30 s, valor bom de 1 min ainda "fresco"
-      await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
-
-      // licença vencida: idem
-      await seedBlockMode("full_lockout", { validUntil: new Date("2026-12-01T00:00:00Z") });
-      em("2026-12-07T12:02:00Z");
       await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
     } finally {
       agora.mockRestore();

@@ -26,9 +26,7 @@ const MACHINE_RETRY_AFTER_S = 60;
 /**
  * SEGINFO (07/12/2026, condição 1): só falha de INFRAESTRUTURA, o banco inalcançável, pode
  * reaproveitar o último modo bom. Qualquer outro erro (consulta recusada, dado inesperado,
- * bug) nega na hora, sem janela. Licença inválida/revogada/vencida/`kid` desconhecido nem
- * passa por aqui: o banco RESPONDE `license_verified=false`/vencida e o guard obedece a
- * resposta, nunca o cache de um modo bom antigo.
+ * bug) nega na hora, sem janela. Quando o banco RESPONDE, vale a resposta, nunca o cache.
  *
  * Reconhece: classe 08 (conexão), 53 (recurso), 57P01/57P02/57P03 (desligando/caiu/subindo) do
  * Postgres, códigos de rede do Node e as mensagens do próprio `pg` para conexão perdida ou
@@ -163,10 +161,8 @@ const AUTOMATIC_EXECUTION_ROUTES: readonly string[] = [
  * ANTES de `JwtAuthGuard`/`WorkerSecretGuard`, pela mesma ordem de registro.
  *
  * D-LICENCA-FONTE (dono, 08/11/2026) é sobre o STATUS exibido (`deriveLicenseStatus`, no
- * service); este guard lê outra coisa — `block_mode` — e só quando a licença que o acompanha
- * está VERIFICADA e EM VIGOR. Um `block_mode` escrito num heartbeat antigo, com a licença já
- * vencida ou sem verificar desde então, não é enforced: é dado stale demais para confiar no
- * valor de bloqueio que carrega.
+ * service); este guard lê outra coisa — `block_mode` —, que vale até chegar licença assinada mais
+ * nova que o solte (LOTE11, ver `license-block-mode.ts`).
  *
  * A consulta em si (`getEffectiveBlockMode`) mora em `license-block-mode.ts` e não aqui: Item A
  * do QA (08/11/2026) fechou a lacuna de `POST /ai/agents/:agentKey/run` escapando do bloqueio

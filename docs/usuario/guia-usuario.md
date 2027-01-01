@@ -272,3 +272,7 @@ Em **Leads**, o botão **Fornecedores** mostra os convites e prazos que chegaram
 - **Triagem** (gestor e administrador): quando há mais de uma empresa com o CNPJ, uma licitação parecida ou ninguém responsável, escolha quem cuida.
 
 O administrador configura a caixa em **Administração > Integrações e APIs > Caixa de fornecedores**.
+
+## Reportar problema
+
+No rodapé, clique em **Reportar problema** e conte o que aconteceu, em até 5.000 caracteres. O endereço da página vai sem parâmetros. A captura de tela, se você anexar, vai como está: confira antes se ela não mostra dado que não deva sair. O anexo aceita até 8 MB.
