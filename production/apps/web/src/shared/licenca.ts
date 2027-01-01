@@ -120,7 +120,10 @@ export const TEXTO_DO_BLOQUEIO: Record<ModoDeBloqueio, string> = {
   read_only:
     "Assinatura em Somente Leitura — o CMSaaS suspendeu a escrita desta instalação. Consulte a Subscrição para regularizar.",
   full_lockout:
-    "Assinatura em Bloqueio Total — o CMSaaS suspendeu o acesso desta instalação. Consulte a Subscrição para regularizar.",
+    "Assinatura em Bloqueio Total — o CMSaaS suspendeu o acesso desta instalação. Só o administrador desta instalação pode regularizar.",
 };
+
+export const TEXTO_DA_CHAVE_NO_BLOQUEIO =
+  "Com o bloqueio em vigor, gravar a chave do CMSaaS é a única alteração liberada. Gravar não libera o sistema: o bloqueio só cai quando chegar uma licença assinada, mais nova, que o libere. Uma chave errada não libera nada.";
 
 export const TITULO_ACESSO_SUSPENSO = "Acesso suspenso pelo administrador da plataforma";

@@ -12,6 +12,7 @@ import {
 } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { TEXTO_DA_CHAVE_NO_BLOQUEIO, useModoDeBloqueio } from "../../shared/licenca.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
@@ -608,6 +609,7 @@ function CartaoChave({
   const [salvando, setSalvando] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const bloqueio = useModoDeBloqueio();
 
   async function handleSalvar() {
     setSalvando(true);
@@ -634,6 +636,7 @@ function CartaoChave({
         Gravada cifrada no banco desta instalação e usada para o sinal de vida, a IA e o consumo. A
         troca vale na hora, sem reiniciar nada.
       </p>
+      {bloqueio ? <p className="type-aux text-text">{TEXTO_DA_CHAVE_NO_BLOQUEIO}</p> : null}
       <DataPanelGrid count={4}>
         <DataPanel
           label="Origem da chave em uso"

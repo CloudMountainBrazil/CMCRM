@@ -105,6 +105,7 @@ jobs:
     needs: [ports]
     env:
       CMCRM_TEST_PG_PORT: ${{ needs.ports.outputs.pg_test }}
+      CLAMAV_HOST: 127.0.0.1
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -120,6 +121,14 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         cmd: ["-p", "${{ needs.ports.outputs.pg_test }}"]
+      # Os specs de anexo (caixa de fornecedores) falam com um antivírus de verdade.
+      clamav:
+        image: clamav/clamav:1.4.5
+        options: >-
+          --health-cmd "clamdcheck.sh"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@12.25.1 --activate

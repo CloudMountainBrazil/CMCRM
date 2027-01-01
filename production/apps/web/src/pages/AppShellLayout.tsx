@@ -18,6 +18,8 @@ import {
 import { useShellData } from "../shell/useSession.js";
 import { ShellDataContext } from "../shell/ShellDataContext.js";
 import { definirUsuarioDaSessao } from "../shared/permissao.js";
+import { usuarioDaSessao } from "../auth/sessao.js";
+import { ChaveNoBloqueio } from "../shell/ChaveNoBloqueio.js";
 import { EmptyState } from "../shell/ui.js";
 import { TEXTO_DO_BLOQUEIO, TITULO_ACESSO_SUSPENSO, useModoDeBloqueio } from "../shared/licenca.js";
 
@@ -184,21 +186,22 @@ export function PageViewport({ pageTitle, children }: { pageTitle: string; child
 /**
  * QA F4 B-F4-005 — Bloqueio Total: o servidor devolve 403 "acesso suspenso" em toda rota, e cada
  * tela o lia como "sem permissão" ou, pior, como lista vazia ("Empresas 0 registros"). Em vez de
- * ensinar 40 telas, a casca troca o `<Outlet/>` por UM estado, com o motivo da faixa. A
- * Subscrição fica de fora: é para onde a faixa manda regularizar.
+ * ensinar 40 telas, a casca troca o `<Outlet/>` por UM estado, com o motivo da faixa. Vale em
+ * toda rota, inclusive a Subscrição, que também só receberia 403. O administrador tem aqui a
+ * única gravação liberada, a da chave do CMSaaS.
  */
 export function AcessoSuspenso() {
   return (
     <div className="p-6" data-testid="acesso-suspenso">
       <EmptyState title={TITULO_ACESSO_SUSPENSO} description={TEXTO_DO_BLOQUEIO.full_lockout} />
+      {usuarioDaSessao()?.role === "org_admin" ? <ChaveNoBloqueio /> : null}
     </div>
   );
 }
 
 export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const bloqueioTotal =
-    useModoDeBloqueio() === "full_lockout" && !pathname.startsWith("/app/admin/subscription");
+  const bloqueioTotal = useModoDeBloqueio() === "full_lockout";
   const shell = useShellData();
   const { user, navCounts, presalesConfigured } = shell;
   // CRM-AUD2: a permissão da sessão alimenta todas as telas (`usePodeEscrever`) sem novo GET.

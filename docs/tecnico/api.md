@@ -319,3 +319,7 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 ## Relato de problema: limites (LOTE11, 31/12/2026)
 
 `POST /report-problem` recusa com 400, antes de enviar ao CMSaaS: descrição acima de 5.000 caracteres, contexto acima de 10.000, endereço acima de 2.000 e anexo acima de 8 MB. URLs saem sem `?` e `#`; o anexo segue como está.
+
+## Com bloqueio de licença em vigor
+
+`PUT /platform-operations/credential` é a única gravação de administrador que passa em `read_only` e `full_lockout` (além do envio do sinal de vida). Corpo `{ apiKey }`; campo a mais dá 400. Sem login, 401; sem ser administrador, 403. Não altera o bloqueio. A trilha grava `platform.credential.updated` com `bloqueioEmVigor`.

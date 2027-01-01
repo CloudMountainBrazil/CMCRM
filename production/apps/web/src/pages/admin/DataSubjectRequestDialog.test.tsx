@@ -26,17 +26,27 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => undefined;
 });
 
+// Duas regras, dois testes: juntas eram dez interações com o Select do Radix, 3,6 s com a máquina
+// ociosa, e estouravam os 5 s na suíte inteira.
+async function abrirComUsuario() {
+  render(<RegisterDataSubjectRequestDialog onDone={() => undefined} />);
+  await userEvent.click(screen.getByRole("button", { name: "Registrar pedido de titular" }));
+  await escolher("Quem é o titular", /Usuário da empresa/);
+  await escolher("Usuário", /Fulana Teste \(fulana@exemplo\.invalid\)/);
+}
+
 describe("R5-03: pedido de titular que é usuário", () => {
-  it("registra acesso de um usuário e não oferece esquecimento por aqui", async () => {
-    render(<RegisterDataSubjectRequestDialog onDone={() => undefined} />);
-    await userEvent.click(screen.getByRole("button", { name: "Registrar pedido de titular" }));
-    await escolher("Quem é o titular", /Usuário da empresa/);
-    await escolher("Usuário", /Fulana Teste \(fulana@exemplo\.invalid\)/);
+  it("não oferece esquecimento de usuário por aqui", async () => {
+    await abrirComUsuario();
     // Só a projeção completa traz o e-mail e quem já saiu da empresa.
     expect(listUsers).toHaveBeenCalledWith({ includeInactive: true });
     await escolher("Tipo de pedido", /Esquecimento/);
     expect(screen.getByText(/feita na tela de Usuários/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Registrar pedido" })).toBeDisabled();
+  });
+
+  it("registra acesso de um usuário", async () => {
+    await abrirComUsuario();
     await escolher("Tipo de pedido", /Acesso aos dados/);
     await userEvent.click(screen.getByRole("button", { name: "Registrar pedido" }));
     expect(criar).toHaveBeenCalledWith({

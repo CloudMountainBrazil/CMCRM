@@ -860,3 +860,10 @@ O `proxy_pass http://api:3000` literal faz o nginx resolver o nome só na subida
 - **Causa**: o `postrotate` rodava `docker kill --signal=USR1`. O Docker grava `HasBeenManuallyStopped=true` em qualquer `docker kill`, e `unless-stopped` não religa contêiner assim marcado. Medido no Docker 29.10.2: `false` antes, `true` depois do `kill`, `false` depois de `docker exec ... nginx -s reopen`.
 - **Conserto**: `docker exec cmcrm-dedicated-proxy nginx -s reopen`. Ter a política no compose não basta: a prova é reiniciar o Docker e ver o contêiner voltar.
 
+
+## Suíte vermelha sem defeito de produto: relógio, ordem, antivírus e carga (LOTE13, 31/12/2026)
+
+- **O que quebrava:** 4 casos da API, 1 da web e 1 do worker.
+- **Causas:** o teste de ganho reaberto tirava o mês de `new Date()` em UTC e gravava o ganho pelo dia de São Paulo (erra das 21h às 24h do último dia do mês). A caixa de fornecedores exige um clamd de verdade, que o job de API não oferecia. No worker, arquivos em paralelo dividiam a linha única da instalação: uns apagavam a linha dos outros e a fila da trava estourava o `beforeAll`. Na web, um trabalhador por núcleo deixava os testes esperando CPU contra o limite de 5 s.
+- **Conserto:** mês no calendário de São Paulo, serviço `clamav` no job, `fileParallelism: false` no worker e `maxWorkers: "50%"` na web. Nenhum limite de tempo aumentou.
+- **Para rodar:** a suíte de `packages/db` pede banco vazio (a volta de migração se recusa quando há histórico), e a da API pede `CLAMAV_HOST`.

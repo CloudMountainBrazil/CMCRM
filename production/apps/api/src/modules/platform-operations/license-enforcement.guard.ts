@@ -67,6 +67,14 @@ export function isDbInfraError(err: unknown): boolean {
   return false;
 }
 
+/**
+ * LOTE13 (decisão da gestão, 31/12/2026): com bloqueio em vigor, a ÚNICA gravação que passa é a
+ * chave da API do CMSaaS, porque sem ela uma chave revogada nunca traria a licença que solta. Só
+ * `PUT` e só o caminho exato. Quem grava continua sendo o administrador (`OrgAdminGuard`), e
+ * gravar não solta nada: o bloqueio só cai com licença assinada mais nova (`license-accept.ts`).
+ */
+const ROTA_DA_CHAVE_DO_CMSAAS = "/api/platform-operations/credential";
+
 const PRESALES_INBOUND = "/api/external/presales/v1";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -232,6 +240,7 @@ export class LicenseEnforcementGuard implements CanActivate {
       );
     }
     if (!mode) return true;
+    if (request.method === "PUT" && path === ROTA_DA_CHAVE_DO_CMSAAS) return true;
 
     if (mode === "full_lockout" && machine) {
       throw new HttpException(

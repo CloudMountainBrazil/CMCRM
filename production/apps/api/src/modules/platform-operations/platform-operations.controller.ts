@@ -176,7 +176,9 @@ export class PlatformOperationsController {
     @TenantCtx() tenantContext: TenantContext,
     @Body() body: UpdateCmsaasApiKeyDto,
   ) {
-    await this.auditar(tenantContext, "platform.credential.updated", "platform_cmsaas_credential");
+    await this.auditar(tenantContext, "platform.credential.updated", "platform_cmsaas_credential", {
+      bloqueioEmVigor: (await this.subscription.modoDeBloqueio()) ?? "nenhum",
+    });
     return this.subscription.updateApiKey(tenantContext, body.apiKey);
   }
 

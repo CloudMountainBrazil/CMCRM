@@ -18,6 +18,9 @@ export default defineConfig({
         process.env.MESSAGE_ENCRYPTION_KEYS ?? `t1:${randomBytes(32).toString("base64")}`,
     },
     include: ["test/**/*.spec.ts"],
+    // Os arquivos dividem o mesmo Postgres e linhas únicas (instalação, atualização, par). Em
+    // paralelo, um apagava a linha do outro e a fila da trava estourava o tempo do beforeAll.
+    fileParallelism: false,
     testTimeout: 60000,
     hookTimeout: 60000,
   },

@@ -276,3 +276,10 @@ O administrador configura a caixa em **Administração > Integrações e APIs > 
 ## Reportar problema
 
 No rodapé, clique em **Reportar problema** e conte o que aconteceu, em até 5.000 caracteres. O endereço da página vai sem parâmetros. A captura de tela, se você anexar, vai como está: confira antes se ela não mostra dado que não deva sair. O anexo aceita até 8 MB.
+
+## Quando a assinatura está bloqueada
+
+Em **Bloqueio Total** o sistema mostra só o aviso de acesso suspenso. Quem é administrador vê no mesmo lugar o campo **Nova chave**: cole a chave gerada no CMSaaS, clique em **Gravar chave** e depois em **Enviar sinal de vida agora**. Em **Somente Leitura**, faça o mesmo em Administração > Subscrição e Licença.
+
+Gravar a chave não libera o sistema. O acesso volta quando o CMSaaS enviar uma licença nova que o libere; pode levar até 30 segundos, e então basta recarregar a página.
+

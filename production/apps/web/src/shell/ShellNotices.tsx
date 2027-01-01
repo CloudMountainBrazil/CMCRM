@@ -123,13 +123,16 @@ export function ShellNotices() {
           >
             {TEXTO_DO_BLOQUEIO[blockMode]}
           </p>
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/app/admin/subscription" })}
-            className="flex-shrink-0 rounded-md px-2 py-1 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
-          >
-            Ver na Subscrição
-          </button>
+          {/* Em Bloqueio Total a Subscrição mostraria a mesma tela de bloqueio. */}
+          {blockMode === "read_only" && (
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/app/admin/subscription" })}
+              className="flex-shrink-0 rounded-md px-2 py-1 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
+            >
+              Ver na Subscrição
+            </button>
+          )}
         </div>
       )}
       {visiveis.map((aviso) => (

@@ -42,6 +42,8 @@ describe("ganho reaberto e histórico das etapas", () => {
   let app: NestFastifyApplication;
 
   const hoje = diaNoFuso(new Date(), "America/Sao_Paulo");
+  // O mês é o do calendário de São Paulo, o mesmo de `hoje`: tirado de `new Date()` em UTC,
+  // o teste olhava o mês seguinte das 21h às 24h do último dia.
   const mesesAtras = (n: number) => {
     const [ano, mes] = hoje.split("-").map(Number) as [number, number];
     return new Date(Date.UTC(ano, mes - 1 - n, 15, 15));
@@ -160,10 +162,10 @@ describe("ganho reaberto e histórico das etapas", () => {
     expect(await receitaNoMes(a, id, mesesAtras(2))).toBe(1000);
     await mover(a, id, a.aberta);
     expect(await receitaNoMes(a, id, mesesAtras(2))).toBe(0);
-    expect(await receitaNoMes(a, id, new Date())).toBe(0);
+    expect(await receitaNoMes(a, id, mesesAtras(0))).toBe(0);
     await mover(a, id, a.ganha);
     expect(await receitaNoMes(a, id, mesesAtras(2))).toBe(0);
-    expect(await receitaNoMes(a, id, new Date())).toBe(1000);
+    expect(await receitaNoMes(a, id, mesesAtras(0))).toBe(1000);
     // Trocar entre etapas ganhas não é ganhar de novo.
     await getMigratorDb()
       .updateTable("opportunity_stage_history")
@@ -174,7 +176,7 @@ describe("ganho reaberto e histórico das etapas", () => {
       .execute();
     await mover(a, id, a.entregue);
     expect(await receitaNoMes(a, id, mesesAtras(1))).toBe(1000);
-    expect(await receitaNoMes(a, id, new Date())).toBe(0);
+    expect(await receitaNoMes(a, id, mesesAtras(0))).toBe(0);
   });
 
   it("etapa já usada não muda de tipo: o histórico não é reinterpretado", async () => {
@@ -191,7 +193,7 @@ describe("ganho reaberto e histórico das etapas", () => {
     // Repetir o mesmo tipo e mudar o nome continuam valendo; etapa sem uso muda.
     await pipelines.updateStage(tenant, a.ganha, { type: "ganha", name: "Fechada" });
     await pipelines.updateStage(tenant, a.nova, { type: "ganha" });
-    expect(await receitaNoMes(a, id, new Date())).toBe(1000);
+    expect(await receitaNoMes(a, id, mesesAtras(0))).toBe(1000);
   });
 
   it("o uso de outra organização não trava nem é alcançado", async () => {

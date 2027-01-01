@@ -5011,3 +5011,9 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - A D18 (doc 16) pede aprovação do líder direto: gestor da equipe ou administrador. Não proíbe que o administrador único decida; a proibição de autoaprovação de 08/11/2026 é só de desconto.
 - Aplicada a regra da casa: sem outra pessoa habilitada (ativa), o administrador decide o próprio pedido; solicitante e decisor iguais ficam gravados e auditados.
 - Havendo outra pessoa habilitada, o solicitante não decide o próprio pedido, nem sendo administrador (antes a API aceitava).
+
+## LOTE13 (31/12/2026): chave do CMSaaS com bloqueio em vigor
+
+- Decisão da gestão: com bloqueio em vigor, o administrador grava só a chave do CMSaaS. Sem isso, uma chave revogada nunca traria a licença que solta.
+- A exceção é `PUT /platform-operations/credential`, caminho exato, em `license-enforcement.guard.ts`. Não vale se a licença não puder ser lida (503).
+- Gravar não solta: o bloqueio segue a regra do LOTE11, e a instalação continua amarrada à mesma `installation_id`, então chave de outra instalação não entra.

@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — chave do CMSaaS durante o bloqueio e suíte estável (LOTE13, 31/12/2026)
+
+- **Com bloqueio em vigor, o administrador troca a chave da API do CMSaaS.** É a única alteração liberada: em Bloqueio Total, na própria tela de bloqueio; em Somente Leitura, na Subscrição. Gravar não libera o sistema. O bloqueio só cai com licença assinada mais nova que o libere, e a trilha registra a troca e o bloqueio em vigor.
+- **Bloqueio Total** mostra a mesma tela em todas as rotas, inclusive a Subscrição, que antes abria com erro.
+- Duas pessoas gravando a primeira chave ao mesmo tempo deixam de receber erro.
+- Testes: mês de São Paulo no ganho reaberto, arquivos do worker em sequência, teste de pedido de titular dividido e antivírus no job de API do CI.
+- Sem migração.
+
 ## Não publicado — cancelamento, sessão vencida e textos (LOTE12, 31/12/2026)
 
 - **Demanda com cancelamento decidido** mostra o motivo, quem pediu, quem decidiu, quando, a observação e a situação no CMPCP. O histórico do negócio passa a registrar o pedido, a decisão e o encerramento.

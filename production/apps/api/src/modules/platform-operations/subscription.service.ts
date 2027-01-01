@@ -14,6 +14,7 @@ import {
 import { encryptSecret } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
+import { getEffectiveBlockMode, type BlockMode } from "./license-block-mode.js";
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, itens 3 a 7 (ADR 0013 §2.3 e §2.4) —
@@ -314,6 +315,11 @@ export class SubscriptionService {
     };
   }
 
+  /** O bloqueio em vigor, para a trilha dizer em que situação a chave foi trocada. */
+  modoDeBloqueio(): Promise<BlockMode | null> {
+    return getEffectiveBlockMode(this.db);
+  }
+
   /**
    * Grava a chave cifrada. Write-only: o ciphertext nunca sai daqui.
    *
@@ -337,25 +343,13 @@ export class SubscriptionService {
       updated_by_user_id: tenantContext.actorUserId ?? null,
     };
 
-    // Select-then-write explícito, nunca upsert bruto — disciplina do projeto inteiro.
-    const existente = await this.db
-      .selectFrom("platform_cmsaas_credential")
-      .select("id")
-      .where("id", "=", "singleton")
-      .executeTakeFirst();
-
-    if (existente) {
-      await this.db
-        .updateTable("platform_cmsaas_credential")
-        .set(valores)
-        .where("id", "=", "singleton")
-        .execute();
-    } else {
-      await this.db
-        .insertInto("platform_cmsaas_credential")
-        .values({ id: "singleton", ...valores })
-        .execute();
-    }
+    // Numa só instrução: ler e depois inserir dava erro a um de dois administradores que
+    // gravassem a primeira chave ao mesmo tempo.
+    await this.db
+      .insertInto("platform_cmsaas_credential")
+      .values({ id: "singleton", ...valores })
+      .onConflict((conflito) => conflito.column("id").doUpdateSet(valores))
+      .execute();
 
     // LOTE11: gravar a chave é o ato de apontar a instalação para uma licença. Sem bloqueio em
     // vigor, a amarração com o `installation_id` anterior cai e vale o da próxima licença aceita.
