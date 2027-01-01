@@ -1480,3 +1480,9 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - Com bloqueio em vigor não há tela para trocar a chave da API: se o CMSaaS revogar a chave durante o bloqueio, a licença que o solta não chega.
 - Falta de chave da API grava a falha mas não conta para o aviso das três seguidas (já era assim).
 - `billed_cost_usd` de cada resposta do `ai-proxy` soma no orçamento sem assinatura.
+
+## LOTE17 (01/01/2027)
+
+- Expurgo de retenção e lista de verticais presos não aparecem em tela; só saem pelo sinal de vida.
+- Com o envio do cancelamento falho, "Cancelar demanda" continua ao lado de "Enviar cancelamento de novo".
+- Expurgos perdidos antes da 0302 não têm como ser reconstruídos.
