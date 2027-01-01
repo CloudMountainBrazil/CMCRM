@@ -1486,3 +1486,9 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - Expurgo de retenção e lista de verticais presos não aparecem em tela; só saem pelo sinal de vida.
 - Com o envio do cancelamento falho, "Cancelar demanda" continua ao lado de "Enviar cancelamento de novo".
 - Expurgos perdidos antes da 0302 não têm como ser reconstruídos.
+
+## LOTE19 (01/01/2027)
+
+- `apps/web/src/shared/codigos.test.ts` reprova desde `322e383e`: a assinatura `kind: "mensagem"` em `apps/api/src/modules/presales/envios.ts:95` é lida como código sem rótulo. Conserto: trocar a anotação do parâmetro (não é rótulo de tela). Fora do contrato do LOTE19.
+- Não provado no DEV publicado: arquivo sumido, retenção com linha de mais de 90 dias e retrato trocado (provados só em teste).
+
