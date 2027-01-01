@@ -1,4 +1,5 @@
 import { formatUsd } from "../../shared/currency.js";
+import { CODIGO_SEM_NOME, rotuloDoCodigo } from "../../shared/codigos.js";
 import { textoLegivel } from "../../shared/rotulos.js";
 import { useEffect, useState } from "react";
 import {
@@ -202,7 +203,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
         <div className="flex flex-wrap gap-1.5">
           <VencimentoBadge contractEndDate={platform.contract_end_date} />
           <Badge variant={platform.license_verified ? "success" : "danger"}>
-            {platform.license_verified ? "Licença verificada" : "Assinatura não verificada"}
+            {platform.license_verified ? "Licença verificada" : "Licença não verificada"}
           </Badge>
         </div>
       </div>
@@ -306,9 +307,9 @@ function ItemDeMensagem({ mensagem }: { mensagem: PlatformMessageDto }) {
           Quem julga é o administrador, com o rótulo na frente.
         */}
         {mensagem.signatureOk ? (
-          <Badge variant="success">Assinatura verificada</Badge>
+          <Badge variant="success">Origem confirmada</Badge>
         ) : (
-          <Badge variant="danger">Assinatura NÃO verificada — não exibida aos usuários</Badge>
+          <Badge variant="danger">Origem não confirmada: não exibida aos usuários</Badge>
         )}
         <span className="type-aux text-text-muted">
           recebida em {formatDateTimeBR(mensagem.receivedAt)}
@@ -334,6 +335,9 @@ function badgeDeAck(ackOk: boolean | null): {
   return { variant: "inactive", texto: "Não confirmado" };
 }
 
+const TEXTO_COMANDO_RECUSADO =
+  "Este pedido do CMSaaS não foi executado: não deu para confirmar que ele veio mesmo de lá. Ele não será reenviado sozinho. Avise o suporte da CloudMountain, que atualiza o CMSaaS e envia o pedido de novo.";
+
 function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
   const naoFeito = ["nao_executado", "registrado_sem_executor", "falhou"].includes(comando.outcome);
   const ack =
@@ -345,13 +349,18 @@ function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
   return (
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        <span className="type-badge text-accent">{textoLegivel(comando.type)}</span>
+        <span className="type-badge text-accent">
+          {rotuloDoCodigo(comando.type) ?? CODIGO_SEM_NOME}
+        </span>
         <Badge variant={ack.variant}>{ack.texto}</Badge>
         <span className="type-aux text-text-muted">
           recebido em {formatDateTimeBR(comando.receivedAt)}
         </span>
       </div>
-      {comando.outcomeDetail ? (
+      {comando.outcome === "recusado_assinatura" ? (
+        // O texto gravado nas recusas antigas fala em "assinatura", que aqui se lê como contrato.
+        <p className="type-aux text-text-soft">{TEXTO_COMANDO_RECUSADO}</p>
+      ) : comando.outcomeDetail ? (
         <p className="type-aux text-text-soft">{comando.outcomeDetail}</p>
       ) : null}
       {comando.ackError ? <InlineError message={comando.ackError} /> : null}
@@ -561,9 +570,8 @@ function notaDeLogs(aviso?: string): string[] {
 
 const EFEITO_SEM_ASSINATURA: Record<string, string> = {
   comandos:
-    "Comandos remotos e o aviso de versão nova não são aplicados. Peça de novo no CMSaaS os comandos já enviados.",
-  mensagens:
-    "Mensagens do CMSaaS ficam guardadas, mas o texto não é exibido. As recebidas assim não voltam.",
+    "Os pedidos remotos do CMSaaS e o aviso de versão nova não são aplicados. Os já enviados precisam ser enviados de novo por lá.",
+  mensagens: "O texto das mensagens da CloudMountain não é exibido. As recebidas assim não voltam.",
   notas: "As notas da versão nova não aparecem.",
 };
 
@@ -574,14 +582,20 @@ function AvisoSemAssinatura({ itens }: { itens: { item: string; reason: string }
     <div role="status" className="type-aux text-danger" data-testid="cmsaas-sem-assinatura">
       <p>
         {itens.every((i) => i.reason === "ausente")
-          ? "O CMSaaS não mandou a assinatura que este sistema exige. Atualize o CMSaaS."
-          : "A assinatura enviada pelo CMSaaS falta ou não confere. Confira a versão do CMSaaS."}
+          ? "O CMSaaS, sistema da CloudMountain que controla a licença, está numa versão antiga. Este sistema não consegue confirmar que parte do que chegou veio mesmo de lá, e por segurança não a aceita."
+          : "Parte do que chegou do CMSaaS, sistema da CloudMountain que controla a licença, não passou na conferência de origem, e por segurança não foi aceita."}{" "}
+        Este aviso não é sobre pagamento nem sobre o contrato.
       </p>
+      <p>O que não está chegando:</p>
       <ul className="list-disc pl-5">
         {itens.map((i) => (
           <li key={i.item}>{EFEITO_SEM_ASSINATURA[i.item] ?? i.item}</li>
         ))}
       </ul>
+      <p>
+        Quem resolve é a CloudMountain, que atualiza o CMSaaS: avise o suporte. Nesta tela não há
+        nada para ajustar.
+      </p>
     </div>
   );
 }
@@ -604,7 +618,7 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
     );
     if (inbox.comandosRecebidos > 0 && !inbox.commandsSignatureOk) {
       partes.push(
-        "ATENÇÃO: a assinatura dos comandos não conferiu — nada foi executado nem confirmado. Veja os comandos recusados abaixo.",
+        "ATENÇÃO: não deu para confirmar a origem dos pedidos do CMSaaS, e nada foi executado. Veja os comandos recusados abaixo.",
       );
     }
   }

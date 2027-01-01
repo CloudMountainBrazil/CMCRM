@@ -5,7 +5,7 @@ vi.mock("../../shared/ComEscrita.js", () => ({
   ComEscrita: ({ children }: { children: unknown }) => <>{children}</>,
 }));
 
-const { CancelamentoDaDemanda } = await import("./PresalesPanel.js");
+const { CancelamentoDaDemanda, cabePedirCancelamento } = await import("./PresalesPanel.js");
 
 const pedido = {
   id: "c1",
@@ -39,5 +39,25 @@ describe("cancelamento: só quem o servidor deixa decide", () => {
   it("o líder decide", () => {
     abrir(true);
     expect(screen.getByRole("button", { name: "Aprovar cancelamento" })).toBeEnabled();
+  });
+});
+
+describe("LOTE16: 'Cancelar demanda' não volta depois de aprovado", () => {
+  const com = (...cancelamentos: { status: string; sendError?: string | null }[]) =>
+    cabePedirCancelamento({
+      deliveryStatus: "entregue",
+      remoteStatus: "assigned",
+      cancelamentos,
+    } as never);
+
+  it("some com pedido aberto ou aprovado", () => {
+    expect(com()).toBe(true);
+    expect(com({ status: "pendente" })).toBe(false);
+    expect(com({ status: "aprovado", sendError: null })).toBe(false);
+  });
+
+  it("volta quando o pedido foi recusado ou o envio falhou", () => {
+    expect(com({ status: "recusado" })).toBe(true);
+    expect(com({ status: "aprovado", sendError: "o CMPCP não respondeu" })).toBe(true);
   });
 });

@@ -1,4 +1,6 @@
 import { textoDaIA } from "../../shared/textoDaIA.js";
+import { AvisoDeEspera } from "../../shared/AvisoDeEspera.js";
+import { nomeDaDemanda } from "../../shared/codigos.js";
 import { AvisoDeCustoDeIa, useCustoDeIa } from "../../shared/AvisoDeCustoDeIa.js";
 import { InputNumero } from "../../shared/Formulario.js";
 import { avisoDoNumero, lerNumero } from "../../shared/numero.js";
@@ -533,10 +535,7 @@ export function CartaoDaDemanda({
   const [pedindo, setPedindo] = useState(false);
   const [confirmandoReenvio, setConfirmandoReenvio] = useState(false);
   const pendente = demanda.cancelamentos?.find((c) => c.status === "pendente") ?? null;
-  const podePedirCancelamento =
-    demanda.deliveryStatus === "entregue" &&
-    !pendente &&
-    !["returned", "cancelled", "completed"].includes(demanda.remoteStatus ?? "");
+  const podePedirCancelamento = cabePedirCancelamento(demanda);
 
   async function agir(acao: () => Promise<unknown>) {
     setOcupado(true);
@@ -613,6 +612,16 @@ export function CartaoDaDemanda({
       {demanda.deliveryError ? (
         <InlineError message={demanda.deliveryError} variant="text" />
       ) : null}
+      {demanda.proximaTentativa ? (
+        <p className="font-sans type-aux text-warning">
+          <AvisoDeEspera
+            oQue="demanda"
+            botao="Reenviar"
+            em={demanda.proximaTentativa.em}
+            onPassouAHora={onMudou}
+          />
+        </p>
+      ) : null}
       {demanda.remoteReturnedReason ? (
         <p className="font-sans type-aux text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
       ) : null}
@@ -659,7 +668,15 @@ export function CartaoDaDemanda({
         </div>
         <div>
           <dt className="font-sans type-aux text-text-soft">Referência</dt>
-          <dd className="font-sans type-aux text-text-soft">{demanda.demandRef}</dd>
+          <dd className="font-sans type-aux text-text-soft">
+            {nomeDaDemanda(demanda.demandRef) ?? demanda.demandRef}
+            {nomeDaDemanda(demanda.demandRef) ? (
+              <details>
+                <summary className="cursor-pointer">Detalhe técnico</summary>
+                <span className="break-all font-mono">{demanda.demandRef}</span>
+              </details>
+            ) : null}
+          </dd>
         </div>
       </dl>
 
@@ -895,6 +912,19 @@ function DesfechoDoCancelamento({
       ) : null}
       {c.sendError ? <p className="text-danger">{c.sendError}</p> : null}
     </div>
+  );
+}
+
+/** Aprovado e a caminho (ou com quem assumiu): pedir de novo só se o envio falhou. */
+export function cabePedirCancelamento(
+  demanda: Pick<DemandaDto, "deliveryStatus" | "remoteStatus" | "cancelamentos">,
+): boolean {
+  return (
+    demanda.deliveryStatus === "entregue" &&
+    !demanda.cancelamentos?.some(
+      (c) => c.status === "pendente" || (c.status === "aprovado" && !c.sendError),
+    ) &&
+    !["returned", "cancelled", "completed"].includes(demanda.remoteStatus ?? "")
   );
 }
 

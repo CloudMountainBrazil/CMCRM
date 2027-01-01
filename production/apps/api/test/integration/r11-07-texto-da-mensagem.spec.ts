@@ -67,7 +67,7 @@ describe("R11-07: texto da mensagem fora do endereço", () => {
         },
       })
       .overrideProvider(OpportunityMessagingTemporalClientService)
-      .useValue({ startDelivery: async () => undefined })
+      .useValue({ startDelivery: async () => undefined, tentativaDoEnvio: async () => null })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.register(fastifyMultipart);

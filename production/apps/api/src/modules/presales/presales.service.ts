@@ -639,6 +639,22 @@ export class PresalesService {
 
   async listarDemandas(tenantContext: TenantContext, opportunityId: string, viewerEmail?: string) {
     await this.liberarEntregasParadas(tenantContext, opportunityId);
+    const lista = await this.lerDemandas(tenantContext, opportunityId, viewerEmail);
+    return Promise.all(
+      lista.map(async (d) => ({
+        ...d,
+        proximaTentativa: ["pendente", "entregando"].includes(d.deliveryStatus)
+          ? await this.temporal.tentativaDaEntrega(d.id)
+          : null,
+      })),
+    );
+  }
+
+  private async lerDemandas(
+    tenantContext: TenantContext,
+    opportunityId: string,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = viewerEmail
         ? await trx
@@ -1482,6 +1498,23 @@ export class PresalesService {
         });
       }
 
+      // Cancelamento já aprovado está a caminho ou com quem assumiu: um segundo pedido só vale
+      // quando o envio ao CMPCP falhou. O aberto (`pendente`) é do índice único, logo abaixo.
+      const aprovado = await trx
+        .selectFrom("presales_demand_cancellations")
+        .select("id")
+        .where("demand_id", "=", demanda.id)
+        .where("status", "=", "aprovado")
+        .where("send_error", "is", null)
+        .executeTakeFirst();
+      if (aprovado) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: "cancellation_approved",
+          message: "o cancelamento desta demanda já foi aprovado e está sendo encaminhado",
+        });
+      }
+
       const solicitante = await trx
         .selectFrom("users")
         .select(["id", "name"])
@@ -1654,10 +1687,22 @@ export class PresalesService {
     if (decisao.aprovado && !cancelamentoLocal) {
       // Só agora sai daqui — e sai pelo worker, com retentativa: o PreSales pode estar fora do ar,
       // e a decisão do líder não pode depender disso.
-      await this.temporal.cancelarDemanda({
-        organizationId: tenantContext.organizationId,
-        cancellationId,
-      });
+      try {
+        await this.temporal.cancelarDemanda({
+          organizationId: tenantContext.organizationId,
+          cancellationId,
+        });
+      } catch (erro) {
+        // Sem o envio na fila, ninguém retentaria: a falha fica no pedido e libera pedir de novo.
+        await withTenant(this.db, tenantContext, (trx) =>
+          trx
+            .updateTable("presales_demand_cancellations")
+            .set({ send_error: "o envio ao CMPCP não começou" })
+            .where("id", "=", cancellationId)
+            .execute(),
+        );
+        throw erro;
+      }
     }
 
     return { id: cancellationId, status: decisao.aprovado ? "aprovado" : "recusado" };

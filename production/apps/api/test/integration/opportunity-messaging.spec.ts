@@ -65,7 +65,7 @@ function overrideAuthAs(user: SyntheticUser, org: SyntheticOrg) {
   };
 }
 
-const fakeTemporal = { startDelivery: async () => undefined };
+const fakeTemporal = { startDelivery: async () => undefined, tentativaDoEnvio: async () => null };
 
 async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({

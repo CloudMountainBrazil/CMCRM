@@ -832,6 +832,7 @@ export async function cancelarDemandaNoPresales(
       .selectFrom("presales_demand_cancellations as c")
       .innerJoin("presales_demands as d", "d.id", "c.demand_id")
       .leftJoin("users as aprovador", "aprovador.id", "c.decided_by_user_id")
+      .leftJoin("users as solicitante", "solicitante.id", "c.requested_by_user_id")
       .select([
         "c.id as id",
         "c.justification as justification",
@@ -839,6 +840,8 @@ export async function cancelarDemandaNoPresales(
         "c.decided_by_user_id as decidedBy",
         "aprovador.name as approverName",
         "aprovador.email as approverEmail",
+        "solicitante.id as requesterId",
+        "solicitante.name as requesterName",
         "d.demand_ref as demandRef",
         "d.delivery_status as deliveryStatus",
       ])
@@ -869,23 +872,44 @@ export async function cancelarDemandaNoPresales(
     };
   }
 
-  const pairKey = await chaveOuNada(db);
-  if (!pairKey)
-    return {
-      ok: false,
-      status: 0,
-      desfecho: "sem_par",
-      detalhe: "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.",
-    };
+  /** Falha fica no pedido (o sucesso a limpa): é o que permite pedir de novo se ninguém retentar. */
+  const anotarFalha = (erro: string) =>
+    withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+      await trx
+        .updateTable("presales_demand_cancellations")
+        .set({ send_error: redactData(erro) })
+        .where("id", "=", input.cancellationId)
+        .execute();
+    });
 
-  const r = await cancelarDemanda(pairKey, pedido.demandRef, {
+  const pairKey = await chaveOuNada(db);
+  if (!pairKey) {
+    const detalhe = "A ligação com o CMPCP não está ativa. Avise quem administra o sistema.";
+    await anotarFalha(detalhe);
+    return { ok: false, status: 0, desfecho: "sem_par", detalhe };
+  }
+
+  const corpo = {
     justification: pedido.justification,
     approved_by: {
       crm_user_id: pedido.decidedBy ?? "",
       name: pedido.approverName ?? "Líder direto",
       ...(pedido.approverEmail ? { email: pedido.approverEmail } : {}),
     },
-  });
+  };
+  const quemPediu =
+    pedido.requesterId && pedido.requesterName
+      ? { crm_user_id: pedido.requesterId, name: pedido.requesterName }
+      : null;
+  let r = await cancelarDemanda(
+    pairKey,
+    pedido.demandRef,
+    quemPediu ? { ...corpo, requested_by: quemPediu } : corpo,
+  );
+  // CMPCP antigo que recusa campo desconhecido: o cancelamento vale mais que o nome de quem pediu.
+  if (quemPediu && (r.status === 400 || r.status === 422)) {
+    r = await cancelarDemanda(pairKey, pedido.demandRef, corpo);
+  }
 
   const agora = new Date().toISOString();
   if (r.status === 200) {
@@ -925,6 +949,7 @@ export async function cancelarDemandaNoPresales(
       detalhe,
     };
   }
+  await anotarFalha("O CMPCP não respondeu ao pedido de cancelamento.");
   throw new PortaIndisponivelError(`o CMPCP respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
 }
 

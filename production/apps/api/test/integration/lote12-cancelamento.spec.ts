@@ -177,4 +177,23 @@ describe("LOTE12: pedido do único administrador, ponta a ponta", () => {
       aprovado: true,
     });
   });
+
+  it("LOTE16: aprovado não aceita outro pedido; com o envio falho, aceita", async () => {
+    const ctx = tenantOf(org, admin);
+    const id = await demanda();
+    const pedir = () => presales.pedirCancelamento(ctx, admin.email, id, "cliente desistiu mesmo");
+    const primeiro = await pedir();
+    const marcar = (valores: Record<string, unknown>) =>
+      getMigratorDb()
+        .updateTable("presales_demand_cancellations")
+        .set(valores as never)
+        .where("id", "=", primeiro.id)
+        .execute();
+    await marcar({ status: "aprovado" });
+    await expect(pedir()).rejects.toMatchObject({
+      response: { error: "cancellation_approved" },
+    });
+    await marcar({ send_error: "o CMPCP não respondeu" });
+    await expect(pedir()).resolves.toMatchObject({ status: "pendente" });
+  });
 });

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AvisoDeEspera } from "../../shared/AvisoDeEspera.js";
+import { nomeDaDemanda } from "../../shared/codigos.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -211,6 +213,9 @@ function MessageBubble({
         {formatTimestamp(message.createdAt)}
         {estado ? ` · ${estado}` : ""}
       </span>
+      {message.deliveryStatus === "pendente" && message.proximaTentativa ? (
+        <AvisoDeEspera oQue="mensagem" botao="Tentar de novo" em={message.proximaTentativa.em} />
+      ) : null}
       {message.deliveryStatus === "falhou" ? (
         <span className="mt-1 flex flex-wrap items-center gap-2">
           {message.deliveryError ? <span>{message.deliveryError}</span> : null}
@@ -255,7 +260,7 @@ function MessageList({
 }
 
 function rotuloDaDemanda(d: EnvioAoCmpcpDto["demandas"][number]): string {
-  return `#${d.sequence} · ${d.titulo ?? d.demandRef}`;
+  return `#${d.sequence} · ${d.titulo ?? nomeDaDemanda(d.demandRef) ?? d.demandRef}`;
 }
 
 /** A pessoa escolhe a demanda (nunca a mais recente sozinha) e escreve. */

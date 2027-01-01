@@ -132,7 +132,7 @@ export interface InboxResult {
 export const DESFECHO_RECUSADO = "recusado_assinatura";
 
 const DETALHE_RECUSADO =
-  "Recusado: o CMSaaS não mandou, ou não confere, a assinatura que amarra o comando a esta instalação. Nada foi executado nem confirmado, e o CMSaaS não reenvia este comando sozinho: atualize o CMSaaS se preciso e peça o envio de novo por lá.";
+  "Recusado: não deu para confirmar que o pedido veio mesmo do CMSaaS para esta instalação. Nada foi executado nem confirmado, e ele não é reenviado sozinho: a CloudMountain atualiza o CMSaaS e envia de novo.";
 
 const DETALHE_SEM_LICENCA =
   "Recusado: veio numa resposta sem licença válida e atual desta instalação. Nada foi executado nem confirmado.";

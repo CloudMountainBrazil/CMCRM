@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { nomeDaDemanda } from "../../shared/codigos.js";
 import { Circle, CircleCheck } from "lucide-react";
 
 import {
@@ -310,7 +311,8 @@ function DemandasRetidas({ versao }: { versao: string }) {
         {data.map((d) => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="text-text">
-              {d.demandRef} · {d.podeDescartar ? "falhou" : "a caminho"}{" "}
+              {nomeDaDemanda(d.demandRef) ?? d.demandRef} ·{" "}
+              {d.podeDescartar ? "falhou" : "a caminho"}{" "}
               <a href={`/app/opportunities/${d.opportunityId}`} className="underline">
                 Abrir o negócio
               </a>

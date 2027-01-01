@@ -120,7 +120,7 @@ A busca do titular também traz pessoas arquivadas, marcadas como "(arquivada)":
 
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
 
-**Comandos recebidos do CMSaaS.** A lista mostra cada comando que a plataforma mandou e o que a instalação fez com ele. **Recusado: assinatura não conferiu** quer dizer que nada foi executado. O CMSaaS não reenvia esse comando sozinho: peça à CloudMountain que envie de novo. A recusa também entra na auditoria como "Comando do CMSaaS recusado". A suspensão da licença não depende desses comandos.
+**Comandos recebidos do CMSaaS.** A lista mostra cada comando que a plataforma mandou e o que a instalação fez com ele. **Recusado** quer dizer que não deu para confirmar que o comando veio do CMSaaS e nada foi executado. O CMSaaS não reenvia esse comando sozinho: peça à CloudMountain que envie de novo. A recusa também entra na auditoria como "Comando do CMSaaS recusado". A suspensão da licença não depende desses comandos.
 
 **Aviso de assinatura.** Se o CMSaaS mandar comandos, mensagens ou notas sem a assinatura exigida, o cartão "Conexão com o CMSaaS" diz o que não entrou. A licença continua sendo verificada. Peça à CloudMountain a atualização do CMSaaS. Depois dela, peça de novo os comandos. As mensagens recebidas antes ficam sem texto.
 
@@ -135,6 +135,8 @@ O sistema verifica a licença no CMSaaS sozinho, a cada intervalo configurado (3
 Se a resposta do CMSaaS não vier com uma assinatura válida, nada dela é aplicado: continua valendo a última licença conferida, até a data de validade dela. A tela Assinatura mostra o motivo.
 
 ## Auditoria e diagnóstico
+
+Na trilha, códigos e identificadores ficam em **Detalhe técnico**, recolhido em cada linha, para informar ao suporte. Quando a Subscrição avisar que o CMSaaS está numa versão antiga, quem atualiza é a CloudMountain: avise o suporte; não é pendência de pagamento.
 
 **Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Toda ação aparece com rótulo em português (a entrada pelo CMIaM é "Entrada pelo CMIaM", com o nome de quem entrou); no histórico das fichas de Empresa e Oportunidade, cada alteração diz o campo pelo nome e o valor por inteiro; na Auditoria de IA, o alvo de cada execução aparece pelo nome ("registro removido" quando já não existe). A pessoa anonimizada deixa de aparecer nas listas e buscas e perde também o cargo e o departamento; a linha e a trilha ficam. A eliminação de titular (LGPD) aparece com a contagem de registros eliminados e anonimizados, nunca o JSON. Desde o CRM-AUDIT48b a trilha cobre todas as tabelas de dados do cliente (visitas, mensagens, demandas e propostas do Pre-Sales, sessões, avisos, agenda, execuções de IA e a integração com o CMIaM), cada uma com rótulo em português; segredos, senhas, texto de mensagem e de documento nunca aparecem na trilha, só o fato de que o campo mudou. Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
 

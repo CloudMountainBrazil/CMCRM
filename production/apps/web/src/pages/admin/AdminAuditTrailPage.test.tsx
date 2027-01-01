@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { collectRenderedText, findRawIdentifiers } from "../../shared/assertNoRawIdentifiers.js";
 
 const { listAuditLogMock } = vi.hoisted(() => ({
@@ -679,5 +679,44 @@ describe("R11-08: retomada da ocultação e descarte da solicitação", () => {
       expect(rotuloDaAcao(acao)).toBe(nome);
       expect(ACTION_OPTIONS).toContainEqual({ value: acao, label: nome });
     }
+  });
+});
+
+/** LOTE16 (PAR-TELA-F): os três códigos vistos na tela e o identificador só no detalhe recolhido. */
+describe("Trilha de auditoria — código e referência só no detalhe técnico", () => {
+  const REF = "cmcrm-1-0f8fad5b-d9cb-469f-a165-70867728950e";
+  const linha = (id: string, entityTable: string, dados: Record<string, unknown>) => ({
+    id,
+    actorUserId: null,
+    actorUserName: "Ana Souza",
+    action: "insert",
+    entityTable,
+    entityId: "22222222-2222-2222-2222-222222222222",
+    changes: { old: null, new: dados },
+    createdAt: "2027-01-01T10:00:00.000Z",
+  });
+
+  it("mostra o nome em português e só revela o código quando o detalhe abre", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        linha("a", "notifications", { kind: "presales_demand" }),
+        linha("b", "automation_runs", { trigger_event: "opportunity.created" }),
+        linha("c", "presales_demands", { demand_ref: REF, search_vector: "x" }),
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 50,
+    });
+    render(<AdminAuditTrailPage />);
+    await screen.findByText("Demanda de CMPCP nº 1");
+    expect(screen.getAllByText("Demanda de CMPCP").length).toBeGreaterThan(0);
+    expect(screen.getByText("Oportunidade cadastrada")).toBeInTheDocument();
+    for (const cru of [/presales_demand/, /opportunity\.created/, /cmcrm-1-/])
+      expect(screen.queryByText(cru)).toBeNull();
+    const detalhe = screen.getAllByText("Detalhe técnico")[2]!.closest("details")!;
+    expect(detalhe.open).toBe(false);
+    detalhe.open = true;
+    fireEvent(detalhe, new Event("toggle"));
+    expect(await screen.findByText(`demand_ref: ${REF}`)).toBeInTheDocument();
   });
 });

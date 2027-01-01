@@ -273,6 +273,6 @@ describe("orçamento de IA pelo ciclo (r6f)", () => {
         ia_kb_billing_refused_at: new Date(AGORA).toISOString(),
       }),
     } as unknown as PlatformOperationsService).getCard(tenantOf(org));
-    expect(recusado.notes.join(" ")).toContain("sem assinatura válida");
+    expect(recusado.notes.join(" ")).toContain("não teve a origem confirmada");
   });
 });

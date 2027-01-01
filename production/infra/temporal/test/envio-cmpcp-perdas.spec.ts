@@ -21,6 +21,8 @@ import {
   getMigratorDb,
   type SyntheticOrg,
 } from "../../../apps/api/test/helpers/test-db.js";
+import { tentativaPendente } from "../../../apps/api/src/modules/shared/tentativa-pendente.js";
+import { cancelarDemandaNoPresales } from "../src/presales/delivery.js";
 
 /** 25/12/2026 — nenhuma demanda e nenhum arquivo ficam parados em silêncio. */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +33,7 @@ const workflowsPath = fileURLToPath(new URL("../src/workflows.ts", import.meta.u
 /** CMPCP de imitação, idempotente como o contrato: por Idempotency-Key e por documento. */
 type Modo =
   | "ok"
+  | "cancel-antigo"
   | "fora"
   | "resposta-perdida"
   | "arquivo-fora"
@@ -39,6 +42,7 @@ type Modo =
 let modo: Modo = "ok";
 const demandas = new Set<string>();
 const arquivos = new Set<string>();
+const cancelamentos: Record<string, unknown>[] = [];
 let servidor: Server;
 
 // A linha única de `platform_presales_pair` é disputada com outros specs que rodam em paralelo no
@@ -74,7 +78,8 @@ describe("envio ao CMPCP que não se perde", () => {
 
   beforeAll(async () => {
     servidor = createServer((req, res) => {
-      req.resume();
+      const partes: Buffer[] = [];
+      req.on("data", (p: Buffer) => partes.push(p));
       req.on("end", () => {
         const url = req.url ?? "";
         const json = (status: number, corpo: unknown) => {
@@ -96,6 +101,12 @@ describe("envio ao CMPCP que não se perde", () => {
           demandas.add(chave);
           if (modo === "resposta-perdida") return void req.socket.destroy();
           return json(nova ? 201 : 200, { demand_ref: chave, status: "queued" });
+        }
+        if (url.endsWith("/cancel")) {
+          const corpo = JSON.parse(Buffer.concat(partes).toString()) as Record<string, unknown>;
+          cancelamentos.push(corpo);
+          if (modo === "cancel-antigo" && "requested_by" in corpo) return json(422, {});
+          return json(200, { outcome: "cancelled" });
         }
         return json(200, { demand_ref: "x", status: "queued" });
       });
@@ -125,6 +136,7 @@ describe("envio ao CMPCP que não se perde", () => {
     modo = "ok";
     demandas.clear();
     arquivos.clear();
+    cancelamentos.length = 0;
   });
 
   afterEach(apagarParESoltarInstalacao);
@@ -271,6 +283,90 @@ describe("envio ao CMPCP que não se perde", () => {
       expect([demandas.size, arquivos.size]).toEqual([1, 1]);
     },
     120_000,
+  );
+
+  it("LOTE16: queda até a falha definitiva, com hora da próxima; Reenviar em duplo clique cria uma só", async () => {
+    const d = await novaDemanda();
+    modo = "fora";
+    const activities = await import("../src/activities.js");
+    const fila = `queda-${d.demandId}`;
+    const worker = await Worker.create({
+      connection: env.nativeConnection,
+      taskQueue: fila,
+      workflowsPath,
+      activities,
+    });
+    const iniciar = () =>
+      env.client.workflow.start("presalesDemandDeliveryWorkflow", {
+        workflowId: `presales-demand-${d.demandId}`,
+        taskQueue: fila,
+        args: [{ organizationId: org.id, demandId: d.demandId, demandDocumentIds: [d.anexoId] }],
+      });
+
+    await worker.runUntil(async () => {
+      const execucao = await iniciar();
+      let espera = null;
+      for (let i = 0; i < 100 && !espera; i++) {
+        await new Promise((ok) => setTimeout(ok, 100));
+        espera = await tentativaPendente(env.client.workflow, execucao.workflowId);
+      }
+      expect(espera?.em, "hora da próxima tentativa").toBeTruthy();
+      await execucao.result();
+      expect((await estado(d)).delivery_status).toBe("falhou");
+      expect(demandas.size).toBe(0);
+      expect(await tentativaPendente(env.client.workflow, execucao.workflowId)).toBeNull();
+
+      // Duplo clique: o mesmo id de execução deixa só uma entrega andar.
+      modo = "ok";
+      const cliques = await Promise.allSettled([iniciar(), iniciar()]);
+      const aceitos = cliques.filter((c) => c.status === "fulfilled");
+      expect(aceitos).toHaveLength(1);
+      await (aceitos[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof iniciar>>>).value.result();
+    });
+
+    expect((await estado(d)).delivery_status).toBe("entregue");
+    expect(demandas.size).toBe(1);
+  }, 180_000);
+
+  it.each([
+    ["ok", 1],
+    ["cancel-antigo", 2],
+  ] as const)(
+    "LOTE16: o cancelamento leva quem pediu (%s)",
+    async (comportamento, chamadas) => {
+      const d = await novaDemanda();
+      const db = getMigratorDb();
+      await db
+        .updateTable("presales_demands")
+        .set({ delivery_status: "entregue" })
+        .where("id", "=", d.demandId)
+        .execute();
+      const pedido = await db
+        .insertInto("presales_demand_cancellations")
+        .values({
+          organization_id: org.id,
+          demand_id: d.demandId,
+          opportunity_id: opportunityId,
+          requested_by_user_id: userId,
+          decided_by_user_id: userId,
+          justification: "cliente desistiu mesmo",
+          status: "aprovado",
+          approver_user_id: userId,
+          approver_kind: "org_admin",
+        } as never)
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      modo = comportamento;
+      const r = await cancelarDemandaNoPresales(getAppDb(), {
+        organizationId: org.id,
+        cancellationId: pedido.id,
+      });
+      expect(r.ok).toBe(true);
+      expect(cancelamentos).toHaveLength(chamadas);
+      expect(cancelamentos[0]!.requested_by).toMatchObject({ crm_user_id: userId });
+      if (chamadas === 2) expect(cancelamentos[1]).not.toHaveProperty("requested_by");
+    },
+    60_000,
   );
 
   it("C: o CMPCP recebeu e a resposta se perdeu — reenviar não duplica", async () => {

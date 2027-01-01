@@ -113,7 +113,7 @@ describe("R10: mensagens com o CMPCP", () => {
       ],
     })
       .overrideProvider(OpportunityMessagingTemporalClientService)
-      .useValue({ startDelivery: entregas })
+      .useValue({ startDelivery: entregas, tentativaDoEnvio: async () => null })
       .compile();
     mensagens = moduleRef.get(OpportunityMessagingService, { strict: false });
     inbound = moduleRef.get(PresalesInboundService);

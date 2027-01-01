@@ -95,7 +95,7 @@ const mensageria = (m: Mundo) =>
   new OpportunityMessagingService(
     getAppDb(),
     { findById: async () => ({}), list: async () => [{ id: m.opp }] } as never,
-    { startDelivery: async () => undefined } as never,
+    { startDelivery: async () => undefined, tentativaDoEnvio: async () => null } as never,
     new EventEmitter2(),
   );
 const enviar = (m: Mundo, texto: string, quem = m.vendedor) =>

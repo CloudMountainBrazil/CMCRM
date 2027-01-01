@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { tentativaPendente, type TentativaPendente } from "../shared/tentativa-pendente.js";
 import {
   Connection,
   WorkflowClient,
@@ -53,6 +54,15 @@ export class OpportunityMessagingTemporalClientService implements OnModuleDestro
       });
     } catch (err) {
       if (!(err instanceof WorkflowExecutionAlreadyStartedError)) throw err;
+    }
+  }
+
+  /** Hora da próxima tentativa quando o CMPCP não respondeu. */
+  async tentativaDoEnvio(id: string): Promise<TentativaPendente | null> {
+    try {
+      return await tentativaPendente(await this.getClient(), `presales-message-${id}`);
+    } catch {
+      return null; // Temporal fora ou execução já encerrada: a tela fica sem a hora
     }
   }
 

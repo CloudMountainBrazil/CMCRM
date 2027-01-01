@@ -366,7 +366,7 @@ export class AiBillingCardService {
       }
       if (snapshot.ia_kb_billing_refused_at) {
         notes.push(
-          `O faturamento enviado pelo CMSaaS em ${new Date(snapshot.ia_kb_billing_refused_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} veio sem assinatura válida e não foi aplicado: o valor faturado pode estar desatualizado.`,
+          `O faturamento enviado pelo CMSaaS em ${new Date(snapshot.ia_kb_billing_refused_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} não teve a origem confirmada e não foi aplicado: o valor faturado pode estar desatualizado.`,
         );
       }
       if (cicloEncerrado) {

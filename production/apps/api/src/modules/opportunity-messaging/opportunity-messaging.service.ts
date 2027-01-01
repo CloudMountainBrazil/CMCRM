@@ -277,7 +277,7 @@ export class OpportunityMessagingService {
     await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     const envio = await this.condicaoDeEnvio(tenantContext, opportunityId);
 
-    return withTenant(this.db, tenantContext, async (trx) => {
+    const conversa = await withTenant(this.db, tenantContext, async (trx) => {
       const thread = await trx
         .selectFrom("opportunity_message_threads")
         .select([
@@ -352,6 +352,14 @@ export class OpportunityMessagingService {
         ),
       };
     });
+    const messages = await Promise.all(
+      conversa.messages.map(async (m) =>
+        m.deliveryStatus === "pendente"
+          ? { ...m, proximaTentativa: await this.temporal.tentativaDoEnvio(m.id) }
+          : m,
+      ),
+    );
+    return { ...conversa, messages };
   }
 
   // ─── POST /opportunities/:opportunityId/messages (lado Comercial) ─────────────────────────

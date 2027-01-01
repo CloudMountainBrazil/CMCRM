@@ -205,6 +205,8 @@ export function cancelarDemanda(
   corpo: {
     justification: string;
     approved_by: { crm_user_id: string; name: string; email?: string };
+    /** Quem pediu. Opcional: o CMPCP antigo não o conhece. */
+    requested_by?: { crm_user_id: string; name: string };
   },
 ) {
   return chamar<{ outcome?: string; state?: DemandState } & ErroDaPorta>(

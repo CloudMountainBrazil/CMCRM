@@ -125,7 +125,7 @@ export interface IacacheStatusDto {
   mortos: IacacheItemMortoDto[];
 }
 
-const TEXTO_RETIDO = "Texto não exibido: a assinatura do CMSaaS não conferiu.";
+const TEXTO_RETIDO = "Texto não exibido: não deu para confirmar que a mensagem veio do CMSaaS.";
 
 @Injectable()
 export class SubscriptionService {

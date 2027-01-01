@@ -339,6 +339,8 @@ export interface DemandaDto {
   lastPatchAt: string | null;
   /** F7 (D18): os pedidos de cancelamento desta demanda, do mais recente ao mais antigo. */
   cancelamentos: DemandaCancelamentoDto[];
+  /** O CMPCP não respondeu e o envio será repetido; `em` é a hora da próxima tentativa. */
+  proximaTentativa?: { em: string | null } | null;
 }
 
 /** F7 (D18) — o pedido de cancelamento e o veredito do líder direto. */

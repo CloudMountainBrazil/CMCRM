@@ -19,6 +19,7 @@ import { OPPORTUNITY_STATUS_LABEL } from "../opportunities/format.js";
 import { STATUS_LABEL as TASK_STATUS_LABEL } from "../tasks/format.js";
 import { MEETING_STATUS_LABEL } from "../meetings/format.js";
 import { USER_STATUS_LABEL } from "./format.js";
+import { CODIGO_SEM_NOME, nomeDaDemanda, rotuloDoCodigo } from "../../shared/codigos.js";
 
 export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
@@ -93,6 +94,23 @@ export const ACTION_LABEL: Record<string, string> = {
   "contingency.declaration_ended": "Contingência encerrada",
   "contingency.state_changed": "Estado da contingência alterado",
   "contingency.reconciled": "Contingência reconciliada",
+  "contingency.refusal_set": "Bloqueio de acesso aplicado pelo CMIaM",
+  "contingency.refusal_cleared": "Bloqueio de acesso retirado pelo CMIaM",
+  "contingency.epoch_advanced": "Sessões antigas invalidadas pelo CMIaM",
+  "contingency.material_revoked": "Material de contingência revogado pelo CMIaM",
+  "auth.cmiam.client_auth_failed": "CMIaM não reconheceu este sistema",
+  "auth.cmiam.cmiam_unavailable": "CMIaM indisponível na entrada",
+  "auth.cmiam.cmiam_unreachable": "CMIaM inalcançável na entrada",
+  "auth.cmiam.config_ausente": "Entrada pelo CMIaM sem configuração",
+  "auth.cmiam.config_invalida": "Configuração do CMIaM inválida",
+  "auth.cmiam.grant_rejected": "Entrada pelo CMIaM recusada",
+  "auth.cmiam.tls_rejected": "Conexão segura com o CMIaM recusada",
+  retention_purge: "Expurgo por prazo de guarda",
+  owner_backfill: "Responsável preenchido em registros antigos",
+  "enrichment.decision_makers.notice_accepted": "Aviso sobre busca de decisores aceito",
+  "people.export": "Exportação da lista de pessoas",
+  "leads.export": "Exportação da lista de leads",
+  "cmpex.outbox.resumed": "Envio ao CMPEX retomado",
 };
 
 /** Fallback de ação sem rótulo — nunca a chave crua (CMCRM-009). */
@@ -292,6 +310,9 @@ export const ENTITY_TABLE_OPTIONS = [
   { value: "verticals", label: "Vertical" },
   { value: "subverticals", label: "Subvertical" },
   { value: "vertical_catalog_state", label: "Envio da lista de verticais" },
+  { value: "cmpex_outbox", label: "Fila de envio ao CMPEX" },
+  { value: "erasure_text_jobs", label: "Ocultação de dados em textos" },
+  { value: "platform_installation_status", label: "Situação da licença" },
 ];
 
 export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
@@ -990,7 +1011,8 @@ function resumoDoResultado(valor: unknown): string | null {
 /** Lista os campos de um registro criado/excluído pelo rótulo (nunca pela chave de coluna). */
 function nomesDosCampos(dados: Record<string, unknown>): string {
   const rotulos = Object.keys(dados)
-    .filter((key) => key !== "search_vector")
+    // coluna interna sem nome não entra na lista que a pessoa lê
+    .filter((key) => key !== "search_vector" && key in FIELD_LABEL)
     .map((key) => rotuloDoCampo(key));
   return [...new Set(rotulos)].join(", ");
 }
@@ -1021,44 +1043,41 @@ const NOME_POR_TABELA: Record<string, (dados: Record<string, unknown>) => string
   proposals: (d) => (typeof d.version === "number" ? `Proposta v${d.version}` : null),
   proposal_items: (d) => textoUtil(d.description),
   approval_items: (d) => textoUtil(d.label),
-  ai_action_undo_log: (d) => textoUtil(d.action_type),
+  ai_action_undo_log: (d) => rotuloDoCodigo(d.action_type),
   account_objections: (d) => {
     const texto = textoUtil(d.text);
     return texto ? resumido(texto) : null;
   },
-  ai_agent_settings: (d) => textoUtil(d.agent_key),
-  ai_autonomy_promotions: (d) => textoUtil(d.action_type),
+  ai_agent_settings: (d) => rotuloDoCodigo(d.agent_key),
+  ai_autonomy_promotions: (d) => rotuloDoCodigo(d.action_type),
   approval_tiers: (d) => (typeof d.level === "number" ? `Nível ${d.level}` : null),
   company_enrichment_fields: (d) => {
     const chave = textoUtil(d.field_key);
     return chave ? rotuloDoCampo(chave) : null;
   },
-  data_retention_policies: (d) => textoUtil(d.data_type),
+  data_retention_policies: (d) => rotuloDoCodigo(d.data_type),
   data_subject_requests: (d) => textoUtil(d.subject_label),
   sales_targets: (d) => textoUtil(d.label),
   taxonomy_terms: (d) => textoUtil(d.label),
   custom_field_definitions: (d) => textoUtil(d.label),
   custom_field_options: (d) => textoUtil(d.label),
-  integration_settings: (d) => textoUtil(d.integration_key),
-  integration_connections: (d) => textoUtil(d.provider),
+  integration_settings: (d) => rotuloDoCodigo(d.integration_key),
+  integration_connections: (d) => rotuloDoCodigo(d.provider),
   opportunity_stakeholders: (d) => textoUtil(d.role),
-  platform_commands: (d) => textoUtil(d.type),
+  platform_commands: (d) => rotuloDoCodigo(d.type),
   platform_update_history: (d) => textoUtil(d.release_version),
   // CRM-AUDIT48b: o campo que identifica o registro entre os que NÃO foram omitidos da trilha
-  ai_runs: (d) => textoUtil(d.agent_key),
-  automation_runs: (d) => textoUtil(d.trigger_event),
-  notifications: (d) => textoUtil(d.kind),
+  ai_runs: (d) => rotuloDoCodigo(d.agent_key),
+  automation_runs: (d) => rotuloDoCodigo(d.trigger_event),
+  notifications: (d) => rotuloDoCodigo(d.kind),
   opportunity_enrichment_suggestions: (d) => {
     const campo = textoUtil(d.field);
     return campo ? rotuloDoCampo(campo) : null;
   },
-  presales_demands: (d) => textoUtil(d.demand_ref),
-  presales_demand_events: (d) => textoUtil(d.event),
-  presales_proposal_provenance: (d) => textoUtil(d.presales_proposal_id),
-  sla_events: (d) => textoUtil(d.kind),
-  user_ui_preferences: (d) => textoUtil(d.scope),
-  iam_contingency_event: (d) => textoUtil(d.kind),
-  iam_refusal_ledger: (d) => textoUtil(d.refusal_code),
+  presales_demands: (d) => nomeDaDemanda(d.demand_ref),
+  presales_demand_events: (d) => rotuloDoCodigo(d.event),
+  sla_events: (d) => rotuloDoCodigo(d.kind),
+  iam_contingency_event: (d) => rotuloDoCodigo(d.kind),
 };
 
 function nomeNosDados(dados: Record<string, unknown>, entityTable?: string): string | null {
@@ -1200,10 +1219,41 @@ function formatDateValue(value: string): string | null {
 /** Limite do valor na linha da trilha geral; as fichas (Histórico) mostram o valor inteiro. */
 const LIMITE_DO_VALOR = 40;
 
+/** Colunas cujo valor é um código do sistema. */
+const CAMPOS_DE_CODIGO = new Set([
+  "action_type",
+  "agent_key",
+  "approver_kind",
+  "data_type",
+  "entity_type",
+  "event",
+  "integration_key",
+  "kind",
+  "provider",
+  "source_type",
+  "subject_kind",
+  "subject_type",
+  "target_type",
+  "trigger_event",
+  "trigger_type",
+  "type",
+]);
+const CODIGO_COM_PONTO = /^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/;
+const UUID_NO_MEIO = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
 function formatStringValue(key: string, value: string, limite: number): string {
+  const demanda = nomeDaDemanda(value);
+  if (demanda) return demanda;
+  if (key === "entity_table" && value in ENTITY_TABLE_LABEL) return ENTITY_TABLE_LABEL[value]!;
+  if (CAMPOS_DE_CODIGO.has(key)) {
+    const rotulo = rotuloDoCodigo(value);
+    if (rotulo) return rotulo.slice(0, limite);
+    if (CODIGO_COM_PONTO.test(value)) return CODIGO_SEM_NOME;
+  }
   const known = formatLabelledValue(key, value) ?? formatDateValue(value);
   if (known !== null) return known;
-  if (UUID_VALUE.test(value)) return REGISTRO_VINCULADO;
+  if (UUID_VALUE.test(value) || (!value.includes(" ") && UUID_NO_MEIO.test(value)))
+    return REGISTRO_VINCULADO;
   if (SNAKE_CASE_VALUE.test(value)) return humanizeEnumValue(value).slice(0, limite);
   return value.slice(0, limite);
 }
@@ -1310,6 +1360,33 @@ export function formatFieldValue(
   if (typeof value === "string") return formatStringValue(key, value, limite);
   if (typeof value === "object") return formatCompositeValue(value, limite) ?? "(alterado)";
   return String(value).slice(0, limite);
+}
+
+/** Identificadores e códigos da linha, para o suporte: recolhido, só entra na tela se aberto. */
+function DetalheTecnico({ entry }: { entry: AuditLogEntryDto }) {
+  const [aberto, setAberto] = useState(false);
+  const dados = entry.changes.new ?? entry.changes.old ?? {};
+  const codigos = Object.entries(dados).filter(
+    ([chave, valor]) =>
+      typeof valor === "string" && (CAMPOS_DE_CODIGO.has(chave) || chave === "demand_ref"),
+  );
+  return (
+    <details className="mt-1" onToggle={(e) => setAberto(e.currentTarget.open)}>
+      <summary className="cursor-pointer type-aux text-text-muted">Detalhe técnico</summary>
+      {aberto ? (
+        <ul className="break-all font-mono type-aux text-text-muted">
+          <li>evento: {entry.action}</li>
+          <li>tipo: {entry.entityTable}</li>
+          <li>registro: {entry.entityId}</li>
+          {codigos.map(([chave, valor]) => (
+            <li key={chave}>
+              {chave}: {String(valor)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </details>
+  );
 }
 
 /**
@@ -1460,6 +1537,7 @@ export function AdminAuditTrailPage() {
                         className={`px-3 py-2 text-text-soft ${cartoes.celula}`}
                       >
                         {names[entry.entityId] ?? registro}
+                        <DetalheTecnico entry={entry} />
                       </td>
                       <td
                         data-rotulo="O que mudou: "

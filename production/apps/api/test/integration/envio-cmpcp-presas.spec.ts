@@ -127,6 +127,7 @@ describe("demanda presa em 'Entregando' e arquivo preso em 'aguardando'", () => 
   it("marca a falha só de quem não tem execução viva e não reenvia nada", async () => {
     const temporal = {
       entregaEmAndamento: vi.fn(async (id: string) => id === viva),
+      tentativaDaEntrega: vi.fn(async () => null),
       entregarDemanda: vi.fn(),
     };
     const service = new PresalesService(

@@ -2,6 +2,17 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — telas em linguagem de quem usa (LOTE16, 01/01/2027)
+
+- Trilha de auditoria: todo tipo de evento, de objeto e de aviso aparece em português. Código interno, identificador e referência da demanda ficam em "Detalhe técnico", recolhido. A trilha gravada não muda.
+- Subscrição: o aviso de que o CMSaaS está desatualizado diz o que não chega e quem resolve, sem confundir com o contrato. Comandos recebidos aparecem com nome em português.
+- Cancelamento já aprovado não oferece "Cancelar demanda" de novo, nem aceita outro pedido, salvo se o envio ao CMPCP falhar.
+- Proposta: quando quantidade × preço unitário difere centavos do total da linha, a tabela explica o arredondamento.
+- Notas de versão gravadas sem conferência de origem são apagadas e buscadas de novo.
+- Com o CMPCP fora do ar, a demanda e a mensagem dizem que o envio está guardado, quando será a próxima tentativa e o que fazer se elas acabarem.
+- O cancelamento passa a informar ao CMPCP quem pediu (`requested_by`); CMPCP antigo que recuse o campo recebe sem ele.
+- Migração `0301`.
+
 ## Não publicado — assinaturas do CMSaaS e relógio (LOTE15, 01/01/2027)
 
 No DEV desde 01/01/2027 (`00086425`). Demonstração e produção: não.

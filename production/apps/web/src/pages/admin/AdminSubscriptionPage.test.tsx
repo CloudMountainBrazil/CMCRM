@@ -62,16 +62,18 @@ describe("AdminSubscriptionPage — CMSaaS sem a assinatura exigida", () => {
     render(<AdminSubscriptionPage />);
   };
 
-  it("diz o que deixou de chegar e manda atualizar o CMSaaS", async () => {
+  it("diz o que deixou de chegar, quem resolve e que não é o contrato", async () => {
     montar([
       { item: "comandos", reason: "ausente" },
       { item: "notas", reason: "ausente" },
     ]);
     const aviso = await screen.findByTestId("cmsaas-sem-assinatura");
-    expect(aviso).toHaveTextContent("Atualize o CMSaaS");
-    expect(aviso).toHaveTextContent("Comandos remotos");
+    expect(aviso).toHaveTextContent("Quem resolve é a CloudMountain");
+    expect(aviso).toHaveTextContent("não é sobre pagamento nem sobre o contrato");
+    expect(aviso).not.toHaveTextContent(/assinatura/i);
+    expect(aviso).toHaveTextContent("Os pedidos remotos");
     expect(aviso).toHaveTextContent("As notas da versão nova não aparecem");
-    expect(aviso).not.toHaveTextContent("Mensagens do CMSaaS");
+    expect(aviso).not.toHaveTextContent("mensagens da CloudMountain");
   });
 
   it("nada faltando, nenhum aviso", async () => {

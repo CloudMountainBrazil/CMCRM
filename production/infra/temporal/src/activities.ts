@@ -3593,7 +3593,7 @@ const ERRO_DA_RECUSA: Record<RecusaDaResposta, string> = {
   sem_licenca:
     "O CMSaaS respondeu sem licença. Nada foi aplicado; vale a última licença conferida.",
   assinatura:
-    "A assinatura da resposta do CMSaaS não conferiu. Nada dela foi aplicado; vale a última licença conferida.",
+    "Não deu para confirmar que a resposta veio do CMSaaS. Nada dela foi aplicado; vale a última licença conferida. Avise o suporte da CloudMountain.",
   formato:
     "A resposta do CMSaaS não traz uma licença no formato esperado. Nada dela foi aplicado; vale a última licença conferida.",
   atrasada: "Outra verificação, mais nova, já foi aplicada enquanto esta estava no ar.",
@@ -3602,11 +3602,11 @@ const ERRO_DA_RECUSA: Record<RecusaDaResposta, string> = {
   data_no_futuro:
     "A licença recebida tem data mais de um dia à frente do relógio deste servidor. Nada foi aplicado: confira o relógio daqui e o do CMSaaS.",
   data_gravada_no_futuro:
-    "A última licença aceita tem data no futuro e por isso a atual foi recusada. Grave a chave da API de novo em Assinatura.",
+    "A última licença aceita tem data no futuro e por isso a atual foi recusada. Grave a chave da API de novo em Subscrição e Licença.",
   repetida:
     "O CMSaaS devolveu uma resposta repetida ou mais antiga que a última aceita. Nada dela foi aplicado.",
   outra_instalacao:
-    "A resposta do CMSaaS traz a licença de outra instalação. Nada dela foi aplicado. Se a chave da API foi trocada de propósito, grave a chave de novo em Assinatura.",
+    "A resposta do CMSaaS traz a licença de outra instalação. Nada dela foi aplicado. Se a chave da API foi trocada de propósito, grave a chave de novo em Subscrição e Licença.",
 };
 
 /** Confere a assinatura e grava a licença; vale para a resposta do sinal e para a do reenvio. */
@@ -4259,7 +4259,7 @@ async function contarFalhasSeguidas(db: Kysely<Database>, ok: boolean): Promise<
       notifyOrgAdmins(trx, org.id, {
         kind: "licenca",
         title: "A verificação da licença está falhando",
-        body: `As últimas ${FALHAS_PARA_AVISAR} verificações não deram certo, a primeira em ${desde}. Abra Assinatura para ver o motivo.`,
+        body: `As últimas ${FALHAS_PARA_AVISAR} verificações não deram certo, a primeira em ${desde}. Abra Subscrição e Licença para ver o motivo.`,
         route: "/app/admin/subscription",
       }),
     );

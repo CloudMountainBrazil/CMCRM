@@ -38,6 +38,8 @@ export interface OpportunityMessageDto {
   demandSequence: number | null;
   deliveryStatus: "pendente" | "entregue" | "falhou" | "nao_enviada" | null;
   deliveryError: string | null;
+  /** O CMPCP não respondeu e o envio será repetido; `em` é a hora da próxima tentativa. */
+  proximaTentativa?: { em: string | null } | null;
   readAt: string | null;
   attachments: OpportunityMessageAttachmentDto[];
 }

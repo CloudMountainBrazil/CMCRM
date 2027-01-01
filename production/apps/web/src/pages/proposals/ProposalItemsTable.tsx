@@ -149,6 +149,7 @@ export function ProposalItemsTable({
               ) : null}
               <td className="px-2.5 py-2 text-right text-text">
                 {formatarMoeda(Number(item.lineTotal), currency)}
+                {unitarioArredondado(item) ? <span aria-hidden="true">*</span> : null}
               </td>
             </tr>
           ))}
@@ -167,6 +168,15 @@ export function ProposalItemsTable({
           </tr>
         </tfoot>
       </table>
+      {items.some(unitarioArredondado) ? (
+        <p
+          data-testid="proposta-unitario-arredondado"
+          className="border-t border-border px-2.5 py-2 font-sans text-xs text-text-muted"
+        >
+          * O preço unitário aparece arredondado para centavos. Por isso quantidade × unitário pode
+          diferir em alguns centavos do total da linha, que é o valor que vale.
+        </p>
+      ) : null}
       {/* R2-07: três situações; `undefined` = não veio do CMPCP, e sem item não há preço a qualificar. */}
       {impostoIncluso !== undefined && items.length > 0 ? (
         <p
@@ -178,6 +188,17 @@ export function ProposalItemsTable({
       ) : null}
     </div>
   );
+}
+
+/**
+ * O total da linha não fecha com quantidade × unitário só pelo arredondamento do unitário: a
+ * diferença é de centavos e cabe em meio centavo por unidade. Diferença maior é outra coisa.
+ */
+function unitarioArredondado(item: ProposalItemDto): boolean {
+  const quantidade = Number(item.quantity);
+  const conta = quantidade * Number(item.unitPrice) * (1 - Number(item.discountPercent || 0) / 100);
+  const diferenca = Math.abs(Math.round(conta * 100) - Math.round(Number(item.lineTotal) * 100));
+  return diferenca > 0 && diferenca <= Math.ceil(quantidade * 0.5);
 }
 
 /**

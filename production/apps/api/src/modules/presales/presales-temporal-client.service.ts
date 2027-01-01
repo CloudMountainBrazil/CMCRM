@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { tentativaPendente, type TentativaPendente } from "../shared/tentativa-pendente.js";
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import {
   Connection,
@@ -95,6 +96,15 @@ export class PresalesTemporalClientService implements OnModuleDestroy {
         return;
       }
       throw err;
+    }
+  }
+
+  /** Hora da próxima tentativa quando o CMPCP não respondeu. */
+  async tentativaDaEntrega(id: string): Promise<TentativaPendente | null> {
+    try {
+      return await tentativaPendente(await this.getClient(), `presales-demand-${id}`);
+    } catch {
+      return null; // Temporal fora ou execução já encerrada: a tela fica sem a hora
     }
   }
 

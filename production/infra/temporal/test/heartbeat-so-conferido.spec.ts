@@ -158,7 +158,7 @@ describe("sinal de vida: só o conferido é gravado", () => {
     ] as const) {
       expect(depois[campo], campo).toEqual(antes[campo]);
     }
-    expect(depois.last_heartbeat_error).toContain("assinatura");
+    expect(depois.last_heartbeat_error).toContain("Não deu para confirmar que a resposta veio do CMSaaS");
     expect(Number(depois.heartbeat_failures)).toBe(1);
     const versaoDepois = (await versao())!;
     expect(versaoDepois.latest_release_id).toBe("rel-boa");

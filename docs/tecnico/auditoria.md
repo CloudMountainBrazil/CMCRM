@@ -9,6 +9,10 @@ Fechamento da seção 5 do AUD1 (03/12/2026, decisão do dono "(b) Auditoria CMC
 - **Registro explícito** (`modules/audit/audit-event.service.ts`): para o que não muda linha auditada, ou mora em tabela sem `organization_id`. `changes = {evento: {…escalares}}`. Só escalares; chave com nome de senha, token, segredo, hash, corpo ou payload é descartada. Falha de gravação **propaga** em exportação e em ação da plataforma (a operação não acontece sem rastro) e **é engolida e logada** em login, refresh e logout (auditar não derruba a entrada de ninguém).
 - **Quem lê**: `GET /audit-log` (só `org_admin`) → tela Administração → Auditoria e a aba Histórico de Empresa e Oportunidade (o front só pede a trilha quando a sessão é de `org_admin`; sem isso a aba da empresa não existe e a da oportunidade mostra só as reaberturas); o export do tenant (`audit_log` está em `EXPORTED_TABLES`, com redação de `AUDIT_LOG_SENSITIVE_KEYS`); a varredura de retenção.
 
+## Rótulos na tela
+
+A linha gravada guarda códigos; a tela traduz (`apps/web/src/shared/codigos.ts` e `ACTION_LABEL`/`ENTITY_TABLE_LABEL` em `AdminAuditTrailPage.tsx`). `codigos.test.ts` percorre o código da API, do worker e as migrações e falha quando um tipo novo fica sem rótulo.
+
 ## Eventos explícitos (AUD5)
 
 | ação | quando | ator | alvo (`entity_table` / `entity_id`) | detalhes |
