@@ -5017,3 +5017,11 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - Decisão da gestão: com bloqueio em vigor, o administrador grava só a chave do CMSaaS. Sem isso, uma chave revogada nunca traria a licença que solta.
 - A exceção é `PUT /platform-operations/credential`, caminho exato, em `license-enforcement.guard.ts`. Não vale se a licença não puder ser lida (503).
 - Gravar não solta: o bloqueio segue a regra do LOTE11, e a instalação continua amarrada à mesma `installation_id`, então chave de outra instalação não entra.
+
+## LOTE14 (01/01/2027): estados da licença num ponto só
+
+- A decisão mora em `packages/db/src/license-state.ts` (`bloqueioEmVigor`, `decidirLicenca`, `formatoDeLicenca`), usada por API e worker. Um teste por linha da tabela em `infra/temporal/test/lote14-3112.spec.ts`.
+- Decisão da gestão (A1): bloqueio herdado já vencido fica "aguardando confirmação" (coluna nova, migração 0299) até a primeira licença aceita.
+- Decisão da gestão (A2): chave gravada depois do último aceite desfaz a amarração com a instalação. Substitui a regra do LOTE13 de que chave de outra instalação não entra.
+- Data no futuro: recusada acima de 24 h. Data futura já gravada se corrige gravando a chave, e só com licença datada de agora (±15 min).
+- Limite que fica: banco restaurado aceita resposta capturada mais nova que a restaurada. Fechar exige o CMSaaS assinar um desafio do pedido.

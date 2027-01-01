@@ -351,15 +351,8 @@ export class SubscriptionService {
       .onConflict((conflito) => conflito.column("id").doUpdateSet(valores))
       .execute();
 
-    // LOTE11: gravar a chave é o ato de apontar a instalação para uma licença. Sem bloqueio em
-    // vigor, a amarração com o `installation_id` anterior cai e vale o da próxima licença aceita.
-    await this.db
-      .updateTable("platform_installation_status")
-      .set({ installation_id: null })
-      .where("id", "=", "singleton")
-      .where("block_mode", "is", null)
-      .execute();
-
+    // LOTE14: a licença da chave nova é aceita no próximo sinal (`decidirLicenca` compara o
+    // `updated_at` daqui com o último aceite). Gravar a chave não muda nada do estado da licença.
     return this.getCredential();
   }
 

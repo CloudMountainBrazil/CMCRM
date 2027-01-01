@@ -74,6 +74,7 @@ import {
   fechamentoEmPortugues,
   fusoDaOrganizacao,
   conciliarReservasDeIa,
+  formatoDeLicenca,
 } from "db";
 import {
   aplicarChaveCmpexDaLicenca,
@@ -2263,9 +2264,7 @@ export async function renewGmailWatchActivity(
       const config = loadGoogleOAuthEnvConfig();
       const topicName = process.env.GOOGLE_PUBSUB_TOPIC;
       if (!topicName)
-        throw new Error(
-          "GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail.",
-        );
+        throw new Error("GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail.");
       const client = createGoogleOAuth2Client(config);
       await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
       const { expirationEpochMs } = await watchGmail(client, topicName);
@@ -3587,13 +3586,22 @@ async function aplicarKeysetRecebido(
   logger.info({ version: d.keyset.version }, "keyset: license_keyset aplicado");
 }
 
-type RecusaDaResposta = "sem_licenca" | "assinatura" | RecusaDaLicenca;
+type RecusaDaResposta = "sem_licenca" | "assinatura" | "formato" | RecusaDaLicenca;
 
 const ERRO_DA_RECUSA: Record<RecusaDaResposta, string> = {
   sem_licenca:
     "O CMSaaS respondeu sem licença. Nada foi aplicado; vale a última licença conferida.",
   assinatura:
     "A assinatura da resposta do CMSaaS não conferiu. Nada dela foi aplicado; vale a última licença conferida.",
+  formato:
+    "A resposta do CMSaaS não traz uma licença no formato esperado. Nada dela foi aplicado; vale a última licença conferida.",
+  atrasada: "Outra verificação, mais nova, já foi aplicada enquanto esta estava no ar.",
+  chave_trocada:
+    "A chave da API foi gravada depois deste pedido. A resposta da chave anterior foi ignorada.",
+  data_no_futuro:
+    "A licença recebida tem data mais de um dia à frente do relógio deste servidor. Nada foi aplicado: confira o relógio daqui e o do CMSaaS.",
+  data_gravada_no_futuro:
+    "A última licença aceita tem data no futuro e por isso a atual foi recusada. Grave a chave da API de novo em Assinatura.",
   repetida:
     "O CMSaaS devolveu uma resposta repetida ou mais antiga que a última aceita. Nada dela foi aplicado.",
   outra_instalacao:
@@ -3604,15 +3612,19 @@ const ERRO_DA_RECUSA: Record<RecusaDaResposta, string> = {
 async function aceitarLicencaDaResposta(
   db: Kysely<Database>,
   data: HeartbeatResponse,
+  pedidoEnviadoEm: Date,
 ): Promise<
-  | { license: LicenseStatusPayload; recusa: null }
-  | { license: undefined; recusa: RecusaDaResposta }
+  { license: LicenseStatusPayload; recusa: null } | { license: undefined; recusa: RecusaDaResposta }
 > {
   if (!data.license || !data.signature) return { license: undefined, recusa: "sem_licenca" };
   if (!verificarLicencaComLog(data.license, data.signature, logger)) {
     return { license: undefined, recusa: "assinatura" };
   }
-  const recusa = await gravarLicencaAceita(db, data.license);
+  if (!formatoDeLicenca(data.license)) {
+    logger.warn({ recusa: "formato" }, "heartbeat: licença recusada");
+    return { license: undefined, recusa: "formato" };
+  }
+  const recusa = await gravarLicencaAceita(db, data.license, pedidoEnviadoEm);
   if (recusa) {
     logger.warn({ recusa, emitida: data.license.issued_at }, "heartbeat: licença recusada");
     return { license: undefined, recusa };
@@ -3720,9 +3732,13 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     }
   }
   const conferida = httpOk
-    ? await aceitarLicencaDaResposta(db, result.data)
+    ? await aceitarLicencaDaResposta(db, result.data, enviadoEm)
     : { license: undefined, recusa: null };
   const license = conferida.license;
+  // Resposta ultrapassada por outra rodada (sinal manual junto do agendado) não é falha: os
+  // comandos dela valem (o CMSaaS não os reenvia); licença, faturamento e versão, não.
+  const atrasada = conferida.recusa === "atrasada";
+  const semFalha = atrasada || conferida.recusa === "chave_trocada";
 
   // F2 do doc 16 (D39): a chave do par chega DENTRO deste envelope, e é guardada só quando a
   // assinatura Ed25519 verificou — `license` acima já é `undefined` quando não verificou. Uma
@@ -3787,15 +3803,24 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // só o código HTTP.
   let erroDoSinal: string | null = null;
   if (!httpOk) erroDoSinal = erroDaRespostaDoCmsaas(result.status);
-  else if (conferida.recusa) erroDoSinal = ERRO_DA_RECUSA[conferida.recusa];
+  else if (conferida.recusa && !atrasada) erroDoSinal = ERRO_DA_RECUSA[conferida.recusa];
   const faturamento = faturamentoAssinado(result.data, license);
+  // Descartado sem assinatura: fica registrado, e o cartão de IA avisa.
+  const semAssinatura = Boolean(license) && Boolean(result.data.ia_kb_billing) && !faturamento;
+  if (semAssinatura) {
+    logger.warn("heartbeat: faturamento de IA sem assinatura que confira foi descartado");
+  }
+  // Marca o descarte; um faturamento assinado limpa a marca; sem nenhum dos dois, fica como está.
+  let recusadoEm: string | null | undefined = faturamento ? null : undefined;
+  if (semAssinatura) recusadoEm = new Date().toISOString();
   await upsertPlatformInstallationStatus(db, {
     ia_kb_billing: faturamento ? JSON.stringify(faturamento) : undefined,
-    last_heartbeat_ok: Boolean(license),
-    last_heartbeat_error: erroDoSinal,
+    ia_kb_billing_refused_at: recusadoEm,
+    last_heartbeat_ok: semFalha ? undefined : Boolean(license),
+    last_heartbeat_error: semFalha ? undefined : erroDoSinal,
   });
 
-  await contarFalhasSeguidas(db, Boolean(license));
+  if (!semFalha) await contarFalhasSeguidas(db, Boolean(license));
 
   if (faturamento) await reconciliarOrcamentoComHeartbeat(db, faturamento, enviadoEm);
 
@@ -3810,7 +3835,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // Fase 3: o cursor de log só avança quando o CMSaaS ACEITOU o envio. Um heartbeat que falhou não
   // cobriu janela nenhuma — avançar aqui apagaria aqueles logs para sempre, sem erro em lugar
   // nenhum, que é a mesma classe de defeito da entrega única de mensagem que a Fase 2 tratou.
-  if (license) await confirmarJanelaDeLogs(db, payload.janelaAte);
+  if (license || atrasada) await confirmarJanelaDeLogs(db, payload.janelaAte);
 
   // Fase 5 (ADR 0013 §2.8): `latest_release` chega em toda resposta, dentro do envelope assinado
   // v2, e até aqui era VERIFICADO e descartado. A tela de Atualizações roda no processo da API,
@@ -3912,7 +3937,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     };
     inbox = await processarEntradaDoHeartbeat(db, result.data, {
       ...entrada,
-      recusaDaResposta: conferida.recusa ?? undefined,
+      recusaDaResposta: atrasada ? undefined : (conferida.recusa ?? undefined),
     });
 
     // O comando chega DENTRO da resposta do heartbeat, ou seja, sempre depois de o corpo desta
@@ -3927,14 +3952,17 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       let desfecho: string;
       try {
         const forcado = await montarPayloadDoHeartbeat(db);
+        const reenviadoEm = new Date();
         const segundo = await submitHeartbeat({ baseUrl, apiKey }, forcado.body);
         const segundoOk = segundo.status === 200 && segundo.data.success === true;
         if (segundoOk) {
-          const conferidaNoReenvio = await aceitarLicencaDaResposta(db, segundo.data);
-          if (conferidaNoReenvio.license) await confirmarJanelaDeLogs(db, forcado.janelaAte);
+          const conferidaNoReenvio = await aceitarLicencaDaResposta(db, segundo.data, reenviadoEm);
+          const recusaNoReenvio =
+            conferidaNoReenvio.recusa === "atrasada" ? null : conferidaNoReenvio.recusa;
+          if (!recusaNoReenvio) await confirmarJanelaDeLogs(db, forcado.janelaAte);
           const doReenvio = await processarEntradaDoHeartbeat(db, segundo.data, {
             ...entrada,
-            recusaDaResposta: conferidaNoReenvio.recusa ?? undefined,
+            recusaDaResposta: recusaNoReenvio ?? undefined,
           });
           await registrarDesfechoDoForcamento(
             db,
@@ -3953,9 +3981,9 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   }
 
   return {
-    ok: Boolean(license),
+    ok: Boolean(license) || atrasada,
     httpStatus: result.status,
-    licenseVerified: Boolean(license),
+    licenseVerified: Boolean(license) || atrasada,
     parDoPresales,
     error: erroDoSinal ?? undefined,
     inbox,
@@ -4151,8 +4179,9 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
 
 interface PlatformInstallationStatusPatch {
   ia_kb_billing?: string;
-  last_heartbeat_ok: boolean;
-  last_heartbeat_error: string | null;
+  ia_kb_billing_refused_at?: string | null;
+  last_heartbeat_ok?: boolean;
+  last_heartbeat_error?: string | null;
 }
 
 function erroDaRespostaDoCmsaas(status: number): string {

@@ -2154,6 +2154,14 @@ export interface PlatformInstallationStatusTable {
   customer_logo_base64: string | null;
   license_status: string | null;
   block_mode: string | null;
+  /** LOTE14: bloqueio herdado já vencido, sem efeito até a primeira licença aceita. */
+  block_awaiting_confirmation_since: ColumnType<
+    Date | null,
+    string | null | undefined,
+    string | null
+  >;
+  /** LOTE14: quando o faturamento chegou sem assinatura e foi descartado. */
+  ia_kb_billing_refused_at: ColumnType<Date | null, string | null | undefined, string | null>;
   modules: ColumnType<unknown, string, string> | null;
   plan_name: string | null;
   contract_start_date: ColumnType<Date, string | undefined | null, string | null> | null;

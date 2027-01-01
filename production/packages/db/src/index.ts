@@ -15,6 +15,16 @@ export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
 export {
+  bloqueioEmVigor,
+  decidirLicenca,
+  formatoDeLicenca,
+  licencaEhReplay,
+  TOLERANCIA_DO_CMSAAS_MS,
+  FUTURO_MAXIMO_MS,
+} from "./license-state.js";
+export type { BlockMode, RecusaDaLicenca, EntradaDaDecisao } from "./license-state.js";
+export { linkDoPar } from "./par-link.js";
+export {
   somaPendenteDoOutbox,
   proximoLote,
   montarCorpoDoLote,

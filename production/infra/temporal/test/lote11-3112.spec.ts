@@ -176,20 +176,25 @@ describe("M1: o bloqueio só cai com licença assinada mais nova que o solte", (
 });
 
 describe("LOTE13: a chave gravada durante o bloqueio não solta nada sozinha", () => {
-  const gravar = (chave: string) =>
-    admin
+  // Como a tela grava: o `updated_at` avança a cada gravação.
+  const gravar = (chave: string) => {
+    const valores = {
+      api_key_encrypted: encryptSecret(chave),
+      updated_at: new Date().toISOString(),
+    };
+    return admin
       .insertInto("platform_cmsaas_credential")
-      .values({ id: "singleton", api_key_encrypted: encryptSecret(chave) })
-      .onConflict((c) =>
-        c.column("id").doUpdateSet({ api_key_encrypted: encryptSecret(chave) }),
-      )
+      .values({ id: "singleton", ...valores })
+      .onConflict((c) => c.column("id").doUpdateSet(valores))
       .execute();
+  };
 
-  it("chave errada e chave de outra instalação mantêm; só a licença mais nova desta solta", async () => {
+  it("chave errada e chave alheia que bloqueia mantêm; só licença mais nova que libere solta", async () => {
     await sinal(resposta(T1, { bloqueio: "full_lockout" }));
     const porChave: Record<string, unknown> = {
       "chave-errada-1234": { status: 401, data: { success: false } },
-      "chave-alheia-1234": resposta(T2, { instalacao: "inst-alheia" }),
+      // LOTE14 (A2): a licença assinada da chave nova vale; esta também bloqueia.
+      "chave-alheia-1234": resposta(T2, { instalacao: "inst-alheia", bloqueio: "full_lockout" }),
       "chave-certa-12345": resposta(T3),
     };
     const usadas: string[] = [];
@@ -199,7 +204,7 @@ describe("LOTE13: a chave gravada durante o bloqueio não solta nada sozinha", (
     });
     for (const chave of ["chave-errada-1234", "chave-alheia-1234"]) {
       await gravar(chave);
-      expect((await runCmsaasHeartbeat()).ok).toBe(false);
+      expect((await runCmsaasHeartbeat()).ok).toBe(chave === "chave-alheia-1234");
       expect((await estado()).block_mode).toBe("full_lockout");
     }
     await gravar("chave-certa-12345");

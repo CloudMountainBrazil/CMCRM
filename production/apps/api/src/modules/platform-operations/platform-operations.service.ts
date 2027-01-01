@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Kysely } from "kysely";
-import type { Database } from "db";
+import { bloqueioEmVigor, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 export interface PlatformInstallationStatusDto {
@@ -11,6 +11,8 @@ export interface PlatformInstallationStatusDto {
   customer_logo_base64: string | null;
   license_status: string | null;
   block_mode: string | null;
+  /** Bloqueio herdado já vencido, sem efeito até o CMSaaS confirmar. */
+  block_pending_confirmation: string | null;
   modules: string[];
   plan_name: string | null;
   contract_start_date: string | null;
@@ -109,7 +111,8 @@ export class PlatformOperationsService {
       customer_state: row.customer_state,
       customer_logo_base64: row.customer_logo_base64,
       license_status: deriveLicenseStatus(row),
-      block_mode: row.block_mode,
+      block_mode: bloqueioEmVigor(row),
+      block_pending_confirmation: row.block_awaiting_confirmation_since ? row.block_mode : null,
       modules: (row.modules as unknown as string[] | null) ?? [],
       plan_name: row.plan_name,
       contract_start_date: row.contract_start_date
@@ -195,11 +198,19 @@ export class PlatformOperationsService {
     plan_name: string | null;
     license_status: string | null;
     ia_kb_billing: unknown | null;
+    ia_kb_billing_refused_at: string | null;
     last_heartbeat_at: string | null;
   }> {
     const row = await this.db
       .selectFrom("platform_installation_status")
-      .select(["modules", "plan_name", "license_status", "ia_kb_billing", "last_heartbeat_at"])
+      .select([
+        "modules",
+        "plan_name",
+        "license_status",
+        "ia_kb_billing",
+        "ia_kb_billing_refused_at",
+        "last_heartbeat_at",
+      ])
       .where("id", "=", "singleton")
       .executeTakeFirst();
 
@@ -208,6 +219,9 @@ export class PlatformOperationsService {
       plan_name: row?.plan_name ?? null,
       license_status: row?.license_status ?? null,
       ia_kb_billing: row?.ia_kb_billing ?? null,
+      ia_kb_billing_refused_at: row?.ia_kb_billing_refused_at
+        ? new Date(row.ia_kb_billing_refused_at).toISOString()
+        : null,
       last_heartbeat_at: row?.last_heartbeat_at
         ? new Date(row.last_heartbeat_at).toISOString()
         : null,

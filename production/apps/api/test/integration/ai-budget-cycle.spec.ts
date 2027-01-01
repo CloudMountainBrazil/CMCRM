@@ -257,4 +257,22 @@ describe("orçamento de IA pelo ciclo (r6f)", () => {
     const uso = await withTenant(app, tenantOf(org), (trx) => currentBudgetUsage(trx, org.id));
     expect(uso.period.source).toBe("mes-civil");
   });
+
+  it("LOTE14/M1: faturado de ciclo encerrado não soma, e o descarte sem assinatura aparece", async () => {
+    await limpar();
+    const velho = { ...cicloIniciadoHa(45), cycle_billed_cost_usd: 7 };
+    const doVelho = await cartao(velho);
+    expect(doVelho.platformBilled.billedCostUsd).toBeNull();
+    expect(doVelho.totalCostUsd).toBe(0);
+    expect(doVelho.notes.join(" ")).toContain("ciclo já encerrado");
+    const atual = await cartao({ ...cicloIniciadoHa(5), cycle_billed_cost_usd: 7 });
+    expect(atual.platformBilled.billedCostUsd).toBe(7);
+    const recusado = await new AiBillingCardService(app, {
+      getIaKbBillingSnapshot: async () => ({
+        ia_kb_billing: { ...cicloIniciadoHa(5), cycle_billed_cost_usd: 7 },
+        ia_kb_billing_refused_at: new Date(AGORA).toISOString(),
+      }),
+    } as unknown as PlatformOperationsService).getCard(tenantOf(org));
+    expect(recusado.notes.join(" ")).toContain("sem assinatura válida");
+  });
 });

@@ -26,6 +26,7 @@ import {
   type TenantContext,
   reservadorDeSaldoDeIa,
   arquivoLiberado,
+  linkDoPar,
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -802,7 +803,7 @@ export class PresalesService {
         eventos: eventos
           .filter((e) => e.demandId === d.id)
           .map(({ details, ...resto }) => (details ? { ...resto, details } : resto)),
-        projeto: retratos.find((r) => r.demandId === d.id) ?? null,
+        projeto: retratoComLinkDoPar(retratos.find((r) => r.demandId === d.id)),
         cancelamentos: cancelamentos
           .filter((c) => c.demandId === d.id)
           .map(({ requestedById, decidedById, ...c }) => ({
@@ -1858,4 +1859,9 @@ export class PresalesService {
       return { oportunidade, documentos, textos };
     });
   }
+}
+
+/** O link do projeto nunca sai como endereço de rede interna (`linkDoPar`). */
+function retratoComLinkDoPar<T extends { link: string | null }>(retrato: T | undefined): T | null {
+  return retrato ? { ...retrato, link: linkDoPar(retrato.link) } : null;
 }

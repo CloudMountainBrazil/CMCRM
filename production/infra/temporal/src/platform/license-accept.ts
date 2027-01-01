@@ -1,22 +1,18 @@
 import type { Kysely } from "kysely";
-import type { Database } from "db";
+import { decidirLicenca, type Database, type RecusaDaLicenca } from "db";
 import type { LicenseStatusPayload } from "./cmsaas-client.js";
-import { licencaEhReplay } from "./license-replay.js";
 
-export type RecusaDaLicenca = "repetida" | "outra_instalacao";
+export type { RecusaDaLicenca };
 
 /**
- * Ponto ÚNICO que grava a licença (inclusive `block_mode`). A assinatura já foi conferida por quem
- * chama; aqui se decide, com a linha travada, se ela é DESTA instalação e mais nova que a última
- * aceita. Assim o bloqueio só cai com licença mais nova que o solte, e duas rodadas ao mesmo tempo
- * não deixam a antiga por cima.
- *
- * A instalação é a da primeira licença aceita. Gravar a chave da API de novo, sem bloqueio em
- * vigor, desfaz a amarração (`SubscriptionService.updateApiKey`).
+ * Ponto ÚNICO que grava a licença (inclusive `block_mode`). A assinatura e o formato já foram
+ * conferidos por quem chama; a decisão é de `decidirLicenca` (pacote `db`), tomada com a linha
+ * travada, para que duas rodadas ao mesmo tempo não deixem a antiga por cima.
  */
 export async function gravarLicencaAceita(
   db: Kysely<Database>,
   licenca: LicenseStatusPayload,
+  pedidoEnviadoEm: Date = new Date(),
 ): Promise<RecusaDaLicenca | null> {
   return db.transaction().execute(async (trx) => {
     await trx
@@ -26,16 +22,25 @@ export async function gravarLicencaAceita(
       .execute();
     const gravada = await trx
       .selectFrom("platform_installation_status")
-      .select(["installation_id", "license_issued_at"])
+      .select(["installation_id", "license_issued_at", "license_verified_at"])
       .where("id", "=", "singleton")
       .forUpdate()
       .executeTakeFirstOrThrow();
+    const credencial = await trx
+      .selectFrom("platform_cmsaas_credential")
+      .select("updated_at")
+      .where("id", "=", "singleton")
+      .executeTakeFirst();
 
-    if (!licenca.installation_id) return "outra_instalacao";
-    if (gravada.installation_id && gravada.installation_id !== licenca.installation_id) {
-      return "outra_instalacao";
-    }
-    if (licencaEhReplay(licenca.issued_at, gravada.license_issued_at)) return "repetida";
+    const recusa = decidirLicenca({
+      emitidaEm: licenca.issued_at,
+      instalacao: licenca.installation_id,
+      gravada,
+      chaveGravadaEm: credencial?.updated_at ?? null,
+      pedidoEnviadoEm,
+      agora: new Date(),
+    });
+    if (recusa) return recusa;
 
     const agora = new Date().toISOString();
     await trx
@@ -48,6 +53,8 @@ export async function gravarLicencaAceita(
         customer_logo_base64: licenca.customer_logo_base64 ?? null,
         license_status: licenca.status,
         block_mode: licenca.block_mode ?? null,
+        // A licença aceita é a ordem atual: encerra a espera do bloqueio herdado.
+        block_awaiting_confirmation_since: null,
         modules: JSON.stringify(licenca.modules),
         plan_name: licenca.plan_name ?? null,
         contract_start_date: licenca.contract_start_date ?? null,

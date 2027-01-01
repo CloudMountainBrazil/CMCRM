@@ -192,6 +192,7 @@ describe("falha de rede no sinal de vida não fica muda", () => {
         license: {
           installation_id: (falhando.installation_id as string | null) ?? "inst-sinal",
           status: "active",
+          block_mode: null,
           modules: [],
           issued_at: new Date().toISOString(),
           valid_until: new Date(Date.now() + 86_400_000).toISOString(),

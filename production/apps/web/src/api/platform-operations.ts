@@ -8,6 +8,8 @@ export interface PlatformInstallationStatusDto {
   customer_logo_base64: string | null;
   license_status: string | null;
   block_mode: string | null;
+  /** Bloqueio herdado já vencido, sem efeito até o CMSaaS confirmar. */
+  block_pending_confirmation?: string | null;
   modules: string[];
   plan_name: string | null;
   contract_start_date: string | null;

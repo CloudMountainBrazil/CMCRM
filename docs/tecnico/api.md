@@ -323,3 +323,7 @@ Caixa de fornecedores: `POST /supplier-events/inbound/:org` (sem sessão; assina
 ## Com bloqueio de licença em vigor
 
 `PUT /platform-operations/credential` é a única gravação de administrador que passa em `read_only` e `full_lockout` (além do envio do sinal de vida). Corpo `{ apiKey }`; campo a mais dá 400. Sem login, 401; sem ser administrador, 403. Não altera o bloqueio. A trilha grava `platform.credential.updated` com `bloqueioEmVigor`.
+
+## Estado da licença (LOTE14)
+
+`GET /platform-operations/status`: `block_mode` é o bloqueio **em vigor**; `block_pending_confirmation` traz o modo herdado que espera o CMSaaS confirmar (sem efeito até lá). O `link` de proposta e de projeto vindos do CMPCP nunca é de rede interna (vem trocado pelo endereço público do par, ou nulo).

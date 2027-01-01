@@ -237,7 +237,9 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
           value={
             platform.block_mode
               ? (ROTULO_BLOCK_MODE[platform.block_mode] ?? platform.block_mode)
-              : "Nenhum — operação normal"
+              : platform.block_pending_confirmation
+                ? "Nenhum — bloqueio antigo aguardando confirmação do CMSaaS"
+                : "Nenhum — operação normal"
           }
         />
       </DataPanelGrid>

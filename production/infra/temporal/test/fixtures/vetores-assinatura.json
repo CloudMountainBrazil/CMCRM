@@ -1,0 +1,1107 @@
+{
+  "_doc": "FECHA11 (CMSaaS, 31/12/2026). Dados FICTICIOS e chaves de TESTE geradas so para este arquivo (as privadas foram descartadas com o banco da bancada). Ed25519 sobre o JSON canonico profundo, base64. Cada `resposta_texto` e o corpo como vai no fio; `canonico` e o texto assinado. Confira `assinatura` sobre `canonico` com a chave de `verifica_com_kid` e monte o mesmo envelope a partir da resposta. Campos novos: ia_kb_billing_signature[/ia_kb_billing_signing_kid], commands_signature_v3[/commands_signing_kid], messages_signature_v2 (usa o messages_signing_kid que ja existe), release_notes_signature[/release_notes_signing_kid]. Os `..._signing_kid` so vao a quem reportou applied_keyset_version > 0, e entao o kid entra nos bytes. Nas notas vale o keyset reportado no ultimo heartbeat. Quem usar v3/v2 confere tambem que license.installation_id e o seu.",
+  "raiz_de_teste_spki_b64": "MCowBQYDK2VwAyEAmhIAu/OCuOyzPihULeZUHrowZp7Qid5Q0m22kTqLNFE=",
+  "chave_legada_de_teste": {
+    "kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+    "public_spki_b64": "MCowBQYDK2VwAyEA6KRauJEJ4HVwCLa7QY3+Kf5BWLjCzXSHVo9HzCYBBT8="
+  },
+  "chaves_diarias_de_teste": [
+    {
+      "kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+      "public_spki_b64": "MCowBQYDK2VwAyEA6KRauJEJ4HVwCLa7QY3+Kf5BWLjCzXSHVo9HzCYBBT8="
+    },
+    {
+      "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "public_spki_b64": "MCowBQYDK2VwAyEAyYqt/u9FNPhnTYT7LeGzK9az+puSqTpYL9JPyJrHTmg="
+    },
+    {
+      "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+      "public_spki_b64": "MCowBQYDK2VwAyEAnOsCUh9uqayYty4AixOgSnCjY/4fatYTXs7tXHwPZbc="
+    }
+  ],
+  "casos": [
+    {
+      "nome": "heartbeat sem keyset (nenhum kid irmao)",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_a\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:27.522Z\",\"valid_until\":\"2027-01-02T02:47:27.522Z\",\"lease_issued_at\":\"2027-01-01T02:47:27.522Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.522Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:27.471Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\"},\"signature\":\"fA2yvahf2P2tZLMzyK5EkJWnPmBF6vyeTjFgo5EYyfA0SBrOemI8bXrQvf7TPvboHKZ/CF8Gd+mdt7NMYN6pBw==\",\"commands\":[{\"id\":\"cmd_vetor_1\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"msiIkB9dhqRIlZQtLebM11/WfjZvUZvA8MUbCYZ7mPvgnpw0yd65sRaeJy+miezO/gFW7MaGncGaKnXNtnZTCQ==\",\"commands_signature_v3\":\"6lhcW+fxS5Wqv8i1IWkeW41NZm19VHaSOGMmoXVWU+MeO3R1/r30NbabvDewqc5f78ij+tQdGSvqukPHEvqHBQ==\",\"messages\":[{\"id\":\"msg_vetor_1\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.444Z\",\"expires_at\":null}],\"messages_signature\":\"J2HAmeuudANBQVTcAG5ypI3h4zw80JybHR9dzQx3Q+OSTJp/ASri55JYqowkjp6x9Rnxx59GO0oLw2k9ZlVqDg==\",\"messages_signature_v2\":\"ePl8P334bnPQnswxZrWtVAyvi5qvMY71DnSISnAtnHlXMV9n7krbc1lePAPgjI45GsFG+RN6y15da5tg5tsBAw==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":{\"markup_percent\":35.5,\"billing_due_day\":5,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"ia_kb_billing_signature\":\"FfgJGSzw5oNNi9zLIaa3oqUoJk7lnLp4KVTGiZtPWuo8JSO57M/mmU6o3S5gbYEL2XT8YNVgTimu/GTIExnACg==\",\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "installation_id": "inst_vetor_a",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:27.522Z",
+            "valid_until": "2027-01-02T02:47:27.522Z",
+            "lease_issued_at": "2027-01-01T02:47:27.522Z",
+            "lease_valid_until": "2027-01-02T02:47:27.522Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:27.471Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "54ac7570-f207-4dde-9c06-75413c977b18"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:27.471Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.522Z\",\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"lease_issued_at\":\"2027-01-01T02:47:27.522Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.522Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:27.522Z\"}",
+          "assinatura": "fA2yvahf2P2tZLMzyK5EkJWnPmBF6vyeTjFgo5EYyfA0SBrOemI8bXrQvf7TPvboHKZ/CF8Gd+mdt7NMYN6pBw==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_1",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "54ac7570-f207-4dde-9c06-75413c977b18"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_1\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "msiIkB9dhqRIlZQtLebM11/WfjZvUZvA8MUbCYZ7mPvgnpw0yd65sRaeJy+miezO/gFW7MaGncGaKnXNtnZTCQ==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.522Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_1",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            }
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_1\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.522Z\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "6lhcW+fxS5Wqv8i1IWkeW41NZm19VHaSOGMmoXVWU+MeO3R1/r30NbabvDewqc5f78ij+tQdGSvqukPHEvqHBQ==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_1",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.444Z",
+                "expires_at": null
+              }
+            ]
+          },
+          "canonico": "{\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.444Z\",\"expires_at\":null,\"id\":\"msg_vetor_1\"}]}",
+          "assinatura": "J2HAmeuudANBQVTcAG5ypI3h4zw80JybHR9dzQx3Q+OSTJp/ASri55JYqowkjp6x9Rnxx59GO0oLw2k9ZlVqDg==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.522Z",
+            "messages": [
+              {
+                "id": "msg_vetor_1",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.444Z",
+                "expires_at": null
+              }
+            ]
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.522Z\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.444Z\",\"expires_at\":null,\"id\":\"msg_vetor_1\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "ePl8P334bnPQnswxZrWtVAyvi5qvMY71DnSISnAtnHlXMV9n7krbc1lePAPgjI45GsFG+RN6y15da5tg5tsBAw==",
+          "esperado": true
+        },
+        {
+          "nome": "faturamento de IA",
+          "campo_assinatura": "ia_kb_billing_signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.ia_kb_billing",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.522Z",
+            "ia_kb_billing": {
+              "markup_percent": 35.5,
+              "billing_due_day": 5,
+              "cycle_start": "2026-12-05T00:00:00.000Z",
+              "cycle_billed_cost_usd": 12.345678,
+              "cycle_call_count": 42,
+              "next_due_date": "2027-01-05T00:00:00.000Z"
+            }
+          },
+          "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":35.5,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.522Z\",\"type\":\"cmsaas.ia_kb_billing\"}",
+          "assinatura": "FfgJGSzw5oNNi9zLIaa3oqUoJk7lnLp4KVTGiZtPWuo8JSO57M/mmU6o3S5gbYEL2XT8YNVgTimu/GTIExnACg==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "notas sem keyset",
+      "resposta_texto": "{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"name\":null,\"release_notes_md\":\"## 9.9.0\\n\\n- Correção com acento, \\\"aspas\\\" e emoji ⛰️\\n\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"release_notes_signature\":\"yGTtZcj9Wya+DHnDKKHA5K8qbxU6Jb1IVHq7onvRBrCB7xdWvQN8WKKHKqFlVParB0xVMv5Xw2bBLqa8kHUFAA==\"}",
+      "verificacoes": [
+        {
+          "nome": "notas da versao",
+          "campo_assinatura": "release_notes_signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.release_notes",
+            "release_id": "rel_vetor",
+            "version": "9.9.0",
+            "release_notes_md": "## 9.9.0\n\n- Correção com acento, \"aspas\" e emoji ⛰️\n"
+          },
+          "canonico": "{\"release_id\":\"rel_vetor\",\"release_notes_md\":\"## 9.9.0\\n\\n- Correção com acento, \\\"aspas\\\" e emoji ⛰️\\n\",\"type\":\"cmsaas.release_notes\",\"version\":\"9.9.0\"}",
+          "assinatura": "yGTtZcj9Wya+DHnDKKHA5K8qbxU6Jb1IVHq7onvRBrCB7xdWvQN8WKKHKqFlVParB0xVMv5Xw2bBLqa8kHUFAA==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "heartbeat que entrega o keyset v1",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_a\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:27.630Z\",\"valid_until\":\"2027-01-02T02:47:27.630Z\",\"lease_issued_at\":\"2027-01-01T02:47:27.630Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.630Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:27.471Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\"},\"signature\":\"vf408blNt/1S1GzSUARpFLGL2xhMWSRLg0OipwBRQPxySPVdHxZiZvO6sxOwIPJitYOPUJLg7nTIpxJYL8UtAA==\",\"commands\":[{\"id\":\"cmd_vetor_2\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"45XnxiJAx2XY06kN/BnTdtnXISXYAN9LgDEL10i/qfdRCDJFp5smjeuGhZA4Vvpyb6DLUTN+dBf3EvfyrKByBQ==\",\"commands_signature_v3\":\"fTDKZ/AdSnc8KShPspKYj6w4yGWtvOEXNNMGNrrVTUAGhzdvdK6U5CfBiJON+KGWJu2jMDKMctCLSRNTuRZmCw==\",\"messages\":[{\"id\":\"msg_vetor_2\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.593Z\",\"expires_at\":null}],\"messages_signature\":\"Z+H63R8rptezsvkQoRnivR4AXaEcT8ov2soQyTXLZNoJPhVpjt5vu1HeNtZTrCVX3B9fYiRcbKRlEW5j7GqABw==\",\"messages_signature_v2\":\"bj9n1VQMBBKv3qmcRs8APkwChU1FkVelYCilyU0gzwk4Rw0Uy8Kh4c4Hx+IafRTzzlmZ7Sv55h51G79IYr7sBg==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":{\"markup_percent\":35.5,\"billing_due_day\":5,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"ia_kb_billing_signature\":\"M8/LH2SfaxNnhRtIwNZtP9GHWKjbucbSbTwgc8NcBLtbHzSZa27rfN9x8GcDBgJIGgU6q4EdRK7S4EmYlnwkBA==\",\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"license_keyset\":{\"type\":\"cmsaas.license_keyset\",\"version\":1,\"root_kid\":\"5c7bcc14-ca8e-4e03-869f-e8ec2a83fd4a\",\"issued_at\":\"2027-01-01T02:47:27.569Z\",\"schema_version\":1,\"license_public_keys\":[{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"status\":\"active\",\"not_before\":\"2027-01-01T02:47:27.569Z\",\"accept_until\":null,\"public_key_spki_b64\":\"MCowBQYDK2VwAyEAyYqt/u9FNPhnTYT7LeGzK9az+puSqTpYL9JPyJrHTmg=\"},{\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"status\":\"accepted\",\"not_before\":\"2027-01-01T02:47:23.326Z\",\"accept_until\":\"2027-01-31T02:47:27.569Z\",\"public_key_spki_b64\":\"MCowBQYDK2VwAyEA6KRauJEJ4HVwCLa7QY3+Kf5BWLjCzXSHVo9HzCYBBT8=\"}]},\"license_keyset_signature\":\"cHH8QbceMUxNzqMbAIgXBDVYCVNFymLs+V0RWqiE9OywdTE6NUJg/cAvh1ZFbQtvXfu96O3i805XavA5UjlBDw==\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "installation_id": "inst_vetor_a",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:27.630Z",
+            "valid_until": "2027-01-02T02:47:27.630Z",
+            "lease_issued_at": "2027-01-01T02:47:27.630Z",
+            "lease_valid_until": "2027-01-02T02:47:27.630Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:27.471Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "54ac7570-f207-4dde-9c06-75413c977b18"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:27.471Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.630Z\",\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"lease_issued_at\":\"2027-01-01T02:47:27.630Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.630Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:27.630Z\"}",
+          "assinatura": "vf408blNt/1S1GzSUARpFLGL2xhMWSRLg0OipwBRQPxySPVdHxZiZvO6sxOwIPJitYOPUJLg7nTIpxJYL8UtAA==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_2",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "54ac7570-f207-4dde-9c06-75413c977b18"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_2\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "45XnxiJAx2XY06kN/BnTdtnXISXYAN9LgDEL10i/qfdRCDJFp5smjeuGhZA4Vvpyb6DLUTN+dBf3EvfyrKByBQ==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.630Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_2",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            }
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_2\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.630Z\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "fTDKZ/AdSnc8KShPspKYj6w4yGWtvOEXNNMGNrrVTUAGhzdvdK6U5CfBiJON+KGWJu2jMDKMctCLSRNTuRZmCw==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_2",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.593Z",
+                "expires_at": null
+              }
+            ]
+          },
+          "canonico": "{\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.593Z\",\"expires_at\":null,\"id\":\"msg_vetor_2\"}]}",
+          "assinatura": "Z+H63R8rptezsvkQoRnivR4AXaEcT8ov2soQyTXLZNoJPhVpjt5vu1HeNtZTrCVX3B9fYiRcbKRlEW5j7GqABw==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.630Z",
+            "messages": [
+              {
+                "id": "msg_vetor_2",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.593Z",
+                "expires_at": null
+              }
+            ]
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.630Z\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.593Z\",\"expires_at\":null,\"id\":\"msg_vetor_2\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "bj9n1VQMBBKv3qmcRs8APkwChU1FkVelYCilyU0gzwk4Rw0Uy8Kh4c4Hx+IafRTzzlmZ7Sv55h51G79IYr7sBg==",
+          "esperado": true
+        },
+        {
+          "nome": "faturamento de IA",
+          "campo_assinatura": "ia_kb_billing_signature",
+          "verifica_com_kid": "54ac7570-f207-4dde-9c06-75413c977b18",
+          "envelope": {
+            "type": "cmsaas.ia_kb_billing",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.630Z",
+            "ia_kb_billing": {
+              "markup_percent": 35.5,
+              "billing_due_day": 5,
+              "cycle_start": "2026-12-05T00:00:00.000Z",
+              "cycle_billed_cost_usd": 12.345678,
+              "cycle_call_count": 42,
+              "next_due_date": "2027-01-05T00:00:00.000Z"
+            }
+          },
+          "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":35.5,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.630Z\",\"type\":\"cmsaas.ia_kb_billing\"}",
+          "assinatura": "M8/LH2SfaxNnhRtIwNZtP9GHWKjbucbSbTwgc8NcBLtbHzSZa27rfN9x8GcDBgJIGgU6q4EdRK7S4EmYlnwkBA==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "heartbeat com keyset v1 aplicado",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_a\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"valid_until\":\"2027-01-02T02:47:27.861Z\",\"lease_issued_at\":\"2027-01-01T02:47:27.861Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.861Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:27.670Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"},\"signature\":\"OPuIvSI0ybPm7fyqLUOn7bDxvfQpVVpWjqotkCZ4LfzeI/d0BGx6UnDni5Gv9pMPUotx1/WaBsU6NkJbHkUvCA==\",\"commands\":[{\"id\":\"cmd_vetor_5\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"nbS99Ar8f86aVoj2llKHkqkU6bt6UjZax2aPsFPg7W7bSGXNnT6CJ4LAlwLIxERJWkbRlXOi2otg2SU6JErHBA==\",\"commands_signature_v3\":\"YkpDbPAGEbowKV5XQDTksVsJcFGvl+msTjhgYwILusuyzFor6O0DHty2x91ANWGCs2jXx2N6X+TNFKDe7Z1IDQ==\",\"commands_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"id\":\"msg_vetor_5\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.826Z\",\"expires_at\":null}],\"messages_signature\":\"kwkUTzUIz7HVShsaiFwR3CwQuWqZGGQL4cjhxeDqNGqD+qumOLMs+l6r3j0qi80tpedxLzskl5ICdl3R1PApBA==\",\"messages_signature_v2\":\"z2gOFXTr9tlgUYsEJgn6nuYx0FRgOCOWfoAx35v9ACkjXAUag4Fvi3iMSfMWJsnw9Vpy9DAvPrCA5WZe3cDzDw==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":{\"markup_percent\":35.5,\"billing_due_day\":5,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"ia_kb_billing_signature\":\"pJYkd0/BEumqOq18mZKnsRNPbXhv5A4zwWCqbArUSVQiSje5Ik2MnLBgGRX3F69xd5CFCHJPsAU4RMLR7/FyDA==\",\"ia_kb_billing_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "installation_id": "inst_vetor_a",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:27.861Z",
+            "valid_until": "2027-01-02T02:47:27.861Z",
+            "lease_issued_at": "2027-01-01T02:47:27.861Z",
+            "lease_valid_until": "2027-01-02T02:47:27.861Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:27.670Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:27.670Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"lease_issued_at\":\"2027-01-01T02:47:27.861Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.861Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:27.861Z\"}",
+          "assinatura": "OPuIvSI0ybPm7fyqLUOn7bDxvfQpVVpWjqotkCZ4LfzeI/d0BGx6UnDni5Gv9pMPUotx1/WaBsU6NkJbHkUvCA==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_5",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_5\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "nbS99Ar8f86aVoj2llKHkqkU6bt6UjZax2aPsFPg7W7bSGXNnT6CJ4LAlwLIxERJWkbRlXOi2otg2SU6JErHBA==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.861Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_5",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_5\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "YkpDbPAGEbowKV5XQDTksVsJcFGvl+msTjhgYwILusuyzFor6O0DHty2x91ANWGCs2jXx2N6X+TNFKDe7Z1IDQ==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_5",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.826Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.826Z\",\"expires_at\":null,\"id\":\"msg_vetor_5\"}]}",
+          "assinatura": "kwkUTzUIz7HVShsaiFwR3CwQuWqZGGQL4cjhxeDqNGqD+qumOLMs+l6r3j0qi80tpedxLzskl5ICdl3R1PApBA==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.861Z",
+            "messages": [
+              {
+                "id": "msg_vetor_5",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.826Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.826Z\",\"expires_at\":null,\"id\":\"msg_vetor_5\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "z2gOFXTr9tlgUYsEJgn6nuYx0FRgOCOWfoAx35v9ACkjXAUag4Fvi3iMSfMWJsnw9Vpy9DAvPrCA5WZe3cDzDw==",
+          "esperado": true
+        },
+        {
+          "nome": "faturamento de IA",
+          "campo_assinatura": "ia_kb_billing_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.ia_kb_billing",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:27.861Z",
+            "ia_kb_billing": {
+              "markup_percent": 35.5,
+              "billing_due_day": 5,
+              "cycle_start": "2026-12-05T00:00:00.000Z",
+              "cycle_billed_cost_usd": 12.345678,
+              "cycle_call_count": 42,
+              "next_due_date": "2027-01-05T00:00:00.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":35.5,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"type\":\"cmsaas.ia_kb_billing\"}",
+          "assinatura": "pJYkd0/BEumqOq18mZKnsRNPbXhv5A4zwWCqbArUSVQiSje5Ik2MnLBgGRX3F69xd5CFCHJPsAU4RMLR7/FyDA==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "heartbeat sem faturamento (ia_kb_billing nulo)",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_b\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:27.924Z\",\"valid_until\":\"2027-01-02T02:47:27.924Z\",\"lease_issued_at\":\"2027-01-01T02:47:27.924Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.924Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:27.738Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"},\"signature\":\"9wGo0umYqXdR1dwbrBJRxOKewP+0/PL+aZ07mSX/rHiEo8xQ4+vQWKYxy91goBC3j7WnDI5Mfw1SUsrd5CAFAg==\",\"commands\":[{\"id\":\"cmd_vetor_6\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"NRB1DhhEHr1v4xfWMxjIcT6UQ3SuOUCEPVogPm8QcNu07blknJpJMR+9AgDtShlmuG2lbJFYkMSqRMKv9GupCw==\",\"commands_signature_v3\":\"ooOQauUS5+jx6EACos7+O+t77njiZQh9vp0bmgGPOyVyOsWhA8KKkPbkL5JjzoI+3GfGQOqip/MPXT2CSGMRCA==\",\"commands_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"id\":\"msg_vetor_6\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.884Z\",\"expires_at\":null}],\"messages_signature\":\"P1ohu2RupTu3G9hnHO+JNMZaKbBIk0iP6s3/Tqr/C9Qz49ZJ+/K189kgx0ifoXEXCuh8ZX+NRiBGJVFb6xR/CA==\",\"messages_signature_v2\":\"7VWtxkO1/n6LR1nyMSQFrb+HUkJ/4RTEStau43ufOewwJ/3XzIYVd3YYOyaYW15jOHCXYGJkoZBHDVhYyaVaDQ==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":null,\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "installation_id": "inst_vetor_b",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:27.924Z",
+            "valid_until": "2027-01-02T02:47:27.924Z",
+            "lease_issued_at": "2027-01-01T02:47:27.924Z",
+            "lease_valid_until": "2027-01-02T02:47:27.924Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:27.738Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:27.738Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_b\",\"issued_at\":\"2027-01-01T02:47:27.924Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"lease_issued_at\":\"2027-01-01T02:47:27.924Z\",\"lease_valid_until\":\"2027-01-02T02:47:27.924Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:27.924Z\"}",
+          "assinatura": "9wGo0umYqXdR1dwbrBJRxOKewP+0/PL+aZ07mSX/rHiEo8xQ4+vQWKYxy91goBC3j7WnDI5Mfw1SUsrd5CAFAg==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_6",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_6\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "NRB1DhhEHr1v4xfWMxjIcT6UQ3SuOUCEPVogPm8QcNu07blknJpJMR+9AgDtShlmuG2lbJFYkMSqRMKv9GupCw==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_b",
+            "issued_at": "2027-01-01T02:47:27.924Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_6",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_6\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_b\",\"issued_at\":\"2027-01-01T02:47:27.924Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "ooOQauUS5+jx6EACos7+O+t77njiZQh9vp0bmgGPOyVyOsWhA8KKkPbkL5JjzoI+3GfGQOqip/MPXT2CSGMRCA==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_6",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.884Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.884Z\",\"expires_at\":null,\"id\":\"msg_vetor_6\"}]}",
+          "assinatura": "P1ohu2RupTu3G9hnHO+JNMZaKbBIk0iP6s3/Tqr/C9Qz49ZJ+/K189kgx0ifoXEXCuh8ZX+NRiBGJVFb6xR/CA==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_b",
+            "issued_at": "2027-01-01T02:47:27.924Z",
+            "messages": [
+              {
+                "id": "msg_vetor_6",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.884Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_b\",\"issued_at\":\"2027-01-01T02:47:27.924Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.884Z\",\"expires_at\":null,\"id\":\"msg_vetor_6\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "7VWtxkO1/n6LR1nyMSQFrb+HUkJ/4RTEStau43ufOewwJ/3XzIYVd3YYOyaYW15jOHCXYGJkoZBHDVhYyaVaDQ==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "notas com keyset",
+      "resposta_texto": "{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"name\":null,\"release_notes_md\":\"## 9.9.0\\n\\n- Correção com acento, \\\"aspas\\\" e emoji ⛰️\\n\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"release_notes_signature\":\"Rb9qludWvdMkCLXf9ei2XqOXLq1LXZhgx3KVG44ApOHoTCC+cMuKHfnQpBKwDD8mrZJRPkUMKRP0wD7qChgdDw==\",\"release_notes_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"}",
+      "verificacoes": [
+        {
+          "nome": "notas da versao",
+          "campo_assinatura": "release_notes_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.release_notes",
+            "release_id": "rel_vetor",
+            "version": "9.9.0",
+            "release_notes_md": "## 9.9.0\n\n- Correção com acento, \"aspas\" e emoji ⛰️\n",
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"release_id\":\"rel_vetor\",\"release_notes_md\":\"## 9.9.0\\n\\n- Correção com acento, \\\"aspas\\\" e emoji ⛰️\\n\",\"type\":\"cmsaas.release_notes\",\"version\":\"9.9.0\"}",
+          "assinatura": "Rb9qludWvdMkCLXf9ei2XqOXLq1LXZhgx3KVG44ApOHoTCC+cMuKHfnQpBKwDD8mrZJRPkUMKRP0wD7qChgdDw==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "heartbeat que entrega o keyset v2 (troca anunciada)",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_a\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:28.035Z\",\"valid_until\":\"2027-01-02T02:47:28.035Z\",\"lease_issued_at\":\"2027-01-01T02:47:28.035Z\",\"lease_valid_until\":\"2027-01-02T02:47:28.035Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:27.835Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\"},\"signature\":\"c8DiQ0ki5xLB5rJgGgwHdA6qY43Yu1OWveZdasxKiZEyTDzDtb2KRibRegWAKcn8ACbSaq0ASe2jqkCUjkbbCw==\",\"commands\":[{\"id\":\"cmd_vetor_7\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"fL1AoOMEmyv6RBSJ9X5V+xJbyRC471X9R4msUDcVDxzOfjigDVZgMmjt0RzgDsc2BPPI1TOAwS7M9gmfKKODBA==\",\"commands_signature_v3\":\"nBAcXc1K7lrDLlZGHrEOC39N/TSKpHudvjklJHHqdQdjlMkL3UoQ9t5YIWYSG1e+kZQw7/EniK3Y5Fok9o68Bw==\",\"commands_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"id\":\"msg_vetor_7\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.981Z\",\"expires_at\":null}],\"messages_signature\":\"+/cqxfk3k/QjemGZqIaUHLBX/a7St9dUDuGM2xuWZyizS94uetnP6icVWwDjYd17o0b/bAa9qdH4vRZXCixuDQ==\",\"messages_signature_v2\":\"iyjtrMqii7hfpdNMNRMHy8pUrzQBkT6j3KjEbAvl20ZBrRNGiMLVWGHCH/hNdMd0YWFrquqacjTUI4JnSQPjBA==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":{\"markup_percent\":35.5,\"billing_due_day\":5,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"ia_kb_billing_signature\":\"E9Hdbp1Q1ojHk3Hi6p8nwvxMxRpNnAvINXIPi0duZDSFLcjwRxot5Y0kNA7uCAqFJbyOyywt4WxZt+wtk1M5Ag==\",\"ia_kb_billing_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages_signing_kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"license_keyset\":{\"type\":\"cmsaas.license_keyset\",\"version\":2,\"root_kid\":\"5c7bcc14-ca8e-4e03-869f-e8ec2a83fd4a\",\"issued_at\":\"2027-01-01T02:47:27.952Z\",\"schema_version\":1,\"license_public_keys\":[{\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"status\":\"active\",\"not_before\":\"2027-01-01T02:47:27.952Z\",\"accept_until\":null,\"public_key_spki_b64\":\"MCowBQYDK2VwAyEAnOsCUh9uqayYty4AixOgSnCjY/4fatYTXs7tXHwPZbc=\"},{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"status\":\"accepted\",\"not_before\":\"2027-01-01T02:47:27.581Z\",\"accept_until\":\"2027-01-31T02:47:27.952Z\",\"public_key_spki_b64\":\"MCowBQYDK2VwAyEAyYqt/u9FNPhnTYT7LeGzK9az+puSqTpYL9JPyJrHTmg=\"},{\"kid\":\"54ac7570-f207-4dde-9c06-75413c977b18\",\"status\":\"accepted\",\"not_before\":\"2027-01-01T02:47:23.326Z\",\"accept_until\":\"2027-01-31T02:47:27.569Z\",\"public_key_spki_b64\":\"MCowBQYDK2VwAyEA6KRauJEJ4HVwCLa7QY3+Kf5BWLjCzXSHVo9HzCYBBT8=\"}]},\"license_keyset_signature\":\"z5XF4Hra9F8QtC+sl2E+ZGIwU9GIDtT9/Zq72Ud6J9+lTEtQ+XDPF4YkmEI4RiavKua9U8d5OTryVaqTlTu4Ag==\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "installation_id": "inst_vetor_a",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:28.035Z",
+            "valid_until": "2027-01-02T02:47:28.035Z",
+            "lease_issued_at": "2027-01-01T02:47:28.035Z",
+            "lease_valid_until": "2027-01-02T02:47:28.035Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:27.835Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:27.835Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.035Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"lease_issued_at\":\"2027-01-01T02:47:28.035Z\",\"lease_valid_until\":\"2027-01-02T02:47:28.035Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:28.035Z\"}",
+          "assinatura": "c8DiQ0ki5xLB5rJgGgwHdA6qY43Yu1OWveZdasxKiZEyTDzDtb2KRibRegWAKcn8ACbSaq0ASe2jqkCUjkbbCw==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_7",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_7\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "fL1AoOMEmyv6RBSJ9X5V+xJbyRC471X9R4msUDcVDxzOfjigDVZgMmjt0RzgDsc2BPPI1TOAwS7M9gmfKKODBA==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.035Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_7",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_7\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.035Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "nBAcXc1K7lrDLlZGHrEOC39N/TSKpHudvjklJHHqdQdjlMkL3UoQ9t5YIWYSG1e+kZQw7/EniK3Y5Fok9o68Bw==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_7",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.981Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.981Z\",\"expires_at\":null,\"id\":\"msg_vetor_7\"}]}",
+          "assinatura": "+/cqxfk3k/QjemGZqIaUHLBX/a7St9dUDuGM2xuWZyizS94uetnP6icVWwDjYd17o0b/bAa9qdH4vRZXCixuDQ==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.035Z",
+            "messages": [
+              {
+                "id": "msg_vetor_7",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:27.981Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.035Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:27.981Z\",\"expires_at\":null,\"id\":\"msg_vetor_7\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "iyjtrMqii7hfpdNMNRMHy8pUrzQBkT6j3KjEbAvl20ZBrRNGiMLVWGHCH/hNdMd0YWFrquqacjTUI4JnSQPjBA==",
+          "esperado": true
+        },
+        {
+          "nome": "faturamento de IA",
+          "campo_assinatura": "ia_kb_billing_signature",
+          "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+          "envelope": {
+            "type": "cmsaas.ia_kb_billing",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.035Z",
+            "ia_kb_billing": {
+              "markup_percent": 35.5,
+              "billing_due_day": 5,
+              "cycle_start": "2026-12-05T00:00:00.000Z",
+              "cycle_billed_cost_usd": 12.345678,
+              "cycle_call_count": 42,
+              "next_due_date": "2027-01-05T00:00:00.000Z"
+            },
+            "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+          },
+          "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":35.5,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.035Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"type\":\"cmsaas.ia_kb_billing\"}",
+          "assinatura": "E9Hdbp1Q1ojHk3Hi6p8nwvxMxRpNnAvINXIPi0duZDSFLcjwRxot5Y0kNA7uCAqFJbyOyywt4WxZt+wtk1M5Ag==",
+          "esperado": true
+        }
+      ]
+    },
+    {
+      "nome": "heartbeat depois da troca de chave",
+      "resposta_texto": "{\"success\":true,\"license\":{\"installation_id\":\"inst_vetor_a\",\"customer_name\":\"Cliente Fictício Ação\",\"customer_city\":\"\",\"customer_state\":\"\",\"customer_logo_base64\":null,\"status\":\"active\",\"block_mode\":null,\"modules\":[],\"concession_ids\":[],\"plan_name\":null,\"contract_start_date\":null,\"contract_end_date\":null,\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"valid_until\":\"2027-01-02T02:47:28.315Z\",\"lease_issued_at\":\"2027-01-01T02:47:28.315Z\",\"lease_valid_until\":\"2027-01-02T02:47:28.315Z\",\"contract_status\":\"active\",\"connectivity_status\":\"ok\",\"connectivity_grace_until\":\"2027-01-08T02:47:28.091Z\",\"block_reason\":null,\"environment\":\"production\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\"},\"signature\":\"EJbFQTLGfEnONZv6WZXg1HZqsy0vlSvxMG0ZvPYgbThtR0e+NAVjuIIVxti2jPKNt4ROB1mfj0t5820AfzVyBQ==\",\"commands\":[{\"id\":\"cmd_vetor_10\",\"type\":\"force_log_collection\",\"payload\":null}],\"commands_signature_v2\":\"PKIWmge0P2YbYc4Ion+b7xiz+TOm5ZlwwP8nEAA+CMPJQte/v7PZ/P0LWVMcEAZuIBRzbHJnYxozeoL3CG5ZDQ==\",\"commands_signature_v3\":\"Jpbgq1k0iJUE4lkeTkvjITrhn+hxWEGPquaAenIiABmqYLewuwDHeAgiKq8fQmyc0VxSdffduMGwrqMVMYUdDA==\",\"commands_signing_kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"messages\":[{\"id\":\"msg_vetor_10\",\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:28.270Z\",\"expires_at\":null}],\"messages_signature\":\"mSBYAP3phFbNP2AOufPJyf+PEm11sMLdXul4AP5Vmfy36aQscQGItBsee9lXGt4mk2BJ/8KdbEFRBkwwaOIBDw==\",\"messages_signature_v2\":\"kyvSzEQgBXZiS4/k9U+us42uXv4u6igOF1ONuUYE9UPP+BhpfQNKz1eYnrTMCL2ChLhpFwPJ/muXBYAcR+ZDBQ==\",\"knowledge_base_entries\":[],\"knowledge_base_restantes\":0,\"knowledge_base_completo\":true,\"ia_kb_billing\":{\"markup_percent\":35.5,\"billing_due_day\":5,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"ia_kb_billing_signature\":\"PT1uoB7hJbm8/+7RUR1SQs+omT0W+UEtKgUPM0kJgVAZxI/cW1O+bMS29Tp3HdqoUZustzCUTAohDB/tmk4LDA==\",\"ia_kb_billing_signing_kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"ai_task_config_descartadas\":[],\"ai_task_catalog_adotado\":null,\"vulnerability_findings_descartados\":[],\"ia_kb_task_config\":[],\"latest_release\":{\"id\":\"rel_vetor\",\"version\":\"9.9.0\",\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"published_at\":\"2026-12-31T23:59:59.000Z\"},\"signing_kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"messages_signing_kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\"}",
+      "verificacoes": [
+        {
+          "nome": "licenca (envelope antigo)",
+          "campo_assinatura": "signature",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "installation_id": "inst_vetor_a",
+            "customer_name": "Cliente Fictício Ação",
+            "customer_city": "",
+            "customer_state": "",
+            "customer_logo_base64": null,
+            "status": "active",
+            "block_mode": null,
+            "modules": [],
+            "concession_ids": [],
+            "plan_name": null,
+            "contract_start_date": null,
+            "contract_end_date": null,
+            "issued_at": "2027-01-01T02:47:28.315Z",
+            "valid_until": "2027-01-02T02:47:28.315Z",
+            "lease_issued_at": "2027-01-01T02:47:28.315Z",
+            "lease_valid_until": "2027-01-02T02:47:28.315Z",
+            "contract_status": "active",
+            "connectivity_status": "ok",
+            "connectivity_grace_until": "2027-01-08T02:47:28.091Z",
+            "block_reason": null,
+            "environment": "production",
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"block_mode\":null,\"block_reason\":null,\"concession_ids\":[],\"connectivity_grace_until\":\"2027-01-08T02:47:28.091Z\",\"connectivity_status\":\"ok\",\"contract_end_date\":null,\"contract_start_date\":null,\"contract_status\":\"active\",\"customer_city\":\"\",\"customer_logo_base64\":null,\"customer_name\":\"Cliente Fictício Ação\",\"customer_state\":\"\",\"environment\":\"production\",\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"lease_issued_at\":\"2027-01-01T02:47:28.315Z\",\"lease_valid_until\":\"2027-01-02T02:47:28.315Z\",\"modules\":[],\"plan_name\":null,\"status\":\"active\",\"valid_until\":\"2027-01-02T02:47:28.315Z\"}",
+          "assinatura": "EJbFQTLGfEnONZv6WZXg1HZqsy0vlSvxMG0ZvPYgbThtR0e+NAVjuIIVxti2jPKNt4ROB1mfj0t5820AfzVyBQ==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v2 (antigo)",
+          "campo_assinatura": "commands_signature_v2",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "commands": [
+              {
+                "id": "cmd_vetor_10",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_10\",\"payload\":null,\"type\":\"force_log_collection\"}],\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"}}",
+          "assinatura": "PKIWmge0P2YbYc4Ion+b7xiz+TOm5ZlwwP8nEAA+CMPJQte/v7PZ/P0LWVMcEAZuIBRzbHJnYxozeoL3CG5ZDQ==",
+          "esperado": true
+        },
+        {
+          "nome": "comandos v3",
+          "campo_assinatura": "commands_signature_v3",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "type": "cmsaas.commands",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.315Z",
+            "commands": [
+              {
+                "id": "cmd_vetor_10",
+                "type": "force_log_collection",
+                "payload": null
+              }
+            ],
+            "latest_release": {
+              "id": "rel_vetor",
+              "version": "9.9.0",
+              "channel": "stable",
+              "code_ref": "0000000000000000000000000000000000000000",
+              "published_at": "2026-12-31T23:59:59.000Z"
+            },
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_10\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+          "assinatura": "Jpbgq1k0iJUE4lkeTkvjITrhn+hxWEGPquaAenIiABmqYLewuwDHeAgiKq8fQmyc0VxSdffduMGwrqMVMYUdDA==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens (antigo)",
+          "campo_assinatura": "messages_signature",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "messages": [
+              {
+                "id": "msg_vetor_10",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:28.270Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:28.270Z\",\"expires_at\":null,\"id\":\"msg_vetor_10\"}]}",
+          "assinatura": "mSBYAP3phFbNP2AOufPJyf+PEm11sMLdXul4AP5Vmfy36aQscQGItBsee9lXGt4mk2BJ/8KdbEFRBkwwaOIBDw==",
+          "esperado": true
+        },
+        {
+          "nome": "mensagens v2",
+          "campo_assinatura": "messages_signature_v2",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "type": "cmsaas.messages",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.315Z",
+            "messages": [
+              {
+                "id": "msg_vetor_10",
+                "audience": "all_users",
+                "body": "Aviso fictício de teste",
+                "created_at": "2027-01-01T02:47:28.270Z",
+                "expires_at": null
+              }
+            ],
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"messages\":[{\"audience\":\"all_users\",\"body\":\"Aviso fictício de teste\",\"created_at\":\"2027-01-01T02:47:28.270Z\",\"expires_at\":null,\"id\":\"msg_vetor_10\"}],\"type\":\"cmsaas.messages\"}",
+          "assinatura": "kyvSzEQgBXZiS4/k9U+us42uXv4u6igOF1ONuUYE9UPP+BhpfQNKz1eYnrTMCL2ChLhpFwPJ/muXBYAcR+ZDBQ==",
+          "esperado": true
+        },
+        {
+          "nome": "faturamento de IA",
+          "campo_assinatura": "ia_kb_billing_signature",
+          "verifica_com_kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3",
+          "envelope": {
+            "type": "cmsaas.ia_kb_billing",
+            "installation_id": "inst_vetor_a",
+            "issued_at": "2027-01-01T02:47:28.315Z",
+            "ia_kb_billing": {
+              "markup_percent": 35.5,
+              "billing_due_day": 5,
+              "cycle_start": "2026-12-05T00:00:00.000Z",
+              "cycle_billed_cost_usd": 12.345678,
+              "cycle_call_count": 42,
+              "next_due_date": "2027-01-05T00:00:00.000Z"
+            },
+            "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+          },
+          "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":35.5,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"type\":\"cmsaas.ia_kb_billing\"}",
+          "assinatura": "PT1uoB7hJbm8/+7RUR1SQs+omT0W+UEtKgUPM0kJgVAZxI/cW1O+bMS29Tp3HdqoUZustzCUTAohDB/tmk4LDA==",
+          "esperado": true
+        }
+      ]
+    }
+  ],
+  "recusas_esperadas": [
+    {
+      "nome": "comando da instalacao A apresentado a instalacao B",
+      "campo_assinatura": "commands_signature_v3",
+      "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "envelope": {
+        "type": "cmsaas.commands",
+        "installation_id": "inst_vetor_b",
+        "issued_at": "2027-01-01T02:47:27.861Z",
+        "commands": [
+          {
+            "id": "cmd_vetor_5",
+            "type": "force_log_collection",
+            "payload": null
+          }
+        ],
+        "latest_release": {
+          "id": "rel_vetor",
+          "version": "9.9.0",
+          "channel": "stable",
+          "code_ref": "0000000000000000000000000000000000000000",
+          "published_at": "2026-12-31T23:59:59.000Z"
+        },
+        "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+      },
+      "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_5\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_b\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+      "assinatura": "YkpDbPAGEbowKV5XQDTksVsJcFGvl+msTjhgYwILusuyzFor6O0DHty2x91ANWGCs2jXx2N6X+TNFKDe7Z1IDQ==",
+      "esperado": false
+    },
+    {
+      "nome": "assinatura de uma resposta anterior com o issued_at de outra",
+      "campo_assinatura": "commands_signature_v3",
+      "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "envelope": {
+        "type": "cmsaas.commands",
+        "installation_id": "inst_vetor_a",
+        "issued_at": "2027-01-01T02:47:28.315Z",
+        "commands": [
+          {
+            "id": "cmd_vetor_5",
+            "type": "force_log_collection",
+            "payload": null
+          }
+        ],
+        "latest_release": {
+          "id": "rel_vetor",
+          "version": "9.9.0",
+          "channel": "stable",
+          "code_ref": "0000000000000000000000000000000000000000",
+          "published_at": "2026-12-31T23:59:59.000Z"
+        },
+        "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+      },
+      "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_5\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+      "assinatura": "YkpDbPAGEbowKV5XQDTksVsJcFGvl+msTjhgYwILusuyzFor6O0DHty2x91ANWGCs2jXx2N6X+TNFKDe7Z1IDQ==",
+      "esperado": false
+    },
+    {
+      "nome": "faturamento com percentual adulterado",
+      "campo_assinatura": "ia_kb_billing_signature",
+      "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "envelope": {
+        "type": "cmsaas.ia_kb_billing",
+        "installation_id": "inst_vetor_a",
+        "issued_at": "2027-01-01T02:47:27.861Z",
+        "ia_kb_billing": {
+          "markup_percent": 0,
+          "billing_due_day": 5,
+          "cycle_start": "2026-12-05T00:00:00.000Z",
+          "cycle_billed_cost_usd": 12.345678,
+          "cycle_call_count": 42,
+          "next_due_date": "2027-01-05T00:00:00.000Z"
+        },
+        "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+      },
+      "canonico": "{\"ia_kb_billing\":{\"billing_due_day\":5,\"cycle_billed_cost_usd\":12.345678,\"cycle_call_count\":42,\"cycle_start\":\"2026-12-05T00:00:00.000Z\",\"markup_percent\":0,\"next_due_date\":\"2027-01-05T00:00:00.000Z\"},\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"type\":\"cmsaas.ia_kb_billing\"}",
+      "assinatura": "pJYkd0/BEumqOq18mZKnsRNPbXhv5A4zwWCqbArUSVQiSje5Ik2MnLBgGRX3F69xd5CFCHJPsAU4RMLR7/FyDA==",
+      "esperado": false
+    },
+    {
+      "nome": "resposta nova conferida com a chave anterior a troca",
+      "campo_assinatura": "commands_signature_v3",
+      "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "envelope": {
+        "type": "cmsaas.commands",
+        "installation_id": "inst_vetor_a",
+        "issued_at": "2027-01-01T02:47:28.315Z",
+        "commands": [
+          {
+            "id": "cmd_vetor_10",
+            "type": "force_log_collection",
+            "payload": null
+          }
+        ],
+        "latest_release": {
+          "id": "rel_vetor",
+          "version": "9.9.0",
+          "channel": "stable",
+          "code_ref": "0000000000000000000000000000000000000000",
+          "published_at": "2026-12-31T23:59:59.000Z"
+        },
+        "kid": "ad7d3303-bc12-4200-8eb5-23b0d02a10a3"
+      },
+      "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_10\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:28.315Z\",\"kid\":\"ad7d3303-bc12-4200-8eb5-23b0d02a10a3\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+      "assinatura": "Jpbgq1k0iJUE4lkeTkvjITrhn+hxWEGPquaAenIiABmqYLewuwDHeAgiKq8fQmyc0VxSdffduMGwrqMVMYUdDA==",
+      "esperado": false
+    },
+    {
+      "nome": "assinatura de mensagens apresentada como de comandos",
+      "campo_assinatura": "messages_signature_v2",
+      "verifica_com_kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276",
+      "envelope": {
+        "type": "cmsaas.commands",
+        "installation_id": "inst_vetor_a",
+        "issued_at": "2027-01-01T02:47:27.861Z",
+        "commands": [
+          {
+            "id": "cmd_vetor_5",
+            "type": "force_log_collection",
+            "payload": null
+          }
+        ],
+        "latest_release": {
+          "id": "rel_vetor",
+          "version": "9.9.0",
+          "channel": "stable",
+          "code_ref": "0000000000000000000000000000000000000000",
+          "published_at": "2026-12-31T23:59:59.000Z"
+        },
+        "kid": "eb6e85a1-996b-4561-9de4-1a3e578fb276"
+      },
+      "canonico": "{\"commands\":[{\"id\":\"cmd_vetor_5\",\"payload\":null,\"type\":\"force_log_collection\"}],\"installation_id\":\"inst_vetor_a\",\"issued_at\":\"2027-01-01T02:47:27.861Z\",\"kid\":\"eb6e85a1-996b-4561-9de4-1a3e578fb276\",\"latest_release\":{\"channel\":\"stable\",\"code_ref\":\"0000000000000000000000000000000000000000\",\"id\":\"rel_vetor\",\"published_at\":\"2026-12-31T23:59:59.000Z\",\"version\":\"9.9.0\"},\"type\":\"cmsaas.commands\"}",
+      "assinatura": "z2gOFXTr9tlgUYsEJgn6nuYx0FRgOCOWfoAx35v9ACkjXAUag4Fvi3iMSfMWJsnw9Vpy9DAvPrCA5WZe3cDzDw==",
+      "esperado": false
+    }
+  ]
+}

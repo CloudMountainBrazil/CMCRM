@@ -5,8 +5,8 @@ import { SubscriptionService } from "../../src/modules/platform-operations/subsc
 import { closeTestDbConnections, getAppDb, getMigratorDb } from "../helpers/test-db.js";
 
 /**
- * LOTE11/M2: a instalação fica presa à licença dela; quem troca a chave de propósito grava a chave
- * de novo e a amarração cai — nunca com bloqueio em vigor.
+ * LOTE14 (A2): gravar a chave não mexe no estado da licença. Quem decide é o aceite da próxima
+ * (`decidirLicenca`), com ou sem bloqueio; ver `infra/temporal/test/lote14-3112.spec.ts`.
  */
 process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 
@@ -40,15 +40,12 @@ describe("LOTE11: gravar a chave do CMSaaS", () => {
       "chave-nova-de-teste",
     );
 
-  it("sem bloqueio, solta a amarração com a instalação anterior", async () => {
-    await semear(null);
-    await gravar();
-    expect(await instalacao()).toBeNull();
-  });
-
-  it("com bloqueio em vigor, a amarração fica", async () => {
-    await semear("full_lockout");
-    await gravar();
-    expect(await instalacao()).toBe("inst-antiga");
-  });
+  it.each([null, "full_lockout"])(
+    "bloqueio %s: o estado da licença fica como está",
+    async (modo) => {
+      await semear(modo);
+      await gravar();
+      expect(await instalacao()).toBe("inst-antiga");
+    },
+  );
 });

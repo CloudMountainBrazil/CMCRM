@@ -324,7 +324,6 @@ const ROTULO_DO_TIPO: Record<string, string> = {
 };
 
 function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
-  const demanda = origem.demandRef ? ` · demanda ${origem.demandRef}` : "";
   const etapas = frasesDasEtapas(origem);
   return (
     <div
@@ -334,7 +333,6 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       <span className="font-sans text-xs font-semibold text-text">
         Entregue pelo CMPCP · versão {origem.presalesVersion} ·{" "}
         {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
-        {demanda}
       </span>
       {origem.proposalType ? (
         <Linha>

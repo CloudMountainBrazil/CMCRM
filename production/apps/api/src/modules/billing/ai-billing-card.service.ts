@@ -341,8 +341,13 @@ export class AiBillingCardService {
       }
       const breakdown = [...breakdownMap.values()].sort((a, b) => b.costUsd - a.costUsd);
 
+      // Faturado de um ciclo que já virou não se soma ao ciclo atual.
+      const cicloEncerrado =
+        period.source === "ciclo" &&
+        period.start.getTime() !== Date.parse(cycle?.cycle_start ?? "");
+      const ciclo = cicloEncerrado ? null : cycle;
       const platformBilledUsd =
-        cycle?.cycle_billed_cost_usd != null ? Number(cycle.cycle_billed_cost_usd) : null;
+        ciclo?.cycle_billed_cost_usd != null ? Number(ciclo.cycle_billed_cost_usd) : null;
       const { ownKeyEstimated, viaPlatformProxy, totalCostUsd, allRunsCostUsd } = consolidarCustos(
         rows,
         platformBilledUsd,
@@ -359,7 +364,17 @@ export class AiBillingCardService {
           "Nenhum ciclo de faturamento foi recebido do CMSaaS ainda: o orçamento e este cartão usam o mês civil (UTC) como período, não o ciclo de fatura — passam ao ciclo no primeiro heartbeat.",
         );
       }
-      if (platformBilledUsd === null) {
+      if (snapshot.ia_kb_billing_refused_at) {
+        notes.push(
+          `O faturamento enviado pelo CMSaaS em ${new Date(snapshot.ia_kb_billing_refused_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} veio sem assinatura válida e não foi aplicado: o valor faturado pode estar desatualizado.`,
+        );
+      }
+      if (cicloEncerrado) {
+        notes.push(
+          "O último faturado recebido é de um ciclo já encerrado e não entra na soma deste ciclo.",
+        );
+      }
+      if (platformBilledUsd === null && !cicloEncerrado) {
         notes.push(
           "Sem ciclo de faturamento recebido do CMSaaS (heartbeat ausente ou instalação sem resposta) — o faturado-plataforma não é exibido em vez de ser estimado.",
         );
@@ -389,10 +404,10 @@ export class AiBillingCardService {
         periodStart: period.start.toISOString(),
         platformBilled: {
           billedCostUsd: platformBilledUsd,
-          callCount: cycle?.cycle_call_count ?? null,
-          cycleStart: cycle?.cycle_start ?? null,
-          nextDueDate: cycle?.next_due_date ?? null,
-          billingDueDay: cycle?.billing_due_day ?? null,
+          callCount: ciclo?.cycle_call_count ?? null,
+          cycleStart: ciclo?.cycle_start ?? null,
+          nextDueDate: ciclo?.next_due_date ?? null,
+          billingDueDay: ciclo?.billing_due_day ?? null,
         },
         ownKeyEstimated,
         viaPlatformProxy,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { licencaEhReplay } from "../src/platform/license-replay.js";
+import { licencaEhReplay } from "db";
 
 describe("licencaEhReplay: anti-replay da licença do CMSaaS", () => {
   it("primeiro boot (nada gravado): aceita", () => {

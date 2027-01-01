@@ -1,3 +1,4 @@
+import { bloqueioEmVigor } from "db";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +76,7 @@ interface LinhaDeEstado {
   vuln_scan_json: unknown;
   vuln_scan_at: Date | null;
   block_mode: string | null;
+  block_awaiting_confirmation_since: Date | null;
   modules: unknown;
   license_status: string | null;
   license_verified: boolean;
@@ -90,6 +92,7 @@ async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefine
       "vuln_scan_json",
       "vuln_scan_at",
       "block_mode",
+      "block_awaiting_confirmation_since",
       "modules",
       "license_status",
       "license_verified",
@@ -113,9 +116,7 @@ async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefine
 export function montarLicencaAplicada(
   estado: LinhaDeEstado | undefined,
 ): NonNullable<HeartbeatRequest["applied_license"]> {
-  // O mesmo critério de `getEffectiveBlockMode`: o bloqueio gravado vale até uma licença mais nova.
-  const blockMode =
-    estado?.block_mode === "read_only" || estado?.block_mode === "full_lockout" ? estado.block_mode : null;
+  const blockMode = bloqueioEmVigor(estado);
   if (estado?.license_verified !== true) {
     return { verified: false, status: "unverified", block_mode: blockMode, modules: [], valid_until: null, verified_at: null };
   }

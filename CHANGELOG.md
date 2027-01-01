@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — estados da licença (LOTE14, 01/01/2027)
+
+- **Bloqueio antigo não volta sozinho na atualização.** Se o bloqueio gravado por uma versão anterior já estava vencido, o sistema continua liberado, registra isso na trilha e espera o CMSaaS confirmar.
+- **Troca de chave destrava:** depois que o administrador grava a chave, vale a licença assinada dela, mesmo de outra instalação. O bloqueio só cai se essa licença liberar.
+- Licença com data mais de um dia à frente do relógio do servidor é recusada. Quem já tinha data futura gravada grava a chave de novo.
+- Sinal manual junto do agendado: a resposta que chega atrasada não conta como falha nem perde comandos.
+- Faturamento de IA sem assinatura fica registrado e o cartão avisa; o faturado de um ciclo encerrado não entra no ciclo atual.
+- A proposta recebida do CMPCP deixou de mostrar o identificador interno, e "Abrir no CMPCP" não usa mais endereço de rede interna.
+- Migração `0299`.
+
 ## Não publicado — chave do CMSaaS durante o bloqueio e suíte estável (LOTE13, 31/12/2026)
 
 - **Com bloqueio em vigor, o administrador troca a chave da API do CMSaaS.** É a única alteração liberada: em Bloqueio Total, na própria tela de bloqueio; em Somente Leitura, na Subscrição. Gravar não libera o sistema. O bloqueio só cai com licença assinada mais nova que o libere, e a trilha registra a troca e o bloqueio em vigor.

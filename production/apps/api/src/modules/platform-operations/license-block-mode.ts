@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
-import type { Database } from "db";
+import { bloqueioEmVigor, type BlockMode, type Database } from "db";
 
-export type BlockMode = "read_only" | "full_lockout";
+export type { BlockMode };
 
 /**
  * Único cálculo de "a licença está bloqueando" do produto. `LicenseEnforcementGuard` (HTTP) e
@@ -10,18 +10,15 @@ export type BlockMode = "read_only" | "full_lockout";
  * defeito que o docblock de `autonomy-api-client.ts` já descreve como o mais caro que este
  * produto poderia introduzir, só que para "bloqueio" em vez de "automático".
  *
- * A coluna só é escrita a partir de licença assinada, desta instalação e mais nova que a última
- * (`infra/temporal/src/platform/license-accept.ts`). Por isso o bloqueio gravado vale sempre:
- * perder contato, vencer `valid_until`, mexer no relógio ou girar a chave não o soltam — só a
- * licença mais nova que o solte (LOTE11). Sem bloqueio gravado, nada é bloqueado.
+ * A regra mora em `bloqueioEmVigor` (pacote `db`, o mesmo que o worker usa; tabela em
+ * `LICENCA-ESTADOS.md`): o bloqueio gravado vale até uma licença assinada que o solte.
  */
 export async function getEffectiveBlockMode(db: Kysely<Database>): Promise<BlockMode | null> {
   const row = await db
     .selectFrom("platform_installation_status")
-    .select("block_mode")
+    .select(["block_mode", "block_awaiting_confirmation_since"])
     .where("id", "=", "singleton")
     .executeTakeFirst();
 
-  if (row?.block_mode === "read_only" || row?.block_mode === "full_lockout") return row.block_mode;
-  return null;
+  return bloqueioEmVigor(row);
 }

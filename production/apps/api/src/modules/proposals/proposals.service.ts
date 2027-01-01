@@ -15,6 +15,7 @@ import {
   type Database,
   type TenantContext,
   scanWithClamav,
+  linkDoPar,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -537,6 +538,7 @@ export class ProposalsService {
     const approvals = etapasAprovadasDaVersao(eventos, Number(linha.presalesVersion));
     return {
       ...origem,
+      link: linkDoPar(origem.link),
       approvals,
       approvalMaxDiscountPercent:
         linha.approvalMaxDiscountPercent === null ? null : Number(linha.approvalMaxDiscountPercent),

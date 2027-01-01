@@ -281,5 +281,7 @@ No rodapé, clique em **Reportar problema** e conte o que aconteceu, em até 5.0
 
 Em **Bloqueio Total** o sistema mostra só o aviso de acesso suspenso. Quem é administrador vê no mesmo lugar o campo **Nova chave**: cole a chave gerada no CMSaaS, clique em **Gravar chave** e depois em **Enviar sinal de vida agora**. Em **Somente Leitura**, faça o mesmo em Administração > Subscrição e Licença.
 
+Depois de gravar a chave, o sistema aplica a licença dela no próximo sinal de vida. Se o aviso disser que a última licença tem data no futuro, grave a chave de novo.
+
 Gravar a chave não libera o sistema. O acesso volta quando o CMSaaS enviar uma licença nova que o libere; pode levar até 30 segundos, e então basta recarregar a página.
 
