@@ -1490,6 +1490,7 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 ## LOTE20 (01/01/2027)
 
 - Resolvido: `codigos.test.ts` voltou a passar.
+- No DEV desde 01/01/2027 (`ef9f41cb`, banco `0305`). Provado lá: arquivo sem permissão entregue depois de devolvida; aviso da organização na tela e sumindo. Fotos em `cmcrm-conferencia/evidencias/lote20/`.
 - Enquanto um arquivo ilegível é relido (até 36 min), os envios seguintes da mesma demanda esperam.
 - Não provado no DEV publicado: pasta de guarda inacessível e falha de verticais e retenção (só em teste).
 
