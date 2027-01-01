@@ -10,6 +10,8 @@
    - `migrate.ts` espera no máximo 5 s por uma tabela ocupada (`lock_timeout`) e 5 min por comando (`statement_timeout`). Ao estourar, o lote inteiro é desfeito e tentado de novo até 5 vezes (pausas de 2 a 32 s), com a linha `[espera] ...` na saída. Se todas falharem, sai com erro e nada fica aplicado: encerre a transação longa e rode de novo.
 5. **Demonstração**: o roteiro está em [PUBLICACAO-DEMO.md](../../production/infra/dedicated/PUBLICACAO-DEMO.md) e [INSTALACAO-DEMO-VM-NOVA.md](../../production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md).
 
+**Ordem obrigatória (desde `00086425`):** o CMSaaS `e88b5b21` ou posterior é publicado **antes** do CMCRM. Detalhe em [Plano de Produção, §1.4](../CMCRM_14_PLANO_PRODUCAO_v1.0.md).
+
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.
 
 A imagem do web tem dois estágios (`Dockerfile.web`): Node, pnpm e `node_modules` ficam só no estágio de build; a imagem final é um nginx sem root (porta 4173) com o `dist`. A configuração nasce na subida do contêiner (`infra/dedicated/web-nginx/40-cmcrm-nginx.sh`) e traz os cabeçalhos de segurança, a checagem de Host (`VITE_HOSTS_ALTERNATIVOS`), o fallback da SPA e o proxy de `/api` (`VITE_DEV_API_TARGET`). O nginx do `web` não grava log de acesso, para não registrar `code` e `state` do login.
@@ -179,8 +181,10 @@ Depois que uma versão com a cifra das mensagens (0200 em diante, incluindo o te
 
 ## DEV (cmcrm-dev-01) desde 31/12/2026: instalação nova
 
-O DEV roda `fa93034d` (31/12/2026) numa instalação separada, em `/home/sakae/cmcrm-dev-v2` (projeto Compose `cmcrm-dev-v2`), com base, volumes, rede e chaves próprios e só dados inventados. Ligado ao CMSaaS DEV e ao CMPCP DEV; IA desligada na organização; sem CMIaM, sem caixa externa; a coleta do Radar está desligada. Publicar uma versão nova é montar as três imagens, trocar a etiqueta no `docker-compose.yml` e rodar `docker compose up -d api worker web`.
+O DEV roda `00086425` (01/01/2027, banco em `0300`) numa instalação separada, em `/home/sakae/cmcrm-dev-v2` (projeto Compose `cmcrm-dev-v2`), com base, volumes, rede e chaves próprios e só dados inventados. Ligado ao CMSaaS DEV e ao CMPCP DEV; IA desligada na organização; sem CMIaM, sem caixa externa; a coleta do Radar está desligada. Publicar uma versão nova é montar as três imagens, trocar a etiqueta no `docker-compose.yml` e rodar `docker compose up -d api worker web`.
 
+- Volta de `00086425` para `2633a56f`: só as três imagens. A coluna da `0300` aceita nulo e o código anterior não a usa; não rode `migrate.ts down`.
+- O CMSaaS do DEV (`7e8032c3`) não assina comandos, mensagens nem notas. Aceito no DEV; a Subscrição avisa.
 - Endereço: `https://cmcrm-dev-01.tail7af88b.ts.net`. Contas `@exemplo.invalid`; senhas em `/home/sakae/cmcrm-dev-v2/acesso/senhas.txt` (0600).
 - **Voltar** para a versão e a base anteriores (`6b161cf9`, livro `0183`): `./voltar.sh`. **Avançar** de novo: `./avancar.sh`. Nada é apagado.
 - Nunca aponte o código antigo para a base nova, nem rode `docker compose up` da instalação antiga com a nova no ar (mesmas portas 3200 e 4273).

@@ -4,6 +4,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Não publicado — assinaturas do CMSaaS e relógio (LOTE15, 01/01/2027)
 
+No DEV desde 01/01/2027 (`00086425`). Demonstração e produção: não.
+
 - **Exige o CMSaaS `e88b5b21` ou posterior.** Com um CMSaaS anterior, o sinal de vida e a licença seguem, mas não entram: comandos remotos, o aviso de versão nova, as notas da versão, o texto das mensagens e o faturamento de IA. A Subscrição diz o que faltou. Comando e mensagem recusados não são reenviados pelo CMSaaS.
 - Comandos, mensagens e notas só valem com a assinatura amarrada a esta instalação.
 - Chave gravada enquanto o sinal de vida saía, inclusive antes do reenvio, deixa de receber a resposta da chave antiga.

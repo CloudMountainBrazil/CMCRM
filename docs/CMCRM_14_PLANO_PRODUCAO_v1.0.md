@@ -43,6 +43,19 @@ nova**. O §6 traz o prompt de abertura de cada fase.
 
 ---
 
+### 1.4 Ordem obrigatória da publicação: CMSaaS antes do CMCRM (01/01/2027)
+
+Desde o commit `00086425`, o CMCRM exige o **CMSaaS `e88b5b21` ou posterior**. A ordem não se inverte:
+
+1. Publicar o CMSaaS `e88b5b21` ou posterior no ambiente.
+2. Conferir que a versão dele está no ar (label `org.opencontainers.image.revision` do contêiner).
+3. Só então publicar o CMCRM.
+4. No CMCRM, **Subscrição e Licença > Enviar sinal de vida agora**: "Licença verificada", resultado "Sucesso" e nenhum aviso de assinatura ausente.
+
+Com o CMSaaS anterior, o sinal de vida e a licença seguem, mas não entram comandos remotos, o aviso de versão nova, as notas da versão, o texto das mensagens nem o faturamento de IA. Comando e mensagem recusados **não são reenviados** pelo CMSaaS: têm de ser pedidos de novo.
+
+---
+
 ## §2 — As 7 fases
 
 ### Fase 1 — Conformidade, governança e ciclo de vida
