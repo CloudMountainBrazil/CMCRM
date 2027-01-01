@@ -411,7 +411,7 @@ export class UpdatesService {
     const detalhe = [
       habilitada
         ? "Solicitação aceita."
-        : "Solicitação registrada, mas a atualização NÃO foi aplicada: não existe servidor de produção do CMCRM (decisão D5 do plano de integração) e esta instalação não tem executor de aplicação habilitado.",
+        : "Solicitação registrada, mas a atualização NÃO foi aplicada: não existe servidor de produção do CMCRM e esta instalação não tem executor de aplicação habilitado.",
       `Alvo: ${entrada.codeRef}${versaoEntreParenteses}. Versão em execução: ${entrada.versaoAnterior ?? "desconhecida"}.`,
       entrada.plano
         ? `Plano por peça calculado a partir do diff real: ${entrada.plano.arquivosAlterados} arquivo(s), ${entrada.plano.migrationsNovas.length} migration(s) nova(s), rotinas automáticas ${entrada.plano.tocaTemporal ? "MUDAM" : "não mudam"}.`

@@ -13,6 +13,8 @@ vi.mock("../auth/sessao.js", () => ({
   epocaDaSessao: () => sessao.epoca,
   CODIGO_CONTA_DESATIVADA: "ACCOUNT_DISABLED",
   registrarContaDesativada: vi.fn(),
+  registrarSessaoVencida: vi.fn(),
+  registrarEnvioPerdido: vi.fn(),
 }));
 
 describe("client: sair enquanto o token é obtido", () => {

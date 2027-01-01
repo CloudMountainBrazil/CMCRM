@@ -626,7 +626,7 @@ export class ProposalsService {
   private assertNaoEhDoPresales(proposta: { origin: string }, acao: string): void {
     if (proposta.origin === "presales") {
       throw new BadRequestException(
-        `esta proposta veio do CMPCP e não ${acao} no CRM — a aprovação dela já aconteceu lá (D24). Para mudá-la, gere uma versão nova no CMPCP.`,
+        `esta proposta veio do CMPCP e não ${acao} no CRM — a aprovação dela já aconteceu lá. Para mudá-la, gere uma versão nova no CMPCP.`,
       );
     }
   }

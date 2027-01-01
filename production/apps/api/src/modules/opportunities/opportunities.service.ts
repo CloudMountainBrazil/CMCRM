@@ -1425,7 +1425,17 @@ export class OpportunitiesService {
             : eb("related_opportunity_id", "=", opportunityId),
         )
         .execute();
-      const entityIds = [opportunityId, ...proposalIds, ...aprovacoes.map((a) => a.id)];
+      const cancelamentos = await trx
+        .selectFrom("presales_demand_cancellations")
+        .select(["id", "justification", "decision_note as nota"])
+        .where("opportunity_id", "=", opportunityId)
+        .execute();
+      const entityIds = [
+        opportunityId,
+        ...proposalIds,
+        ...aprovacoes.map((a) => a.id),
+        ...cancelamentos.map((c) => c.id),
+      ];
       const linhas = await trx
         .selectFrom("audit_log")
         .leftJoin("users as actor", "actor.id", "audit_log.actor_user_id")
@@ -1436,11 +1446,17 @@ export class OpportunitiesService {
           sql<string | null>`case when audit_log.actor_user_id is null then null
             else coalesce(actor.name, 'Usuário removido') end`.as("actorName"),
           "audit_log.entity_table as entityTable",
+          "audit_log.entity_id as entityId",
           "audit_log.action",
           "audit_log.changes",
         ])
         .where("audit_log.entity_id", "in", entityIds)
-        .where("audit_log.entity_table", "in", ["opportunities", "proposals", "approvals"])
+        .where("audit_log.entity_table", "in", [
+          "opportunities",
+          "proposals",
+          "approvals",
+          "presales_demand_cancellations",
+        ])
         .orderBy("audit_log.created_at", "desc")
         .limit(1000)
         .execute();
@@ -1476,7 +1492,11 @@ export class OpportunitiesService {
         : [];
       const etapaPorId = new Map(etapas.map((e) => [e.id, e.name]));
       const pessoaPorId = new Map(pessoas.map((u) => [u.id, u.name]));
+      const pedidoPorId = new Map(
+        cancelamentos.map((c) => [c.id, { motivo: c.justification, nota: c.nota }]),
+      );
       const items = marcosDoNegocio(linhas, {
+        cancelamento: (id) => pedidoPorId.get(id),
         stageName: (id) => (id ? (etapaPorId.get(id) ?? "etapa removida") : null),
         userName: (id) => (id ? (pessoaPorId.get(id) ?? null) : null),
       });

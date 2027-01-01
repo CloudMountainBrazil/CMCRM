@@ -172,7 +172,7 @@ export async function montarPlanoDeAtualizacao(opcoes: OpcoesDoPlano): Promise<P
 
   if (opcoes.aplicacaoHabilitada !== true) {
     impedimentos.push(
-      "Esta instalação não tem executor de aplicação habilitado: não existe servidor de produção do CMCRM (decisão D5 do plano de integração). A solicitação é registrada no histórico com o desfecho real — NÃO aplicada —, e o plano abaixo é o que valeria quando existir.",
+      "Esta instalação não tem executor de aplicação habilitado: não existe servidor de produção do CMCRM. A solicitação é registrada no histórico com o desfecho real — NÃO aplicada —, e o plano abaixo é o que valeria quando existir.",
     );
   }
 

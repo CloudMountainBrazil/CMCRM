@@ -34,7 +34,7 @@ A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir
 
 **Promover e rebaixar administrador**: abra o usuário e use "tornar administrador" ou "tornar membro". Você não rebaixa a si mesmo, mesmo havendo outros administradores: peça a outro administrador. O produto também recusa rebaixar o último administrador e o e-mail mestre (defina outro mestre antes).
 
-**Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador.
+**Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador. Quando o administrador é a única pessoa habilitada (sem gestor de equipe e sem outro administrador ativo), ele decide o próprio pedido e o registro mostra isso.
 
 **Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem responsável e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou. Os registros antigos que estavam sem responsável foram atribuídos uma vez ao criador, quando ele ainda está ativo, ou ao administrador da organização.
 

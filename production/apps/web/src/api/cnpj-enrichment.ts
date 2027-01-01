@@ -1,5 +1,5 @@
 import { getActiveUser } from "../auth/sessao.js";
-import { ApiError } from "./client.js";
+import { ApiError, redirecionarSeForGateDeSessao } from "./client.js";
 import { API_BASE_URL } from "./base-url.js";
 
 export interface CnaeSecondaryEntryDto {
@@ -69,6 +69,10 @@ async function publicRequest<T>(path: string, init: RequestInit): Promise<T> {
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `${init.method ?? "GET"} ${path} -> ${response.status}`);
+    // Só quem mandou token tinha sessão: o assistente de instalação chama sem ela.
+    if (new Headers(init.headers).has("Authorization")) {
+      redirecionarSeForGateDeSessao(response.status, body, init.method ?? "GET");
+    }
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<T>;

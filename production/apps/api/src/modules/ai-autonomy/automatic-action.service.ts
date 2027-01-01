@@ -198,7 +198,7 @@ export class AiAutomaticActionService {
     if (!entry) throw new BadRequestException("tipo de ação desconhecido");
     if (entry.blockedByD02) {
       throw new ForbiddenException(
-        "este tipo de ação está permanentemente fora da execução automática pela decisão D02 — a IA nunca fala com o cliente sem revisão humana",
+        "este tipo de ação está permanentemente fora da execução automática — a IA nunca fala com o cliente sem revisão humana",
       );
     }
     if (entry.manualReason) {
@@ -208,13 +208,11 @@ export class AiAutomaticActionService {
     }
     if (!isEligibleForPromotion(entry)) {
       throw new ForbiddenException(
-        `o desfazer deste tipo de ação não reverte de fato (D05): ${entry.undoReason}`,
+        `o desfazer deste tipo de ação não reverte de fato: ${entry.undoReason}`,
       );
     }
     if (!SUPPORTED_ACTION_TYPES.has(request.actionType)) {
-      throw new BadRequestException(
-        "este tipo de ação ainda não tem executor automático (doc 20, Fase 1)",
-      );
+      throw new BadRequestException("este tipo de ação ainda não tem executor automático");
     }
     if (!(entry.agentKeys as string[]).includes(request.agentKey)) {
       throw new BadRequestException(
@@ -223,7 +221,7 @@ export class AiAutomaticActionService {
     }
     if ((await this.resolveExecutionMode(tenantContext, request.actionType)) !== "automatico") {
       throw new ForbiddenException(
-        "este tipo de ação não foi promovido para automático nesta organização — a promoção é decidida pelo dono (D03)",
+        "este tipo de ação não foi promovido para automático nesta organização — a promoção é decidida pelo dono",
       );
     }
   }

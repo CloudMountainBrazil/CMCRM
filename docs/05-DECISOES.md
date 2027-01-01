@@ -5005,3 +5005,9 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 - O bloqueio gravado não expira. `valid_until` continua valendo para o status exibido, não para soltar bloqueio. Substitui o critério de 08/11/2026 (bloqueio só com licença verificada e dentro da validade).
 - A instalação se amarra à primeira licença aceita. Saída para troca legítima: gravar a chave de novo, só sem bloqueio.
 - Faturamento sem assinatura não entra; o formato pedido ao CMSaaS é aditivo, para versões instaladas continuarem conferindo o que já conferem.
+
+## LOTE12 (31/12/2026): quem decide o cancelamento quando só há uma pessoa
+
+- A D18 (doc 16) pede aprovação do líder direto: gestor da equipe ou administrador. Não proíbe que o administrador único decida; a proibição de autoaprovação de 08/11/2026 é só de desconto.
+- Aplicada a regra da casa: sem outra pessoa habilitada (ativa), o administrador decide o próprio pedido; solicitante e decisor iguais ficam gravados e auditados.
+- Havendo outra pessoa habilitada, o solicitante não decide o próprio pedido, nem sendo administrador (antes a API aceitava).

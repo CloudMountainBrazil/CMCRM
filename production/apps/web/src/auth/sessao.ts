@@ -85,6 +85,7 @@ function ler(): SessaoGuardada | null {
     if (!bruto) return null;
     const dados = JSON.parse(bruto) as SessaoGuardada;
     if (!dados.access_token || !dados.refresh_token) return null;
+    ultimoUsuarioId = dados.usuario?.id ?? null;
     return dados;
   } catch {
     // JSON corrompido, storage bloqueado (modo privado de alguns navegadores): tratar como
@@ -148,6 +149,62 @@ export const CODIGO_CONTA_DESATIVADA = "ACCOUNT_DISABLED";
 export const MENSAGEM_CONTA_DESATIVADA =
   "Sua conta foi desativada. Fale com o administrador da sua empresa.";
 const CHAVE_AVISO = "cmcrm.aviso-de-entrada";
+
+export const MENSAGEM_SESSAO_VENCIDA = "Sua sessão venceu. Entre de novo para continuar.";
+export const MENSAGEM_ENVIO_PERDIDO =
+  "Sua sessão venceu e o que você estava enviando não foi enviado. Entre de novo para continuar.";
+const CHAVE_VOLTA = "cmcrm.voltar-para";
+/** Quem foi lido por último: depois que a sessão cai, ainda se sabe de quem era o lugar. */
+let ultimoUsuarioId: string | null = null;
+
+/**
+ * Sessão recusada pelo servidor: guarda o aviso do login e o lugar onde a pessoa estava. Numa
+ * recusa nada é gravado lá, por isso o aviso de envio pode dizer que não foi enviado.
+ */
+export function registrarSessaoVencida(enviando: boolean, caminho: string): void {
+  try {
+    if (!window.sessionStorage.getItem(CHAVE_AVISO)) {
+      window.sessionStorage.setItem(
+        CHAVE_AVISO,
+        enviando ? MENSAGEM_ENVIO_PERDIDO : MENSAGEM_SESSAO_VENCIDA,
+      );
+    }
+    if (caminho.startsWith("/app")) {
+      window.sessionStorage.setItem(
+        CHAVE_VOLTA,
+        JSON.stringify({ caminho, usuario: ultimoUsuarioId }),
+      );
+    }
+  } catch {
+    /* storage indisponível: a pessoa cai no login sem o aviso, como antes. */
+  }
+}
+
+/** Um envio recusado depois de outro pedido já ter encerrado a sessão: o aviso passa a dizer. */
+export function registrarEnvioPerdido(): void {
+  try {
+    if (window.sessionStorage.getItem(CHAVE_AVISO) === MENSAGEM_SESSAO_VENCIDA) {
+      window.sessionStorage.setItem(CHAVE_AVISO, MENSAGEM_ENVIO_PERDIDO);
+    }
+  } catch {
+    /* sem storage não há aviso para trocar. */
+  }
+}
+
+/** Para onde ir depois de entrar (uma vez só). Só caminho do app, e só para a mesma pessoa. */
+export function destinoDepoisDeEntrar(usuarioId: string | undefined): string {
+  try {
+    const bruto = window.sessionStorage.getItem(CHAVE_VOLTA);
+    window.sessionStorage.removeItem(CHAVE_VOLTA);
+    const volta = bruto ? (JSON.parse(bruto) as { caminho: string; usuario: string | null }) : null;
+    if (volta?.caminho.startsWith("/app") && (!volta.usuario || volta.usuario === usuarioId)) {
+      return volta.caminho;
+    }
+  } catch {
+    /* registro ilegível: entra pela página inicial. */
+  }
+  return "/app";
+}
 
 /** Guarda o aviso para a tela de login mostrar uma vez (a sessão local já foi apagada). */
 export function registrarContaDesativada(): void {
@@ -353,6 +410,12 @@ export function usuarioDaSessao(): UsuarioDaSessao | null {
 export async function signOut(): Promise<void> {
   const sessao = ler();
   encerrarSessaoLocal();
+  // Quem saiu por vontade própria não volta para onde estava.
+  try {
+    window.sessionStorage.removeItem(CHAVE_VOLTA);
+  } catch {
+    /* sem storage não há o que apagar. */
+  }
   if (sessao) await avisarSaida(sessao);
 }
 

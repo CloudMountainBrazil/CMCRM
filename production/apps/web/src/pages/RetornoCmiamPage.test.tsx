@@ -18,6 +18,7 @@ let urlNoPost: string | null;
 let corpoNoPost: unknown;
 let resultado: () => Promise<{ mustChangePassword: boolean }>;
 vi.mock("../auth/sessao.js", () => ({
+  destinoDepoisDeEntrar: () => "/app",
   entrarPeloCmiam: (corpo: unknown) => {
     urlNoPost = window.location.pathname + window.location.search;
     corpoNoPost = corpo;

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { entrarPeloCmiam } from "../auth/sessao.js";
+import { destinoDepoisDeEntrar, entrarPeloCmiam } from "../auth/sessao.js";
 import { TelaDeEntrada } from "./TelaDeEntrada";
 import { anteciparMeuDia, preCarregarCodigoDoMeuDia } from "./today/preCarga.js";
 
@@ -58,10 +58,12 @@ export function RetornoCmiamPage() {
       return;
     }
     preCarregarCodigoDoMeuDia();
-    entrarPeloCmiam({ code, state, iss }).then(({ mustChangePassword }) => {
+    entrarPeloCmiam({ code, state, iss }).then(({ mustChangePassword, usuario }) => {
       // Com troca de senha pendente o servidor recusa o resto: nada a antecipar.
       if (!mustChangePassword) anteciparMeuDia();
-      return navigate({ to: mustChangePassword ? "/senha" : "/app" });
+      const destino = mustChangePassword ? "/senha" : destinoDepoisDeEntrar(usuario?.id);
+      if (destino === "/app" || destino === "/senha") return navigate({ to: destino });
+      window.location.assign(destino);
     }, voltarComErro);
   }, [navigate]);
 

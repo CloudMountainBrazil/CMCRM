@@ -353,6 +353,9 @@ export interface DemandaCancelamentoDto {
   approverName: string | null;
   /** Mesma regra do servidor: só o líder nomeado ou um administrador decide. */
   viewerCanDecide?: boolean;
+  /** Não havia outra pessoa habilitada: o próprio solicitante decide. */
+  approverIsRequester?: boolean;
+  selfDecided?: boolean;
   requestedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;

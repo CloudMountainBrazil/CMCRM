@@ -170,6 +170,26 @@ describe("R10: entrega das mensagens ao CMPCP (substituto)", () => {
     expect(cmpcp.pedidos).toBe(antes);
   });
 
+  it("LOTE12 contrato: a mesma mensagem entregue duas vezes ao mesmo tempo e de novo depois não duplica", async () => {
+    const id = await mensagem();
+    cmpcp.recebidos.length = 0;
+    const juntas = await Promise.all([entregar(id), entregar(id)]);
+    expect(juntas).toContain("entregue");
+    const recibo = cmpcp.mensagens.get(id)!.recibo;
+    // Reentrega atrasada: o recibo se perdeu deste lado e a linha voltou a pendente.
+    await migrator
+      .updateTable("opportunity_messages")
+      .set({ delivery_status: "pendente", remote_message_id: null } as never)
+      .where("id", "=", id)
+      .execute();
+    expect(await entregar(id)).toBe("entregue");
+    expect((await linha(id)).remote_message_id).toBe(recibo);
+    expect([...cmpcp.mensagens.keys()].filter((k) => k === id)).toHaveLength(1);
+    expect(cmpcp.recebidos.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(cmpcp.recebidos.map((r) => JSON.stringify(r))).size).toBe(1);
+    expect(cmpcp.recebidos[0]).toMatchObject({ chave: id, corpo: { message_id: id } });
+  });
+
   it("5xx continua pendente; recusa definitiva vira falhou com motivo legível", async () => {
     const id = await mensagem();
     cmpcp.modo = 503;

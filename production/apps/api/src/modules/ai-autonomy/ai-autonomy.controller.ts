@@ -58,7 +58,7 @@ export class AiAutonomyController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Propostas de promoção que o sistema faz ao dono (D03) — o limiar, quem passou, e o que falta para quem não passou",
+      "Propostas de promoção que o sistema faz ao dono — o limiar, quem passou, e o que falta para quem não passou",
   })
   listProposals(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.autonomy.listProposals(tenantContext, viewerEmail);
@@ -69,7 +69,7 @@ export class AiAutonomyController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Decisão do dono sobre uma proposta de promoção (D03) — aprova ou recusa; o sistema aplica em ai_agent_settings e nunca promove sozinho",
+      "Decisão do dono sobre uma proposta de promoção — aprova ou recusa; o sistema aplica em ai_agent_settings e nunca promove sozinho",
   })
   decide(
     @TenantCtx() tenantContext: TenantContext,
@@ -135,7 +135,7 @@ export class AiAutonomyController {
       return {
         mode: "aprovacao" as const,
         reason:
-          "este tipo de ação não está promovido para automático nesta organização, ou não é elegível (D02/D05)",
+          "este tipo de ação não está promovido para automático nesta organização, ou não é elegível",
       };
     }
     const result = await this.automatic.executeForWorker(dto.organizationId, {

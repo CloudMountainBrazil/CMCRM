@@ -399,7 +399,7 @@ describe("Fase 3 — os dois comandos que ganharam executor", () => {
 
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(gravado?.outcome).toBe("registrado_sem_executor");
-    expect(gravado?.outcome_detail).toContain("D5");
+    expect(gravado?.outcome_detail).toContain("não existe servidor de produção");
   });
 });
 describe("contrato 2/2 da idempotência de comando (ordem do dono, 10/10/2026)", () => {

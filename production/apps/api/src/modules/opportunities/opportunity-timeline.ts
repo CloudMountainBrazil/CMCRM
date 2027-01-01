@@ -15,6 +15,7 @@ export interface LinhaDeAuditoria {
   createdAt: Date | string;
   actorName: string | null;
   entityTable: string;
+  entityId?: string | null;
   action: string;
   changes: unknown;
 }
@@ -35,7 +36,11 @@ export type TipoDeMarco =
   | "aprovacao_pedida"
   | "aprovacao_concedida"
   | "aprovacao_negada"
-  | "aprovacao_escalada";
+  | "aprovacao_escalada"
+  | "cancelamento_pedido"
+  | "cancelamento_aprovado"
+  | "cancelamento_recusado"
+  | "demanda_encerrada";
 
 export interface MarcoDoNegocio {
   id: string;
@@ -49,6 +54,8 @@ export interface MarcoDoNegocio {
 export interface NomesParaOMarco {
   stageName: (id: string | null | undefined) => string | null;
   userName: (id: string | null | undefined) => string | null;
+  /** Textos do pedido de cancelamento: a trilha não os guarda, vêm da própria linha. */
+  cancelamento?: (id: string) => { motivo: string | null; nota: string | null } | undefined;
 }
 
 type Obj = Record<string, unknown>;
@@ -172,6 +179,25 @@ export function marcosDoNegocio(
           push("proposta_descartada", `${rotulo} descartada`, null, ":descarte");
         if (!antes.archived_at && depois.archived_at)
           push("proposta_arquivada", `${rotulo} arquivada`, null, ":arquivo");
+      }
+    } else if (l.entityTable === "presales_demand_cancellations") {
+      const textos = nomes.cancelamento?.(l.entityId ?? "");
+      const motivo = textos?.motivo ? `Motivo: ${textos.motivo}` : null;
+      if (l.action === "insert" && depois) {
+        push("cancelamento_pedido", "Cancelamento da demanda pedido", motivo);
+      } else if (l.action === "update" && antes && depois) {
+        const status = str(depois.status);
+        if (mudou(antes, depois, "status") && (status === "aprovado" || status === "recusado")) {
+          push(
+            `cancelamento_${status}`,
+            `Cancelamento da demanda ${status}`,
+            textos?.nota ? `Observação: ${textos.nota}` : null,
+            ":status",
+          );
+        }
+        if (!antes.acknowledged_at && depois.acknowledged_at) {
+          push("demanda_encerrada", "Demanda encerrada", motivo, ":fim");
+        }
       }
     } else if (l.entityTable === "approvals") {
       if (l.action === "insert") {

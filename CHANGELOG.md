@@ -2,6 +2,15 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — cancelamento, sessão vencida e textos (LOTE12, 31/12/2026)
+
+- **Demanda com cancelamento decidido** mostra o motivo, quem pediu, quem decidiu, quando, a observação e a situação no CMPCP. O histórico do negócio passa a registrar o pedido, a decisão e o encerramento.
+- **Uma só pessoa habilitada:** o administrador que não tem gestor de equipe nem outro administrador ativo decide o próprio pedido, e o registro diz isso. Havendo outra pessoa habilitada, ninguém decide o próprio pedido. Gestor ou administrador inativo não conta.
+- **Duas decisões ao mesmo tempo:** só a primeira vale.
+- **Sessão vencida:** o login avisa (e, num envio, diz que não foi enviado) e, depois de entrar, a mesma pessoa volta ao endereço onde estava. Vale também para envio de arquivo. O que estava digitado não é guardado.
+- **Telas e mensagens** sem código interno de decisão ou documento.
+- Sem migração.
+
 ## Não publicado — bloqueio, licença e relato de problema (LOTE11, 31/12/2026)
 
 - **Bloqueio recebido fica** até chegar licença assinada mais nova que o solte. Perder contato, vencer a licença, mudar o relógio ou trocar chave não soltam. Instalação sem bloqueio segue como antes, mesmo sem contato.

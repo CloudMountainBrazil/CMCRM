@@ -767,6 +767,8 @@ export class PresalesService {
           "c.status as status",
           "c.approver_kind as approverKind",
           "c.approver_user_id as approverUserId",
+          "c.requested_by_user_id as requestedById",
+          "c.decided_by_user_id as decidedById",
           "c.outcome as outcome",
           "c.sent_at as sentAt",
           "c.send_error as sendError",
@@ -786,6 +788,12 @@ export class PresalesService {
         .orderBy("c.created_at", "desc")
         .execute();
 
+      const pediuAlgum =
+        !!viewer &&
+        cancelamentos.some((c) => c.status === "pendente" && c.requestedById === viewer.id);
+      const decideOProprio =
+        pediuAlgum && (await resolverLiderDireto(trx, viewer.id)).userId === viewer.id;
+
       return demandas.map((d) => ({
         ...d,
         documentos: docs.filter((doc) => doc.demandId === d.id),
@@ -797,9 +805,15 @@ export class PresalesService {
         projeto: retratos.find((r) => r.demandId === d.id) ?? null,
         cancelamentos: cancelamentos
           .filter((c) => c.demandId === d.id)
-          .map((c) => ({
+          .map(({ requestedById, decidedById, ...c }) => ({
             ...c,
-            viewerCanDecide: !!viewer && podeDecidirCancelamento(viewer, c.approverUserId),
+            approverIsRequester: c.approverUserId === requestedById,
+            selfDecided: !!decidedById && decidedById === requestedById,
+            viewerCanDecide:
+              !!viewer &&
+              (viewer.id === requestedById
+                ? decideOProprio
+                : podeDecidirCancelamento(viewer, c.approverUserId)),
           })),
       }));
     });
@@ -1430,7 +1444,7 @@ export class PresalesService {
       // A mesma régua que o outro lado exige no contrato (`minLength: 10`). Recusar aqui é o que
       // impede o pedido de nascer, ser aprovado por alguém e só então ser recusado lá.
       throw new UnprocessableEntityException(
-        "a justificativa do cancelamento precisa ter ao menos 10 caracteres (D18)",
+        "a justificativa do cancelamento precisa ter ao menos 10 caracteres",
       );
     }
 
@@ -1479,7 +1493,7 @@ export class PresalesService {
         // Sem líder e sem administrador, a D18 não tem como se cumprir. Recusar é melhor do que
         // aprovar sozinho: "sempre com aprovação do líder direto" não admite exceção silenciosa.
         throw new BadRequestException(
-          "não há líder direto nem administrador nesta organização para aprovar o cancelamento (D18)",
+          "não há líder direto nem administrador nesta organização para aprovar o cancelamento",
         );
       }
 
@@ -1512,12 +1526,15 @@ export class PresalesService {
       }
 
       const quemPediu = solicitante.name ?? "Um vendedor";
-      await this.avisar(trx, tenantContext.organizationId, lider.userId, {
-        title: "Cancelamento de demanda aguardando sua aprovação",
-        body: `${quemPediu} pediu o cancelamento de uma demanda do CMPCP: ${texto}`,
-        opportunityId: demanda.opportunityId,
-        sourceId: id,
-      });
+      // Quem é o próprio aprovador já está na tela do pedido: não se avisa.
+      if (lider.userId !== solicitante.id) {
+        await this.avisar(trx, tenantContext.organizationId, lider.userId, {
+          title: "Cancelamento de demanda aguardando sua aprovação",
+          body: `${quemPediu} pediu o cancelamento de uma demanda do CMPCP: ${texto}`,
+          opportunityId: demanda.opportunityId,
+          sourceId: id,
+        });
+      }
 
       return {
         id,
@@ -1574,13 +1591,18 @@ export class PresalesService {
         .where("email", "=", viewerEmail)
         .executeTakeFirst();
       if (!decisor) throw new NotFoundException("usuário não encontrado nesta organização");
-      if (!podeDecidirCancelamento(decisor, linha.approverUserId)) {
+      // O próprio pedido só se decide quando, AGORA, não há mais ninguém habilitado.
+      const pode =
+        decisor.id === linha.requestedBy
+          ? (await resolverLiderDireto(trx, decisor.id)).userId === decisor.id
+          : podeDecidirCancelamento(decisor, linha.approverUserId);
+      if (!pode) {
         throw new BadRequestException(
-          "só o líder direto que o pedido nomeou, ou um administrador, pode decidir",
+          "só o líder direto que o pedido nomeou, ou um administrador que não o pediu, pode decidir",
         );
       }
 
-      await trx
+      const gravado = await trx
         .updateTable("presales_demand_cancellations")
         .set({
           status: decisao.aprovado ? "aprovado" : "recusado",
@@ -1590,7 +1612,11 @@ export class PresalesService {
         })
         .where("id", "=", cancellationId)
         .where("status", "=", "pendente")
-        .execute();
+        .executeTakeFirst();
+      // Duas pessoas ao mesmo tempo: só a primeira decide, avisa e manda ao CMPCP.
+      if (gravado.numUpdatedRows === 0n) {
+        throw new BadRequestException("este pedido já foi decidido");
+      }
 
       if (decisao.aprovado && cancelamentoLocal) {
         const agora = new Date().toISOString();
@@ -1606,7 +1632,7 @@ export class PresalesService {
           .execute();
       }
 
-      if (linha.requestedBy) {
+      if (linha.requestedBy && linha.requestedBy !== decisor.id) {
         const motivoDaRecusa = decisao.note ? `: ${decisao.note}` : ".";
         const quemDecidiu = decisor.name ?? "O líder";
         await this.avisar(trx, tenantContext.organizationId, linha.requestedBy, {

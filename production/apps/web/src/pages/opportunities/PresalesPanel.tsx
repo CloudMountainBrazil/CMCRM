@@ -754,8 +754,9 @@ export function CancelamentoDaDemanda({
       {pedindo ? (
         <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
           <p className="font-sans type-aux text-text-soft">
-            O cancelamento precisa de justificativa e da aprovação do seu líder direto. Nada é
-            mandado ao CMPCP antes disso.
+            O cancelamento precisa de justificativa e de aprovação: a do líder direto ou, não
+            havendo outra pessoa habilitada, a sua, com registro. Nada é mandado ao CMPCP antes
+            disso.
           </p>
           <textarea
             value={justificativa}
@@ -786,58 +787,114 @@ export function CancelamentoDaDemanda({
         </div>
       ) : null}
 
-      {/* O pedido aberto, e os botões para quem o pedido NOMEOU como líder direto. O nome de quem
-          decide aparece em voz alta: um "aguardando aprovação" sem dizer de quem manda todo mundo
-          perguntar por aí. */}
       {pendente ? (
-        <div
-          className="flex flex-col gap-2 rounded border border-warning/40 bg-warning/5 p-2"
-          data-testid="presales-cancelamento-pendente"
-        >
-          <p className="font-sans type-aux text-warning">
-            Cancelamento pedido por {pendente.requestedByName ?? "—"}, aguardando{" "}
-            {pendente.approverName ?? "o líder direto"}
-            {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
-          </p>
-          <p className="font-sans text-xs text-text">{pendente.justification}</p>
-          {pendente.viewerCanDecide === false ? (
-            <p className="type-aux text-text-muted">
-              Só {pendente.approverName ?? "o líder direto"} ou um administrador decide este pedido.
-            </p>
-          ) : null}
-          <AcoesDaDemanda somenteLeitura={somenteLeitura}>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={ocupado || pendente.viewerCanDecide === false}
-                data-testid="presales-cancelamento-recusar"
-                onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
-              >
-                Recusar
-              </Button>
-              <Button
-                disabled={ocupado || pendente.viewerCanDecide === false}
-                data-testid="presales-cancelamento-aprovar"
-                onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
-              >
-                Aprovar cancelamento
-              </Button>
-            </div>
-          </AcoesDaDemanda>
-        </div>
+        <PendenciaDoCancelamento
+          pendente={pendente}
+          ocupado={ocupado}
+          agir={agir}
+          somenteLeitura={somenteLeitura}
+        />
       ) : null}
 
-      {!pendente && decidido ? (
-        <p
-          className="font-sans type-aux text-text-soft"
-          data-testid="presales-cancelamento-decidido"
-        >
-          Cancelamento {decidido.status} por {decidido.decidedByName ?? "—"}
-          {decidido.status === "aprovado" ? ` · ${estadoDoCancelamento(decidido)}` : ""}
-          {decidido.sendError ? ` · ${decidido.sendError}` : ""}
+      {!pendente && decidido ? <DesfechoDoCancelamento demanda={demanda} c={decidido} /> : null}
+    </>
+  );
+}
+
+/**
+ * O pedido aberto, e os botões para quem pode decidir. O nome de quem decide aparece em voz alta:
+ * um "aguardando aprovação" sem dizer de quem manda todo mundo perguntar por aí.
+ */
+function PendenciaDoCancelamento({
+  pendente,
+  ocupado,
+  agir,
+  somenteLeitura,
+}: {
+  pendente: DemandaCancelamentoDto;
+  ocupado: boolean;
+  agir: (acao: () => Promise<unknown>) => Promise<void>;
+  somenteLeitura: boolean;
+}) {
+  return (
+    <div
+      className="flex flex-col gap-2 rounded border border-warning/40 bg-warning/5 p-2"
+      data-testid="presales-cancelamento-pendente"
+    >
+      <p className="font-sans type-aux text-warning">
+        Cancelamento pedido por {pendente.requestedByName ?? "—"}
+        {pendente.approverIsRequester ? (
+          ". Não havia outra pessoa habilitada: quem pediu decide, e fica registrado."
+        ) : (
+          <>
+            , aguardando {pendente.approverName ?? "o líder direto"}
+            {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
+          </>
+        )}
+      </p>
+      <p className="font-sans text-xs text-text">{pendente.justification}</p>
+      {pendente.viewerCanDecide === false ? (
+        <p className="type-aux text-text-muted">
+          {pendente.approverIsRequester
+            ? "Agora há outra pessoa habilitada: um administrador decide este pedido."
+            : `Só ${pendente.approverName ?? "o líder direto"} ou um administrador decide este pedido.`}
         </p>
       ) : null}
-    </>
+      <AcoesDaDemanda somenteLeitura={somenteLeitura}>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            disabled={ocupado || pendente.viewerCanDecide === false}
+            data-testid="presales-cancelamento-recusar"
+            onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
+          >
+            Recusar
+          </Button>
+          <Button
+            disabled={ocupado || pendente.viewerCanDecide === false}
+            data-testid="presales-cancelamento-aprovar"
+            onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
+          >
+            Aprovar cancelamento
+          </Button>
+        </div>
+      </AcoesDaDemanda>
+    </div>
+  );
+}
+
+/** Pedido decidido: o motivo, quem pediu, quem decidiu, quando, e onde está no CMPCP. */
+function DesfechoDoCancelamento({
+  demanda,
+  c,
+}: {
+  demanda: DemandaDto;
+  c: DemandaCancelamentoDto;
+}) {
+  const encerramento = demanda.eventos?.find((e) => e.event === "cancellation_ack");
+  return (
+    <div
+      className="flex flex-col gap-1 font-sans type-aux text-text-soft"
+      data-testid="presales-cancelamento-decidido"
+    >
+      <p className="text-text">Motivo do cancelamento: {c.justification}</p>
+      <p>
+        Pedido por {c.requestedByName ?? "—"} em {formatarData(c.createdAt)}.
+      </p>
+      <p>
+        Cancelamento {c.status} por {c.decidedByName ?? "—"} em {formatarData(c.decidedAt)}
+        {c.selfDecided ? " (sem outra pessoa habilitada, decidiu o próprio pedido)" : ""}.
+      </p>
+      {c.decisionNote ? <p>Observação de quem decidiu: {c.decisionNote}</p> : null}
+      {c.status === "aprovado" ? (
+        <p>
+          Situação: {estadoDoCancelamento(c)}
+          {c.acknowledgedAt ? ` em ${formatarData(c.acknowledgedAt)}` : ""}
+          {encerramento?.actorName ? ` · encerrada por ${encerramento.actorName}` : ""}.
+        </p>
+      ) : null}
+      {c.sendError ? <p className="text-danger">{c.sendError}</p> : null}
+    </div>
   );
 }
 

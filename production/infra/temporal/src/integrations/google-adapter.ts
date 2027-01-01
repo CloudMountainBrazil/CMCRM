@@ -19,7 +19,7 @@ export function loadGoogleOAuthEnvConfig(): GoogleOAuthEnvConfig {
   const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
   const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
   if (!clientId || !clientSecret || !redirectUri) {
-    throw new Error("Google Workspace não configurado: GOOGLE_OAUTH_CLIENT_ID/GOOGLE_OAUTH_CLIENT_SECRET/GOOGLE_OAUTH_REDIRECT_URI ausentes (ADR 0008).");
+    throw new Error("Google Workspace não configurado: GOOGLE_OAUTH_CLIENT_ID/GOOGLE_OAUTH_CLIENT_SECRET/GOOGLE_OAUTH_REDIRECT_URI ausentes.");
   }
   return { clientId, clientSecret, redirectUri };
 }

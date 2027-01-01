@@ -4,6 +4,8 @@ import {
   epocaDaSessao,
   CODIGO_CONTA_DESATIVADA,
   registrarContaDesativada,
+  registrarSessaoVencida,
+  registrarEnvioPerdido,
 } from "../auth/sessao.js";
 import { mensagemDeErro } from "./mensagem-de-erro.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
@@ -48,7 +50,11 @@ export const SEM_RESPOSTA_DO_SERVIDOR = 0;
  * A guarda de caminho existe para não entrar em laço: uma recusa VINDA da própria tela de senha
  * não pode redirecionar de volta para ela.
  */
-function redirecionarSeForGateDeSessao(status: number, corpo: { code?: string }): void {
+export function redirecionarSeForGateDeSessao(
+  status: number,
+  corpo: { code?: string; message?: unknown },
+  metodo = "GET",
+): void {
   const caminhoAtual = window.location.pathname;
   if (status === 403 && corpo.code === "PASSWORD_CHANGE_REQUIRED") {
     if (caminhoAtual !== "/senha") window.location.assign("/senha");
@@ -56,8 +62,12 @@ function redirecionarSeForGateDeSessao(status: number, corpo: { code?: string })
   }
   if (status === 401) {
     if (corpo.code === CODIGO_CONTA_DESATIVADA) registrarContaDesativada();
+    const fora = caminhoAtual === "/login" || caminhoAtual === "/senha";
+    if (!fora) {
+      registrarSessaoVencida(metodo !== "GET", caminhoAtual + (window.location.search ?? ""));
+    }
     esquecerSessao();
-    if (caminhoAtual !== "/login" && caminhoAtual !== "/senha") window.location.assign("/login");
+    if (!fora) window.location.assign("/login");
   }
 }
 
@@ -159,7 +169,9 @@ async function responder<T>(
       code?: string;
     };
     // Recusa de um pedido da sessão já encerrada não vale para quem entrou depois.
-    if (epoca === epocaDaSessao()) redirecionarSeForGateDeSessao(response.status, body);
+    const metodo = rest.method ?? "GET";
+    if (epoca === epocaDaSessao()) redirecionarSeForGateDeSessao(response.status, body, metodo);
+    else if (response.status === 401 && metodo !== "GET") registrarEnvioPerdido();
     sinalizarBloqueioDeLicenca(response.status, body);
     const message = mensagemDeErro(
       rest.method ?? "GET",
@@ -256,6 +268,7 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
       message?: string | string[];
       code?: string;
     };
+    redirecionarSeForGateDeSessao(response.status, body, "POST");
     sinalizarBloqueioDeLicenca(response.status, body);
     const message = mensagemDeErro(
       "POST",
@@ -280,6 +293,7 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; fileName:
   const response = await buscar(`${API_BASE_URL}${path}`, { headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    redirecionarSeForGateDeSessao(response.status, body);
     const message = mensagemDeErro(
       "GET",
       response.status,
@@ -361,6 +375,7 @@ export async function apiUploadWithProgress<T>(
       } catch {
         /* corpo não-JSON: mantém a mensagem genérica com o status real */
       }
+      redirecionarSeForGateDeSessao(xhr.status, {}, "POST");
       reject(new ApiError(xhr.status, message));
     };
 

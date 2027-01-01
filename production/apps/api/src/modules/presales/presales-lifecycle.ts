@@ -23,7 +23,7 @@ export interface LiderDireto {
 /**
  * O líder direto: o gerente da equipe e, não havendo equipe, o administrador da organização.
  *
- * Três casos, e o terceiro é o que a leitura apressada esquece:
+ * Os casos (só conta quem está ativo):
  *
  * 1. a pessoa está numa equipe com gerente → o gerente;
  * 2. a pessoa não está em equipe nenhuma (ou a equipe não tem gerente) → o administrador, que é o
@@ -31,7 +31,9 @@ export interface LiderDireto {
  * 3. **a pessoa É a gerente da própria equipe** → o administrador, e não ela mesma. Ninguém
  *    aprova o próprio pedido; devolver o solicitante como aprovador transformaria a "aprovação do
  *    líder direto" num clique a mais para quem já podia tudo. É a mesma decisão que o PreSales
- *    tomou na devolução — "o gerente que devolve uma demanda não pede aprovação a si mesmo".
+ *    tomou na devolução — "o gerente que devolve uma demanda não pede aprovação a si mesmo";
+ * 4. **não há mais ninguém habilitado** e quem pede é administrador → ele mesmo decide, e o
+ *    registro mostra que quem pediu e quem decidiu são a mesma pessoa (regra da casa, LOTE12).
  *
  * Havendo mais de um administrador, o do `is_master_email` vence (a coluna existe desde a 0064
  * exatamente para nomear quem responde pela instalação); sem ele, o mais antigo — determinístico,
@@ -51,10 +53,18 @@ export async function resolverLiderDireto(
     const equipe = await trx
       .selectFrom("teams")
       .leftJoin("users", "users.id", "teams.manager_user_id")
-      .select(["teams.manager_user_id as managerId", "users.name as managerName"])
+      .select([
+        "teams.manager_user_id as managerId",
+        "users.name as managerName",
+        "users.status as managerStatus",
+      ])
       .where("teams.id", "=", solicitante.teamId)
       .executeTakeFirst();
-    if (equipe?.managerId && equipe.managerId !== solicitanteId) {
+    if (
+      equipe?.managerId &&
+      equipe.managerId !== solicitanteId &&
+      equipe.managerStatus === "ativo"
+    ) {
       return { userId: equipe.managerId, kind: "team_manager", name: equipe.managerName ?? null };
     }
   }
@@ -63,12 +73,22 @@ export async function resolverLiderDireto(
     .selectFrom("users")
     .select(["id", "name", "is_master_email as isMaster"])
     .where("role", "=", "org_admin")
+    .where("status", "=", "ativo")
     .where("id", "!=", solicitanteId)
     .orderBy("is_master_email", "desc")
     .orderBy("created_at", "asc")
     .executeTakeFirst();
 
-  return { userId: admin?.id ?? null, kind: "org_admin", name: admin?.name ?? null };
+  if (admin) return { userId: admin.id, kind: "org_admin", name: admin.name ?? null };
+
+  const proprio = await trx
+    .selectFrom("users")
+    .select(["id", "name"])
+    .where("id", "=", solicitanteId)
+    .where("role", "=", "org_admin")
+    .where("status", "=", "ativo")
+    .executeTakeFirst();
+  return { userId: proprio?.id ?? null, kind: "org_admin", name: proprio?.name ?? null };
 }
 
 /**

@@ -10,6 +10,8 @@ export interface Substituto {
   url: string;
   mensagens: Map<string, { corpo: Record<string, unknown>; recibo: string }>;
   leituras: string[];
+  /** Cada POST de mensagem como chegou: chave de idempotência e corpo. */
+  recebidos: { chave: string; corpo: Record<string, unknown> }[];
   pedidos: number;
   /** `cair_apos_gravar`: grava e derruba a conexão; um número: responde aquele status. */
   modo: "normal" | "cair_apos_gravar" | number;
@@ -28,6 +30,7 @@ export async function subirSubstituto(chave: string): Promise<Substituto> {
   const s = {
     mensagens: new Map(),
     leituras: [] as string[],
+    recebidos: [] as Substituto["recebidos"],
     pedidos: 0,
     modo: "normal",
     anuncia: true,
@@ -58,6 +61,7 @@ export async function subirSubstituto(chave: string): Promise<Substituto> {
       }
       if (!/^\/demands\/[^/]+\/messages$/.test(caminho)) return responder(404, {});
       s.pedidos++;
+      s.recebidos.push({ chave: String(req.headers["idempotency-key"]), corpo });
       if (typeof s.modo === "number") return responder(s.modo, { error: "message_conflict" });
       const id = String(corpo.message_id);
       if (req.headers["idempotency-key"] !== id || corpo.schema_version !== 1) {

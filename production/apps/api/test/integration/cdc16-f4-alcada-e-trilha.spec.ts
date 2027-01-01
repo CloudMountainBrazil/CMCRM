@@ -173,7 +173,7 @@ describe("cdc16 F4: a alçada que não reabre (D24) e a trilha de valor (D21)", 
 
     expect(resposta.status).toBe(400);
     expect(String(resposta.body.message)).toContain("CMPCP");
-    expect(String(resposta.body.message)).toContain("D24");
+    expect(String(resposta.body.message)).toContain("já aconteceu lá");
 
     // E o estado dela NÃO mudou: recusar tem de ser inerte, não meio-caminho.
     const linha = await getMigratorDb()

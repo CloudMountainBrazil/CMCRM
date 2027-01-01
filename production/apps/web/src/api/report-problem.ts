@@ -1,4 +1,4 @@
-import { ApiError } from "./client.js";
+import { ApiError, redirecionarSeForGateDeSessao } from "./client.js";
 import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
 
@@ -46,6 +46,7 @@ export async function reportProblem(input: ReportProblemInput): Promise<ReportPr
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `POST /report-problem -> ${response.status}`);
+    redirecionarSeForGateDeSessao(response.status, body, "POST");
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<ReportProblemResponseDto>;

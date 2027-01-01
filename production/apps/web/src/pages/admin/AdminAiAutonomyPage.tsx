@@ -24,7 +24,7 @@ const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
   { value: "pacote_aprovacao", label: "Pacote de aprovação" },
   { value: "aprovacao_antes_envio", label: "Aprovação antes do envio" },
   { value: "sempre_humana", label: "Sempre humana" },
-  { value: "n5_opcional", label: "N5 opcional" },
+  { value: "n5_opcional", label: "Automático (opcional)" },
 ];
 
 /**

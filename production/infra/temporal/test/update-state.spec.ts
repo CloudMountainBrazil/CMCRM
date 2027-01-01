@@ -185,7 +185,7 @@ describe("executarApplyUpdate", () => {
     );
 
     expect(detalhe).toContain("NÃO aplicado");
-    expect(detalhe).toContain("D5");
+    expect(detalhe).toContain("não existe servidor de produção");
 
     const linha = await db.selectFrom("platform_update_history").selectAll().executeTakeFirst();
     expect(linha?.origin).toBe("cmsaas_command");
@@ -301,7 +301,7 @@ describe("apply_update pelo caminho do inbox (a ponta que o CMSaaS aciona)", () 
       .where("cmsaas_command_id", "=", commandId)
       .executeTakeFirst();
     expect(comando?.outcome).toBe("registrado_sem_executor");
-    expect(comando?.outcome_detail).toContain("D5");
+    expect(comando?.outcome_detail).toContain("não existe servidor de produção");
     // Sem executor, nada entra no histórico de atualizações: registrar duas vezes o mesmo comando
     // (uma pelo executor, outra pelo caminho sem executor) faria a tela contar solicitações que
     // não existiram.

@@ -160,7 +160,7 @@ Expurgo, esquecimento e `POST /privacy/anonymize` recebem `senha` no corpo (cont
 | `GET /api/approvals/pending-count` | — | Não conta o pedido da própria pessoa. |
 | `GET /api/today/overview` | `pending.approvals[].aguardandoDe` | Preenchido no pedido próprio: com quem está. |
 | `GET /api/today/overview` | `focus.opportunities[].hasNextAction` | Há próxima ação registrada. |
-| Demandas da oportunidade (CMPCP) | `cancelamentos[].viewerCanDecide` | Líder nomeado ou administrador. |
+| Demandas da oportunidade (CMPCP) | `cancelamentos[].viewerCanDecide` | Líder nomeado ou administrador; o próprio solicitante só quando não há outra pessoa habilitada. `approverIsRequester` e `selfDecided` marcam esse caso. |
 | `GET /api/auth/cmiam/contingency/grants` | `pending[].viewerCanApprove` | `false` para quem pediu e para o alvo. |
 
 No web, toda frase de erro de chamada sai de `apps/web/src/api/mensagem-de-erro.ts`, e resposta 200 sem corpo vira `null`.

@@ -2264,7 +2264,7 @@ export async function renewGmailWatchActivity(
       const topicName = process.env.GOOGLE_PUBSUB_TOPIC;
       if (!topicName)
         throw new Error(
-          "GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail (ADR 0008).",
+          "GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail.",
         );
       const client = createGoogleOAuth2Client(config);
       await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
@@ -2315,7 +2315,7 @@ export async function renewCalendarWatchActivity(
       const webhookUrl = process.env.GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL;
       if (!webhookUrl)
         throw new Error(
-          "GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL ausente — necessário para o watch real do Calendar (ADR 0008, exige túnel HTTPS público).",
+          "GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL ausente — necessário para o watch real do Calendar (exige túnel HTTPS público).",
         );
       const client = createGoogleOAuth2Client(config);
       await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
@@ -2384,7 +2384,7 @@ export async function renewGraphSubscriptionActivity(
       const notificationUrl = process.env.MS_GRAPH_NOTIFICATION_PUBLIC_URL;
       if (!notificationUrl)
         throw new Error(
-          "MS_GRAPH_NOTIFICATION_PUBLIC_URL ausente — necessário para a subscription real do Graph (ADR 0009, exige túnel HTTPS público).",
+          "MS_GRAPH_NOTIFICATION_PUBLIC_URL ausente — necessário para a subscription real do Graph (exige túnel HTTPS público).",
         );
       const client = createMicrosoftConfidentialClient(config, connection.msTenantId);
       const { accessToken } = await refreshMicrosoftAccessToken(

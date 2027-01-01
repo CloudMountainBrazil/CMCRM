@@ -21,7 +21,7 @@ export function loadMicrosoftOAuthEnvConfig(): MicrosoftOAuthEnvConfig {
   const clientSecret = process.env.MS_OAUTH_CLIENT_SECRET;
   const redirectUri = process.env.MS_OAUTH_REDIRECT_URI;
   if (!clientId || !clientSecret || !redirectUri) {
-    throw new Error("Microsoft 365 não configurado: MS_OAUTH_CLIENT_ID/MS_OAUTH_CLIENT_SECRET/MS_OAUTH_REDIRECT_URI ausentes (ADR 0009).");
+    throw new Error("Microsoft 365 não configurado: MS_OAUTH_CLIENT_ID/MS_OAUTH_CLIENT_SECRET/MS_OAUTH_REDIRECT_URI ausentes.");
   }
   return { clientId, clientSecret, redirectUri };
 }

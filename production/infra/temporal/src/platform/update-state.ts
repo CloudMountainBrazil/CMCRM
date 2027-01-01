@@ -262,7 +262,7 @@ export async function executarApplyUpdate(
 
   const releaseEntreParenteses = releaseId ? ` (release ${releaseId})` : "";
   const partes = [
-    `Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5 do plano de integração), e esta instalação não tem executor de aplicação habilitado.`,
+    `Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM, e esta instalação não tem executor de aplicação habilitado.`,
     `Alvo do comando: ${codeRef}${releaseEntreParenteses}. Versão em execução: ${versaoAtual.version}.`,
     plano.refAlvoExiste
       ? `O plano por peça foi calculado a partir do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Temporal ${plano.tocaTemporal ? "TOCADO" : "não tocado"}.`
@@ -374,7 +374,7 @@ export async function dispararAgendamentoVencido(
 
   const detalhe = [
     `Agendamento de ${solicitanteNome ?? "autor desconhecido"} para ${quando} disparado neste heartbeat.`,
-    "NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5) e esta instalação não tem executor de aplicação habilitado.",
+    "NÃO aplicado: não existe servidor de produção do CMCRM e esta instalação não tem executor de aplicação habilitado.",
     `Alvo: ${codeRef}. Versão em execução: ${versaoAtual.version}.`,
     plano.refAlvoExiste
       ? `Plano por peça calculado do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Temporal ${plano.tocaTemporal ? "TOCADO" : "não tocado"}.`

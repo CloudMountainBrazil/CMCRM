@@ -442,7 +442,7 @@ export class OrganizationsService {
       (await this.hasAnyOrganization())
     ) {
       throw new ConflictException(
-        "esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)",
+        "esta instalação já possui uma organização — bootstrap é single-shot",
       );
     }
 
@@ -510,7 +510,7 @@ export class OrganizationsService {
           .executeTakeFirst();
         if (already)
           throw new ConflictException(
-            "esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)",
+            "esta instalação já possui uma organização — bootstrap é single-shot",
           );
       }
 

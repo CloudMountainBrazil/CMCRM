@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, ApiError } from "./client.js";
+import { apiGet, apiPatch, apiPost, ApiError, redirecionarSeForGateDeSessao } from "./client.js";
 import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
 
@@ -110,6 +110,7 @@ export async function uploadMeetingRecording(meetingId: string, file: File): Pro
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `upload -> ${response.status}`);
+    redirecionarSeForGateDeSessao(response.status, body, "POST");
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<MeetingDto>;
@@ -141,6 +142,7 @@ export async function uploadOpportunityVoiceNote(
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `upload -> ${response.status}`);
+    redirecionarSeForGateDeSessao(response.status, body, "POST");
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<MeetingDto>;

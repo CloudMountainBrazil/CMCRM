@@ -6,6 +6,8 @@ vi.mock("../auth/sessao.js", () => ({
   epocaDaSessao: () => 0,
   esquecerSessao: vi.fn(),
   registrarContaDesativada: vi.fn(),
+  registrarSessaoVencida: vi.fn(),
+  registrarEnvioPerdido: vi.fn(),
   CODIGO_CONTA_DESATIVADA: "ACCOUNT_DISABLED",
 }));
 

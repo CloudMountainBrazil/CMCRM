@@ -194,7 +194,7 @@ const DETALHE_POR_TIPO: Record<string, string> = {
   // para o caminho em que o executor NÃO está injetado — o reenvio da mesma rodada, que roda
   // sem executores de propósito para não abrir recursão (ver `activities.ts`).
   apply_update:
-    "Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5 do plano de integração). Nenhum executor de atualização estava disponível nesta rodada.",
+    "Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM. Nenhum executor de atualização estava disponível nesta rodada.",
   force_kb_sync:
     "Recebido e confirmado, mas NÃO executado: o CMCRM não sincroniza base de conhecimento com o CMSaaS.",
 };

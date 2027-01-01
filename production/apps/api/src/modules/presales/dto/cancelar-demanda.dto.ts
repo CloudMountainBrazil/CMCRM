@@ -11,7 +11,7 @@ import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-val
 export class PedirCancelamentoDto {
   @ApiProperty({ description: "Por que a demanda deve ser cancelada. Viaja ao CMPCP." })
   @IsString()
-  @MinLength(10, { message: "a justificativa precisa ter ao menos 10 caracteres (D18)" })
+  @MinLength(10, { message: "a justificativa precisa ter ao menos 10 caracteres" })
   @MaxLength(2000)
   justification!: string;
 }

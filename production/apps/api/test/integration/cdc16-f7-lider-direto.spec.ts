@@ -97,11 +97,7 @@ describe("cdc16 F7: o líder direto que aprova o cancelamento (D18)", () => {
   it("sem NINGUÉM elegível, devolve nulo — e a rota recusa em vez de aprovar sozinha", async () => {
     const sozinho = await createSyntheticOrg("cdc16-f7-sozinho");
     try {
-      const unico = await createSyntheticUser(
-        sozinho,
-        `unico-${sozinho.slug}@teste.invalid`,
-        "org_admin",
-      );
+      const unico = await createSyntheticUser(sozinho, `unico-${sozinho.slug}@teste.invalid`);
       const lider = await withTenant(getAppDb(), tenantOf(sozinho, unico), (trx) =>
         resolverLiderDireto(trx, unico.id),
       );

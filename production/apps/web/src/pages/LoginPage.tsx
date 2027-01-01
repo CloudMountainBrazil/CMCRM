@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   consultarEntradaUnica,
   consumirAvisoDeEntrada,
+  destinoDepoisDeEntrar,
   entrar,
   iniciarEntradaUnica,
   type EntradaUnica,
@@ -200,13 +201,16 @@ export function LoginPage() {
     setErro(null);
     setEntrando(true);
     try {
-      const { mustChangePassword } = await entrar(
+      const { mustChangePassword, usuario } = await entrar(
         email,
         senha,
         entradaUnica?.mode === "contingency" ? codigo : undefined,
       );
       // A sessão já está gravada nos dois casos — é com ela que a troca obrigatória é feita.
-      await navigate({ to: mustChangePassword ? "/senha" : "/app" });
+      const destino = mustChangePassword ? "/senha" : destinoDepoisDeEntrar(usuario?.id);
+      // Endereço com aba ou filtro não é uma rota do `navigate`: vai pela barra de endereço.
+      if (destino === "/app" || destino === "/senha") await navigate({ to: destino });
+      else window.location.assign(destino);
     } catch (falha: unknown) {
       setErro(falha instanceof Error ? falha.message : "não foi possível entrar. Tente de novo.");
       setEntrando(false);
