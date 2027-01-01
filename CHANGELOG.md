@@ -2,6 +2,15 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## No DEV desde 01/01/2027 — contagem de leituras e conferências por organização (LOTE21, 01/01/2027)
+
+- **Enviar de novo** recomeça a contagem de leituras do arquivo. Clicar várias vezes durante a espera não aproxima o envio da parada.
+- Só leituras seguidas contam: uma que dê certo zera a contagem, mesmo que o envio falhe depois.
+- Qualquer erro de leitura do disco entra no limite de 10, inclusive falha de E/S e montagem de rede perdida.
+- Quando a lista de verticais ou a limpeza falha em uma organização, só ela repete, com espera de 1 a 30 minutos. As outras seguem a cada 30 minutos.
+- O aviso de falha na tela some também com mais de um worker.
+- Migração `0306`, troca só uma função do banco.
+
 ## No DEV desde 01/01/2027 — arquivo ilegível tenta de novo antes de parar (LOTE20, 01/01/2027)
 
 - Arquivo que o CRM não consegue ler deixa de parar na primeira tentativa: são 10 leituras, com espera crescente (cerca de 36 minutos), e só então para com o motivo na tela. Se o arquivo volta antes disso, a demanda sai sozinha. Os envios seguintes da mesma demanda esperam; as outras demandas não.

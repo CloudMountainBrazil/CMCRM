@@ -402,9 +402,6 @@ export interface UploadResultado {
 /** Leituras que falham, com a pasta acessível, antes de desistir: cerca de 36 minutos de espera. */
 export const TETO_DE_LEITURAS = 10;
 
-/** Erros que são do arquivo, quando a pasta de guarda está acessível. */
-const ERRO_DO_ARQUIVO = new Set(["ENOENT", "EACCES", "EPERM", "EISDIR", "ENOTDIR"]);
-
 /** Vai tentar de novo, e a leitura conta para o teto. */
 export class ArquivoIlegivel extends Aguardar {}
 
@@ -425,7 +422,13 @@ async function raizAcessivel(raiz: string): Promise<boolean> {
  */
 export async function subirDocumento(
   db: Kysely<Database>,
-  input: { organizationId: string; demandDocumentId: string; falhasDeLeitura?: number },
+  input: {
+    organizationId: string;
+    demandDocumentId: string;
+    falhasDeLeitura?: number;
+    /** A leitura deu certo depois de ter falhado. */
+    aoLer?: () => Promise<void>;
+  },
 ): Promise<UploadResultado> {
   const linha = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
     trx
@@ -543,8 +546,8 @@ export async function subirDocumento(
         "O CRM não está alcançando a pasta onde guarda os arquivos. Vai tentar de novo sozinho.",
       );
     }
+    // Qualquer erro de leitura (EIO, ESTALE…) tem teto.
     const codigo = (erro as NodeJS.ErrnoException).code ?? "";
-    if (!ERRO_DO_ARQUIVO.has(codigo)) throw erro;
     const falha =
       codigo === "ENOENT"
         ? "O arquivo não está mais no disco do CRM"
@@ -559,6 +562,7 @@ export async function subirDocumento(
     await marcarUpload(db, input, "falhou", detalhe);
     return { ok: false, status: 0, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
   }
+  if (input.falhasDeLeitura) await input.aoLer?.();
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
       .updateTable("presales_demand_documents")

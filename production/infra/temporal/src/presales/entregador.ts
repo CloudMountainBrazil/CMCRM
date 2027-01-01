@@ -31,10 +31,16 @@ const POSSE = sql`interval '3 minutes'`;
 const ESPERA_MAXIMA_MS = 15 * 60_000;
 const INTERVALO_MS = 3_000;
 const CONFERENCIA_MS = 30 * 60_000;
+const REPETIR_ROTINA_MS = 60_000;
 const EM_PARALELO = 8;
 
 export function esperaAposFalha(tentativas: number): number {
   return Math.min(5_000 * 2 ** Math.max(0, tentativas - 1), ESPERA_MAXIMA_MS);
+}
+
+/** Rotina que falhou numa organização: repete só ela, cada vez mais espaçado. */
+export function esperaDaRotina(falhas: number): number {
+  return Math.min(REPETIR_ROTINA_MS * 2 ** Math.max(0, falhas - 1), CONFERENCIA_MS);
 }
 
 /** A causa técnica de uma falha temporária, dita para quem vende. */
@@ -68,6 +74,15 @@ async function enviar(db: Kysely<Database>, item: Item): Promise<Fim> {
         organizationId,
         demandDocumentId: ref,
         falhasDeLeitura: item.falhasDeLeitura,
+        // Só falhas seguidas contam: leu, zera, mesmo que o envio falhe depois.
+        aoLer: () =>
+          withTenant(db, { organizationId }, async (trx) => {
+            await trx
+              .updateTable("presales_update_sends")
+              .set({ falhas_de_leitura: 0 })
+              .where("id", "=", item.id)
+              .execute();
+          }),
       });
       if (!r.ok) throw new RecusaDefinitiva(r.detalhe ?? "O CMPCP recusou o arquivo.");
       return "enviado";
@@ -206,7 +221,7 @@ async function processar(db: Kysely<Database>, visto: Item): Promise<boolean> {
       await gravar(db, item, {
         stopped_at: new Date().toISOString(),
         send_error: erro.message,
-        attempts: item.tentativas + 1,
+        attempts: sql`attempts + 1`,
         refused: true,
         // Quem mandar de novo recomeça a contagem.
         falhas_de_leitura: 0,
@@ -219,8 +234,11 @@ async function processar(db: Kysely<Database>, visto: Item): Promise<boolean> {
       }
       await gravar(db, item, {
         send_error: causaEmPortugues(erro),
-        attempts: item.tentativas + 1,
-        ...(erro instanceof ArquivoIlegivel ? { falhas_de_leitura: item.falhasDeLeitura + 1 } : {}),
+        // Somado no banco: um "Enviar de novo" durante a tentativa não é desfeito.
+        attempts: sql`attempts + 1`,
+        ...(erro instanceof ArquivoIlegivel
+          ? { falhas_de_leitura: sql`falhas_de_leitura + 1` }
+          : {}),
         next_attempt_at: new Date(Date.now() + esperaAposFalha(item.tentativas + 1)).toISOString(),
       });
     }
@@ -237,15 +255,16 @@ const ROTINAS: Record<Rotina, string> = {
   retencao: "retenção da fila",
 };
 
-/** O que já se sabe de cada (organização, rotina): registro e gravação só quando muda. */
-const situacao = new Map<string, { falhou: boolean; gravado: boolean }>();
+/** O que este processo já registrou no log. A situação de verdade é a do banco. */
+const avisados = new Set<string>();
 
 /** Grupos cuja posse ou gravação falhou, por organização. */
 const presos = new Map<string, Map<string, unknown>>();
 
 /**
- * Anota se a rotina está falhando só nesta organização, para o administrador dela ver na tela.
- * A primeira passada com sucesso depois de reiniciar apaga o que tenha ficado.
+ * Anota no banco se a rotina está falhando nesta organização, para o administrador dela ver na
+ * tela. Grava sempre (sem linha nova nem apagada, a trilha não muda): com mais de um worker, o
+ * que um deles lembra não vale.
  */
 async function anotar(
   db: Kysely<Database>,
@@ -256,28 +275,34 @@ async function anotar(
 ): Promise<void> {
   const chave = `${organizationId}:${rotina}`;
   const falhou = erro !== undefined;
-  const antes = situacao.get(chave);
-  if (antes?.falhou === falhou && antes.gravado) return;
-  if (falhou && !antes?.falhou) {
+  if (!falhou) avisados.delete(chave);
+  else if (!avisados.has(chave)) {
+    avisados.add(chave);
     avisar(`${ROTINAS[rotina]}, organização ${organizationId}: ${nomeDoErro(erro)}`);
   }
-  let gravado = true;
   try {
     await withTenant(db, { organizationId }, async (trx) => {
-      if (!falhou) {
-        await trx.deleteFrom("presales_envio_falhas").where("rotina", "=", rotina).execute();
+      if (falhou) {
+        await trx
+          .insertInto("presales_envio_falhas")
+          .values({ organization_id: organizationId, rotina })
+          .onConflict((oc) => oc.doNothing())
+          .execute();
         return;
       }
-      await trx
-        .insertInto("presales_envio_falhas")
-        .values({ organization_id: organizationId, rotina })
-        .onConflict((oc) => oc.doNothing())
-        .execute();
+      let apagar = trx.deleteFrom("presales_envio_falhas").where("rotina", "=", rotina);
+      // Item aberto ainda em posse pode ser o que outro worker não conseguiu gravar.
+      if (rotina === "envios") {
+        apagar = apagar.where(
+          sql<boolean>`not exists (select 1 from presales_update_sends s
+            where s.done_at is null and s.stopped_at is null and s.locked_until is not null)`,
+        );
+      }
+      await apagar.execute();
     });
   } catch {
-    gravado = false;
+    // A próxima volta grava.
   }
-  situacao.set(chave, { falhou, gravado });
 }
 
 /** Uma tentativa que não deixa a falha de uma organização subir para as outras. */
@@ -290,7 +315,7 @@ async function tentar(
   presos.set(item.organizationId, grupos);
   try {
     const feito = await processar(db, item);
-    if (feito) grupos.delete(item.grupo);
+    grupos.delete(item.grupo);
     return feito;
   } catch (erro) {
     grupos.set(item.grupo, erro);
@@ -338,8 +363,10 @@ export async function entregarPendentes(
 export async function conferirListasDeVerticais(
   db: Kysely<Database>,
   avisar: (erro: string) => void = console.error,
-): Promise<boolean> {
-  return porOrganizacao(db, "verticais", avisar, (trx, organizationId) =>
+  agenda?: Agenda,
+  agora = Date.now(),
+): Promise<void> {
+  const fazer = (trx: Transaction<Database>, organizationId: string) =>
     sql`insert into presales_update_sends (organization_id, kind, ref_id, grupo,
             idempotency_key, sent_at, refused)
           select s.organization_id, 'verticais', s.organization_id, 'verticais',
@@ -352,8 +379,8 @@ export async function conferirListasDeVerticais(
                or not exists (select 1 from presales_update_sends f
                  where f.kind = 'verticais' and f.done_at > now() - interval '24 hours'))`.execute(
       trx,
-    ),
-  );
+    );
+  return porOrganizacao(db, "verticais", avisar, fazer, agenda, agora);
 }
 
 /**
@@ -363,31 +390,40 @@ export async function conferirListasDeVerticais(
 export async function apagarEnviosAntigos(
   db: Kysely<Database>,
   avisar: (erro: string) => void = console.error,
-): Promise<boolean> {
-  return porOrganizacao(db, "retencao", avisar, (trx) =>
-    sql`delete from presales_update_sends where done_at < now() - interval '90 days'`.execute(trx),
-  );
+  agenda?: Agenda,
+  agora = Date.now(),
+): Promise<void> {
+  const fazer = (trx: Transaction<Database>) =>
+    sql`delete from presales_update_sends where done_at < now() - interval '90 days'`.execute(trx);
+  return porOrganizacao(db, "retencao", avisar, fazer, agenda, agora);
 }
 
-/** Rotina por organização: a falha de uma fica anotada e não impede as outras. */
+/** Quando cada (organização, rotina) roda de novo. Sem agenda, roda em todas já. */
+export type Agenda = Map<string, { em: number; falhas: number }>;
+
+/** Rotina por organização: a falha de uma fica anotada e não muda o ritmo das outras. */
 async function porOrganizacao(
   db: Kysely<Database>,
   rotina: Rotina,
   avisar: (erro: string) => void,
   fazer: (trx: Transaction<Database>, organizationId: string) => Promise<unknown>,
-): Promise<boolean> {
-  let todas = true;
+  agenda: Agenda | undefined,
+  agora: number,
+): Promise<void> {
   for (const { id: organizationId } of await organizacoesAgendadas(db)) {
+    const chave = `${organizationId}:${rotina}`;
+    const marcada = agenda?.get(chave);
+    if (marcada && marcada.em > agora) continue;
     let falha: unknown;
     try {
       await withTenant(db, { organizationId }, (trx) => fazer(trx, organizationId));
     } catch (erro) {
       falha = erro ?? new Error("erro");
-      todas = false;
     }
+    const falhas = falha === undefined ? 0 : (marcada?.falhas ?? 0) + 1;
+    agenda?.set(chave, { em: agora + (falhas ? esperaDaRotina(falhas) : CONFERENCIA_MS), falhas });
     await anotar(db, organizationId, rotina, falha, avisar);
   }
-  return todas;
 }
 
 const nomeDoErro = (erro: unknown) => (erro instanceof Error ? erro.message : "erro");
@@ -399,14 +435,10 @@ export function iniciarEntregador(
 ): () => void {
   const emVoo = new Set<string>();
   let parar = false;
-  let conferirEm = 0;
+  const agenda: Agenda = new Map();
   const volta = async () => {
-    if (Date.now() >= conferirEm) {
-      const verticais = await conferirListasDeVerticais(db, avisar);
-      const retencao = await apagarEnviosAntigos(db, avisar);
-      // Com falha, confere de novo logo: o aviso na tela some quando voltar a funcionar.
-      conferirEm = Date.now() + (verticais && retencao ? CONFERENCIA_MS : 60_000);
-    }
+    await conferirListasDeVerticais(db, avisar, agenda);
+    await apagarEnviosAntigos(db, avisar, agenda);
     for (const item of await naVez(db, avisar)) {
       const vaga = `${item.organizationId}:${item.grupo}`;
       if (emVoo.has(vaga) || emVoo.size >= EM_PARALELO) continue;

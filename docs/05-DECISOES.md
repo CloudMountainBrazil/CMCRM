@@ -5037,6 +5037,10 @@ L13, privacidade: o arquivo do titular alcança as tabelas do parecer (só o que
 
 Duas rodadas consertando envio por envio reprovaram. Decisão do contrato: todo envio entra na transação do ato numa só tabela e sai por um só laço do worker, sem Temporal. Custo aceito: até 3 s entre o ato e a saída, e voltar à imagem anterior deixa a fila nova sem entrega.
 
+## LOTE21 (01/01/2027): a situação da fila vem do banco
+
+Com dois workers, o que um lembrava deixava o aviso preso na tela. O aviso passa a ser gravado a cada volta (repetir não cria linha nem trilha), e o de envios só sai quando nenhum item aberto está em posse, que é o rastro de uma gravação que falhou. A agenda das conferências continua na memória de cada worker: reiniciar só antecipa uma conferência.
+
 ## LOTE20 (01/01/2027): teto para arquivo ilegível e falha por organização na tela
 
 Um erro de leitura pode passar (permissão, volume, cópia em andamento), então parar na primeira tentativa dava demanda parada à toa; repetir para sempre escondia arquivo perdido. Ficou teto de 10 leituras, e a pasta de guarda fora do ar não conta. Custo aceito: os envios seguintes da mesma demanda esperam o teto, para manter a ordem. A falha por organização vai numa tabela própria, lida à parte da fila, porque a própria fila pode ser o que falha.

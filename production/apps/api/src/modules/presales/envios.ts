@@ -134,6 +134,7 @@ export async function reabrirEnvios(
       stopped_at: null,
       send_error: null,
       attempts: 0,
+      falhas_de_leitura: 0,
       next_attempt_at: new Date().toISOString(),
       // `refused` só muda na atualização: nos outros tipos fecha a linha para o código anterior.
       refused: sql<boolean>`kind <> 'atualizacao'`,

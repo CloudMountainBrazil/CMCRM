@@ -1487,6 +1487,11 @@ O dado autenticado é organização, coluna e versão da chave. Quem já escreve
 - Com o envio do cancelamento falho, "Cancelar demanda" continua ao lado de "Enviar cancelamento de novo".
 - Expurgos perdidos antes da 0302 não têm como ser reconstruídos.
 
+## LOTE21 (01/01/2027)
+
+- Provado só em teste: os cinco pontos, com dois workers simulados no mesmo processo. O DEV publicado tem um worker.
+- Depois de uma falha ao gravar um item, o aviso de envios pode durar até 3 minutos (a posse) além da volta ao normal.
+
 ## LOTE20 (01/01/2027)
 
 - Resolvido: `codigos.test.ts` voltou a passar.
