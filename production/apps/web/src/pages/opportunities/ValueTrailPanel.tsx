@@ -36,7 +36,8 @@ const SITUACAO_NA_NOTA: Record<string, string> = {
   draft: "rascunho",
   generated: "elaborada",
   approved: "aprovada",
-  sent: "enviada ao cliente",
+  // O CMPCP entrega ao CRM; quem fala com o cliente é o vendedor.
+  sent: "entregue pelo CMPCP",
   accepted: "aceita",
   rejected: "recusada",
   expired: "vencida",

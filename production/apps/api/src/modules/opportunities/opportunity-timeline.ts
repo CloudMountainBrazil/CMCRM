@@ -163,7 +163,10 @@ export function marcosDoNegocio(
           if (status === "enviada")
             push(
               "proposta_enviada",
-              `${rotulo} enviada ao cliente`,
+              // Proposta do CMPCP é entregue ao CRM; ninguém a enviou ao cliente.
+              str(depois.origin) === "presales"
+                ? `${rotulo} entregue pelo CMPCP`
+                : `${rotulo} enviada ao cliente`,
               // R2-07: proposta do CMPCP com total 0 pode ser "sem preço"; não anuncia zero.
               str(depois.origin) === "presales" && Number(depois.total_value) === 0
                 ? null

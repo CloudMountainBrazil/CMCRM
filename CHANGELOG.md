@@ -2,6 +2,10 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Ainda não publicado — proposta entregue pelo CMPCP (02/01/2027)
+
+- A Trilha de valor e a Linha do tempo do negócio deixam de dizer que a proposta vinda do CMPCP foi "enviada ao cliente". Passam a dizer "entregue pelo CMPCP". Proposta feita no CMCRM continua "enviada ao cliente". Sem migração.
+
 ## Ainda não publicado — acertos do lote 24 (LOTE25, 02/01/2027)
 
 - Negócio com o responsável desativado passa a ser tratado como sem responsável: o aviso de envio ao CMPCP vai ao gestor da equipe e, sem gestor ativo, aos administradores. Envio parado de vez também avisa, uma vez. Quem não pode ver o negócio recebe o aviso sem o nome dele.
