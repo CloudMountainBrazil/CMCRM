@@ -13,9 +13,19 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 }
 
+/**
+ * LOTE25: a volta recusa quando já há CBS/IBS gravado. A conferência é uma restrição, e não um
+ * `select`: a validação lê todas as linhas, sem o recorte de organização (RLS) do migrador.
+ */
 export async function down(db: Kysely<unknown>): Promise<void> {
   const q = (s: string) => sql.raw(s).execute(db);
   await q(`set local lock_timeout = '5s'`);
+  await q(`do $$ begin
+      alter table proposals add constraint volta_0308 check (ibs_cbs is null);
+      alter table proposal_items add constraint volta_0308 check (ibs_cbs is null);
+    exception when check_violation then
+      raise exception 'Há CBS/IBS gravado em proposta: a volta da 0308 apagaria o valor.';
+    end $$`);
   await q(`alter table proposal_items drop column ibs_cbs`);
   await q(`alter table proposals drop column ibs_cbs`);
 }

@@ -5060,3 +5060,10 @@ A fila é transporte, não registro: o concluído sai depois de 90 dias e a tril
 - Ficam sem chave o convite de usuário e a liberação de contingência (a resposta traz senha provisória, que não se guarda) e o envio de arquivo.
 - Limite conhecido: se a API cair depois de gravar o registro e antes de concluir a chave, a repetição é recusada com aviso para conferir a lista. Depois de um reinício, a repetição devolve só os identificadores.
 - Aviso de negócio sem responsável: a "equipe" é a de quem enviou a demanda mais recente, porque o negócio sem dono não tem equipe própria.
+
+## 02/01/2027 — LOTE25: a chave é marcada no commit, e o prazo do retrato parado
+
+- Prazo curto sozinho deixaria duplicar se o processo caísse depois do commit. Por isso a transação que insere marca a chave antes de confirmar (`antesDoCommit`, em `withTenant`). Marcada, a chave não é mais solta. Sem marca e sem sinal por 30 s, a repetição assume o pedido; o processo antigo, se voltar, tem a transação desfeita. Substitui o "limite conhecido" do LOTE24.
+- Quem vê uma oportunidade passou a ser decidido em `packages/db` (`opportunity-scope.ts`), usado pela API e pelo aviso do worker.
+- Retrato de envio parado: prazo proposto de 90 dias, o mesmo dos concluídos. Apaga só o conteúdo guardado na fila; a trilha não é tocada. Aguarda confirmação do dono.
+- CBS/IBS: o formato manda 2 casas e não declara folga, então a comparação é em centavos inteiros.

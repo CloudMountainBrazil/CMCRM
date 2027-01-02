@@ -109,6 +109,14 @@ export interface TodayOverviewDto {
       contactName: string | null;
       lastMessageAt: string | null;
     }>;
+    /** LOTE25: CBS/IBS que não fecha numa proposta recebida do CMPCP. */
+    cmpcpDivergences?: Array<{
+      id: string;
+      opportunityId: string;
+      opportunityName: string;
+      version: number;
+      text: string;
+    }>;
     pendingOpportunityMessages: Array<{
       id: string;
       opportunityId: string;

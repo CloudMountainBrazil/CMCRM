@@ -489,7 +489,9 @@ function PendingSection({
         <PendingCounter
           icon={Tag}
           label="CMPCP"
-          count={pending.pendingOpportunityMessages.length}
+          count={
+            pending.pendingOpportunityMessages.length + (pending.cmpcpDivergences?.length ?? 0)
+          }
           expanded={openPanel === "pendingOpportunityMessages"}
           controls="pendencias-painel-mensagens"
           onClick={() => togglePanel("pendingOpportunityMessages")}
@@ -577,6 +579,7 @@ function PendingSection({
         <div id="pendencias-painel-mensagens">
           <PendingOpportunityMessagesList
             items={pending.pendingOpportunityMessages}
+            divergences={pending.cmpcpDivergences ?? []}
             navigate={navigate}
           />
         </div>
@@ -599,13 +602,34 @@ function PendingSection({
  */
 function PendingOpportunityMessagesList({
   items,
+  divergences,
   navigate,
 }: {
   items: TodayOverviewDto["pending"]["pendingOpportunityMessages"];
+  divergences: NonNullable<TodayOverviewDto["pending"]["cmpcpDivergences"]>;
   navigate: NavigateFn;
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
+      {divergences.length > 0 ? (
+        <>
+          <h3 className="type-eyebrow text-text-muted">Valores a conferir</h3>
+          <ul className="flex flex-col gap-2">
+            {divergences.map((item) => (
+              <li key={item.id} className="flex min-w-0 flex-col">
+                <button
+                  type="button"
+                  onClick={() => void navigate({ to: `/app/opportunities/${item.opportunityId}` })}
+                  className="flex min-w-0 flex-col break-words text-left hover:text-accent"
+                >
+                  <span className="type-aux text-text">{item.opportunityName}</span>
+                  <span className="font-sans type-aux text-warning">{item.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <h3 className="type-eyebrow text-text-muted">Mensagens do CMPCP</h3>
         <span className="font-sans text-xs font-semibold text-text tabular-nums">

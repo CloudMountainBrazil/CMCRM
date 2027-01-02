@@ -34,6 +34,11 @@ const NOMES: Record<EnvioAberto["kind"], string> = {
 /** Depois disto sem sair, mesmo sem erro, a tela mostra: nada fica preso sem aviso. */
 const TOLERANCIA_MS = 2 * 60_000;
 
+/** LOTE25: parado há mais de 90 dias, o retrato sai da fila; não há o que reenviar. */
+function semRetrato(e: EnvioAberto): boolean {
+  return e.kind === "atualizacao" && Boolean(e.parado) && e.corpo === null;
+}
+
 export async function lerEnvios(
   trx: Transaction<Database>,
   filtro: { demandIds?: string[] } = {},
@@ -77,14 +82,15 @@ export async function lerEnvios(
         opportunityId: e.opportunityId,
         oportunidade: oportunidades.find((o) => o.id === e.opportunityId)?.name ?? null,
         desde: e.criadoEm.toISOString(),
-        motivo:
-          e.motivo ??
-          (e.bloqueado
-            ? "Aguardando o envio anterior desta demanda."
-            : "Ainda não saiu. Se continuar assim, avise quem administra o sistema."),
+        motivo: semRetrato(e)
+          ? `${e.motivo ?? "Envio parado."} O conteúdo guardado foi apagado depois de 90 dias: salve a oportunidade para enviar os dados atuais.`
+          : (e.motivo ??
+            (e.bloqueado
+              ? "Aguardando o envio anterior desta demanda."
+              : "Ainda não saiu. Se continuar assim, avise quem administra o sistema.")),
         proximaTentativa:
           e.parado || e.bloqueado || !e.motivo ? null : e.proximaTentativa.toISOString(),
-        podeEnviarDeNovo: !e.bloqueado,
+        podeEnviarDeNovo: !e.bloqueado && !semRetrato(e),
       };
     });
 }
@@ -141,7 +147,8 @@ export async function reabrirEnvios(
       // `refused` só muda na atualização: nos outros tipos fecha a linha para o código anterior.
       refused: sql<boolean>`kind <> 'atualizacao'`,
     })
-    .where("done_at", "is", null);
+    .where("done_at", "is", null)
+    .where(sql<boolean>`(kind <> 'atualizacao' or body is not null)`);
   q =
     "id" in filtro
       ? q.where("id", "=", filtro.id)

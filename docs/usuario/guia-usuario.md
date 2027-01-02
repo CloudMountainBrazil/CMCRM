@@ -291,8 +291,12 @@ Gravar a chave não libera o sistema. O acesso volta quando o CMSaaS enviar uma 
 
 ## CBS e IBS na proposta
 
-Quando o pré-vendas informa CBS e IBS, o detalhe da proposta (aba **Propostas**) mostra o total e o valor de cada linha. Leia a frase abaixo do total: se os valores **já estão incluídos** no preço, não some de novo; se aparecem **só como informação**, eles não estão no valor total. Se a tela avisar que a soma das linhas não fecha, confirme os números com o pré-vendas antes de falar com o cliente.
+Quando o pré-vendas informa CBS e IBS, o detalhe da proposta (aba **Propostas**) mostra o total e o valor de cada linha. Leia a frase abaixo do total: se os valores **já estão incluídos** no preço, não some de novo; se aparecem **só como informação**, eles não estão no valor total. Se os valores não fecharem, a proposta entra como veio e aparece no **Meu Dia**, em **Central de pendências > CMPCP > Valores a conferir**. Confirme os números com o pré-vendas antes de falar com o cliente. O item sai quando chegar uma versão que feche.
 
 ## Clicar duas vezes
 
 Se a tela demorar ou a conexão cair ao criar um registro, pode clicar de novo no mesmo formulário: o registro é criado uma vez só. Para criar outro igual, abra o formulário de novo.
+
+## Envio ao CMPCP parado há mais de 90 dias
+
+O conteúdo guardado desse envio é apagado, e o botão **Enviar de novo** deixa de aparecer. Salve a oportunidade para mandar os dados atuais.

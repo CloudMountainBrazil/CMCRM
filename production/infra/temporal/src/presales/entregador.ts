@@ -465,7 +465,8 @@ export async function conferirListasDeVerticais(
 
 /**
  * Retenção da fila: o concluído há mais de 90 dias sai. O que não foi entregue fica, e o banco
- * impede o contrário (política da 0304). A trilha de auditoria não é tocada.
+ * impede o contrário (política da 0304). Do envio parado há mais de 90 dias sai só o retrato
+ * guardado (LOTE25): a linha, a hora e o motivo da parada ficam. A trilha não é tocada.
  */
 export async function apagarEnviosAntigos(
   db: Kysely<Database>,
@@ -473,8 +474,19 @@ export async function apagarEnviosAntigos(
   agenda?: Agenda,
   agora = Date.now(),
 ): Promise<void> {
-  const fazer = (trx: Transaction<Database>) =>
-    sql`delete from presales_update_sends where done_at < now() - interval '90 days'`.execute(trx);
+  const fazer = async (trx: Transaction<Database>) => {
+    await sql`delete from presales_update_sends
+      where done_at < now() - interval '90 days'`.execute(trx);
+    const vencidos = await sql<{ id: string }>`select id from presales_update_sends
+      where done_at is null and kind = 'atualizacao' and body is not null
+        and stopped_at < now() - interval '90 days'`.execute(trx);
+    // Só abre escrita quando há retrato vencido. Reaberto no meio do caminho não é mais "parado".
+    for (const { id } of vencidos.rows) {
+      await sql`update presales_update_sends set body = null
+        where id = ${id} and done_at is null
+          and stopped_at < now() - interval '90 days'`.execute(trx);
+    }
+  };
   return porOrganizacao(db, "retencao", avisar, fazer, agenda, agora);
 }
 

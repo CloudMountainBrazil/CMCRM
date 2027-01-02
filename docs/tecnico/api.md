@@ -350,8 +350,12 @@ CMSaaS mínimo: `e88b5b21`. Envelopes Ed25519 sobre o JSON canônico profundo; `
 
 ## Criação sem repetir (LOTE24)
 
-`POST` de usuário autenticado aceita `Idempotency-Key: <uuid>`. Mesma pessoa, chave, rota e corpo: um registro só, e o segundo pedido recebe a resposta do primeiro (se ele ainda roda, espera até 10 s; depois, 409). Chave malfeita: 400. Pedido que falha libera a chave. As portas de máquina seguem com o controle próprio.
+`POST` de usuário autenticado aceita `Idempotency-Key: <uuid>`. Mesma pessoa, chave, rota e corpo: um registro só, e o segundo pedido recebe a resposta do primeiro (se ele ainda roda, espera até 10 s; depois, 409). Chave malfeita: 400. Pedido que falha **sem gravar** libera a chave. Processo que morre sem gravar perde o pedido depois de 30 s sem sinal. Depois de gravar, a repetição recebe `201` com o `id` criado (ou 409 "confira a lista", se não der para saber qual). As portas de máquina seguem com o controle próprio.
 
 ## CBS e IBS na proposta recebida (LOTE24)
 
 `POST external/presales/v1/demands/{ref}/proposals` aceita `ibs_cbs` na raiz e em `items[]`: `marca` (`informativo` ou `soma ao preco`), `cbs` e `ibs` obrigatórios dentro do objeto, `ibs_uf` e `ibs_mun` opcionais. Reentrega da mesma versão completa o que faltava; valor diferente segue a regra da versão (substitui antes do envio ao cliente, 409 depois). Reentrega sem o campo não apaga, salvo quando o conteúdo da versão é substituído. Leitura: `ibsCbs` na proposta e no item.
+
+## Divergência de CBS/IBS (LOTE25)
+
+A proposta recebida com soma das linhas diferente do total, `ibs_uf + ibs_mun` diferente de `ibs` ou `taxes.cbs`/`taxes.ibs` diferente de `ibs_cbs` é aceita e gravada como veio. `GET today/overview` lista em `pending.cmpcpDivergences` (`id`, `opportunityId`, `opportunityName`, `version`, `text`), só da versão vigente e do que o leitor pode ver.

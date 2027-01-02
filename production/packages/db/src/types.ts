@@ -1871,6 +1871,11 @@ export interface ChavesDeCriacaoTable {
   resposta: ColumnType<unknown, string | null | undefined, string | null>;
   concluida_em: ColumnType<Date | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** 0310: processo que está com o pedido, último sinal e o que a criação inseriu. */
+  dono: string | null;
+  visto_em: ColumnType<Date, string | undefined, string>;
+  gravada_em: ColumnType<Date | null, string | null | undefined, string | null>;
+  criados: ColumnType<unknown, string | null | undefined, string | null>;
 }
 export interface ProposalsTable {
   id: Generated<string>;

@@ -16,6 +16,7 @@ import {
   resolveOpportunityViewer,
 } from "../permissions/opportunity-scope.js";
 import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
+import { divergenciasDeCbsIbs, type CbsIbs } from "../presales-inbound/inbound-contract.js";
 import {
   assessAccountHealth,
   type AccountHealthSeverity,
@@ -166,6 +167,14 @@ export interface TodayOverviewDto {
       opportunityName: string;
       lastMessageAt: string | null;
       lastMessagePreview: string | null;
+    }>;
+    /** LOTE25: proposta vigente cujo CBS/IBS do CMPCP não fecha; só do que o leitor vê. */
+    cmpcpDivergences: Array<{
+      id: string;
+      opportunityId: string;
+      opportunityName: string;
+      version: number;
+      text: string;
     }>;
     ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
     /**
@@ -661,6 +670,13 @@ export class TodayOverviewService {
       { rows: [], incomplete: true },
     );
 
+    const cmpcpDivergences = await guard(
+      ["pendencias"],
+      "os valores a conferir do CMPCP",
+      () => this.readCmpcpDivergences(tenantContext, viewerEmail),
+      [],
+    );
+
     // ── Distribuição por origem (pizza) ────────────────────────────────────────────────────
     const originRows = await guard(
       ["painel_comercial"],
@@ -761,6 +777,7 @@ export class TodayOverviewService {
           lastMessageAt: thread.lastMessageAt,
           lastMessagePreview: thread.lastMessagePreview,
         })),
+        cmpcpDivergences,
         ambiguousLeads: leads
           .filter((lead) => ambiguousCount(lead) > 0)
           .slice(0, 10)
@@ -848,6 +865,74 @@ export class TodayOverviewService {
       ) as Partial<Record<TodayBlockKey, string>>,
       generatedAt: now.toISOString(),
     };
+  }
+
+  private async readCmpcpDivergences(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      let consulta = trx
+        .selectFrom("proposals as p")
+        .innerJoin("presales_proposal_provenance as pr", "pr.proposal_id", "p.id")
+        .innerJoin("opportunities", "opportunities.id", "p.opportunity_id")
+        .select([
+          "p.id",
+          "p.opportunity_id as opportunityId",
+          "opportunities.name as opportunityName",
+          "pr.presales_version as version",
+          "p.ibs_cbs",
+          "p.cbs_value",
+          "p.ibs_value",
+        ])
+        .where("p.ibs_cbs", "is not", null)
+        .where("p.presales_discarded_at", "is", null)
+        .where("p.archived_at", "is", null)
+        .where("opportunities.deleted_at", "is", null)
+        // Só a versão vigente: a nova, correta, tira a pendência da anterior.
+        .where(
+          sql<boolean>`not exists (select 1 from presales_proposal_provenance n
+            join proposals np on np.id = n.proposal_id
+            where n.demand_id = pr.demand_id
+              and coalesce(n.chain_id, n.presales_proposal_id)
+                = coalesce(pr.chain_id, pr.presales_proposal_id)
+              and n.presales_version > pr.presales_version
+              and np.presales_discarded_at is null)`,
+        );
+      const recorte = await resolveOpportunityScopeCondition(
+        trx,
+        await resolveOpportunityViewer(trx, viewerEmail),
+      );
+      if (recorte) consulta = consulta.where(recorte);
+      const propostas = await consulta.orderBy("p.created_at", "desc").limit(500).execute();
+      if (!propostas.length) return [];
+      const linhas = await trx
+        .selectFrom("proposal_items")
+        .select(["proposal_id", "ibs_cbs"])
+        .where(
+          "proposal_id",
+          "in",
+          propostas.map((p) => p.id),
+        )
+        .execute();
+      const numero = (v: string | null) => (v === null ? undefined : Number(v));
+      return propostas.flatMap((p) => {
+        const achados = divergenciasDeCbsIbs(
+          p.ibs_cbs as unknown as CbsIbs,
+          linhas
+            .filter((l) => l.proposal_id === p.id)
+            .map((l) => (l.ibs_cbs as unknown as CbsIbs | null) ?? undefined),
+          { cbs: numero(p.cbs_value), ibs: numero(p.ibs_value) },
+        );
+        if (!achados.length) return [];
+        return [
+          {
+            id: p.id,
+            opportunityId: p.opportunityId,
+            opportunityName: p.opportunityName,
+            version: p.version,
+            text: `Proposta v${p.version} do CMPCP: ${achados.join(" ")} Os valores ficaram como vieram; confira no CMPCP.`,
+          },
+        ];
+      });
+    });
   }
 
   /**

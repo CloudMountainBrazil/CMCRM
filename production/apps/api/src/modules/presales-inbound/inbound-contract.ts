@@ -1099,14 +1099,37 @@ export interface CbsIbs {
 }
 
 /**
- * LOTE24: a soma das linhas fecha com o total (em centavos)? Linha sem o campo conta como zero: o
- * CMPCP não manda total parcial. Divergência não recusa nada: grava o que veio e avisa.
+ * LOTE24/25: o que não fecha no CBS/IBS recebido, em texto para a pessoa. Nada é recusado nem
+ * alterado: grava o que veio e leva a divergência às Pendências. O formato manda 2 casas e não
+ * declara folga, então a conta é em centavos inteiros (diferença de 1 centavo aparece). Linha sem
+ * o campo conta como zero: o CMPCP não manda total parcial.
  */
-export function somaDeCbsIbsDiverge(total: CbsIbs, linhas: ReadonlyArray<CbsIbs | undefined>) {
+export function divergenciasDeCbsIbs(
+  total: CbsIbs | undefined,
+  linhas: ReadonlyArray<CbsIbs | undefined>,
+  impostos: { cbs?: number; ibs?: number } = {},
+): string[] {
+  if (!total) return [];
   const centavos = (n: number | undefined) => Math.round((n ?? 0) * 100);
-  return (["cbs", "ibs"] as const).some(
-    (k) => linhas.reduce((soma, l) => soma + centavos(l?.[k]), 0) !== centavos(total[k]),
-  );
+  const reparte = (v: CbsIbs) =>
+    v.ibs_uf === undefined ||
+    v.ibs_mun === undefined ||
+    centavos(v.ibs_uf) + centavos(v.ibs_mun) === centavos(v.ibs);
+  const achados: string[] = [];
+  for (const k of ["cbs", "ibs"] as const) {
+    const nome = k.toUpperCase();
+    const soma = linhas.reduce((n, l) => n + centavos(l?.[k]), 0);
+    if (soma !== centavos(total[k])) {
+      achados.push(`A soma de ${nome} das linhas é diferente do total da proposta.`);
+    }
+    if (impostos[k] !== undefined && centavos(impostos[k]) !== centavos(total[k])) {
+      achados.push(`O CMPCP mandou dois totais diferentes de ${nome}.`);
+    }
+  }
+  if (!reparte(total) || linhas.some((l) => l && !reparte(l))) {
+    achados.push("IBS do estado mais o do município é diferente do IBS.");
+  }
+  return achados;
 }
 
 /** Chaves sempre na mesma ordem: a reentrega compara texto com texto. */
@@ -1514,16 +1537,12 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
     };
   }
 
-  if (
-    totalCbsIbs &&
-    somaDeCbsIbsDiverge(
-      totalCbsIbs,
-      itens.map((i) => i.ibs_cbs),
-    )
-  ) {
-    new Logger("PresalesInbound").warn(
-      `proposta ${presalesId} v${versao}: a soma de CBS/IBS das linhas difere do total informado.`,
-    );
+  for (const achado of divergenciasDeCbsIbs(
+    totalCbsIbs,
+    itens.map((i) => i.ibs_cbs),
+    { cbs, ibs },
+  )) {
+    new Logger("PresalesInbound").warn(`proposta ${presalesId} v${versao}: ${achado}`);
   }
 
   return {

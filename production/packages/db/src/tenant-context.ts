@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 
@@ -45,6 +46,12 @@ export interface TenantContext {
  * mesmo sob reuso agressivo de conexão (`pg.Pool`). A variante `false` (nível de sessão)
  * vaza tenant entre requisições que reusam a mesma conexão — não usar.
  */
+/**
+ * LOTE25: o que precisa ir no MESMO commit de uma gravação (hoje, a marca da chave de criação).
+ * Roda depois do que a transação fez e antes do commit; quem não registra nada não paga nada.
+ */
+export const antesDoCommit = new AsyncLocalStorage<(trx: Transaction<Database>) => Promise<void>>();
+
 export async function withTenant<T>(
   db: Kysely<Database>,
   context: TenantContext,
@@ -70,7 +77,9 @@ export async function withTenant<T>(
       set_config('app.current_trace_id', ${context.traceId ?? null}, true),
       set_config('app.current_actor_service', ${context.actorService ?? null}, true),
       set_config('app.current_actor_context', ${actorContext}, true)`.execute(trx);
-    return fn(trx);
+    const resultado = await fn(trx);
+    await antesDoCommit.getStore()?.(trx);
+    return resultado;
   });
 }
 

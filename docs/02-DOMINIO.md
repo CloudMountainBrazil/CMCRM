@@ -257,3 +257,8 @@ Retenção (0294): `radar_entries` (sem lead, por `checked_at`, com `radar_pendi
 
 - `proposals.ibs_cbs` e `proposal_items.ibs_cbs` (0308, jsonb, nulo = não veio): `{ marca: "informativo" | "soma ao preco", cbs, ibs, ibs_uf?, ibs_mun? }`, valores na moeda da proposta. "soma ao preco" já está em `line_total`/`total_value`; o CMCRM nunca soma. `cbs_value`/`ibs_value` continuam como eram.
 - `chaves_de_criacao` (0309, RLS forçada): organização, usuário, chave, rota e hash do corpo. Guarda da resposta só identificadores, números e booleanos; linha com mais de um dia é apagada no pedido seguinte da mesma pessoa. Fora do pacote de exportação; inserção e exclusão vão para a trilha.
+
+## LOTE25 (02/01/2027): marca da chave de criação e retrato parado
+
+- `chaves_de_criacao` ganha (0310) `dono` (processo com o pedido), `visto_em` (sinal a cada 5 s), `gravada_em` e `criados` (`[{t, id}]` das linhas inseridas, tiradas da trilha). Os dois últimos são escritos na mesma transação da criação.
+- `presales_update_sends`: atualização parada há mais de 90 dias fica com `body` nulo; `stopped_at`, `send_error` e a linha ficam, sem prazo.

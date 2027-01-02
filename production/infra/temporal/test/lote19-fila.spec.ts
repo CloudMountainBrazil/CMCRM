@@ -320,10 +320,13 @@ describe("LOTE19: a fila", () => {
     await apagarEnviosAntigos(getAppDb());
     await apagarEnviosAntigos(getAppDb());
 
-    expect((await itens(d)).map((i) => (i.body as { note: string }).note)).toEqual([
-      "concluido-novo",
-      "esperando-velho",
-      "parado-velho",
+    // LOTE25 (Be): o parado há mais de 90 dias fica na fila, só sem o retrato.
+    expect(
+      (await itens(d)).map((i) => [(i.body as { note: string } | null)?.note, !!i.stopped_at]),
+    ).toEqual([
+      ["concluido-novo", false],
+      ["esperando-velho", false],
+      [undefined, true],
     ]);
     const depois = new Set(await trilha());
     expect(antes.filter((id) => !depois.has(id))).toEqual([]);

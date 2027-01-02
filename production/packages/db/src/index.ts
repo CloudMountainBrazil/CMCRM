@@ -11,7 +11,7 @@ export { passagemNaoRepetida } from "./stage-history.js";
 export { registrarCertame, oportunidadesDiretas, oportunidadeDireta } from "./certame.js";
 export type { CertameInformado, CertameRegistrado, FonteDoCertame } from "./certame.js";
 export { fusoDaOrganizacao, inicioDoPeriodo, fimDoPeriodo, mesNoFuso } from "./periodo.js";
-export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
+export { withTenant, withScheduler, withAuth, antesDoCommit } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
@@ -294,3 +294,14 @@ export {
 export { scanWithClamav, type ScanResult, type ScanVerdict } from "./clamav.js";
 export { resolveMeetingRowCondition } from "./meeting-scope.js";
 export * from "./envios-cmpcp.js";
+export { resolveOpportunityScopeCondition } from "./opportunity-scope.js";
+export type { OpportunityViewerScope } from "./opportunity-scope.js";
+export {
+  PERFIS_COMERCIAIS_QUE_ATRIBUEM,
+  PERFIS_COMERCIAIS_DONOS_DE_ADMIN,
+  PERFIS_COMERCIAIS_QUE_TROCAM_DONO,
+  perfilComercialPodeAtribuir,
+  perfilComercialPodeSerDono,
+  perfilComercialPodeTrocarDono,
+  perfilComercialUsaFilaDeDono,
+} from "./perfis-de-dono.js";

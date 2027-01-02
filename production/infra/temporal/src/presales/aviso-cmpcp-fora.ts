@@ -1,4 +1,12 @@
-import { enviosAbertos, withTenant, type Database, type EnvioAberto } from "db";
+import {
+  enviosAbertos,
+  perfilComercialPodeTrocarDono,
+  perfilComercialUsaFilaDeDono,
+  resolveOpportunityScopeCondition,
+  withTenant,
+  type Database,
+  type EnvioAberto,
+} from "db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 /**
@@ -10,6 +18,9 @@ import { sql, type Kysely, type Transaction } from "kysely";
  * enviou a demanda (o negócio sem dono não tem equipe própria); sem gestor ativo, aos
  * administradores. Vale também para o envio parado de vez, e aponta para a fila "sem responsável",
  * que o gestor enxerga (a ficha, não).
+ *
+ * LOTE25: responsável DESATIVADO conta como sem responsável, e o aviso só cita o nome do negócio
+ * para quem a tela deixaria vê-lo.
  *
  * Nada fica na memória do processo: a decisão sai da fila e dos avisos já gravados, sob uma trava
  * por organização. Reinício ou dois workers não repetem nem perdem o aviso.
@@ -61,6 +72,48 @@ async function gestorOuAdministradores(
   return administradores.map((a) => a.id);
 }
 
+/** A mesma regra das telas: a ficha (recorte do perfil) ou a fila "sem responsável". */
+async function podeVer(
+  trx: Transaction<Database>,
+  userId: string,
+  negocio: { id: string; dono: string | null; situacao: string },
+): Promise<boolean> {
+  const u = await trx
+    .selectFrom("users")
+    .leftJoin("permission_profiles as p", "p.id", "users.permission_profile_id")
+    .select(["users.role", "users.team_id", "p.slug", "p.data_scope"])
+    .where("users.id", "=", userId)
+    .executeTakeFirstOrThrow();
+  const viewer = {
+    userId,
+    role: u.role,
+    profileSlug: u.slug ?? null,
+    dataScope: u.data_scope ?? ("own" as const),
+    teamId: u.team_id,
+  };
+  // Fila: mostra o nome de todo negócio aberto sem dono; o de dono desativado, a quem troca dono
+  // (o Gestor, só o da equipe, que o recorte abaixo já cobre).
+  if (negocio.situacao === "aberta") {
+    if (!negocio.dono && perfilComercialUsaFilaDeDono(viewer.role, viewer.profileSlug)) return true;
+    if (
+      negocio.dono &&
+      viewer.profileSlug !== "gestor-comercial" &&
+      perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug)
+    ) {
+      return true;
+    }
+  }
+  const recorte = await resolveOpportunityScopeCondition(trx, viewer);
+  if (!recorte) return true;
+  const visto = await trx
+    .selectFrom("opportunities")
+    .select("id")
+    .where("id", "=", negocio.id)
+    .where(recorte)
+    .executeTakeFirst();
+  return Boolean(visto);
+}
+
 async function gravar(
   trx: Transaction<Database>,
   organizationId: string,
@@ -70,59 +123,77 @@ async function gravar(
 ): Promise<void> {
   const negocio = await trx
     .selectFrom("opportunities")
-    .select(["name", "owner_user_id as responsavel"])
-    .where("id", "=", opportunityId)
-    .where("deleted_at", "is", null)
+    .leftJoin("users as dono", "dono.id", "opportunities.owner_user_id")
+    .select([
+      "opportunities.name",
+      "opportunities.status as situacao",
+      "opportunities.owner_user_id as dono",
+      "dono.status as situacaoDoDono",
+    ])
+    .where("opportunities.id", "=", opportunityId)
+    .where("opportunities.deleted_at", "is", null)
     .executeTakeFirst();
   if (!negocio) return;
-  const semDono = !negocio.responsavel;
-  const destinatarios = negocio.responsavel
-    ? [negocio.responsavel]
-    : await gestorOuAdministradores(trx, opportunityId);
-  if (!destinatarios.length) return;
-  const falha = parouDeVez
-    ? `O envio do negócio "${negocio.name}" parou e precisa de alguém para enviar de novo.`
-    : `O envio do negócio "${negocio.name}" já falhou 3 vezes. O sistema continua tentando e avisa quando entregar.`;
-  const [title, body] =
-    origem === SEM_RESPOSTA
-      ? ["O CMPCP não está recebendo", semDono ? `${falha} O negócio está sem responsável.` : falha]
-      : ["Entregue ao CMPCP", `O que esperava no negócio "${negocio.name}" chegou ao CMPCP.`];
-  await trx
-    .insertInto("notifications")
-    .values(
-      destinatarios.map((user_id) => ({
-        organization_id: organizationId,
-        user_id,
-        kind: "presales_demand" as const,
-        title,
-        body,
-        route: semDono ? "/app/opportunities/sem-dono" : `/app/opportunities/${opportunityId}`,
-        source_table: origem,
-        source_id: opportunityId,
-      })),
-    )
-    .execute();
+  const semResponsavel = !negocio.dono || negocio.situacaoDoDono !== "ativo";
+  const destinatarios = semResponsavel
+    ? await gestorOuAdministradores(trx, opportunityId)
+    : [negocio.dono!];
+  const nota = negocio.dono ? "O responsável está desativado." : "O negócio está sem responsável.";
+  const linhas = [];
+  for (const user_id of destinatarios) {
+    const ve =
+      !semResponsavel ||
+      (await podeVer(trx, user_id, {
+        id: opportunityId,
+        dono: negocio.dono,
+        situacao: negocio.situacao,
+      }));
+    const qual = ve ? `do negócio "${negocio.name}"` : "de um negócio";
+    const falha = parouDeVez
+      ? `O envio ${qual} parou e precisa de alguém para enviar de novo.`
+      : `O envio ${qual} já falhou 3 vezes. O sistema continua tentando e avisa quando entregar.`;
+    const onde = ve ? `no negócio "${negocio.name}"` : "em um negócio";
+    const entregue = `O que esperava ${onde} chegou ao CMPCP.`;
+    const [title, body] =
+      origem === SEM_RESPOSTA
+        ? ["O CMPCP não está recebendo", semResponsavel ? `${falha} ${nota}` : falha]
+        : ["Entregue ao CMPCP", entregue];
+    linhas.push({
+      organization_id: organizationId,
+      user_id,
+      kind: "presales_demand" as const,
+      title,
+      body,
+      route: semResponsavel ? "/app/opportunities/sem-dono" : `/app/opportunities/${opportunityId}`,
+      source_table: origem,
+      source_id: opportunityId,
+    });
+  }
+  if (linhas.length) await trx.insertInto("notifications").values(linhas).execute();
 }
 
-/** Negócios com envio parado de vez e sem responsável: só o aviso os tira do silêncio. */
-async function paradosSemDono(
+/** Envio parado de vez em negócio sem responsável ativo: só o aviso o tira do silêncio. */
+async function paradosSemResponsavel(
   trx: Transaction<Database>,
   abertos: EnvioAberto[],
 ): Promise<Set<string>> {
   const parados = abertos.filter((e) => e.parado && e.opportunityId && DO_NEGOCIO.has(e.kind));
   if (!parados.length) return new Set();
-  const semDono = await trx
+  const semResponsavel = await trx
     .selectFrom("opportunities")
-    .select("id")
+    .leftJoin("users as dono", "dono.id", "opportunities.owner_user_id")
+    .select("opportunities.id")
     .where(
-      "id",
+      "opportunities.id",
       "in",
       parados.map((e) => e.opportunityId!),
     )
-    .where("owner_user_id", "is", null)
-    .where("deleted_at", "is", null)
+    .where((eb) =>
+      eb.or([eb("opportunities.owner_user_id", "is", null), eb("dono.status", "<>", "ativo")]),
+    )
+    .where("opportunities.deleted_at", "is", null)
     .execute();
-  return new Set(semDono.map((o) => o.id));
+  return new Set(semResponsavel.map((o) => o.id));
 }
 
 /** Na leitura que o entregador já faz: só há o que gravar se alguém chegou à 3ª falha ou espera. */
@@ -131,7 +202,7 @@ export async function haAvisoPendente(
   abertos: EnvioAberto[],
 ): Promise<boolean> {
   if (abertos.some((e) => e.opportunityId && DO_NEGOCIO.has(e.kind) && semResposta(e))) return true;
-  if ((await paradosSemDono(trx, abertos)).size) return true;
+  if ((await paradosSemResponsavel(trx, abertos)).size) return true;
   const { rows } = await sql`
     select 1 from notifications n
      where n.source_table = ${SEM_RESPOSTA}
@@ -153,13 +224,23 @@ export async function avisarResponsaveis(
       (e) => e.opportunityId && DO_NEGOCIO.has(e.kind),
     );
     // O último aviso de cada negócio diz se há uma espera anunciada.
-    const { rows: ultimos } = await sql<{ id: string; origem: string; em: Date }>`
-      select distinct on (source_id) source_id as id, source_table as origem, created_at as em
-        from notifications
-       where source_table in (${SEM_RESPOSTA}, ${ENTREGUE})
-       order by source_id, created_at desc`.execute(trx);
+    // Aviso que hoje só tem destinatário desativado não anunciou nada a ninguém.
+    const { rows: ultimos } = await sql<{
+      id: string;
+      origem: string;
+      em: Date;
+      alguemAtivo: boolean;
+    }>`
+      select distinct on (n.source_id) n.source_id as id, n.source_table as origem,
+             n.created_at as em,
+             exists (select 1 from notifications x join users u on u.id = x.user_id
+               where x.source_table = n.source_table and x.source_id = n.source_id
+                 and x.created_at = n.created_at and u.status = 'ativo') as "alguemAtivo"
+        from notifications n
+       where n.source_table in (${SEM_RESPOSTA}, ${ENTREGUE})
+       order by n.source_id, n.created_at desc`.execute(trx);
     const anunciados = new Map(
-      ultimos.filter((u) => u.origem === SEM_RESPOSTA).map((u) => [u.id, u.em]),
+      ultimos.filter((u) => u.origem === SEM_RESPOSTA && u.alguemAtivo).map((u) => [u.id, u.em]),
     );
 
     // Ainda espera: o que já existia quando avisamos, e o que falha ou parou.
@@ -180,7 +261,7 @@ export async function avisarResponsaveis(
       if (rows.length) await gravar(trx, organizationId, id, ENTREGUE);
     }
 
-    const semDono = await paradosSemDono(trx, abertos);
+    const semDono = await paradosSemResponsavel(trx, abertos);
     const aAvisar = abertos.filter(
       (e) => semResposta(e) || (e.parado && semDono.has(e.opportunityId!)),
     );
