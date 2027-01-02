@@ -1819,6 +1819,7 @@ export function TodayPage() {
     pending.overdueClosings.length +
     pending.waitingCommunications.length +
     pending.pendingOpportunityMessages.length +
+    (pending.cmpcpDivergences?.length ?? 0) +
     pending.ambiguousLeads.length;
 
   // Feedback F1: so as linhas 4 (funil/origem/briefing) e 5 (metas/agenda) dividem espaco

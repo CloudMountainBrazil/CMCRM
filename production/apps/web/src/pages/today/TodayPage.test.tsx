@@ -259,6 +259,31 @@ describe("TodayPage", () => {
     getTodayOverviewMock.mockReset().mockResolvedValue(buildOverview());
   });
 
+  it("LOTE25: a divergência de CBS/IBS conta no total, no contador CMPCP e aparece por escrito", async () => {
+    const base = buildOverview();
+    getTodayOverviewMock.mockResolvedValue({
+      ...base,
+      pending: {
+        ...base.pending,
+        cmpcpDivergences: [
+          {
+            id: "prop-1",
+            opportunityId: "opp-1",
+            opportunityName: "Negócio que não fecha",
+            version: 2,
+            text: "Proposta v2 do CMPCP: a soma não fecha.",
+          },
+        ],
+      },
+    });
+    renderWithPageChrome(<TodayPage />);
+    expect(await screen.findByText("6 itens esperam por você")).toBeInTheDocument();
+    const contador = screen.getByRole("button", { name: /CMPCP/ });
+    expect(contador).toHaveTextContent("1");
+    await userEvent.setup().click(contador);
+    expect(screen.getByText("Proposta v2 do CMPCP: a soma não fecha.")).toBeInTheDocument();
+  });
+
   it("modo foco deixa pendências, briefing e agenda, e sai pelo mesmo botão", async () => {
     renderWithPageChrome(<TodayPage />);
     const usuario = userEvent.setup();
