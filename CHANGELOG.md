@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Ainda não publicado — CBS e IBS, criação sem repetir (LOTE24, 02/01/2027)
+
+- A proposta que vem do CMPCP mostra CBS e IBS no total e em cada linha, com a separação entre estado e município quando ela vier. A tela diz se os valores já estão no preço ou se são só informação. Nada é somado ao total. Se a soma das linhas não fecha com o total, a tela avisa e mostra os números como vieram.
+- Proposta antiga, ou de um CMPCP que não manda o campo, fica como era.
+- O servidor passa a reconhecer a criação repetida (clique duplo, nova tentativa depois de a resposta se perder): grava uma vez só. Dois registros iguais criados de propósito continuam sendo gravados. Envio de arquivo não entra nessa regra.
+- Negócio sem responsável com envio parado ao CMPCP avisa no sino o gestor da equipe de quem enviou a demanda; sem gestor, os administradores. Sem e-mail.
+- Migrações `0308` e `0309`, só de acréscimo.
+
 ## Ainda não publicado — segundo clique e CMPCP fora (LOTE23, 02/01/2027)
 
 - Dois cliques, ou duas pessoas ao mesmo tempo, gravam uma vez só: ganhar, perder, reabrir, mudar de etapa ou de pipeline, enviar, aprovar, descartar e promover proposta, e outras decisões. Quem chega depois recebe a recusa ou o resultado já gravado.

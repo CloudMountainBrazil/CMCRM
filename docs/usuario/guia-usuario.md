@@ -289,3 +289,10 @@ Depois de gravar a chave, o sistema aplica a licença dela no próximo sinal de 
 
 Gravar a chave não libera o sistema. O acesso volta quando o CMSaaS enviar uma licença nova que o libere; pode levar até 30 segundos, e então basta recarregar a página.
 
+## CBS e IBS na proposta
+
+Quando o pré-vendas informa CBS e IBS, o detalhe da proposta (aba **Propostas**) mostra o total e o valor de cada linha. Leia a frase abaixo do total: se os valores **já estão incluídos** no preço, não some de novo; se aparecem **só como informação**, eles não estão no valor total. Se a tela avisar que a soma das linhas não fecha, confirme os números com o pré-vendas antes de falar com o cliente.
+
+## Clicar duas vezes
+
+Se a tela demorar ou a conexão cair ao criar um registro, pode clicar de novo no mesmo formulário: o registro é criado uma vez só. Para criar outro igual, abra o formulário de novo.

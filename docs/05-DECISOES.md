@@ -5052,3 +5052,11 @@ Um erro de leitura pode passar (permissão, volume, cópia em andamento), então
 ## LOTE19 (01/01/2027): retenção da fila e um retrato por demanda
 
 A fila é transporte, não registro: o concluído sai depois de 90 dias e a trilha continua sendo a prova. O banco impede a aplicação de apagar o que não foi entregue. A atualização parada é trocada no lugar, em vez de ganhar outra linha a cada edição.
+
+## 02/01/2027 — LOTE24: repetição de criação decidida no servidor, por chave da tela
+
+- A tela gera uma chave por formulário, mantém enquanto não grava e troca depois de gravar ou ao reabrir. A API (`CriacaoSemRepetirInterceptor`, ponto único) devolve ao segundo pedido o resultado do primeiro. Sem chave, nada muda.
+- Não se usa o conteúdo sozinho como critério: dois registros iguais são legítimos.
+- Ficam sem chave o convite de usuário e a liberação de contingência (a resposta traz senha provisória, que não se guarda) e o envio de arquivo.
+- Limite conhecido: se a API cair depois de gravar o registro e antes de concluir a chave, a repetição é recusada com aviso para conferir a lista. Depois de um reinício, a repetição devolve só os identificadores.
+- Aviso de negócio sem responsável: a "equipe" é a de quem enviou a demanda mais recente, porque o negócio sem dono não tem equipe própria.

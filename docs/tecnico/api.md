@@ -347,3 +347,11 @@ CMSaaS mínimo: `e88b5b21`. Envelopes Ed25519 sobre o JSON canônico profundo; `
 - `POST /presales/envios/:id/retry` (permissão de escrita e visibilidade da oportunidade; sem demanda, só Administrador): envia de novo o mesmo item. Fora da fila: 404. Atrás de um envio parado da mesma demanda: 409.
 - As demandas de `GET /presales/opportunities/:id/demands` trazem `envios` e `cancelamentoNaFila`.
 - Removidas: `/presales/demands/:id/updates/retry` e `/presales/cancellations/:id/retry`.
+
+## Criação sem repetir (LOTE24)
+
+`POST` de usuário autenticado aceita `Idempotency-Key: <uuid>`. Mesma pessoa, chave, rota e corpo: um registro só, e o segundo pedido recebe a resposta do primeiro (se ele ainda roda, espera até 10 s; depois, 409). Chave malfeita: 400. Pedido que falha libera a chave. As portas de máquina seguem com o controle próprio.
+
+## CBS e IBS na proposta recebida (LOTE24)
+
+`POST external/presales/v1/demands/{ref}/proposals` aceita `ibs_cbs` na raiz e em `items[]`: `marca` (`informativo` ou `soma ao preco`), `cbs` e `ibs` obrigatórios dentro do objeto, `ibs_uf` e `ibs_mun` opcionais. Reentrega da mesma versão completa o que faltava; valor diferente segue a regra da versão (substitui antes do envio ao cliente, 409 depois). Reentrega sem o campo não apaga, salvo quando o conteúdo da versão é substituído. Leitura: `ibsCbs` na proposta e no item.
