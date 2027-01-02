@@ -10,6 +10,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - A Central de pendências procura a divergência de CBS e IBS em todas as propostas. Antes olhava só as 500 mais novas.
 - Salvar a oportunidade sem mudar nada não manda atualização ao CMPCP, nem repõe o envio cujo conteúdo foi apagado depois de 90 dias.
+- Quem navega pelo teclado volta a ver o contorno do botão em foco (lápis de editar, menu e outros nove lugares).
+- Os links do Meu Dia, o “Reportar problema” e as caixas de marcar passam a ter alvo de pelo menos 24 px.
+- Relatórios mostra que está carregando, em vez de ficar em branco, enquanto a sessão não responde.
 
 ## Ainda não publicado — acertos do lote 24 (LOTE25, 02/01/2027)
 

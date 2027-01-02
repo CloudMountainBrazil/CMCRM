@@ -149,7 +149,7 @@ export function CardEditButton({ label, onClick }: { label: string; onClick: () 
       disabled={escrita.desabilitado}
       aria-label={label}
       title={escrita.dica ?? label}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
     >
       <Pencil aria-hidden className="h-3.5 w-3.5" />
     </button>

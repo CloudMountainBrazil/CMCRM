@@ -14,7 +14,7 @@ export function RouteNotFound() {
         title="Página não encontrada"
         description="O endereço acessado não existe ou foi removido."
         action={
-          <Link to="/app/today">
+          <Link to="/app/today" className="inline-flex">
             <Button variant="primary">Voltar para o Meu Dia</Button>
           </Link>
         }

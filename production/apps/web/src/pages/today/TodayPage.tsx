@@ -357,7 +357,7 @@ function PendingHeaderLink({ label, onClick }: { label: string; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1 font-sans text-xs font-medium text-accent hover:underline"
+      className="-my-1 flex items-center gap-1 py-1 font-sans text-xs font-medium text-accent hover:underline"
     >
       {label}
       <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
@@ -1132,7 +1132,7 @@ function FocusSection({
                       </Badge>
                       <button
                         type="button"
-                        className="flex items-center gap-1 font-sans text-xs font-medium text-accent hover:underline"
+                        className="-my-1 flex items-center gap-1 py-1 font-sans text-xs font-medium text-accent hover:underline"
                         aria-label={`Abrir conta — ${account.name}`}
                         onClick={() => navigate({ to: `/app/companies/${account.companyId}` })}
                       >

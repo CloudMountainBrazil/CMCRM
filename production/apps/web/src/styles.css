@@ -318,6 +318,12 @@
   a[href] {
     cursor: pointer;
   }
+  /* LOTE27: alvo de toque de 24px (WCAG 2.5.8); o controle nativo nasce com 13px. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+  }
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;

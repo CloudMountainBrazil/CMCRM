@@ -74,7 +74,7 @@ export function ReportProblemButton() {
       trigger={
         <button
           type="button"
-          className="type-aux text-text-muted underline-offset-2 hover:underline"
+          className="type-aux -my-1 py-1 text-text-muted underline-offset-2 hover:underline"
         >
           Reportar problema
         </button>

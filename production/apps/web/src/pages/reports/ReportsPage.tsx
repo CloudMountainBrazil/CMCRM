@@ -1476,7 +1476,14 @@ export function ReportsPage() {
   const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
   // Sem a permissão resolvida a tela espera; se a sessão FALHOU, ela diz (antes ficava em branco).
   if (podeVerRelatorios === null) {
-    if (!casca?.indisponivel) return null;
+    // LOTE27: enquanto a sessão não responde, a tela diz que está carregando (era em branco).
+    if (!casca?.indisponivel) {
+      return (
+        <div className="px-4 py-6 lg:px-6 lg:py-8" aria-live="polite" aria-busy="true">
+          <SkeletonStack widths={["30%", "70%", "50%"]} />
+        </div>
+      );
+    }
     return (
       <div className="px-4 py-6 lg:px-6 lg:py-8">
         <InlineError

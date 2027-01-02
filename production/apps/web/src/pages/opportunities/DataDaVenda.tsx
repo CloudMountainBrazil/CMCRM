@@ -177,7 +177,7 @@ export function ClosedBanner({
         <button
           type="button"
           onClick={() => setCorrigindo(true)}
-          className="min-h-9 rounded border border-border-strong bg-surface px-3 text-text outline-none hover:bg-mist focus-visible:outline-2 focus-visible:outline-accent"
+          className="min-h-9 rounded border border-border-strong bg-surface px-3 text-text outline-none hover:bg-mist focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent"
         >
           Corrigir data
         </button>

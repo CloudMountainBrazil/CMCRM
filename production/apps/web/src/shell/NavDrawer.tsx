@@ -114,7 +114,7 @@ export function NavDrawer({
             <RadixDialog.Title className="type-card-title text-text">Menu</RadixDialog.Title>
             <RadixDialog.Close
               aria-label="Fechar menu"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </RadixDialog.Close>

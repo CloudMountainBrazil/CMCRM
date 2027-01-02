@@ -102,7 +102,7 @@ export function FormDialog({
               </div>
               <RadixDialog.Close
                 aria-label="Fechar"
-                className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+                className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </RadixDialog.Close>
