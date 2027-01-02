@@ -3,7 +3,12 @@ import { enviosAbertos, withTenant, type Database, type EnvioAberto } from "db";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
-import { avisarResponsaveis, CMPCP_FORA_DO_AR, CMPCP_RESPONDEU_ERRO } from "./aviso-cmpcp-fora.js";
+import {
+  avisarResponsaveis,
+  CMPCP_FORA_DO_AR,
+  CMPCP_RESPONDEU_ERRO,
+  haAvisoPendente,
+} from "./aviso-cmpcp-fora.js";
 import {
   ArquivoIlegivel,
   atualizarDemandaNoPresales,
@@ -394,7 +399,10 @@ async function naVez(db: Kysely<Database>, avisar: (erro: string) => void): Prom
   const itens: Item[] = [];
   for (const { id: organizationId } of await organizacoesAgendadas(db)) {
     try {
-      const abertos = await withTenant(db, { organizationId }, enviosAbertos);
+      const { abertos, avisoPendente } = await withTenant(db, { organizationId }, async (trx) => {
+        const lidos = await enviosAbertos(trx);
+        return { abertos: lidos, avisoPendente: await haAvisoPendente(trx, lidos) };
+      });
       const agora = Date.now();
       const daVez = abertos.filter(
         (e) => e.daVez && !e.parado && e.proximaTentativa.getTime() <= agora + 1_000,
@@ -407,9 +415,11 @@ async function naVez(db: Kysely<Database>, avisar: (erro: string) => void): Prom
       }
       await anotar(db, organizationId, "envios", grupos?.values().next().value, avisar);
       // O aviso no sino não atrasa o envio: se falhar, a próxima volta o grava.
-      await avisarResponsaveis(db, organizationId).catch((erro) =>
-        avisar(`aviso ao responsável, organização ${organizationId}: ${nomeDoErro(erro)}`),
-      );
+      if (avisoPendente) {
+        await avisarResponsaveis(db, organizationId).catch((erro) =>
+          avisar(`aviso ao responsável, organização ${organizationId}: ${nomeDoErro(erro)}`),
+        );
+      }
     } catch (erro) {
       await anotar(db, organizationId, "envios", erro, avisar);
     }

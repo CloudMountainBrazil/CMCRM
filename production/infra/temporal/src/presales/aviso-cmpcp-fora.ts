@@ -65,6 +65,22 @@ async function gravar(
     .execute();
 }
 
+/** Na leitura que o entregador já faz: só há o que gravar se alguém chegou à 3ª falha ou espera. */
+export async function haAvisoPendente(
+  trx: Transaction<Database>,
+  abertos: EnvioAberto[],
+): Promise<boolean> {
+  if (abertos.some((e) => e.opportunityId && DO_NEGOCIO.has(e.kind) && semResposta(e))) return true;
+  const { rows } = await sql`
+    select 1 from notifications n
+     where n.source_table = ${SEM_RESPOSTA}
+       and not exists (select 1 from notifications m
+         where m.source_table = ${ENTREGUE} and m.source_id = n.source_id
+           and m.created_at > n.created_at)
+     limit 1`.execute(trx);
+  return rows.length > 0;
+}
+
 export async function avisarResponsaveis(
   db: Kysely<Database>,
   organizationId: string,
