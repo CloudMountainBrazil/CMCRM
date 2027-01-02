@@ -797,6 +797,7 @@ export class OpportunitiesService {
       const existing = await existingBuilder.forUpdate().executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
+      const antes = await this.linhaGravada(trx, id);
 
       /*
        * U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): só valida a empresa quando o vínculo
@@ -898,7 +899,9 @@ export class OpportunitiesService {
 
       // F7 (D27): o que mudou chega ao pré-vendas como atualização visível. Entra na fila de
       // saída nesta mesma transação; edição que não mexeu em nada não é mudança.
-      if (Object.keys(mudancas).length > 0 || dto.value !== undefined) {
+      // LOTE27: decide pelo que foi GRAVADO, não pelos campos presentes no pedido: o diálogo de
+      // edição reenvia o nome mesmo sem mudança, e isso repunha o envio apagado pela retenção.
+      if (antes !== (await this.linhaGravada(trx, id))) {
         await this.presales.avisarMudancaDaOportunidade(
           trx,
           tenantContext.organizationId,
@@ -909,6 +912,13 @@ export class OpportunitiesService {
       }
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
+  }
+
+  /** A linha como está no banco, para saber se a edição mudou alguma coisa. */
+  private async linhaGravada(trx: Transaction<Database>, id: string): Promise<string> {
+    const { rows } = await sql<{ linha: string }>`select (to_jsonb(o) - 'updated_at')::text as linha
+      from opportunities o where o.id = ${id}`.execute(trx);
+    return rows[0]!.linha;
   }
 
   /**

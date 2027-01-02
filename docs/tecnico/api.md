@@ -358,4 +358,6 @@ CMSaaS mínimo: `e88b5b21`. Envelopes Ed25519 sobre o JSON canônico profundo; `
 
 ## Divergência de CBS/IBS (LOTE25)
 
-A proposta recebida com soma das linhas diferente do total, `ibs_uf + ibs_mun` diferente de `ibs` ou `taxes.cbs`/`taxes.ibs` diferente de `ibs_cbs` é aceita e gravada como veio. `GET today/overview` lista em `pending.cmpcpDivergences` (`id`, `opportunityId`, `opportunityName`, `version`, `text`), só da versão vigente e do que o leitor pode ver.
+A proposta recebida com soma das linhas diferente do total, `ibs_uf + ibs_mun` diferente de `ibs` ou `taxes.cbs`/`taxes.ibs` diferente de `ibs_cbs` é aceita e gravada como veio. `GET today/overview` lista em `pending.cmpcpDivergences` (`id`, `opportunityId`, `opportunityName`, `version`, `text`), só da versão vigente e do que o leitor pode ver. Desde o LOTE27 o filtro é feito no banco e não há corte de quantidade.
+
+`PATCH /opportunities/:id` só enfileira a atualização ao CMPCP quando algum campo gravado muda (LOTE27); repetir o mesmo conteúdo não envia.

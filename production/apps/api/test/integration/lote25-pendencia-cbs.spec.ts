@@ -5,6 +5,10 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { down as volta0308 } from "../../../../packages/db/migrations/0308_cbs_ibs_da_proposta.js";
 import { DbModule } from "../../src/db/db.module.js";
+import {
+  cbsIbsNaoFechaNoBanco,
+  divergenciasDeCbsIbs,
+} from "../../src/modules/presales-inbound/inbound-contract.js";
 import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
 import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
 import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
@@ -101,13 +105,20 @@ describe("LOTE25: CBS e IBS que não fecham", () => {
   }
   const pendencias = async (quem: string) => (await meuDia(quem)).pending.cmpcpDivergences;
 
-  async function entregar(version: number, taxes: object, ibs_cbs: object, linha: object) {
+  async function entregar(
+    version: number,
+    taxes: object,
+    ibs_cbs: object,
+    linha: object | (object | undefined)[],
+    proposta = "prop-l25",
+  ) {
+    const linhas = Array.isArray(linha) ? linha : [linha];
     const r = await service.registrarProposta(
       {} as VerifiedPair,
       "dem-l25",
-      `chave-l25-${version}`,
+      `chave-l25-${proposta}-${version}`,
       {
-        presales_proposal_id: "prop-l25",
+        presales_proposal_id: proposta,
         version,
         status: "sent",
         proposal_type: "commercial",
@@ -115,9 +126,13 @@ describe("LOTE25: CBS e IBS que não fecham", () => {
         currency: "BRL",
         taxes,
         ibs_cbs,
-        items: [
-          { description: "Item", quantity: 1, unit_price: 1000, line_total: 1000, ibs_cbs: linha },
-        ],
+        items: linhas.map((l, i) => ({
+          description: `Item ${i}`,
+          quantity: 1,
+          unit_price: 1000,
+          line_total: 1000,
+          ibs_cbs: l,
+        })),
       },
     );
     return r.status;
@@ -149,6 +164,73 @@ describe("LOTE25: CBS e IBS que não fecham", () => {
     expect(await entregar(2, { cbs: 90, ibs: 1 }, certo, certo)).toBe(201);
     expect(await pendencias("admin")).toEqual([]);
   });
+
+  it("LOTE27: o filtro do banco marca exatamente as que a regra marca", async () => {
+    type T = {
+      marca: "soma ao preco";
+      cbs: number;
+      ibs: number;
+      ibs_uf?: number;
+      ibs_mun?: number;
+    };
+    const v = (cbs: number, ibs: number, uf?: number, mun?: number): T => ({
+      marca,
+      cbs,
+      ibs,
+      ...(uf === undefined ? {} : { ibs_uf: uf }),
+      ...(mun === undefined ? {} : { ibs_mun: mun }),
+    });
+    const casos: Record<string, { total: T; linhas: (T | undefined)[]; taxes?: object }> = {
+      fecha: { total: v(0.3, 1), linhas: [v(0.1, 0.5), v(0.2, 0.5)] },
+      somaCbs: { total: v(0.31, 1), linhas: [v(0.1, 0.5), v(0.2, 0.5)] },
+      somaIbs: { total: v(90, 1.01), linhas: [v(90, 1)] },
+      doisCbs: { total: v(90, 1), linhas: [v(90, 1)], taxes: { cbs: 90.01 } },
+      doisIbs: { total: v(90, 1), linhas: [v(90, 1)], taxes: { ibs: 2 } },
+      totalReparte: { total: v(90, 1, 0.5, 0.49), linhas: [v(90, 1)] },
+      linhaReparte: { total: v(90, 1), linhas: [v(90, 1, 0.5, 0.49)] },
+      soEstado: { total: v(90, 1, 0.4), linhas: [v(90, 1, 0.4)] },
+      linhaSemCampo: { total: v(90, 1), linhas: [v(90, 1), undefined] },
+      faltaTudo: { total: v(90, 1), linhas: [undefined] },
+      zeros: { total: v(0, 0), linhas: [undefined] },
+    };
+    const esperadas: string[] = [];
+    for (const [nome, c] of Object.entries(casos)) {
+      expect(await entregar(1, c.taxes ?? {}, c.total, c.linhas, `prop-eq-${nome}`)).toBe(201);
+      const impostos = (c.taxes ?? {}) as { cbs?: number; ibs?: number };
+      if (divergenciasDeCbsIbs(c.total, c.linhas, impostos).length)
+        esperadas.push(`prop-eq-${nome}`);
+    }
+    const marcadas = await getMigratorDb()
+      .selectFrom("proposals as p")
+      .innerJoin("presales_proposal_provenance as pr", "pr.proposal_id", "p.id")
+      .select("pr.presales_proposal_id as id")
+      .where("p.organization_id", "=", org.id)
+      .where("pr.presales_proposal_id", "like", "prop-eq-%")
+      .where(cbsIbsNaoFechaNoBanco())
+      .execute();
+    expect(marcadas.map((m) => m.id).sort()).toEqual(esperadas.sort());
+    expect(esperadas).toHaveLength(7);
+    expect(await pendencias("admin")).toHaveLength(7);
+  });
+
+  it("LOTE27: 500 propostas mais novas que fecham não somem com a divergência antiga", async () => {
+    const antes = (await pendencias("admin")).length;
+    expect(await entregar(3, {}, { marca, cbs: 91, ibs: 1 }, [certo], "prop-antiga")).toBe(201);
+    for (let i = 0; i < 500; i++) {
+      expect(await entregar(3, {}, certo, [certo], `prop-nova-${i}`)).toBe(201);
+    }
+    const { rows } = await sql<{ antes: number; depois: number; total: number }>`
+      with a as (select p.created_at from proposals p
+        join presales_proposal_provenance pr on pr.proposal_id = p.id
+        where p.organization_id = ${org.id} and pr.presales_proposal_id = 'prop-antiga')
+      select count(*) filter (where p.created_at < a.created_at)::int as antes,
+        count(*) filter (where p.created_at > a.created_at)::int as depois,
+        count(*)::int as total
+      from proposals p, a where p.organization_id = ${org.id} and p.ibs_cbs is not null
+        and p.archived_at is null and p.presales_discarded_at is null`.execute(getMigratorDb());
+    expect(rows[0]).toMatchObject({ depois: 500 });
+    expect(await pendencias("admin")).toHaveLength(antes + 1);
+  }, 240_000);
 
   it("M2: a volta da 0308 recusa enquanto houver CBS/IBS gravado", async () => {
     await expect(

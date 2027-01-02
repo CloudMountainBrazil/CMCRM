@@ -16,7 +16,11 @@ import {
   resolveOpportunityViewer,
 } from "../permissions/opportunity-scope.js";
 import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
-import { divergenciasDeCbsIbs, type CbsIbs } from "../presales-inbound/inbound-contract.js";
+import {
+  cbsIbsNaoFechaNoBanco,
+  divergenciasDeCbsIbs,
+  type CbsIbs,
+} from "../presales-inbound/inbound-contract.js";
 import {
   assessAccountHealth,
   type AccountHealthSeverity,
@@ -882,7 +886,8 @@ export class TodayOverviewService {
           "p.cbs_value",
           "p.ibs_value",
         ])
-        .where("p.ibs_cbs", "is not", null)
+        // LOTE27: só as que não fecham, no banco; um corte antes do filtro sumia com a antiga.
+        .where(cbsIbsNaoFechaNoBanco())
         .where("p.presales_discarded_at", "is", null)
         .where("p.archived_at", "is", null)
         .where("opportunities.deleted_at", "is", null)
@@ -901,7 +906,7 @@ export class TodayOverviewService {
         await resolveOpportunityViewer(trx, viewerEmail),
       );
       if (recorte) consulta = consulta.where(recorte);
-      const propostas = await consulta.orderBy("p.created_at", "desc").limit(500).execute();
+      const propostas = await consulta.orderBy("p.created_at", "desc").execute();
       if (!propostas.length) return [];
       const linhas = await trx
         .selectFrom("proposal_items")

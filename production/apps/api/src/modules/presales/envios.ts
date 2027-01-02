@@ -83,7 +83,7 @@ export async function lerEnvios(
         oportunidade: oportunidades.find((o) => o.id === e.opportunityId)?.name ?? null,
         desde: e.criadoEm.toISOString(),
         motivo: semRetrato(e)
-          ? `${e.motivo ?? "Envio parado."} O conteúdo guardado foi apagado depois de 90 dias: salve a oportunidade para enviar os dados atuais.`
+          ? `${e.motivo ?? "Envio parado."} O conteúdo guardado foi apagado depois de 90 dias: mude algum dado da oportunidade e salve para enviar os dados atuais.`
           : (e.motivo ??
             (e.bloqueado
               ? "Aguardando o envio anterior desta demanda."

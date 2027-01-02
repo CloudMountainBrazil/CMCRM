@@ -11,6 +11,7 @@
  * campo errado. Funções puras também são o que permite provar a máquina de estados sem subir
  * servidor nenhum.
  */
+import { sql } from "kysely";
 import { Logger } from "@nestjs/common";
 
 export interface ErroDoContrato {
@@ -1130,6 +1131,33 @@ export function divergenciasDeCbsIbs(
     achados.push("IBS do estado mais o do município é diferente do IBS.");
   }
   return achados;
+}
+
+/**
+ * LOTE27: a mesma pergunta de `divergenciasDeCbsIbs`, feita no banco, para a consulta filtrar antes
+ * de qualquer corte. Quem mudar uma muda a outra (`lote25-pendencia-cbs.spec.ts` compara as duas).
+ * `p` é o apelido de `proposals` na consulta. O `numeric` guarda os centavos exatos.
+ */
+export function cbsIbsNaoFechaNoBanco() {
+  const centavos = (expr: string) => `round(coalesce((${expr})::numeric, 0) * 100)`;
+  const chave = (v: string, k: string) => centavos(`${v} ->> '${k}'`);
+  const reparte = (v: string) => {
+    const soma = [chave(v, "ibs_uf"), chave(v, "ibs_mun")].join(" + ");
+    return `(${v} ->> 'ibs_uf' is not null and ${v} ->> 'ibs_mun' is not null and ${soma} <> ${chave(v, "ibs")})`;
+  };
+  const porImposto = (["cbs", "ibs"] as const).map((k) => {
+    const total = chave("p.ibs_cbs", k);
+    const linha = chave("i.ibs_cbs", k);
+    const informado = centavos(`p.${k}_value`);
+    return [
+      `(select coalesce(sum(${linha}), 0) from proposal_items i where i.proposal_id = p.id) <> ${total}`,
+      `(p.${k}_value is not null and ${informado} <> ${total})`,
+    ].join(" or ");
+  });
+  const naLinha = `exists (select 1 from proposal_items i where i.proposal_id = p.id and ${reparte("i.ibs_cbs")})`;
+  const algum = [...porImposto, reparte("p.ibs_cbs"), naLinha].join(" or ");
+  const condicao = `(p.ibs_cbs is not null and (${algum}))`;
+  return sql<boolean>`${sql.raw(condicao)}`;
 }
 
 /** Chaves sempre na mesma ordem: a reentrega compara texto com texto. */

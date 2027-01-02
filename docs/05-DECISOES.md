@@ -5065,5 +5065,10 @@ A fila é transporte, não registro: o concluído sai depois de 90 dias e a tril
 
 - Prazo curto sozinho deixaria duplicar se o processo caísse depois do commit. Por isso a transação que insere marca a chave antes de confirmar (`antesDoCommit`, em `withTenant`). Marcada, a chave não é mais solta. Sem marca e sem sinal por 30 s, a repetição assume o pedido; o processo antigo, se voltar, tem a transação desfeita. Substitui o "limite conhecido" do LOTE24.
 - Quem vê uma oportunidade passou a ser decidido em `packages/db` (`opportunity-scope.ts`), usado pela API e pelo aviso do worker.
-- Retrato de envio parado: prazo proposto de 90 dias, o mesmo dos concluídos. Apaga só o conteúdo guardado na fila; a trilha não é tocada. Aguarda confirmação do dono.
+- Retrato de envio parado: prazo de 90 dias, o mesmo dos concluídos, decidido pela gestão. Apaga só o conteúdo guardado na fila; a trilha não é tocada.
 - CBS/IBS: o formato manda 2 casas e não declara folga, então a comparação é em centavos inteiros.
+
+## 02/01/2027 — LOTE27: filtro de CBS/IBS no banco, e salvar sem mudar
+
+- As Pendências cortavam nas 500 propostas mais novas antes de procurar a divergência; a antiga sumia. O filtro passou para a consulta (`cbsIbsNaoFechaNoBanco`), ao lado da regra que escreve o texto, sem corte.
+- A edição da oportunidade só avisa o CMPCP quando a linha gravada muda. Antes bastava o campo vir no pedido, e salvar sem mudar repunha o envio apagado pela retenção. Para enviar depois dos 90 dias é preciso mudar algum dado.

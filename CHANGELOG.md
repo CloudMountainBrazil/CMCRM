@@ -6,12 +6,17 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 - A Trilha de valor e a Linha do tempo do negócio deixam de dizer que a proposta vinda do CMPCP foi "enviada ao cliente". Passam a dizer "entregue pelo CMPCP". Proposta feita no CMCRM continua "enviada ao cliente". Sem migração.
 
+## Ainda não publicado — acertos do lote 25 (LOTE27, 02/01/2027)
+
+- A Central de pendências procura a divergência de CBS e IBS em todas as propostas. Antes olhava só as 500 mais novas.
+- Salvar a oportunidade sem mudar nada não manda atualização ao CMPCP, nem repõe o envio cujo conteúdo foi apagado depois de 90 dias.
+
 ## Ainda não publicado — acertos do lote 24 (LOTE25, 02/01/2027)
 
 - Negócio com o responsável desativado passa a ser tratado como sem responsável: o aviso de envio ao CMPCP vai ao gestor da equipe e, sem gestor ativo, aos administradores. Envio parado de vez também avisa, uma vez. Quem não pode ver o negócio recebe o aviso sem o nome dele.
 - CBS e IBS que não fecham (soma das linhas, estado mais município, dois totais diferentes) entram como vieram e aparecem na Central de pendências, em CMPCP, até chegar versão que feche.
 - Se o servidor cair no meio de uma criação, a nova tentativa volta a gravar em cerca de 30 segundos. Se a falha vier depois de gravar, a nova tentativa mostra o registro já criado, sem criar outro.
-- Envio ao CMPCP parado há mais de 90 dias perde o conteúdo guardado; a linha, a data e o motivo da parada ficam. Para enviar, salve a oportunidade.
+- Envio ao CMPCP parado há mais de 90 dias perde o conteúdo guardado; a linha, a data e o motivo da parada ficam. Para enviar, mude algum dado da oportunidade e salve.
 - Voltar a migração `0308` passa a ser recusado quando há CBS ou IBS gravado. Migração `0310`, só de acréscimo.
 
 ## Ainda não publicado — CBS e IBS, criação sem repetir (LOTE24, 02/01/2027)

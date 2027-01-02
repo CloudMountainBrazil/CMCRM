@@ -299,4 +299,4 @@ Se a tela demorar ou a conexão cair ao criar um registro, pode clicar de novo n
 
 ## Envio ao CMPCP parado há mais de 90 dias
 
-O conteúdo guardado desse envio é apagado, e o botão **Enviar de novo** deixa de aparecer. Salve a oportunidade para mandar os dados atuais.
+O conteúdo guardado desse envio é apagado, e o botão **Enviar de novo** deixa de aparecer. Para mandar os dados atuais, mude algum dado da oportunidade e salve. Salvar sem mudar nada não envia.
