@@ -226,6 +226,9 @@ export function PresalesFunilStepper({ demanda }: { demanda: DemandaDto }) {
   const passos = passosDoFunil(demanda.eventos, demanda.remoteStatus, {
     occurred_at: demanda.deliveredAt ?? demanda.sentAt,
     actor_name: demanda.sentByName,
+    entregue:
+      !["pendente", "entregando", "falhou"].includes(demanda.deliveryStatus) ||
+      demanda.remoteStatus !== null,
   });
   return (
     <ol

@@ -449,6 +449,18 @@ export class AiAutonomyService {
     const evidence = rows.find((row) => row.actionType === actionType) ?? null;
 
     return withTenant(this.db, tenantContext, async (trx) => {
+      // Dois cliques: o segundo espera e recebe a decisão que acabou de ser gravada.
+      const trava = [tenantContext.organizationId, actionType].join(":");
+      await sql`select pg_advisory_xact_lock(hashtext(${trava}))`.execute(trx);
+      const repetida = await trx
+        .selectFrom("ai_autonomy_promotions")
+        .select(["id", "action_type as actionType", "state", "decided_at as decidedAt", "note"])
+        .where("action_type", "=", actionType)
+        .where("decided_at", ">", sql<Date>`now() - interval '10 seconds'`)
+        .orderBy("decided_at", "desc")
+        .executeTakeFirst();
+      if (repetida?.state === dto.state && repetida.note === (dto.note ?? null)) return repetida;
+
       const inserted = await trx
         .insertInto("ai_autonomy_promotions")
         .values({

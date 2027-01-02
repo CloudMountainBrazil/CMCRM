@@ -397,6 +397,8 @@ export function AppBar({
 
             {NAV_GROUPS.map((group) => {
               const valorDoGrupo = group.title ?? "";
+              // A página atual pode estar dentro do menu fechado: o grupo é que a mostra.
+              const grupoAtual = group.items.filter(isNavItemVisible).some(isActive);
               return (
                 <NavigationMenu.Item
                   key={valorDoGrupo}
@@ -413,7 +415,8 @@ export function AppBar({
                         event.preventDefault();
                       clicadoRef.current = valorDoGrupo;
                     }}
-                    className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
+                    aria-current={grupoAtual ? "true" : undefined}
+                    className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text aria-[current]:bg-nav-active-bg aria-[current]:font-semibold aria-[current]:text-nav-active-text"
                   >
                     {group.title}
                     <ChevronDownIcon

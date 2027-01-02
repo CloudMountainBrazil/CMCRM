@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
-import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database, diaDaOrganizacao, diasDeAtrasoDoFechamento, resolveDocumentRowCondition } from "db";
+import { closingDates, fimDoPeriodo, fusoDaOrganizacao, inicioDoPeriodo, whereOpportunityNotDeleted, withTenant, situacaoDoPrazo, pelaCarteiraAtual, type Database, diaDaOrganizacao, diasDeAtrasoDoFechamento, resolveDocumentRowCondition, passagemNaoRepetida } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1471,6 +1471,7 @@ async function executeReadToolQueryStageBottlenecks(db: Kysely<Database>, input:
         "opportunities.value",
       ])
       .$call(whereOpportunityNotDeleted)
+      .where(passagemNaoRepetida("osh"))
       .orderBy("osh.changed_at", "asc")
       .execute();
     if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };

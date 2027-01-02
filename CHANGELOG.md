@@ -2,6 +2,16 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Ainda não publicado — segundo clique e CMPCP fora (LOTE23, 02/01/2027)
+
+- Dois cliques, ou duas pessoas ao mesmo tempo, gravam uma vez só: ganhar, perder, reabrir, mudar de etapa ou de pipeline, enviar, aprovar, descartar e promover proposta, e outras decisões. Quem chega depois recebe a recusa ou o resultado já gravado.
+- **Confirmar** fica desabilitado enquanto envia.
+- Relatórios deixam de contar em dobro a passagem de etapa repetida que já estava gravada. As linhas continuam no histórico.
+- Com o CMPCP fora, o responsável pelo negócio recebe um aviso no sino depois da terceira tentativa sem sucesso e outro quando o envio chega. Sem e-mail.
+- **Enviada** só aparece concluída depois de entregue.
+- A barra de navegação marca o grupo da página atual (Relacionamentos, Vendas etc.).
+- Sem migração.
+
 ## No DEV desde 01/01/2027 — enviar de novo durante a tentativa (LOTE22, 01/01/2027)
 
 - **Enviar de novo** clicado enquanto o envio está em andamento não se perde: se a tentativa falhar ou for recusada, o sistema tenta de novo na hora, com as contagens zeradas. Se der certo, conclui sem enviar outra vez.

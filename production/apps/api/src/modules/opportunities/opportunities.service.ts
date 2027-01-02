@@ -17,6 +17,7 @@ import {
   type Database,
   type DealType,
   type TenantContext,
+  passagemNaoRepetida,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { validarMotivoDaPerda } from "./loss-reason.js";
@@ -600,7 +601,8 @@ export class OpportunitiesService {
           "opportunities.deal_type as dealType",
         ])
         .where("opportunities.deleted_at", "is", null)
-        .where("opportunities.kind", "=", "standard");
+        .where("opportunities.kind", "=", "standard")
+        .where(passagemNaoRepetida("osh"));
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
@@ -792,7 +794,7 @@ export class OpportunitiesService {
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
-      const existing = await existingBuilder.executeTakeFirst();
+      const existing = await existingBuilder.forUpdate().executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
 
@@ -938,7 +940,7 @@ export class OpportunitiesService {
         .where("opportunities.deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
-      const existing = await existingBuilder.executeTakeFirst();
+      const existing = await existingBuilder.forUpdate("opportunities").executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
 
       const target = await trx
@@ -1032,7 +1034,8 @@ export class OpportunitiesService {
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, actor);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
-      const existing = await existingBuilder.executeTakeFirst();
+      // Travada até o commit: o segundo clique espera e lê a etapa já mudada.
+      const existing = await existingBuilder.forUpdate().executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
       // S-CRM-07: mover para a MESMA etapa é recusado — não grava histórico, não enfileira
       // automação `mudanca_etapa` e não avisa o PreSales (antes: 200 e tudo isso disparava).
@@ -1369,6 +1372,7 @@ export class OpportunitiesService {
         ])
         .where("osh.opportunity_id", "=", opportunityId)
         .where("osh.reopened_from_status", "is not", null)
+        .where(passagemNaoRepetida("osh"))
         .orderBy("osh.changed_at", "desc")
         .execute();
     });
@@ -1770,6 +1774,7 @@ export class OpportunitiesService {
         .select(["status"])
         .where("id", "=", id)
         .where("deleted_at", "is", null)
+        .forUpdate()
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
       if (existing.status !== "aberta") {

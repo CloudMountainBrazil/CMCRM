@@ -1,4 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -307,26 +313,34 @@ export class OpportunityProductsService {
       );
     }
 
-    const proposal = await this.proposals.create(tenantContext, viewerEmail, {
-      opportunityId: opportunityId!,
-      items: promotableRows.map((row) => ({
-        productId: row.productId,
-        quantity: Number(row.quantity),
-      })),
-    });
-
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    // Os itens são tomados na transação que cria a versão: o segundo clique não cria outra.
+    const tomar = async (trx: Transaction<Database>, proposalId: string) => {
+      const tomados = await trx
         .updateTable("opportunity_products")
-        .set({ promoted_proposal_id: proposal.id, promoted_at: new Date().toISOString() })
+        .set({ promoted_proposal_id: proposalId, promoted_at: new Date().toISOString() })
         .where(
           "id",
           "in",
           promotableRows.map((row) => row.id),
         )
-        .execute(),
-    );
+        .where("promoted_proposal_id", "is", null)
+        .executeTakeFirst();
+      if (Number(tomados.numUpdatedRows) !== promotableRows.length) {
+        throw new ConflictException("estes itens já foram promovidos; recarregue a página");
+      }
+    };
 
-    return proposal;
+    return this.proposals.create(
+      tenantContext,
+      viewerEmail,
+      {
+        opportunityId: opportunityId!,
+        items: promotableRows.map((row) => ({
+          productId: row.productId,
+          quantity: Number(row.quantity),
+        })),
+      },
+      tomar,
+    );
   }
 }

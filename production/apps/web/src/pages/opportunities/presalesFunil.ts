@@ -71,6 +71,8 @@ export interface Passo {
 export interface EnvioDaDemanda {
   occurred_at: string;
   actor_name: string | null;
+  /** `false`: ainda não chegou ao CMPCP, e o passo não conclui. */
+  entregue?: boolean;
 }
 
 type Contagem = "eventos" | "unico" | { distintos: string };
@@ -265,8 +267,10 @@ export function passosDoFunil(
 
   const candidatos = DEFINICOES.map((def) => {
     const acesos = ordenados.filter((e) => def.acendem.includes(e.event));
+    // Enquanto não chegou, "Enviada" é o passo atual, não um passo concluído.
+    const chegou = envio?.entregue !== false || ordenados.length > 0;
     const aceso =
-      def.chave === "enviada" ||
+      (def.chave === "enviada" && chegou) ||
       acesos.length > 0 ||
       (def.chave === "concluida" && remoteStatus === "completed");
     const aparece =
@@ -300,9 +304,10 @@ export function passosDoFunil(
     const resultado = recente ? RESULTADO_DO_EVENTO[recente.event] : undefined;
     let ultimo: UltimoDoPasso | null = recente ? ultimoDe(recente) : null;
     if (def.chave === "enviada") {
-      ultimo = envio
-        ? { occurred_at: envio.occurred_at, actor_name: envio.actor_name, details: {} }
-        : null;
+      ultimo =
+        envio && c.aceso
+          ? { occurred_at: envio.occurred_at, actor_name: envio.actor_name, details: {} }
+          : null;
     }
     return {
       chave: def.chave,

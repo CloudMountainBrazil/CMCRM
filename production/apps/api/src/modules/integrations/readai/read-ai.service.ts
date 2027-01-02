@@ -170,6 +170,16 @@ export class ReadAiService {
     );
 
     const applied = await withTenant(this.db, tenantContext, async (trx) => {
+      // De novo, travada: dois cliques em "Associar" criavam duas reuniões.
+      const atual = await trx
+        .selectFrom("readai_meetings")
+        .select("status")
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (atual?.status === "associada")
+        throw new BadRequestException("esta reunião já está associada a uma oportunidade");
+
       const resolvedOpportunityId =
         opportunityId ?? (await this.resolveSingleOpenOpportunity(trx, dto.companyId));
 
@@ -301,6 +311,7 @@ export class ReadAiService {
         .selectFrom("readai_meetings")
         .select(["id", "status"])
         .where("id", "=", id)
+        .forUpdate()
         .executeTakeFirst();
       if (!row) throw new NotFoundException("reunião do Read.ai não encontrada");
       if (row.status === "associada")

@@ -41,6 +41,15 @@ function demanda(eventos: DemandaEventoDto[], remoteStatus: string | null = null
 const passo = (chave: string) => document.querySelector(`[data-passo="${chave}"]`) as HTMLElement;
 
 describe("PresalesFunilStepper", () => {
+  it("LOTE23: sem entrega, 'Enviada' é o passo atual; entregue, conclui", () => {
+    const entregando = { ...demanda([]), deliveryStatus: "entregando" } as DemandaDto;
+    const { rerender } = render(<PresalesFunilStepper demanda={entregando} />);
+    expect(passo("enviada")).toHaveAttribute("aria-current", "step");
+    rerender(<PresalesFunilStepper demanda={{ ...entregando, deliveryStatus: "entregue" }} />);
+    expect(passo("enviada")).not.toHaveAttribute("aria-current");
+    expect(passo("assumida")).toHaveAttribute("aria-current", "step");
+  });
+
   it("é uma lista nomeada, com um item por passo e o atual marcado com aria-current", () => {
     render(<PresalesFunilStepper demanda={demanda([], "queued")} />);
     const lista = screen.getByRole("list", { name: "Etapas da pré-venda" });

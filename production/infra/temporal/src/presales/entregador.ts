@@ -3,6 +3,7 @@ import { enviosAbertos, withTenant, type Database, type EnvioAberto } from "db";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import { organizacoesAgendadas } from "../shared/scheduled-organizations.js";
 import { notificarApiDaMensagem } from "../opportunity-messaging/notify-api-of-message-event.js";
+import { avisarResponsaveis, CMPCP_FORA_DO_AR, CMPCP_RESPONDEU_ERRO } from "./aviso-cmpcp-fora.js";
 import {
   ArquivoIlegivel,
   atualizarDemandaNoPresales,
@@ -48,8 +49,8 @@ function causaEmPortugues(erro: unknown): string {
   if (!(erro instanceof PortaIndisponivelError)) {
     return "Não foi possível preparar o envio. Avise quem administra o sistema.";
   }
-  if (erro.status) return `O CMPCP respondeu com erro ${erro.status}.`;
-  return "O CMPCP está fora do ar ou sem rede.";
+  if (erro.status) return `${CMPCP_RESPONDEU_ERRO} ${erro.status}.`;
+  return CMPCP_FORA_DO_AR;
 }
 
 type Fim = "enviado" | "sem_efeito";
@@ -405,6 +406,10 @@ async function naVez(db: Kysely<Database>, avisar: (erro: string) => void): Prom
         if (!abertos.some((e) => e.grupo === grupo && !e.parado)) grupos!.delete(grupo);
       }
       await anotar(db, organizationId, "envios", grupos?.values().next().value, avisar);
+      // O aviso no sino não atrasa o envio: se falhar, a próxima volta o grava.
+      await avisarResponsaveis(db, organizationId).catch((erro) =>
+        avisar(`aviso ao responsável, organização ${organizationId}: ${nomeDoErro(erro)}`),
+      );
     } catch (erro) {
       await anotar(db, organizationId, "envios", erro, avisar);
     }

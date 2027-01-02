@@ -1,7 +1,12 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria, primeiroAcesso } from "./helpers/login.js";
+import {
+  entrarComCredencial,
+  esperarTelaDeLogin,
+  trocarSenhaObrigatoria,
+  primeiroAcesso,
+} from "./helpers/login.js";
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
@@ -58,7 +63,14 @@ const ADMIN_ROUTES = [
 ];
 
 test.describe("Fase 14 — navegação, guards e responsividade contra API/sessão reais", () => {
-  test("raiz sem sessão redireciona para /login, e /app/* também exige sessão real", async ({ page }) => {
+  test("raiz sem sessão redireciona para /login, e /app/* também exige sessão real", async ({
+    page,
+    request,
+  }) => {
+    // Sem organização nenhuma o produto manda à instalação inicial: o caso precisa criar a sua,
+    // não contar que outro teste já tenha criado.
+    await bootstrap(request, "guard", "43.555.666/0001-75");
+
     /**
      * Doc 19 Fase 2: `/login` deixou de ser uma parada e virou uma passagem — quem chega lá
      * sem sessão segue sozinho para o Keycloak. Segurar a ida ao provedor é o que permite
@@ -87,7 +99,9 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await expect(page.locator("#login-email")).toBeVisible();
   });
 
-  test("rotas de Setup carregam sem crash (sem sessão — bootstrap ainda não rodou)", async ({ page }) => {
+  test("rotas de Setup carregam sem crash (sem sessão — bootstrap ainda não rodou)", async ({
+    page,
+  }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(String(error)));
 
@@ -107,28 +121,47 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     return `admin@fase14-nav-e2e-${suffix}-${stamp}.test`;
   }
 
-  async function bootstrapAndLogin(page: Page, request: import("@playwright/test").APIRequestContext, suffix: string, cnpj: string) {
+  async function bootstrap(
+    request: import("@playwright/test").APIRequestContext,
+    suffix: string,
+    cnpj: string,
+  ) {
     const email = emailForSuffix(suffix);
-    const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
-      data: {
-        admin: { nomeCompleto: `Admin Fase14 Nav E2E ${suffix}`, email, senha: adminPassword },
-        organization: {
-          nomeExibicao: `${orgDisplayName} ${suffix}`,
-          razaoSocial: `${orgDisplayName} ${suffix} Ltda`,
-          cnpj,
-          pais: "Brasil",
-          fusoHorario: "America/Sao_Paulo",
-          moeda: "BRL",
+    const bootstrapResponse = await request.post(
+      `${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`,
+      {
+        data: {
+          admin: { nomeCompleto: `Admin Fase14 Nav E2E ${suffix}`, email, senha: adminPassword },
+          organization: {
+            nomeExibicao: `${orgDisplayName} ${suffix}`,
+            razaoSocial: `${orgDisplayName} ${suffix} Ltda`,
+            cnpj,
+            pais: "Brasil",
+            fusoHorario: "America/Sao_Paulo",
+            moeda: "BRL",
+          },
+          teams: [{ nome: "Equipe Nav E2E" }],
         },
-        teams: [{ nome: "Equipe Nav E2E" }],
       },
-    });
+    );
     expect(bootstrapResponse.ok()).toBeTruthy();
+    return email;
+  }
 
+  async function bootstrapAndLogin(
+    page: Page,
+    request: import("@playwright/test").APIRequestContext,
+    suffix: string,
+    cnpj: string,
+  ) {
+    const email = await bootstrap(request, suffix, cnpj);
     await primeiroAcesso(page, email, adminPassword);
   }
 
-  test("todas as rotas reais do App Shell e de Administração carregam sem crash", async ({ page, request }) => {
+  test("todas as rotas reais do App Shell e de Administração carregam sem crash", async ({
+    page,
+    request,
+  }) => {
     // Fase 18 (doc 12 §3): `/app/reports` ganhou 4 endpoints novos carregados em paralelo no
     // mount (métricas de fechamento/metas/atividade por vendedor/origem de lead), empurrando
     // esta suíte de 25 rotas sequenciais para além do timeout global de 30s (doc 10 §6,
@@ -150,27 +183,41 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     expect(pageErrors).toEqual([]);
   });
 
-  test("nav do App Shell mostra exatamente um item ativo, batendo com a seção atual", async ({ page, request }) => {
+  test("nav do App Shell mostra exatamente um item ativo, batendo com a seção atual", async ({
+    page,
+    request,
+  }) => {
+    // A barra só existe a partir de 1520px (decisão do dono, 12/10); abaixo disso é a gaveta.
+    await page.setViewportSize({ width: 1600, height: 900 });
     await bootstrapAndLogin(page, request, "nav", "46.555.666/0001-79");
 
     // A navegação virou menu de topo (barra lateral não existe mais) — escopado a
     // `nav[aria-label="Navegação principal"]`: `AdminLayout` tem seu próprio sub-nav de
     // abas com `aria-current` (achado real desta fase) — um seletor `[aria-current]`
     // genérico bateria duas vezes em qualquer rota /app/admin/*.
-    const navChecks: Array<[string, string]> = [
+    // Terceiro valor: o grupo do menu que guarda a página (o item fica dentro dele).
+    const navChecks: Array<[string, string, string?]> = [
       ["/app/today", "Meu Dia"],
-      ["/app/companies", "Empresas"],
-      ["/app/opportunities", "Oportunidades"],
-      ["/app/reports", "Relatórios"],
+      ["/app/companies", "Empresas", "Relacionamentos"],
+      ["/app/opportunities", "Oportunidades", "Vendas"],
+      ["/app/reports", "Relatórios", "Inteligência"],
       ["/app/admin/organization", "Administração"],
       ["/app/admin/ai/knowledge", "Administração"],
     ];
-    for (const [path, expectedLabel] of navChecks) {
+    const nav = page.locator('nav[aria-label="Navegação principal"]');
+    for (const [path, expectedLabel, grupo] of navChecks) {
       await test.step(`nav ativo em ${path}`, async () => {
         await page.goto(path);
-        const active = page.locator('nav[aria-label="Navegação principal"]').locator('[aria-current="page"]');
-        await expect(active).toHaveCount(1);
-        await expect(active).toHaveText(expectedLabel);
+        // Na barra, uma só marca: o item, ou o grupo que o contém.
+        const naBarra = nav.locator("[aria-current]");
+        await expect(naBarra).toHaveCount(1);
+        await expect(naBarra).toHaveText(grupo ?? expectedLabel);
+        if (grupo) {
+          await naBarra.click();
+          const item = nav.locator('[aria-current="page"]');
+          await expect(item).toHaveCount(1);
+          await expect(item).toHaveText(expectedLabel);
+        }
       });
     }
   });
@@ -178,39 +225,57 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
   test("sem estouro horizontal em 1366px/390px nas telas principais", async ({ page, request }) => {
     await bootstrapAndLogin(page, request, "resp", "47.555.666/0001-70");
 
-    const responsivenessRoutes = ["/app/today", "/app/communications", "/app/companies", "/app/opportunities"];
+    const responsivenessRoutes = [
+      "/app/today",
+      "/app/communications",
+      "/app/companies",
+      "/app/opportunities",
+    ];
     for (const width of [1366, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const route of responsivenessRoutes) {
         await test.step(`${width}px — ${route}`, async () => {
           await page.goto(route, { waitUntil: "domcontentloaded" });
           await expect(page.locator("h1")).toBeVisible();
-          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
           expect(overflow).toBeLessThanOrEqual(1);
         });
       }
     }
   });
 
-  test("perfil Visualizador também vê e navega por Administração (leitura aberta a qualquer membro autenticado — decisão já tomada e testada na Fase 1, doc 10 §6 v1.2 item 8; só escrita é bloqueada)", async ({ page, request }) => {
+  test('perfil Visualizador não vê Administração e o endereço direto mostra "Sem acesso" (CRM-F G-01)', async ({
+    page,
+    request,
+  }) => {
     const orgName2 = `${orgDisplayName}-viewer-nav`;
     const adminEmail2 = `admin@fase14-nav-e2e-viewer-${stamp}.test`;
     const invitedEmail = `viewer+${stamp}@fase14-nav-e2e.test`;
+    await page.setViewportSize({ width: 1600, height: 900 });
 
-    const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
-      data: {
-        admin: { nomeCompleto: "Admin Fase14 Nav Viewer E2E", email: adminEmail2, senha: adminPassword },
-        organization: {
-          nomeExibicao: orgName2,
-          razaoSocial: `${orgName2} Ltda`,
-          cnpj: "55.666.777/0001-88",
-          pais: "Brasil",
-          fusoHorario: "America/Sao_Paulo",
-          moeda: "BRL",
+    const bootstrapResponse = await request.post(
+      `${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`,
+      {
+        data: {
+          admin: {
+            nomeCompleto: "Admin Fase14 Nav Viewer E2E",
+            email: adminEmail2,
+            senha: adminPassword,
+          },
+          organization: {
+            nomeExibicao: orgName2,
+            razaoSocial: `${orgName2} Ltda`,
+            cnpj: "55.666.777/0001-88",
+            pais: "Brasil",
+            fusoHorario: "America/Sao_Paulo",
+            moeda: "BRL",
+          },
+          teams: [{ nome: "Equipe Nav Viewer E2E" }],
         },
-        teams: [{ nome: "Equipe Nav Viewer E2E" }],
       },
-    });
+    );
     expect(bootstrapResponse.ok()).toBeTruthy();
 
     await primeiroAcesso(page, adminEmail2, adminPassword);
@@ -228,7 +293,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Concluir" }).click();
 
     await page.getByRole("button", { name: "Menu do usuário" }).click();
-  await page.getByRole("menuitem", { name: "Sair" }).click();
+    await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
     await esperarTelaDeLogin(page);
     await entrarComCredencial(page, invitedEmail, temporaryPassword!);
@@ -240,9 +305,10 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await trocarSenhaObrigatoria(page, temporaryPassword!, "NovaSenhaNav789!");
     await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-    await expect(page.getByRole("link", { name: "Administração" })).toBeVisible();
+    // Meu Dia carregado antes de conferir a ausência: ausência em tela vazia não prova nada.
+    await expect(page.getByRole("link", { name: "Meu Dia" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Administração" })).toHaveCount(0);
     await page.goto("/app/admin/organization");
-    await expect(page).toHaveURL(/\/app\/admin\/organization$/);
-    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByText("Sem acesso a esta área")).toBeVisible();
   });
 });

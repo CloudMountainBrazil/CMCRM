@@ -7,6 +7,7 @@ import {
   diaDaOrganizacao,
   diasDeAtrasoDoFechamento,
   withTenant,
+  passagemNaoRepetida,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
@@ -665,6 +666,7 @@ export class AccountFactsService {
           .where("opportunities.company_id", "=", companyId)
           .where("opportunities.deleted_at", "is", null)
           .where("opportunity_stage_history.changed_at", ">", since)
+          .where(passagemNaoRepetida("opportunity_stage_history"))
           .$if(scope.opportunities !== null, (qb) => qb.where(scope.opportunities!))
           .orderBy("opportunity_stage_history.changed_at", "desc")
           .limit(10)

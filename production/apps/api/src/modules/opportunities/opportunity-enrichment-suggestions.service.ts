@@ -348,6 +348,7 @@ export class OpportunityEnrichmentSuggestionsService {
         .selectAll()
         .where("id", "=", suggestionId)
         .where("opportunity_id", "=", opportunityId)
+        .forUpdate()
         .executeTakeFirst();
       if (!suggestion) throw new NotFoundException("sugestão não encontrada");
       // 409, não 400: o estado mudou debaixo do pé de quem decidiu (outra aba decidiu
@@ -435,6 +436,7 @@ export class OpportunityEnrichmentSuggestionsService {
         .selectAll()
         .where("id", "=", suggestionId)
         .where("opportunity_id", "=", opportunityId)
+        .forUpdate()
         .executeTakeFirst();
       if (!suggestion) throw new NotFoundException("sugestão não encontrada");
       if (suggestion.status !== "aceito") {

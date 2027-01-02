@@ -133,13 +133,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   }
   if (grava) {
-    gravando += 1;
-    try {
-      return await responder<T>(path, rest, headers, epoca);
-    } finally {
-      gravando -= 1;
-      gravacaoTerminou();
-    }
+    return gravarUmaVez<T>(path, rest, headers, epoca);
   }
   // Sessão diferente não divide resposta: o token entra na chave.
   const chave = `${headers.get("Authorization") ?? ""} ${path}`;
@@ -153,6 +147,39 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     pedido = novo;
   }
   // Cada um recebe a própria cópia: ordenar a lista numa tela não mexe na da outra.
+  return structuredClone(await pedido);
+}
+
+/**
+ * CMCRM-LOTE23: o mesmo pedido de gravação (método, caminho, corpo e sessão) com o primeiro ainda
+ * sem resposta é o segundo clique: os dois recebem a resposta do primeiro. Vale para todas as
+ * ações de uma vez; quem decide entre duas pessoas continua sendo o servidor. Arquivo
+ * (`FormData`) não passa por aqui.
+ */
+const gravacoesEmAndamento = new Map<string, Promise<unknown>>();
+
+async function gravarUmaVez<T>(
+  path: string,
+  rest: RequestInit,
+  headers: Headers,
+  epoca: number,
+): Promise<T> {
+  const chave = JSON.stringify([
+    headers.get("Authorization"),
+    rest.method,
+    path,
+    rest.body ?? null,
+  ]);
+  let pedido = gravacoesEmAndamento.get(chave) as Promise<T> | undefined;
+  if (!pedido) {
+    gravando += 1;
+    pedido = responder<T>(path, rest, headers, epoca).finally(() => {
+      gravacoesEmAndamento.delete(chave);
+      gravando -= 1;
+      gravacaoTerminou();
+    });
+    gravacoesEmAndamento.set(chave, pedido);
+  }
   return structuredClone(await pedido);
 }
 

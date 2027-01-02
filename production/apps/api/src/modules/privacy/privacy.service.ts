@@ -359,6 +359,7 @@ export class PrivacyService {
         .selectFrom("data_subject_requests")
         .selectAll()
         .where("id", "=", requestId)
+        .forUpdate()
         .executeTakeFirst();
       if (!request) throw new NotFoundException("pedido não encontrado");
       if (request.status !== "pendente") {
@@ -579,6 +580,7 @@ export class PrivacyService {
         .selectFrom("data_subject_requests")
         .select(["id", "status", "result"])
         .where("id", "=", requestId)
+        .forUpdate()
         .executeTakeFirst();
       if (!request) throw new NotFoundException("pedido não encontrado");
       if (request.status !== "pendente") {
@@ -849,6 +851,7 @@ export class PrivacyService {
     const person = await trx
       .selectFrom("people")
       .select(["id", "organization_id", "name", "anonymized_at", "emails", "phones"])
+      .forUpdate()
       .where("id", "=", personId)
       .executeTakeFirst();
     if (!person) throw new NotFoundException("pessoa não encontrada");
@@ -951,6 +954,7 @@ export class PrivacyService {
     const lead = await trx
       .selectFrom("leads")
       .select(["id", "organization_id", "anonymized_at", "channel_handle", "contact_name"])
+      .forUpdate()
       .where("id", "=", leadId)
       .executeTakeFirst();
     if (!lead) throw new NotFoundException("lead não encontrado");

@@ -344,6 +344,7 @@ export class AiActionsService {
         .updateTable("ai_action_undo_log")
         .set({ undone_at: new Date().toISOString(), undone_by_user_id: actorUserId })
         .where("id", "=", id)
+        .where("undone_at", "is", null)
         .returning([
           "id",
           "action_type as actionType",

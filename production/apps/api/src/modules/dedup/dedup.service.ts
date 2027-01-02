@@ -735,6 +735,7 @@ export class DedupService {
         .selectFrom("entity_merges")
         .selectAll()
         .where("id", "=", mergeId)
+        .forUpdate()
         .executeTakeFirst();
       if (!merge) throw new NotFoundException("merge não encontrado");
       if (merge.undone_at) throw new BadRequestException("este merge já foi desfeito");

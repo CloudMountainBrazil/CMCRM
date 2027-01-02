@@ -233,6 +233,8 @@ export function etapasAprovadasDaVersao(
   return [...porEtapa.values()].sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
 }
 
+const MUDOU_DE_SITUACAO = "a proposta mudou de situação enquanto isso; recarregue a página";
+
 @Injectable()
 export class ProposalsService {
   constructor(
@@ -655,7 +657,13 @@ export class ProposalsService {
    * `proposal_items`) — a proposta é uma fotografia no tempo, não um espelho ao vivo do
    * catálogo (mesmo racional do `on delete set null` da migration 0010).
    */
-  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateProposalDto) {
+  async create(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateProposalDto,
+    // Roda na mesma transação que cria a versão: quem promove itens os toma aqui ou nada nasce.
+    aoCriar?: (trx: Transaction<Database>, proposalId: string) => Promise<void>,
+  ) {
     await this.assertOpportunityAccess(tenantContext, viewerEmail, dto.opportunityId);
 
     const resolvedItems = await Promise.all(
@@ -728,6 +736,8 @@ export class ProposalsService {
         )
         .execute();
 
+      await aoCriar?.(trx, insertedProposal.id);
+
       return { id: insertedProposal.id, version };
     });
 
@@ -798,7 +808,7 @@ export class ProposalsService {
       // CRM-RES-B (R2): arquivar é ação de gestão; o Executivo não arquiva (também por aqui).
       if (dto.archived === true) await this.assertGestaoDePropostas(trx, viewerEmail);
 
-      await trx
+      const editada = await trx
         .updateTable("proposals")
         .set({
           ...(dto.status !== undefined ? { status: dto.status } : {}),
@@ -812,7 +822,9 @@ export class ProposalsService {
             : {}),
         })
         .where("id", "=", id)
-        .execute();
+        .$if(dto.status !== undefined, (q) => q.where("status", "=", existing.status))
+        .executeTakeFirst();
+      if (editada.numUpdatedRows === 0n) throw new ConflictException(MUDOU_DE_SITUACAO);
     });
 
     const nextStatus = dto.status ?? existing.status;
@@ -856,6 +868,7 @@ export class ProposalsService {
         .updateTable("proposals")
         .set({ archived_at: new Date().toISOString() })
         .where("id", "=", id)
+        .where("archived_at", "is", null)
         .execute();
     });
     return this.findById(tenantContext, viewerEmail, id);
@@ -879,8 +892,24 @@ export class ProposalsService {
         `a proposta está '${existing.status}'; o descarte vale só para rascunho.`,
       );
     }
-    await withTenant(this.db, tenantContext, (trx) =>
-      descartarVersao(trx, this.valueTrail, {
+    await withTenant(this.db, tenantContext, async (trx) => {
+      // A trava é a mesma de `descartarVersao` (oportunidade); depois dela, confere de novo.
+      await trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", existing.opportunityId)
+        .forUpdate()
+        .execute();
+      const atual = await trx
+        .selectFrom("proposals")
+        .select(["status", "presales_discarded_at as descartadaEm"])
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (atual?.status !== "rascunho" || atual.descartadaEm) {
+        throw new ConflictException(MUDOU_DE_SITUACAO);
+      }
+      await descartarVersao(trx, this.valueTrail, {
         organizationId: tenantContext.organizationId,
         demandId: null,
         alvo: {
@@ -894,8 +923,8 @@ export class ProposalsService {
         },
         // Proposta local nunca decide o valor da oportunidade (só a do Pre-Sales entra na trilha).
         valeComoValor: () => false,
-      }),
-    );
+      });
+    });
     return this.findById(tenantContext, viewerEmail, id);
   }
 
@@ -956,13 +985,10 @@ export class ProposalsService {
     );
 
     if (overItems.length === 0) {
-      await withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .updateTable("proposals")
-          .set({ status: "enviada", sent_at: new Date().toISOString() })
-          .where("id", "=", id)
-          .execute(),
-      );
+      await this.mudarSituacao(tenantContext, id, existing.status, {
+        status: "enviada",
+        sent_at: new Date().toISOString(),
+      });
       await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
         latestProposalSummary: this.buildLatestProposalSummary(
           existing.version,
@@ -978,13 +1004,9 @@ export class ProposalsService {
     }
 
     if (existing.status !== "aguardando_aprovacao") {
-      await withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .updateTable("proposals")
-          .set({ status: "aguardando_aprovacao" })
-          .where("id", "=", id)
-          .execute(),
-      );
+      await this.mudarSituacao(tenantContext, id, existing.status, {
+        status: "aguardando_aprovacao",
+      });
       await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
         latestProposalSummary: this.buildLatestProposalSummary(
           existing.version,
@@ -1006,6 +1028,24 @@ export class ProposalsService {
     };
   }
 
+  /** Grava a situação nova só sobre a que foi lida: de dois cliques, um passa. */
+  private async mudarSituacao(
+    tenantContext: TenantContext,
+    id: string,
+    de: string,
+    para: { status: "rascunho" | "aguardando_aprovacao" | "enviada"; sent_at?: string },
+  ) {
+    const gravada = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("proposals")
+        .set(para)
+        .where("id", "=", id)
+        .where("status", "=", de as never)
+        .executeTakeFirst(),
+    );
+    if (gravada.numUpdatedRows === 0n) throw new ConflictException(MUDOU_DE_SITUACAO);
+  }
+
   /**
    * Decisão do dono (06/12/2026, S-CRM-03): quando TODOS os itens em aprovação são rejeitados a
    * proposta NÃO vai ao cliente — volta a 'rascunho' (com os descontos já capados) para o
@@ -1016,9 +1056,7 @@ export class ProposalsService {
     if (existing.status !== "aguardando_aprovacao") {
       throw new ConflictException("só uma proposta aguardando aprovação volta a rascunho");
     }
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx.updateTable("proposals").set({ status: "rascunho" }).where("id", "=", id).execute(),
-    );
+    await this.mudarSituacao(tenantContext, id, existing.status, { status: "rascunho" });
     await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
       latestProposalSummary: this.buildLatestProposalSummary(
         existing.version,
@@ -1080,14 +1118,14 @@ export class ProposalsService {
       proposal.createdByUserId,
     );
 
-    await withTenant(this.db, tenantContext, (trx) =>
+    // Devolve a gravação: quem decide a roda na própria transação, sem segunda conexão.
+    return (trx: Transaction<Database>) =>
       trx
         .updateTable("proposal_items")
         .set({ discount_approved: true })
         .where("id", "=", itemId)
         .where("proposal_id", "=", proposalId)
-        .execute(),
-    );
+        .execute();
   }
 
   /**
@@ -1114,7 +1152,7 @@ export class ProposalsService {
         Number(item.quantity) * Number(item.unitPrice) * (1 - thresholdPercent / 100) * 100,
       ) / 100;
 
-    await withTenant(this.db, tenantContext, async (trx) => {
+    return async (trx: Transaction<Database>) => {
       await trx
         .updateTable("proposal_items")
         .set({ discount_percent: thresholdPercent, line_total: newLineTotal })
@@ -1132,6 +1170,6 @@ export class ProposalsService {
         .set({ total_value: totals.total })
         .where("id", "=", proposalId)
         .execute();
-    });
+    };
   }
 }

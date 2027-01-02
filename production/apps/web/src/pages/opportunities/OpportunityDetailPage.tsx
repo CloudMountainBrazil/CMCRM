@@ -569,9 +569,11 @@ function PendingAdvanceBlock({
   onChangeJustification,
   statusAtual,
   erro,
+  enviando,
   onCancel,
   onSubmit,
 }: {
+  enviando: boolean;
   onChangeJustification: (value: string) => void;
   statusAtual: string;
   erro: string | null;
@@ -609,11 +611,11 @@ function PendingAdvanceBlock({
       }}
       footer={
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel} disabled={enviando}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit}>
-            Confirmar
+          <Button variant="primary" onClick={onSubmit} disabled={enviando}>
+            {enviando ? "Confirmando…" : "Confirmar"}
           </Button>
         </div>
       }
@@ -1598,6 +1600,8 @@ export function OpportunityDetailPage() {
   const [ganharAberto, setGanharAberto] = useState(false);
   const podeEscreverAqui = usePodeEscrever();
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [avancando, setAvancando] = useState(false);
+  const enviandoAvanco = useRef(false);
   const [editingOpportunity, setEditingOpportunity] = useState<EditOpportunityForm | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -1929,8 +1933,17 @@ export function OpportunityDetailPage() {
     if (!stage) return;
     const payload = buildAdvancePayload(stage, pendingAdvance, opportunity?.status ?? "");
     if (!payload) return;
-    const success = await attemptAdvance(stage.id, payload);
-    if (success) setPendingAdvance(null);
+    // A referência barra o segundo clique antes de a tela redesenhar o botão desabilitado.
+    if (enviandoAvanco.current) return;
+    enviandoAvanco.current = true;
+    setAvancando(true);
+    try {
+      const success = await attemptAdvance(stage.id, payload);
+      if (success) setPendingAdvance(null);
+    } finally {
+      enviandoAvanco.current = false;
+      setAvancando(false);
+    }
   }
 
   function openEdit() {
@@ -2083,6 +2096,7 @@ export function OpportunityDetailPage() {
           stages={stages}
           statusAtual={opportunity.status}
           erro={advanceError}
+          enviando={avancando}
           onChangeJustification={(justification) =>
             setPendingAdvance({ ...pendingAdvance, justification })
           }

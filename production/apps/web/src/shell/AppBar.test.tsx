@@ -54,7 +54,7 @@ const USUARIO_ADMIN: ShellUser = {
   capabilities: [],
 };
 
-function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
+function renderAppBar(user: ShellUser = USUARIO_ADMIN, caminho = "/app/today") {
   function Chrome() {
     return (
       <AppBar
@@ -97,7 +97,7 @@ function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
   const routeTree = rootRoute.addChildren([todayRoute, oppRoute]);
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: ["/app/today"] }),
+    history: createMemoryHistory({ initialEntries: [caminho] }),
   });
   return render(<RouterProvider router={router} />);
 }
@@ -111,6 +111,13 @@ function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
  * `PageHeader` (`AppShellLayout.test.tsx`).
  */
 describe("AppBar", () => {
+  it("LOTE23: página dentro de um grupo marca o grupo na barra", async () => {
+    renderAppBar(undefined, "/app/opportunities");
+    const vendas = await screen.findByRole("button", { name: "Vendas" });
+    expect(vendas).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Trabalho" })).not.toHaveAttribute("aria-current");
+  });
+
   it("o menu de navegação aparece", async () => {
     renderAppBar();
     expect(await screen.findByRole("link", { name: "Meu Dia" })).toBeInTheDocument();

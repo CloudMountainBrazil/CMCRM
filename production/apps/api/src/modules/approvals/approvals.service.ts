@@ -727,6 +727,38 @@ export class ApprovalsService {
    *   aguarda o listener terminar antes de responder — decisão continua síncrona do ponto de
    *   vista do usuário.
    */
+  /**
+   * Quem decide primeiro leva. A aprovação fica travada até o commit, para duas decisões de itens
+   * diferentes não deixarem de ver uma à outra; o item só muda se ainda está pendente.
+   */
+  private async tomarItem(
+    trx: Transaction<Database>,
+    approvalId: string,
+    itemId: string,
+    dto: DecideApprovalItemDto,
+    userId: string,
+  ) {
+    await trx
+      .selectFrom("approvals")
+      .select("id")
+      .where("id", "=", approvalId)
+      .forUpdate()
+      .execute();
+    const tomado = await trx
+      .updateTable("approval_items")
+      .set({
+        status: dto.decision,
+        decided_by_user_id: userId,
+        decided_at: new Date().toISOString(),
+        // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): "toda decisão exige justificativa".
+        decision_justification: dto.justification,
+      })
+      .where("id", "=", itemId)
+      .where("status", "=", "pendente")
+      .executeTakeFirst();
+    if (tomado.numUpdatedRows === 0n) throw new BadRequestException("item já decidido");
+  }
+
   async decideItem(
     tenantContext: TenantContext,
     viewerEmail: string,
@@ -804,50 +836,40 @@ export class ApprovalsService {
         );
       }
 
-      if (dto.decision === "aprovado") {
-        await this.proposals.markItemDiscountApproved(
-          tenantContext,
-          viewerEmail,
-          approval.relatedProposalId,
-          item.proposalItemId,
-        );
-      } else {
-        /**
-         * Fase 3 (doc 14 §2, escopo 5): rejeitar continua capando o desconto no teto de
-         * AUTO-APROVAÇÃO — o `max_percent` da faixa automática de `approval_tiers`, que é o
-         * substituto exato do antigo `organizations.discount_approval_threshold_percent`.
-         * Capar no teto da faixa em que o item caiu deixaria o desconto ainda pendente de
-         * aprovação depois de uma rejeição, o que não é rejeitar.
-         */
-        const orgThreshold = await this.approvalTiers.autoApproveCeiling(tenantContext);
-        await this.proposals.capItemDiscount(
-          tenantContext,
-          viewerEmail,
-          approval.relatedProposalId,
-          item.proposalItemId,
-          orgThreshold,
-        );
-      }
-
       // Achado da revisão de segurança pós-implementação da Fase 9: `stillPending` NÃO pode
       // usar o `approval.items` buscado no início da chamada — sob 2 decisões concorrentes de
       // itens diferentes da mesma aprovação, cada chamada veria o item irmão ainda 'pendente'
       // (a outra transação ainda não commitou) e nenhuma das duas finalizaria o envio,
       // deixando a proposta presa em 'aguardando_aprovacao' para sempre. `siblingStatuses` é
       // lido de novo, DEPOIS do UPDATE deste item, dentro da mesma transação que já o commitou.
+      // Conferências e leituras antes; a gravação entra na transação de quem tomar o item.
+      const efeitoNaProposta =
+        dto.decision === "aprovado"
+          ? await this.proposals.markItemDiscountApproved(
+              tenantContext,
+              viewerEmail,
+              approval.relatedProposalId,
+              item.proposalItemId,
+            )
+          : /**
+             * Fase 3 (doc 14 §2, escopo 5): rejeitar continua capando o desconto no teto de
+             * AUTO-APROVAÇÃO — o `max_percent` da faixa automática de `approval_tiers`, que é o
+             * substituto exato do antigo `organizations.discount_approval_threshold_percent`.
+             * Capar no teto da faixa em que o item caiu deixaria o desconto ainda pendente de
+             * aprovação depois de uma rejeição, o que não é rejeitar.
+             */
+            await this.proposals.capItemDiscount(
+              tenantContext,
+              viewerEmail,
+              approval.relatedProposalId,
+              item.proposalItemId,
+              await this.approvalTiers.autoApproveCeiling(tenantContext),
+            );
+
       const siblingStatuses = await withTenant(this.db, tenantContext, async (trx) => {
         const actor = await this.resolveActor(trx, viewerEmail);
-        await trx
-          .updateTable("approval_items")
-          .set({
-            status: dto.decision,
-            decided_by_user_id: actor.userId,
-            decided_at: new Date().toISOString(),
-            // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): "toda decisão exige justificativa".
-            decision_justification: dto.justification,
-          })
-          .where("id", "=", itemId)
-          .execute();
+        await this.tomarItem(trx, approvalId, itemId, dto, actor.userId);
+        await efeitoNaProposta(trx);
 
         const rows = await trx
           .selectFrom("approval_items")
@@ -899,17 +921,7 @@ export class ApprovalsService {
 
       await withTenant(this.db, tenantContext, async (trx) => {
         const actor = await this.resolveActor(trx, viewerEmail);
-        await trx
-          .updateTable("approval_items")
-          .set({
-            status: dto.decision,
-            decided_by_user_id: actor.userId,
-            decided_at: new Date().toISOString(),
-            // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): "toda decisão exige justificativa".
-            decision_justification: dto.justification,
-          })
-          .where("id", "=", itemId)
-          .execute();
+        await this.tomarItem(trx, approvalId, itemId, dto, actor.userId);
         const rows = await trx
           .selectFrom("approval_items")
           .select("status")

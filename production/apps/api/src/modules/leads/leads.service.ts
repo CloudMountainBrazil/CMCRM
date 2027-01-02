@@ -430,7 +430,8 @@ export class LeadsService {
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
-      const existing = await existingBuilder.executeTakeFirst();
+      // Travado: descartar não passa por cima de uma conversão em andamento.
+      const existing = await existingBuilder.forUpdate().executeTakeFirst();
       if (!existing) throw new NotFoundException("lead não encontrado");
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       const mudaSituacao = dto.status !== undefined && dto.status !== existing.status;

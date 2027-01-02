@@ -484,6 +484,16 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Enviar proposta")).toBeInTheDocument();
   });
 
+  it("LOTE23: Confirmar fica desabilitado enquanto envia e o segundo clique não envia", async () => {
+    const user = userEvent.setup();
+    moveOpportunityStageMock.mockImplementation(() => new Promise(() => undefined));
+    render(<OpportunityDetailPage />);
+    await user.click(await screen.findByRole("button", { name: "Avançar" }));
+    await user.dblClick(await screen.findByRole("button", { name: "Confirmar" }));
+    expect(moveOpportunityStageMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Confirmando…" })).toBeDisabled();
+  });
+
   it("avançar sempre pede confirmação antes de mover, mesmo sem requisito pendente (CMCRM-026)", async () => {
     const user = userEvent.setup();
     moveOpportunityStageMock.mockResolvedValue(

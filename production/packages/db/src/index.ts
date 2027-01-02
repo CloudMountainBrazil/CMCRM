@@ -7,6 +7,7 @@ export {
 } from "./migrate-limits.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
 export { closingDates } from "./closing-date.js";
+export { passagemNaoRepetida } from "./stage-history.js";
 export { registrarCertame, oportunidadesDiretas, oportunidadeDireta } from "./certame.js";
 export type { CertameInformado, CertameRegistrado, FonteDoCertame } from "./certame.js";
 export { fusoDaOrganizacao, inicioDoPeriodo, fimDoPeriodo, mesNoFuso } from "./periodo.js";

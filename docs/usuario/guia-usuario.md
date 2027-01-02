@@ -203,6 +203,8 @@ Arquivo vai pela demanda, não pela mensagem. Sem ligação ativa com o CMPCP ou
 
 Se o CMPCP estiver fora do ar, o envio fica guardado e o sistema tenta de novo sozinho, sem limite de tentativas. O cartão da demanda mostra o que ainda não chegou, desde quando, o motivo e a hora da próxima tentativa. Se o CMPCP recusar, o envio para e o cartão oferece **Enviar de novo** (para a demanda, **Reenviar**). O botão vale também enquanto uma tentativa está em andamento: se ela falhar, o sistema tenta de novo na hora. No caso de arquivo que o CRM não consegue ler, o botão recomeça a contagem das tentativas. Enviar de novo não cria outro pedido no CMPCP. Enquanto um cancelamento aprovado espera o envio, **Cancelar demanda** não aparece.
 
+Se três tentativas falharem, o responsável pelo negócio recebe um aviso no sino, uma vez, e outro quando o envio chegar ao CMPCP. Não há e-mail. A etapa **Enviada** só aparece concluída depois da entrega.
+
 Cada envio ao CMPCP é confirmado por você. Clicar duas vezes, ou enviar o mesmo conteúdo em duas abas, gera uma demanda só. **Reenviar** mostra os arquivos e pede **Confirmar reenvio**. Arquivo que mudou depois da sua conferência, ou que o antivírus ainda não liberou, não é enviado.
 
 As duas abas aparecem quando a ligação com o CMPCP está ativa. O interruptor do CMPCP em **Outras integrações** libera só os menus, não estas abas. Se a ligação não está ativa e a oportunidade já tem demanda enviada, você continua lendo as demandas e a conversa, sem enviar nada. Sem ligação e sem demanda, as abas não aparecem.
