@@ -37,4 +37,14 @@ describe("LOTE23: dois cliques, um pedido de gravação", () => {
     ]);
     expect(fetch).toHaveBeenCalledTimes(4);
   });
+
+  it("LOTE24: a chave da criação vai no cabeçalho; chaves diferentes não se juntam", async () => {
+    const fetch = vi.fn((_url: string, _init?: RequestInit) => resposta());
+    vi.stubGlobal("fetch", fetch);
+    await Promise.all([apiPost("/x", { a: 1 }, "k1"), apiPost("/x", { a: 1 }, "k2")]);
+    expect(fetch.mock.calls.map((c) => new Headers(c[1]!.headers).get("Idempotency-Key"))).toEqual([
+      "k1",
+      "k2",
+    ]);
+  });
 });

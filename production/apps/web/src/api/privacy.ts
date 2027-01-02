@@ -72,14 +72,17 @@ export function listDataSubjectRequests(): Promise<DataSubjectRequestDto[]> {
   return apiGet("/privacy/data-subject-requests");
 }
 
-export function createDataSubjectRequest(payload: {
-  kind: "acesso" | "esquecimento" | "portabilidade";
-  subjectType: TipoDeTitular;
-  subjectId: string;
-  notes?: string;
-  responsibleUserId?: string;
-}): Promise<DataSubjectRequestDto> {
-  return apiPost("/privacy/data-subject-requests", payload);
+export function createDataSubjectRequest(
+  payload: {
+    kind: "acesso" | "esquecimento" | "portabilidade";
+    subjectType: TipoDeTitular;
+    subjectId: string;
+    notes?: string;
+    responsibleUserId?: string;
+  },
+  chave?: string,
+): Promise<DataSubjectRequestDto> {
+  return apiPost("/privacy/data-subject-requests", payload, chave);
 }
 
 export function assignDataSubjectRequest(id: string, responsibleUserId: string): Promise<unknown> {

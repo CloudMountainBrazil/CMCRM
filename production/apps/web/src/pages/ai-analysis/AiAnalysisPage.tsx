@@ -45,6 +45,7 @@ import {
   type SavedAiAnalysisDto,
 } from "../../api/ai-analysis.js";
 import { ApiError } from "../../api/client.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -161,6 +162,7 @@ function ResultView({
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc21 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AiAnalysisPage() {
+  const criar = useChaveDeCriacao();
   // CRM-AUD2: pedir/refinar análise, salvar, agendar e remover exigem `business.write`.
   const podeEscrever = usePodeEscrever();
   const [gallery, setGallery] = useState<GalleryAnalysisDto[]>([]);
@@ -281,7 +283,8 @@ export function AiAnalysisPage() {
   async function handleSave() {
     if (!lastAssistantTurn?.aiRunId || saveName.trim().length < 3) return;
     try {
-      await saveAiAnalysis(lastAssistantTurn.aiRunId, saveName.trim());
+      const runId = lastAssistantTurn.aiRunId;
+      await criar((chave) => saveAiAnalysis(runId, saveName.trim(), chave));
       setSaveName("");
       setNotice("Análise salva.");
       await refreshSidebar();
@@ -294,11 +297,16 @@ export function AiAnalysisPage() {
     const lastUserTurn = thread?.turns.filter((turn) => turn.role === "user").at(-1);
     if (!lastUserTurn || scheduleName.trim().length < 3) return;
     try {
-      await createAnalysisSchedule({
-        name: scheduleName.trim(),
-        prompt: lastUserTurn.content,
-        cadence: scheduleCadence,
-      });
+      await criar((chave) =>
+        createAnalysisSchedule(
+          {
+            name: scheduleName.trim(),
+            prompt: lastUserTurn.content,
+            cadence: scheduleCadence,
+          },
+          chave,
+        ),
+      );
       setScheduleName("");
       setNotice("Análise agendada. Ela respeita o orçamento de IA da organização.");
       await refreshSidebar();

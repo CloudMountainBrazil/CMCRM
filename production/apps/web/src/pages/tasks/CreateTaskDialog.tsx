@@ -17,6 +17,7 @@ import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { dateOnlyToIsoBusinessNoon } from "./format.js";
 import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
 import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const NONE = "";
 
@@ -70,6 +71,7 @@ function CreateTaskDialogInterno({
   const podeEscrever = usePodeEscrever();
   const escrita = useEscritaBloqueada();
   const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -117,16 +119,21 @@ function CreateTaskDialogInterno({
     setSubmitting(true);
     setError(null);
     try {
-      const task = await createTask({
-        title: values.title,
-        description: values.description || undefined,
-        assigneeUserId: values.assigneeUserId || undefined,
-        priority: (values.priority || "media") as "alta" | "media" | "baixa",
-        dueAt: dateOnlyToIsoBusinessNoon(values.dueAt ?? ""),
-        companyId: values.companyId || undefined,
-        opportunityId: values.opportunityId || undefined,
-        personId: values.personId || undefined,
-      });
+      const task = await criar((chave) =>
+        createTask(
+          {
+            title: values.title,
+            description: values.description || undefined,
+            assigneeUserId: values.assigneeUserId || undefined,
+            priority: (values.priority || "media") as "alta" | "media" | "baixa",
+            dueAt: dateOnlyToIsoBusinessNoon(values.dueAt ?? ""),
+            companyId: values.companyId || undefined,
+            opportunityId: values.opportunityId || undefined,
+            personId: values.personId || undefined,
+          },
+          chave,
+        ),
+      );
       onCreated(task);
       handleOpenChange(false);
     } catch (err) {

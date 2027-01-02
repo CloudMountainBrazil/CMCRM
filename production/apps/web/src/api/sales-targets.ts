@@ -51,8 +51,11 @@ export interface UpdateSalesTargetInput {
   label?: string;
 }
 
-export function createSalesTarget(input: CreateSalesTargetInput): Promise<SalesTargetDto> {
-  return apiPost("/sales-targets", input);
+export function createSalesTarget(
+  input: CreateSalesTargetInput,
+  chave?: string,
+): Promise<SalesTargetDto> {
+  return apiPost("/sales-targets", input, chave);
 }
 
 export function deleteSalesTarget(id: string): Promise<void> {

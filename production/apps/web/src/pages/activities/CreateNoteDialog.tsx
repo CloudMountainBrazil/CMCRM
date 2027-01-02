@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client.js";
 import { Acoes, Campo, FormDialog, Input } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 export interface CreateNoteDialogProps {
   onFechar: () => void;
@@ -15,6 +16,7 @@ export interface CreateNoteDialogProps {
  * só as fichas mostram atividades; nota sem vínculo não apareceria em lugar nenhum.
  */
 export function CreateNoteDialog({ onFechar, onCreated }: CreateNoteDialogProps) {
+  const criar = useChaveDeCriacao();
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
   const [notes, setNotes] = useState("");
@@ -34,12 +36,17 @@ export function CreateNoteDialog({ onFechar, onCreated }: CreateNoteDialogProps)
     setSubmitting(true);
     setError(null);
     try {
-      await createActivity({
-        kind: "nota",
-        subject: subject.trim(),
-        notes: notes.trim() || undefined,
-        companyId,
-      });
+      await criar((chave) =>
+        createActivity(
+          {
+            kind: "nota",
+            subject: subject.trim(),
+            notes: notes.trim() || undefined,
+            companyId,
+          },
+          chave,
+        ),
+      );
       onCreated(companyId);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível registrar a nota.");

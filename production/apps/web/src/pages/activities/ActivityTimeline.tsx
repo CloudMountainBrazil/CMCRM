@@ -18,6 +18,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const KIND_LABEL: Record<ActivityKind, string> = {
   ligacao: "Ligação",
@@ -65,6 +66,7 @@ function Badge({ children }: { children: string }) {
  * serviço dono (`OpportunitiesService`/`CompaniesService`), nunca lendo a tabela direto.
  */
 export function ActivityTimeline({ companyId, opportunityId, personId }: ActivityTimelineProps) {
+  const criar = useChaveDeCriacao();
   const [kind, setKind] = useState<ActivityKind>("nota");
   const [subject, setSubject] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -94,7 +96,12 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
     setSubmitting(true);
     setError(null);
     try {
-      await createActivity({ kind, subject: subject.trim(), companyId, opportunityId, personId });
+      await criar((chave) =>
+        createActivity(
+          { kind, subject: subject.trim(), companyId, opportunityId, personId },
+          chave,
+        ),
+      );
       setSubject("");
       activitiesQuery.refetch();
     } catch (err) {

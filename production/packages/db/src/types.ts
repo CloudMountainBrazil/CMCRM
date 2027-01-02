@@ -1861,6 +1861,17 @@ export interface ProductsTable {
 }
 
 /** Dono: módulo `proposals` (doc 10 §2 item 3). `opportunity_id` é validado via `OpportunitiesService.findById`, nunca SELECT direto. */
+/** 0309: a chave de cada criação pedida pela tela. */
+export interface ChavesDeCriacaoTable {
+  organization_id: string;
+  user_id: string;
+  chave: string;
+  rota: string;
+  corpo_hash: string;
+  resposta: ColumnType<unknown, string | null | undefined, string | null>;
+  concluida_em: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
 export interface ProposalsTable {
   id: Generated<string>;
   organization_id: string;
@@ -1885,6 +1896,7 @@ export interface ProposalsTable {
   >;
   cbs_value: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
   ibs_value: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  ibs_cbs: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   valid_until: ColumnType<Date, string | undefined | null, string | null>;
   conditions: string | null;
   responsible_user_id: string | null;
@@ -1936,6 +1948,7 @@ export interface ProposalItemsTable {
   tax_percent: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
   /** {icms, ipi, pis_cofins, iss, st} — % e o booleano da substituição tributária. */
   taxes: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  ibs_cbs: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -3847,6 +3860,7 @@ export interface Database {
   presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_update_sends: PresalesUpdateSendsTable;
   presales_envio_falhas: PresalesEnvioFalhasTable;
+  chaves_de_criacao: ChavesDeCriacaoTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
   presales_demand_events: PresalesDemandEventsTable;
   presales_demand_project_state: PresalesDemandProjectStateTable;

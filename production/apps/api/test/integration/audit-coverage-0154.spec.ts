@@ -76,6 +76,8 @@ const TABELAS_AUDITADAS_L1 = [
   // 0302 — atualizações de demanda a caminho do CMPCP.
   "presales_update_sends",
 ];
+/** 0309 — chave de cada criação pedida pela tela. */
+const TABELAS_AUDITADAS_CRIACAO = ["chaves_de_criacao"];
 /** 0210 — data efetiva confirmada da venda. */
 const TABELAS_AUDITADAS_VENDA = ["opportunity_win_dates"];
 /** 0218 — foto de cadastro (a imagem fica fora da trilha). */
@@ -173,6 +175,7 @@ describe("0154: cobertura das 55 tabelas", () => {
         ...TABELAS_AUDITADAS_L1,
         ...TABELAS_AUDITADAS_VENDA,
         ...TABELAS_AUDITADAS_FOTO,
+        ...TABELAS_AUDITADAS_CRIACAO,
       ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*

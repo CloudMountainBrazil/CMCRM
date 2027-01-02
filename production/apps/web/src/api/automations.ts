@@ -89,8 +89,9 @@ export function listAutomationRuns(ruleId: string): Promise<AutomationRunDto[]> 
 
 export function createAutomationRule(
   payload: CreateAutomationRulePayload,
+  chave?: string,
 ): Promise<AutomationRuleDto> {
-  return apiPost("/automation-rules", payload);
+  return apiPost("/automation-rules", payload, chave);
 }
 
 export function updateAutomationRule(

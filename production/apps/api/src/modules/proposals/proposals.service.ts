@@ -65,6 +65,8 @@ const LIST_COLUMNS = [
   "proposals.net_total_value as netTotalValue",
   "proposals.cbs_value as cbsValue",
   "proposals.ibs_value as ibsValue",
+  // LOTE24 (migration 0308): CBS e IBS com a marca, como o CMPCP mandou.
+  "proposals.ibs_cbs as ibsCbs",
   "proposals.valid_until as validUntil",
   "proposals.conditions",
   "proposals.responsible_user_id as responsibleUserId",
@@ -154,6 +156,7 @@ const ITEM_COLUMNS = [
   "proposal_items.confidence",
   "proposal_items.tax_percent as taxPercent",
   "proposal_items.taxes",
+  "proposal_items.ibs_cbs as ibsCbs",
 ] as const;
 
 /**

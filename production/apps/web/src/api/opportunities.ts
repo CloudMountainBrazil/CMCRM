@@ -208,8 +208,9 @@ export function listOpportunityReopenings(id: string): Promise<OpportunityReopen
 
 export function createOpportunity(
   payload: CreateOpportunityPayload,
+  chave?: string,
 ): Promise<OpportunityDetailDto> {
-  return apiPost("/opportunities", payload);
+  return apiPost("/opportunities", payload, chave);
 }
 
 export function updateOpportunity(

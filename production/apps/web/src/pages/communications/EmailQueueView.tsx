@@ -24,6 +24,7 @@ import {
 } from "./communications-shared.js";
 import { EmailMessageHeader } from "./EmailMessageHeader.js";
 import { splitQuotedHtml, splitQuotedText } from "./email-quote.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 type Folder = "inbox" | "sent" | "all";
 const FOLDER_LABEL: Record<Folder, string> = {
@@ -587,6 +588,7 @@ function EmailWorkspace(props: {
  * da decomposição, sem alterar nenhuma asserção depois).
  */
 export function EmailQueueView() {
+  const criar = useChaveDeCriacao();
   const { user: shellUser } = useShellData();
   const podeEscrever = temCapacidade(shellUser, "business.write");
   const [searchInput, setSearchInput] = useState("");
@@ -697,7 +699,9 @@ export function EmailQueueView() {
     if (!selected || !nota) return;
     setSending(true);
     try {
-      await sendCommunicationMessage(selected.id, { body: nota, kind: "note" });
+      await criar((chave) =>
+        sendCommunicationMessage(selected.id, { body: nota, kind: "note" }, chave),
+      );
       const refreshed = await listCommunicationMessages(selected.id);
       setMessages(refreshed);
       setFeedback("Nota interna adicionada.");

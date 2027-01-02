@@ -15,6 +15,7 @@ import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /** Lote separado leva o número e o objeto: dois lotes do mesmo órgão não ficam com nome igual. */
 export function nomeSugerido(lead: LeadDto, bid: LicitacaoDoLead | null): string {
@@ -47,6 +48,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   const podeEscrever = usePodeEscrever();
   const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A caixa de fornecedores já traz a empresa do CNPJ: não se procura de novo.
@@ -112,13 +114,20 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
     setError(null);
     try {
       const parsedValue = value.trim() ? lerNumero(value) : undefined;
-      const result = await convertLead(lead.id, {
-        companyId,
-        opportunityName: opportunityName.trim(),
-        value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
-        lots: lots.length ? lots : undefined,
-        ownerUserId: ownerUserId || undefined,
-      });
+      const result = await criar((chave) =>
+        convertLead(
+          lead.id,
+          {
+            companyId,
+            opportunityName: opportunityName.trim(),
+            value:
+              parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+            lots: lots.length ? lots : undefined,
+            ownerUserId: ownerUserId || undefined,
+          },
+          chave,
+        ),
+      );
       onConverted(result);
       handleOpenChange(false);
     } catch (err) {

@@ -48,10 +48,12 @@ export function listOpportunityProducts(opportunityId: string): Promise<Opportun
 export function createOpportunityProduct(
   opportunityId: string,
   payload: CreateOpportunityProductPayload,
+  chave?: string,
 ): Promise<OpportunityProductDto> {
   return apiPost(
     `/opportunity-products?opportunityId=${encodeURIComponent(opportunityId)}`,
     payload,
+    chave,
   );
 }
 
@@ -76,10 +78,14 @@ export function removeOpportunityProduct(
 }
 
 /** Devolve a Proposta real recém-criada (mesmo shape de `getProposal`/`createProposal`). */
-export function promoteOpportunityProducts(opportunityId: string): Promise<{ id: string }> {
+export function promoteOpportunityProducts(
+  opportunityId: string,
+  chave?: string,
+): Promise<{ id: string }> {
   return apiPost(
     `/opportunity-products/promote?opportunityId=${encodeURIComponent(opportunityId)}`,
     {},
+    chave,
   );
 }
 

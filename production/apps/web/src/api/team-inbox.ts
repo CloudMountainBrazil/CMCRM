@@ -32,7 +32,7 @@ export const findTeamLetters = (target: TeamTarget, query: string, before?: stri
   apiPost<TeamHistoryDto>("/team-inbox/find", { ...target, query, before });
 export const sendTeamLetter = (target: TeamTarget, text: string, requestId: string) =>
   apiPost<{ id: string }>("/team-inbox/send", { ...target, text, requestId });
-export const createTeamGroup = (name: string, members: string[]) =>
-  apiPost<{ id: string }>("/team-inbox/groups", { name, members });
+export const createTeamGroup = (name: string, members: string[], chave?: string) =>
+  apiPost<{ id: string }>("/team-inbox/groups", { name, members }, chave);
 export const changeTeamMembers = (id: string, change: { add?: string[]; remove?: string[] }) =>
   apiPost<void>(`/team-inbox/groups/${id}/members`, change);

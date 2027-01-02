@@ -48,8 +48,12 @@ export function linkVerticalText(text: string, verticalId: string): Promise<{ li
 }
 
 /** Com `verticalId`, cria uma subvertical dela. */
-export function createVertical(name: string, verticalId?: string): Promise<unknown> {
-  return apiPost(verticalId ? `${caminho(verticalId)}/subverticals` : caminho(), { name });
+export function createVertical(
+  name: string,
+  verticalId?: string,
+  chave?: string,
+): Promise<unknown> {
+  return apiPost(verticalId ? `${caminho(verticalId)}/subverticals` : caminho(), { name }, chave);
 }
 
 export function updateVertical(

@@ -24,6 +24,7 @@ import {
   Selecao,
 } from "./Formulario.js";
 import { avisoDoNumero, lerNumero } from "./numero.js";
+import { useChaveDeCriacao } from "./useChaveDeCriacao.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -170,6 +171,7 @@ function CreateSalesTargetForm({
   triggerLabel = "+ Meta",
   onCreated,
 }: CreateSalesTargetDialogProps & { modoPessoal: boolean }) {
+  const criar = useChaveDeCriacao();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -247,16 +249,21 @@ function CreateSalesTargetForm({
     setSubmitting(true);
     setError(null);
     try {
-      await createSalesTarget({
-        userId: !personal && values.scope === "vendedor" ? values.targetId : undefined,
-        teamId: !personal && values.scope === "equipe" ? values.targetId : undefined,
-        metricKey: values.metricKey,
-        periodStart: dateInputValueToIso(values.periodStart)!,
-        periodEnd: dateInputValueToIso(values.periodEnd)!,
-        targetValue: lerNumero(values.targetValue),
-        parentTargetId: values.parentTargetId || undefined,
-        source: personal ? "pessoal" : "lider",
-      });
+      await criar((chave) =>
+        createSalesTarget(
+          {
+            userId: !personal && values.scope === "vendedor" ? values.targetId : undefined,
+            teamId: !personal && values.scope === "equipe" ? values.targetId : undefined,
+            metricKey: values.metricKey,
+            periodStart: dateInputValueToIso(values.periodStart)!,
+            periodEnd: dateInputValueToIso(values.periodEnd)!,
+            targetValue: lerNumero(values.targetValue),
+            parentTargetId: values.parentTargetId || undefined,
+            source: personal ? "pessoal" : "lider",
+          },
+          chave,
+        ),
+      );
       onCreated();
       handleOpenChange(false);
     } catch (err) {

@@ -50,14 +50,19 @@ export function confirmDraft(
   payload: CreateOpportunityPayload &
     Pick<DraftFields, "description" | "deadline" | "procurementModality" | "procurementSubtype">,
   distinctFrom?: string[],
+  chave?: string,
 ) {
-  return apiPost<OpportunityDetailDto>(`${path}/${draft.id}/confirm`, {
-    ...payload,
-    distinctFrom,
-    checksumSha256: draft.checksumSha256,
-    ...(draft.review ? { reviewVersion: draft.review.version } : {}),
-    confirmed: true,
-  });
+  return apiPost<OpportunityDetailDto>(
+    `${path}/${draft.id}/confirm`,
+    {
+      ...payload,
+      distinctFrom,
+      checksumSha256: draft.checksumSha256,
+      ...(draft.review ? { reviewVersion: draft.review.version } : {}),
+      confirmed: true,
+    },
+    chave,
+  );
 }
 
 export function saveDraftReview(draft: OpportunityDraft, edits: ReviewEdits) {

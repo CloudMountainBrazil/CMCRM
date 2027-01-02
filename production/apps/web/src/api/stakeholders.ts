@@ -62,8 +62,9 @@ export function listStakeholderCandidates(
 export function confirmStakeholder(
   opportunityId: string,
   payload: ConfirmStakeholderPayload,
+  chave?: string,
 ): Promise<StakeholderDto> {
-  return apiPost(`/stakeholders?opportunityId=${opportunityId}`, payload);
+  return apiPost(`/stakeholders?opportunityId=${opportunityId}`, payload, chave);
 }
 
 export function updateStakeholder(

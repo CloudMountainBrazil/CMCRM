@@ -41,7 +41,10 @@ describe("CreateOpportunityDialog — campo Valor", { timeout: 40_000 }, () => {
   it("grava 1.234,56 como 1234.56", async () => {
     await preencher("1.234,56");
     await vi.waitFor(() =>
-      expect(createOpportunity).toHaveBeenCalledWith(expect.objectContaining({ value: 1234.56 })),
+      expect(createOpportunity).toHaveBeenCalledWith(
+        expect.objectContaining({ value: 1234.56 }),
+        expect.any(String),
+      ),
     );
   });
 

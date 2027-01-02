@@ -39,8 +39,9 @@ export function listCompanyProducts(companyId: string): Promise<CompanyProductDt
 export function createCompanyProduct(
   companyId: string,
   payload: CreateCompanyProductPayload,
+  chave?: string,
 ): Promise<CompanyProductDto> {
-  return apiPost(`/company-products?companyId=${encodeURIComponent(companyId)}`, payload);
+  return apiPost(`/company-products?companyId=${encodeURIComponent(companyId)}`, payload, chave);
 }
 
 export function updateCompanyProduct(

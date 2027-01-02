@@ -24,6 +24,7 @@ import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 interface EditDraft {
   title: string;
@@ -55,6 +56,7 @@ interface EditDraft {
  * "conhecimento corporativo exige curadoria".
  */
 export function AdminAiKnowledgePage() {
+  const criar = useChaveDeCriacao();
   const { pedir, dialogo } = useConfirmacao();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -95,7 +97,9 @@ export function AdminAiKnowledgePage() {
     setSaving(true);
     setError(null);
     try {
-      await createKnowledgeEntry({ title, content, source: source || undefined });
+      await criar((chave) =>
+        createKnowledgeEntry({ title, content, source: source || undefined }, chave),
+      );
       setTitle("");
       setContent("");
       setSource("");

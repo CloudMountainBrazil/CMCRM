@@ -11,6 +11,7 @@ import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -38,6 +39,7 @@ export interface CreateProductDialogProps {
 function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -77,14 +79,19 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
         setSubmitting(false);
         return;
       }
-      await createProduct({
-        code: values.code,
-        name: values.name,
-        description: values.description || undefined,
-        category: values.category || undefined,
-        unit: values.unit || undefined,
-        referencePrice,
-      });
+      await criar((chave) =>
+        createProduct(
+          {
+            code: values.code,
+            name: values.name,
+            description: values.description || undefined,
+            category: values.category || undefined,
+            unit: values.unit || undefined,
+            referencePrice,
+          },
+          chave,
+        ),
+      );
       onCreated();
       handleOpenChange(false);
     } catch (err) {

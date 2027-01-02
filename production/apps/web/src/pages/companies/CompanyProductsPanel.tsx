@@ -14,6 +14,7 @@ import { listProducts, type ProductDto } from "../../api/products.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -334,6 +335,7 @@ function ItemDialog({
   onSaved: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [form, setForm] = useState<ItemFormState>(() => (item ? itemToForm(item) : emptyForm()));
   const [submitting, setSubmitting] = useState(false);
@@ -388,12 +390,18 @@ function ItemDialog({
           notes: form.notes.trim() || undefined,
         });
       } else {
-        await createCompanyProduct(companyId, {
-          productId: form.productId,
-          quantity,
-          estimatedPrice,
-          notes: form.notes.trim() || undefined,
-        });
+        await criar((chave) =>
+          createCompanyProduct(
+            companyId,
+            {
+              productId: form.productId,
+              quantity,
+              estimatedPrice,
+              notes: form.notes.trim() || undefined,
+            },
+            chave,
+          ),
+        );
       }
       setOpen(false);
       onSaved();

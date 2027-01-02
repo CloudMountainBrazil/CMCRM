@@ -46,6 +46,7 @@ import {
 import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const createOpportunitySchema = z.object({
   name: z.string().trim().min(1, "Informe o nome.").max(500),
@@ -176,6 +177,7 @@ function CreateOpportunityDialogInterno({
   const podeEscrever = temCapacidade(user, "business.write");
   const escrita = useEscritaBloqueada();
   const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
+  const criar = useChaveDeCriacao(open);
   const [chooseFile, setChooseFile] = useState(false);
   const [draft, setDraft] = useState<OpportunityDraft | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -316,19 +318,22 @@ function CreateOpportunityDialogInterno({
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       };
       const opportunity = draft
-        ? await confirmDraft(
-            draft,
-            {
-              ...payload,
-              description: values.description?.trim() || undefined,
-              deadline: values.deadline || undefined,
-              expectedCloseDate: values.expectedCloseDate || undefined,
-              procurementModality: values.procurementModality?.trim() || undefined,
-              procurementSubtype: values.procurementSubtype?.trim() || undefined,
-            },
-            distinctFrom,
+        ? await criar((chave) =>
+            confirmDraft(
+              draft,
+              {
+                ...payload,
+                description: values.description?.trim() || undefined,
+                deadline: values.deadline || undefined,
+                expectedCloseDate: values.expectedCloseDate || undefined,
+                procurementModality: values.procurementModality?.trim() || undefined,
+                procurementSubtype: values.procurementSubtype?.trim() || undefined,
+              },
+              distinctFrom,
+              chave,
+            ),
           )
-        : await createOpportunity(payload);
+        : await criar((chave) => createOpportunity(payload, chave));
       onCreated(opportunity);
       handleOpenChange(false);
     } catch (err) {

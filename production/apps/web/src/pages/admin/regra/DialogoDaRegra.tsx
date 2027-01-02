@@ -56,6 +56,7 @@ import { Bloco, Falta } from "./Blocos.js";
 import { BlocoAcao } from "./BlocoAcao.js";
 import { Condicoes, type Resultados } from "./Condicoes.js";
 import { TesteDaRegra } from "./TesteDaRegra.js";
+import { useChaveDeCriacao } from "../../../shared/useChaveDeCriacao.js";
 
 type Momento = "antes" | "no_dia" | "depois";
 
@@ -439,6 +440,7 @@ async function gravar(
   editando: AutomationRuleDto | null,
   condicao: Record<string, unknown> | null,
   actionPayload: Record<string, unknown>,
+  criar: ReturnType<typeof useChaveDeCriacao>,
 ) {
   const triggerField = pedeCampo(r.triggerType) ? r.triggerField : undefined;
   const triggerDays = r.triggerType === "chegar_data" ? diasDoRascunho(r)! : undefined;
@@ -453,17 +455,22 @@ async function gravar(
     });
     return;
   }
-  await createAutomationRule({
-    name: r.name,
-    entityType: r.entityType,
-    triggerType: r.triggerType,
-    triggerField,
-    triggerDays,
-    condition: condicao ?? undefined,
-    actionType: r.acao.actionType,
-    actionPayload,
-    enabled: r.enabled,
-  });
+  await criar((chave) =>
+    createAutomationRule(
+      {
+        name: r.name,
+        entityType: r.entityType,
+        triggerType: r.triggerType,
+        triggerField,
+        triggerDays,
+        condition: condicao ?? undefined,
+        actionType: r.acao.actionType,
+        actionPayload,
+        enabled: r.enabled,
+      },
+      chave,
+    ),
+  );
 }
 
 /** Modelo que pede um campo pelo nome ("Renovação chegando"): escolhe o da organização, se houver. */
@@ -492,6 +499,7 @@ function Formulario({
 }) {
   const [rascunho, setR] = useState<Rascunho>(() => rascunhoDe(editando, entidadeInicial));
   const [salvando, setSalvando] = useState(false);
+  const criar = useChaveDeCriacao();
   const [erro, setErro] = useState<string | null>(null);
   const [teste, setTeste] = useState<{ chave: string; dto: AutomationSimulationDto } | null>(null);
   const [comecou, setComecou] = useState(false);
@@ -557,7 +565,7 @@ function Formulario({
     setSalvando(true);
     setErro(null);
     try {
-      await gravar(r, editando, condicao, gravarAcao(r.acao, alvo));
+      await gravar(r, editando, condicao, gravarAcao(r.acao, alvo), criar);
       onSalvo(r.entityType);
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Não foi possível salvar a regra.");

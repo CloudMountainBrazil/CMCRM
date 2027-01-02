@@ -52,8 +52,11 @@ export function listActivities(params?: {
   return apiGet(`/activities${qs ? "?" + qs : ""}`);
 }
 
-export function createActivity(payload: CreateActivityPayload): Promise<ActivityDto> {
-  return apiPost("/activities", payload);
+export function createActivity(
+  payload: CreateActivityPayload,
+  chave?: string,
+): Promise<ActivityDto> {
+  return apiPost("/activities", payload, chave);
 }
 
 export function updateActivity(id: string, payload: UpdateActivityPayload): Promise<ActivityDto> {

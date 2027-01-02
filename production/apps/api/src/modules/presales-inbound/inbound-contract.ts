@@ -1080,6 +1080,44 @@ export interface ItemDeProposta {
   confidence?: number;
   tax_percent?: number;
   taxes?: ImpostosDoItem;
+  /** LOTE24: CBS e IBS da linha, em valor. */
+  ibs_cbs?: CbsIbs;
+}
+
+export const MARCAS_DE_CBS_IBS = ["informativo", "soma ao preco"] as const;
+
+/**
+ * LOTE24: CBS e IBS como o CMPCP manda (moeda da proposta). "soma ao preco" já está dentro de
+ * `line_total`/`total_value`; "informativo" não está. O CMCRM nunca soma nem calcula.
+ */
+export interface CbsIbs {
+  marca: (typeof MARCAS_DE_CBS_IBS)[number];
+  cbs: number;
+  ibs: number;
+  ibs_uf?: number;
+  ibs_mun?: number;
+}
+
+/**
+ * LOTE24: a soma das linhas fecha com o total (em centavos)? Linha sem o campo conta como zero: o
+ * CMPCP não manda total parcial. Divergência não recusa nada: grava o que veio e avisa.
+ */
+export function somaDeCbsIbsDiverge(total: CbsIbs, linhas: ReadonlyArray<CbsIbs | undefined>) {
+  const centavos = (n: number | undefined) => Math.round((n ?? 0) * 100);
+  return (["cbs", "ibs"] as const).some(
+    (k) => linhas.reduce((soma, l) => soma + centavos(l?.[k]), 0) !== centavos(total[k]),
+  );
+}
+
+/** Chaves sempre na mesma ordem: a reentrega compara texto com texto. */
+export function cbsIbsEmOrdem(v: CbsIbs): CbsIbs {
+  return {
+    marca: v.marca,
+    cbs: v.cbs,
+    ibs: v.ibs,
+    ...(v.ibs_uf !== undefined ? { ibs_uf: v.ibs_uf } : {}),
+    ...(v.ibs_mun !== undefined ? { ibs_mun: v.ibs_mun } : {}),
+  };
 }
 
 export interface ImpostosDoItem {
@@ -1114,6 +1152,8 @@ export interface PropostaValidada {
   net_total_value?: number;
   cbs?: number;
   ibs?: number;
+  /** LOTE24: total de CBS e IBS com a marca; CMPCP antigo não manda. */
+  ibs_cbs?: CbsIbs;
   currency: string;
   /** CRM-FINAL3: o envelope não trouxe `currency` — a reentrega mantém a moeda gravada. */
   currency_ausente?: boolean;
@@ -1235,6 +1275,25 @@ function impostosDoItem(v: unknown, campo: string, erros: string[]): ImpostosDoI
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function cbsIbs(v: unknown, campo: string, erros: string[]): CbsIbs | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!ehObjeto(v)) {
+    erros.push(`${campo} deve ser objeto`);
+    return undefined;
+  }
+  const marca = MARCAS_DE_CBS_IBS.find((m) => m === v.marca);
+  if (!marca) erros.push(`${campo}.marca deve ser um de: ${MARCAS_DE_CBS_IBS.join(", ")}`);
+  const valor = (chave: string) => numeroNaFaixa(v[chave], `${campo}.${chave}`, 0, 1e12, 2, erros);
+  const cbs = valor("cbs");
+  const ibs = valor("ibs");
+  const uf = valor("ibs_uf");
+  const mun = valor("ibs_mun");
+  if (v.cbs === undefined || v.cbs === null) erros.push(`${campo}.cbs é obrigatório`);
+  if (v.ibs === undefined || v.ibs === null) erros.push(`${campo}.ibs é obrigatório`);
+  if (!marca || cbs === undefined || ibs === undefined) return undefined;
+  return cbsIbsEmOrdem({ marca, cbs, ibs, ibs_uf: uf, ibs_mun: mun });
+}
+
 function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDeProposta | null {
   if (!ehObjeto(v)) {
     erros.push(`${campo} deve ser objeto`);
@@ -1278,6 +1337,7 @@ function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDePropo
     confidence: numeroNaFaixa(v.confidence, `${campo}.confidence`, 0, 1, 4, erros),
     tax_percent: numeroNaFaixa(v.tax_percent, `${campo}.tax_percent`, 0, 100, 2, erros),
     taxes: impostosDoItem(v.taxes, `${campo}.taxes`, erros),
+    ibs_cbs: cbsIbs(v.ibs_cbs, `${campo}.ibs_cbs`, erros),
   };
 }
 
@@ -1364,6 +1424,7 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const tributos = (corpo.taxes ?? {}) as { cbs?: unknown; ibs?: unknown };
   const cbs = opcional(tributos.cbs, "taxes.cbs");
   const ibs = opcional(tributos.ibs, "taxes.ibs");
+  const totalCbsIbs = cbsIbs(corpo.ibs_cbs, "ibs_cbs", erros);
 
   // CRM-FINAL3: moeda é código ISO 4217 de 3 letras (BRL, USD, EUR...). Ausente não é BRL: na
   // reentrega da mesma versão vale a moeda já gravada (`currency_ausente`); sem nenhuma, BRL.
@@ -1453,6 +1514,18 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
     };
   }
 
+  if (
+    totalCbsIbs &&
+    somaDeCbsIbsDiverge(
+      totalCbsIbs,
+      itens.map((i) => i.ibs_cbs),
+    )
+  ) {
+    new Logger("PresalesInbound").warn(
+      `proposta ${presalesId} v${versao}: a soma de CBS/IBS das linhas difere do total informado.`,
+    );
+  }
+
   return {
     ok: true,
     valor: {
@@ -1464,6 +1537,7 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       net_total_value: liquido,
       cbs,
       ibs,
+      ibs_cbs: totalCbsIbs,
       currency: moeda.toUpperCase(),
       currency_ausente: moedaInformada === undefined,
       valid_until: validade,

@@ -182,8 +182,11 @@ export function getPerson(id: string): Promise<PersonDetailDto> {
   return apiGet(`/people/${id}`);
 }
 
-export function createPerson(payload: CreatePersonPayload): Promise<PersonListItemDto> {
-  return apiPost("/people", payload);
+export function createPerson(
+  payload: CreatePersonPayload,
+  chave?: string,
+): Promise<PersonListItemDto> {
+  return apiPost("/people", payload, chave);
 }
 
 export function updatePerson(id: string, payload: UpdatePersonPayload): Promise<PersonListItemDto> {

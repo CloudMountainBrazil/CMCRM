@@ -26,6 +26,7 @@ import { OwnerSelect } from "../../shared/OwnerSelect.js";
 import { useOwnerUsers } from "../../shared/useOwnerUsers.js";
 import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 type BadgeVariant = "success" | "warning" | "inactive";
 
@@ -198,6 +199,7 @@ function CreateCompanyDialogInterno({
   const podeEscrever = temCapacidade(user, "business.write");
   const escrita = useEscritaBloqueada();
   const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<CnpjAnalysisDto | null>(null);
@@ -280,16 +282,21 @@ function CreateCompanyDialogInterno({
       let company: CompanyDetailDto;
       let faltouGrupo = false;
       if (holding && criarGrupo) {
-        const criado = await createCompanyWithHoldingGroup({
-          company: payload,
-          holdingCnpj: holding.cnpjMatriz,
-          holdingName: holding.legalName ?? undefined,
-          groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
-        });
+        const criado = await criar((chave) =>
+          createCompanyWithHoldingGroup(
+            {
+              company: payload,
+              holdingCnpj: holding.cnpjMatriz,
+              holdingName: holding.legalName ?? undefined,
+              groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
+            },
+            chave,
+          ),
+        );
         company = criado.company;
         faltouGrupo = !criado.group;
       } else {
-        company = await createCompany(payload);
+        company = await criar((chave) => createCompany(payload, chave));
       }
       const semFoto = await foto.enviar("company", company.id);
       if (semFoto) setError(semFoto);

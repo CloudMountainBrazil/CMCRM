@@ -54,11 +54,14 @@ export function listPipelines(): Promise<PipelineDto[]> {
   return apiGet("/pipelines");
 }
 
-export function createPipeline(payload: {
-  name: string;
-  dealType?: DealType;
-}): Promise<PipelineDto> {
-  return apiPost("/pipelines", payload);
+export function createPipeline(
+  payload: {
+    name: string;
+    dealType?: DealType;
+  },
+  chave?: string,
+): Promise<PipelineDto> {
+  return apiPost("/pipelines", payload, chave);
 }
 
 /**
@@ -88,8 +91,9 @@ export interface StageWritePayload {
 export function createStage(
   pipelineId: string,
   payload: StageWritePayload & { name: string },
+  chave?: string,
 ): Promise<PipelineStageDto> {
-  return apiPost(`/pipelines/${pipelineId}/stages`, payload);
+  return apiPost(`/pipelines/${pipelineId}/stages`, payload, chave);
 }
 
 export function updateStage(

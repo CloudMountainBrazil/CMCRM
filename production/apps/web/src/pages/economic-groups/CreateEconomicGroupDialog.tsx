@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ApiError } from "../../api/client.js";
 import { createEconomicGroup, type EconomicGroupDetailDto } from "../../api/economic-groups.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const POTENTIAL_OPTIONS = [
   { value: "alto", label: "Alto" },
@@ -48,6 +49,7 @@ export interface CreateEconomicGroupDialogProps {
 function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const foto = useFotoNaCriacao();
@@ -77,13 +79,18 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
     setError(null);
     try {
       await foto.conferir();
-      const group = await createEconomicGroup({
-        name: values.name,
-        sector: values.sector || undefined,
-        classification: values.classification || undefined,
-        potential: values.potential || undefined,
-        summary: values.summary || undefined,
-      });
+      const group = await criar((chave) =>
+        createEconomicGroup(
+          {
+            name: values.name,
+            sector: values.sector || undefined,
+            classification: values.classification || undefined,
+            potential: values.potential || undefined,
+            summary: values.summary || undefined,
+          },
+          chave,
+        ),
+      );
       onCreated(group);
       const semFoto = await foto.enviar("economic-group", group.id);
       if (semFoto) setError(semFoto);

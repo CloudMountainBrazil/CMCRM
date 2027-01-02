@@ -8,6 +8,7 @@ import {
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { mensagemDeAcao } from "../../shared/mensagens.js";
 import { action, control } from "./team-ui.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 function PeoplePicker({
   people,
@@ -50,6 +51,7 @@ export function NewGroupForm({
   people: TeamPersonDto[];
   onDone: (groupId?: string) => void;
 }) {
+  const criar = useChaveDeCriacao();
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function NewGroupForm({
     setBusy(true);
     setError("");
     try {
-      const group = await createTeamGroup(name.trim(), chosen);
+      const group = await criar((chave) => createTeamGroup(name.trim(), chosen, chave));
       onDone(group.id);
     } catch (err) {
       setError(mensagemDeAcao(err, "criar o grupo"));

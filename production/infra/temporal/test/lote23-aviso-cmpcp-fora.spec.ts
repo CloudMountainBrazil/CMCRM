@@ -160,4 +160,68 @@ describe("LOTE23: aviso ao responsável", () => {
       ["cmpcp_entregue", responsavel],
     ]);
   });
+
+  it("LOTE24: sem responsável, avisa o gestor da equipe; sem gestor, o administrador", async () => {
+    await db().deleteFrom("notifications").where("organization_id", "=", org.id).execute();
+    const gestor = (await createSyntheticUser(org, `gestor@${org.slug}.test`, "member")).id;
+    const admin = (await createSyntheticUser(org, `admin@${org.slug}.test`, "org_admin")).id;
+    const equipe = await db()
+      .insertInto("teams")
+      .values({ organization_id: org.id, name: "Equipe 24", manager_user_id: gestor })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db()
+      .updateTable("users")
+      .set({ team_id: equipe.id })
+      .where("id", "=", responsavel)
+      .execute();
+    await db()
+      .updateTable("opportunities")
+      .set({ owner_user_id: null })
+      .where("id", "=", opportunityId)
+      .execute();
+    const destinos = async () =>
+      (
+        await db()
+          .selectFrom("notifications")
+          .select(["source_table", "user_id", "route"])
+          .where("organization_id", "=", org.id)
+          .orderBy("created_at", "asc")
+          .execute()
+      ).map((a) => [a.source_table, a.user_id, a.route]);
+    const parar = async (chave: string) =>
+      db()
+        .insertInto("presales_update_sends")
+        .values({
+          organization_id: org.id,
+          demand_id: demandId,
+          grupo: `demanda:${demandId}`,
+          idempotency_key: chave,
+          body: JSON.stringify({ note: "mudou" }),
+          attempts: 3,
+          send_error: "O CMPCP está fora do ar ou sem rede.",
+        } as never)
+        .execute();
+    const fila = "/app/opportunities/sem-dono";
+
+    await parar("lote24-com-gestor");
+    await Promise.all([
+      avisarResponsaveis(getAppDb(), org.id),
+      avisarResponsaveis(getAppDb(), org.id),
+    ]);
+    expect(await destinos()).toEqual([["cmpcp_fora", gestor, fila]]);
+
+    // Sem gestor: o administrador. Parado de vez também avisa.
+    await db().deleteFrom("notifications").where("organization_id", "=", org.id).execute();
+    await db()
+      .updateTable("teams")
+      .set({ manager_user_id: null })
+      .where("id", "=", equipe.id)
+      .execute();
+    await sql`update presales_update_sends set stopped_at = now(), attempts = 0, send_error = null
+               where organization_id = ${org.id} and done_at is null`.execute(db());
+    await avisarResponsaveis(getAppDb(), org.id);
+    await avisarResponsaveis(getAppDb(), org.id);
+    expect(await destinos()).toEqual([["cmpcp_fora", admin, fila]]);
+  });
 });

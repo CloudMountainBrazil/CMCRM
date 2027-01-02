@@ -39,6 +39,16 @@ export interface ProposalItemDto {
   /** Imposto total em %, string do `numeric`. */
   taxPercent?: string | null;
   taxes?: ProposalItemTaxesDto | null;
+  ibsCbs?: CbsIbsDto | null;
+}
+
+/** LOTE24: valores em moeda da proposta, como o CMPCP mandou. */
+export interface CbsIbsDto {
+  marca: "informativo" | "soma ao preco";
+  cbs: number;
+  ibs: number;
+  ibs_uf?: number;
+  ibs_mun?: number;
 }
 
 export interface ProposalItemTaxesDto {
@@ -60,6 +70,8 @@ export interface ProposalListItemDto {
   /** R2-07: o que o CMPCP mandar; nulo quando não veio. */
   netTotalValue?: string | null;
   cbsValue?: string | null;
+  /** LOTE24: CBS e IBS com a marca; nulo em proposta antiga ou de CMPCP antigo. */
+  ibsCbs?: CbsIbsDto | null;
   ibsValue?: string | null;
   validUntil: string | null;
   conditions: string | null;
@@ -192,8 +204,11 @@ export function getProposal(id: string): Promise<ProposalDetailDto> {
   return apiGet(`/proposals/${id}`);
 }
 
-export function createProposal(payload: CreateProposalPayload): Promise<ProposalDetailDto> {
-  return apiPost("/proposals", payload);
+export function createProposal(
+  payload: CreateProposalPayload,
+  chave?: string,
+): Promise<ProposalDetailDto> {
+  return apiPost("/proposals", payload, chave);
 }
 
 export function updateProposal(

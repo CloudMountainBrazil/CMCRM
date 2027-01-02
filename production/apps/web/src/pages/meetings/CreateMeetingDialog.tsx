@@ -13,6 +13,7 @@ import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { createMeeting, type MeetingDto } from "../../api/meetings.js";
 import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const NONE = "";
 
@@ -50,6 +51,7 @@ function CreateMeetingDialogInterno({
 }: CreateMeetingDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [companies, setCompanies] = useState<CompanyListItemDto[]>([]);
@@ -91,19 +93,24 @@ function CreateMeetingDialogInterno({
     setSubmitting(true);
     setError(null);
     try {
-      const meeting = await createMeeting({
-        title: values.title,
-        kind: values.kind as "interna" | "externa",
-        scheduledAt: new Date(values.scheduledAt).toISOString(),
-        attendeeNames: values.attendeeNames
-          ? values.attendeeNames
-              .split(",")
-              .map((name) => name.trim())
-              .filter(Boolean)
-          : undefined,
-        companyId: values.companyId || undefined,
-        opportunityId: values.opportunityId || undefined,
-      });
+      const meeting = await criar((chave) =>
+        createMeeting(
+          {
+            title: values.title,
+            kind: values.kind as "interna" | "externa",
+            scheduledAt: new Date(values.scheduledAt).toISOString(),
+            attendeeNames: values.attendeeNames
+              ? values.attendeeNames
+                  .split(",")
+                  .map((name) => name.trim())
+                  .filter(Boolean)
+              : undefined,
+            companyId: values.companyId || undefined,
+            opportunityId: values.opportunityId || undefined,
+          },
+          chave,
+        ),
+      );
       onCreated(meeting);
       handleOpenChange(false);
     } catch (err) {

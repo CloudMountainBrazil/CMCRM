@@ -24,6 +24,7 @@ import {
   type BadgeTone,
 } from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /** Variante do selo local — superconjunto do `BadgeTone` de `format.ts`: aqui também mostra
  * o status "perdida" de uma oportunidade, que não existe na escala de potencial do grupo. */
@@ -71,6 +72,7 @@ function Badge({ variant, children }: { variant: DetailBadgeTone; children: Reac
  * do pacote antes desta fase; a Fase 4, ao remover o pacote do repo, segue por aquele arquivo).
  */
 export function EconomicGroupDetailPage() {
+  const criar = useChaveDeCriacao();
   const params = useParams({ strict: false }) as { groupId?: string };
   const navigate = useNavigate();
   const groupId = params.groupId;
@@ -166,7 +168,7 @@ export function EconomicGroupDetailPage() {
     if (!linkCompanyId || !group) return;
     setActionError(null);
     try {
-      await linkCompanyToGroup(group.id, linkCompanyId);
+      await criar((chave) => linkCompanyToGroup(group.id, linkCompanyId, chave));
       setLinkCompanyId(undefined);
       await loadAll();
     } catch (err) {
@@ -193,7 +195,7 @@ export function EconomicGroupDetailPage() {
     if (!keyPersonId || !group) return;
     setActionError(null);
     try {
-      await addKeyPerson(group.id, keyPersonId);
+      await criar((chave) => addKeyPerson(group.id, keyPersonId, undefined, chave));
       setKeyPersonId(undefined);
       await loadAll();
     } catch (err) {

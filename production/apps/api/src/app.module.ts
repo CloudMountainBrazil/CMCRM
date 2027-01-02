@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { assertBootstrapFlagSafe } from "./config/assert-bootstrap-flag.js";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { CriacaoSemRepetirInterceptor } from "./modules/shared/criacao-sem-repetir.interceptor.js";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { GlobalRateLimitGuard } from "./modules/shared/global-rate-limit.guard.js";
 import { LicenseEnforcementGuard } from "./modules/platform-operations/license-enforcement.guard.js";
@@ -178,6 +179,8 @@ import { RadarModule } from "./modules/radar/radar.module.js";
      * automática por conta do usuário (ver o guard para o allowlist completo).
      */
     { provide: APP_GUARD, useClass: LicenseEnforcementGuard },
+    // CMCRM-LOTE24: ponto único contra a criação repetida (cabeçalho Idempotency-Key).
+    { provide: APP_INTERCEPTOR, useClass: CriacaoSemRepetirInterceptor },
   ],
 })
 export class AppModule {}

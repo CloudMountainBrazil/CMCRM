@@ -17,6 +17,7 @@ import {
   type CalendarEventDto,
   type CalendarEventSource,
 } from "../../api/calendar-events.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * Calendário (Fase 11.2, doc 12) — religa o `EventManager` (Fase 11, dado mockado até aqui)
@@ -97,6 +98,7 @@ function NovoEventoButton({ onClick }: { onClick: () => void }) {
 }
 
 export function CalendarPage() {
+  const criar = useChaveDeCriacao();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -191,13 +193,18 @@ export function CalendarPage() {
   async function handleCreate(event: Omit<CalendarEvent, "id">): Promise<void> {
     setError(null);
     try {
-      await createCalendarEvent({
-        title: event.title,
-        description: event.description,
-        startsAt: event.startTime.toISOString(),
-        endsAt: event.endTime.toISOString(),
-        attendeeUserIds: event.attendeeUserIds ?? [],
-      });
+      await criar((chave) =>
+        createCalendarEvent(
+          {
+            title: event.title,
+            description: event.description,
+            startsAt: event.startTime.toISOString(),
+            endsAt: event.endTime.toISOString(),
+            attendeeUserIds: event.attendeeUserIds ?? [],
+          },
+          chave,
+        ),
+      );
     } catch (err) {
       throw new Error(errorMessage(err, "Não foi possível criar o evento."), { cause: err });
     }

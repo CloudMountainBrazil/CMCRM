@@ -63,8 +63,9 @@ export function listCalendarEvents(
 
 export function createCalendarEvent(
   payload: CreateCalendarEventPayload,
+  chave?: string,
 ): Promise<CalendarEventDto> {
-  return apiPost("/calendar-events", payload);
+  return apiPost("/calendar-events", payload, chave);
 }
 
 export function updateCalendarEvent(

@@ -19,6 +19,7 @@ import { CampoDeFoto } from "../../shared/FotoDoCadastro.js";
 import { useFotoNaCriacao } from "../../shared/useFotoNaCriacao.js";
 import { CamposPessoais } from "./CamposPessoais.js";
 import { CAMPOS_PESSOAIS_VAZIOS, lerCamposPessoais } from "./camposPessoais.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const createPersonSchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -52,6 +53,7 @@ function CreatePersonDialogInterno({
 }: CreatePersonDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Só no cadastro aberto fora de uma empresa: qual foi escolhida e o que está escrito. */
@@ -100,18 +102,25 @@ function CreatePersonDialogInterno({
     setError(null);
     try {
       await foto.conferir();
-      const person = await createPerson({
-        name: values.name,
-        title: values.title || undefined,
-        department: values.department || undefined,
-        emails: values.email ? [values.email] : undefined,
-        phones: values.phone ? [values.phone] : undefined,
-        companyId: companyId ?? empresaEscolhida ?? undefined,
-        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
-        ...(extras.birth ? { birth: extras.birth, birthdayReminder: extras.birthdayReminder } : {}),
-        ...(extras.linkedinUrl ? { linkedinUrl: extras.linkedinUrl } : {}),
-        ...(extras.socialLinks.length > 0 ? { socialLinks: extras.socialLinks } : {}),
-      });
+      const person = await criar((chave) =>
+        createPerson(
+          {
+            name: values.name,
+            title: values.title || undefined,
+            department: values.department || undefined,
+            emails: values.email ? [values.email] : undefined,
+            phones: values.phone ? [values.phone] : undefined,
+            companyId: companyId ?? empresaEscolhida ?? undefined,
+            customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
+            ...(extras.birth
+              ? { birth: extras.birth, birthdayReminder: extras.birthdayReminder }
+              : {}),
+            ...(extras.linkedinUrl ? { linkedinUrl: extras.linkedinUrl } : {}),
+            ...(extras.socialLinks.length > 0 ? { socialLinks: extras.socialLinks } : {}),
+          },
+          chave,
+        ),
+      );
       onCreated(person);
       const semFoto = await foto.enviar("person", person.id);
       if (semFoto) setError(semFoto);

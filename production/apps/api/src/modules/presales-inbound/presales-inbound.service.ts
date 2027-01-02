@@ -31,6 +31,8 @@ import {
   type EstadoRemoto,
   type NomeDeEvento,
   type ImpostosDoItem,
+  type CbsIbs,
+  cbsIbsEmOrdem,
   type ItemDeProposta,
   type PropostaValidada,
   type StatusDeProposta,
@@ -180,6 +182,15 @@ function montarCondicoes(p: PropostaValidada): string | null {
   return partes.length > 0 ? partes.join("\n\n") : null;
 }
 
+function jsonDeCbsIbs(v: CbsIbs | null | undefined): string | null {
+  return v ? JSON.stringify(cbsIbsEmOrdem(v)) : null;
+}
+
+/** LOTE24: a chave de um item da reentrega (a mesma impressão de `mesmosItens`). */
+function chaveDoItem(d: string, q: number, u: number, t: number, c: string | null): string {
+  return [d, Math.round(q * 1000), Math.round(u * 100), Math.round(t * 100), c ?? ""].join("|");
+}
+
 /**
  * CRM-ENT2: os opcionais do item como colunas de `proposal_items`. Ausente vira NULL — nunca zero,
  * porque zero é um imposto de verdade. `taxes` sai em ordem fixa de chaves, para que a comparação
@@ -197,6 +208,7 @@ function camposOpcionaisDoItem(
     | "confidence"
     | "tax_percent"
     | "taxes"
+    | "ibs_cbs"
   >,
 ): {
   part_number: string | null;
@@ -207,6 +219,7 @@ function camposOpcionaisDoItem(
   confidence: number | null;
   tax_percent: number | null;
   taxes: string | null;
+  ibs_cbs: string | null;
 } {
   const t: ImpostosDoItem | undefined = item.taxes;
   const ordenado = t
@@ -228,6 +241,7 @@ function camposOpcionaisDoItem(
     confidence: item.confidence ?? null,
     tax_percent: item.tax_percent ?? null,
     taxes: ordenado && Object.keys(ordenado).length > 0 ? JSON.stringify(ordenado) : null,
+    ibs_cbs: jsonDeCbsIbs(item.ibs_cbs),
   };
 }
 
@@ -1363,11 +1377,13 @@ export class PresalesInboundService {
             await sql`update proposals set
                 net_total_value = coalesce(net_total_value, ${proposta.net_total_value ?? null}::numeric),
                 cbs_value = coalesce(cbs_value, ${proposta.cbs ?? null}::numeric),
-                ibs_value = coalesce(ibs_value, ${proposta.ibs ?? null}::numeric)
+                ibs_value = coalesce(ibs_value, ${proposta.ibs ?? null}::numeric),
+                ibs_cbs = coalesce(ibs_cbs, ${jsonDeCbsIbs(proposta.ibs_cbs)}::jsonb)
               where id = ${jaExiste.proposal_id}
                 and (net_total_value is null and ${proposta.net_total_value ?? null}::numeric is not null
                   or cbs_value is null and ${proposta.cbs ?? null}::numeric is not null
-                  or ibs_value is null and ${proposta.ibs ?? null}::numeric is not null)`.execute(
+                  or ibs_value is null and ${proposta.ibs ?? null}::numeric is not null
+                  or ibs_cbs is null and ${jsonDeCbsIbs(proposta.ibs_cbs)}::jsonb is not null)`.execute(
               trx,
             );
           const valorMudou = diferencas.includes("total_value") || diferencas.includes("currency");
@@ -1560,6 +1576,7 @@ export class PresalesInboundService {
             net_total_value: proposta.net_total_value ?? null,
             cbs_value: proposta.cbs ?? null,
             ibs_value: proposta.ibs ?? null,
+            ibs_cbs: jsonDeCbsIbs(proposta.ibs_cbs),
             valid_until: proposta.valid_until ?? null,
             // As condições do contrato são dois campos; `proposals.conditions` é um. Juntá-los com
             // rótulo é melhor do que escolher um e perder o outro — e os dois seguem separados na
@@ -2245,15 +2262,14 @@ export class PresalesInboundService {
         "confidence",
         "tax_percent",
         "taxes",
+        "ibs_cbs",
       ])
       .where("proposal_id", "=", proposalId)
       .orderBy("created_at")
       .execute();
-    const chave = (d: string, q: number, u: number, t: number, c: string | null): string =>
-      [d, Math.round(q * 1000), Math.round(u * 100), Math.round(t * 100), c ?? ""].join("|");
     const porChave = new Map<string, typeof gravados>();
     for (const g of gravados) {
-      const k = chave(
+      const k = chaveDoItem(
         g.description,
         Number(g.quantity),
         Number(g.unit_price),
@@ -2266,12 +2282,20 @@ export class PresalesInboundService {
     let detalheMudou = false;
     for (const item of proposta.items) {
       const fila = porChave.get(
-        chave(item.description, item.quantity, item.unit_price, item.line_total, item.code ?? null),
+        chaveDoItem(
+          item.description,
+          item.quantity,
+          item.unit_price,
+          item.line_total,
+          item.code ?? null,
+        ),
       );
       const alvo = fila?.shift();
       if (!alvo) continue;
       // CRM-ENT2: part number, fabricante, unidade, disciplina, especificação, confiança e impostos.
-      const novos = camposOpcionaisDoItem(item);
+      // LOTE24: reentrega sem CBS e IBS (CMPCP antigo) não apaga o que já veio.
+      const gravado = (alvo.ibs_cbs as CbsIbs | null) ?? undefined;
+      const novos = camposOpcionaisDoItem({ ...item, ibs_cbs: item.ibs_cbs ?? gravado });
       const atuais = camposOpcionaisDoItem({
         part_number: alvo.part_number ?? undefined,
         manufacturer: alvo.manufacturer ?? undefined,
@@ -2281,6 +2305,7 @@ export class PresalesInboundService {
         confidence: alvo.confidence === null ? undefined : Number(alvo.confidence),
         tax_percent: alvo.tax_percent === null ? undefined : Number(alvo.tax_percent),
         taxes: (alvo.taxes as ImpostosDoItem | null) ?? undefined,
+        ibs_cbs: gravado,
       });
       if (JSON.stringify(novos) !== JSON.stringify(atuais)) {
         detalheMudou = true;
@@ -2340,7 +2365,7 @@ export class PresalesInboundService {
   ): Promise<string[]> {
     const atual = await trx
       .selectFrom("proposals")
-      .select(["total_value", "currency", "net_total_value", "cbs_value", "ibs_value"])
+      .select(["total_value", "currency", "net_total_value", "cbs_value", "ibs_value", "ibs_cbs"])
       .where("id", "=", proposalId)
       .executeTakeFirst();
     if (!atual) return ["items"];
@@ -2355,10 +2380,58 @@ export class PresalesInboundService {
       [atual.cbs_value, proposta.cbs],
       [atual.ibs_value, proposta.ibs],
     ] as const;
-    if (tributos.some(([a, b]) => a !== null && b !== undefined && Number(a) !== b))
+    if (
+      tributos.some(([a, b]) => a !== null && b !== undefined && Number(a) !== b) ||
+      (atual.ibs_cbs !== null &&
+        proposta.ibs_cbs !== undefined &&
+        jsonDeCbsIbs(atual.ibs_cbs as unknown as CbsIbs) !== jsonDeCbsIbs(proposta.ibs_cbs)) ||
+      (await this.mudouCbsIbsDeLinha(trx, proposalId, proposta))
+    )
       dif.push("taxes");
     if (!(await this.mesmosItens(trx, proposalId, proposta))) dif.push("items");
     return dif;
+  }
+
+  /**
+   * LOTE24: alguma linha que já tinha CBS e IBS veio com outro valor ou marca? Linha sem o valor
+   * gravado só é completada. Itens iguais contam um a um.
+   */
+  private async mudouCbsIbsDeLinha(
+    trx: Transaction<Database>,
+    proposalId: string,
+    proposta: PropostaValidada,
+  ): Promise<boolean> {
+    const gravadas = await trx
+      .selectFrom("proposal_items")
+      .select(["description", "quantity", "unit_price", "line_total", "external_code", "ibs_cbs"])
+      .where("proposal_id", "=", proposalId)
+      .where("ibs_cbs", "is not", null)
+      .execute();
+    if (!gravadas.length) return false;
+    const recebidas = new Map<string, string[]>();
+    for (const i of proposta.items) {
+      const k = chaveDoItem(i.description, i.quantity, i.unit_price, i.line_total, i.code ?? null);
+      const json = jsonDeCbsIbs(i.ibs_cbs);
+      if (json) recebidas.set(k, [...(recebidas.get(k) ?? []), json]);
+    }
+    // Reentrega sem o campo em linha nenhuma é o CMPCP antigo: não muda nada.
+    if (!recebidas.size) return false;
+    for (const g of gravadas) {
+      const fila = recebidas.get(
+        chaveDoItem(
+          g.description,
+          Number(g.quantity),
+          Number(g.unit_price),
+          Number(g.line_total),
+          g.external_code,
+        ),
+      );
+      const json = jsonDeCbsIbs(g.ibs_cbs as unknown as CbsIbs);
+      const posicao = fila?.indexOf(json!) ?? -1;
+      if (posicao < 0) return true;
+      fila!.splice(posicao, 1);
+    }
+    return false;
   }
 
   /**
@@ -2381,6 +2454,7 @@ export class PresalesInboundService {
         net_total_value: proposta.net_total_value ?? null,
         cbs_value: proposta.cbs ?? null,
         ibs_value: proposta.ibs ?? null,
+        ibs_cbs: jsonDeCbsIbs(proposta.ibs_cbs),
         updated_at: new Date().toISOString(),
       } as never)
       .where("id", "=", proposalId)

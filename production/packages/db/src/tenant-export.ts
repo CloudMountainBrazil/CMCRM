@@ -444,6 +444,8 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "controle do envio da lista de verticais ao CMPCP (migration 0174): versão e último envio pertencem à instalação; a importação do catálogo recria a versão",
   cmpex_outbox:
     "fila de entrega de eventos de venda ao CMPEX (CMPEX F7, migration 0161): estado de entrega da instalação de origem, com bytes já enviados; num restore o CMPEX relê o retrato pela rota de snapshot, e reenviar eventos antigos criaria revisões fora de ordem",
+  chaves_de_criacao:
+    "controle de um dia contra a criação repetida (0309): só identificadores; não tem uso num restore",
   presales_envio_falhas:
     "aviso do que está falhando agora nos envios desta instalação (quais processos viram, e até quando vale); o worker recria sozinho, e restaurado mostraria falha que já passou",
   presales_update_sends:

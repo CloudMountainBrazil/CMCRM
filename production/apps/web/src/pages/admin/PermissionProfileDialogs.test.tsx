@@ -116,10 +116,13 @@ describe("matriz de permissões do perfil (Obra 1 / F4)", () => {
     await user.click(within(dialog).getByLabelText("Atender a fila de contas sem responsável"));
     await user.click(within(dialog).getByRole("button", { name: "Criar perfil" }));
 
-    expect(createMock).toHaveBeenCalledWith({
-      name: "Novo perfil",
-      capabilities: ["companies.owner.reassign", "companies.owner.queue"],
-    });
+    expect(createMock).toHaveBeenCalledWith(
+      {
+        name: "Novo perfil",
+        capabilities: ["companies.owner.reassign", "companies.owner.queue"],
+      },
+      expect.any(String),
+    );
   });
 
   it("na edição mostra o estado atual das 2 caixas e grava a mudança", async () => {

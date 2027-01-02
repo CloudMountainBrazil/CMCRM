@@ -23,6 +23,7 @@ import {
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
 import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * CMCRM-025 (QA F3, 09/11/2026, U-CRMA-10): `LeadsPage.tsx`/`LeadDetailPage.tsx` exibiam o
@@ -77,6 +78,7 @@ export interface CreateLeadDialogProps {
 function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [customFieldValues, setCustomFieldValues] = useState<
@@ -115,15 +117,20 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
     if (falta) return;
     setSubmitting(true);
     try {
-      const lead = await createLead({
-        bid: bid ? identidadeParaEnvio(bid) : undefined,
-        distinctFrom,
-        contactName: values.contactName || undefined,
-        origin: values.origin as LeadOrigin,
-        channelHandle: values.channelHandle,
-        message: values.message || undefined,
-        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
-      });
+      const lead = await criar((chave) =>
+        createLead(
+          {
+            bid: bid ? identidadeParaEnvio(bid) : undefined,
+            distinctFrom,
+            contactName: values.contactName || undefined,
+            origin: values.origin as LeadOrigin,
+            channelHandle: values.channelHandle,
+            message: values.message || undefined,
+            customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
+          },
+          chave,
+        ),
+      );
       onCreated(lead);
       handleOpenChange(false);
     } catch (err) {

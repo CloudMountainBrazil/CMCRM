@@ -169,12 +169,15 @@ export function listTeams(): Promise<TeamDto[]> {
   return apiGet("/teams");
 }
 
-export function createTeam(payload: {
-  name: string;
-  description?: string;
-  managerUserId?: string;
-}): Promise<unknown> {
-  return apiPost("/teams", payload);
+export function createTeam(
+  payload: {
+    name: string;
+    description?: string;
+    managerUserId?: string;
+  },
+  chave?: string,
+): Promise<unknown> {
+  return apiPost("/teams", payload, chave);
 }
 
 export function updateTeam(
@@ -200,12 +203,15 @@ export function listCapabilities(): Promise<CapabilityDto[]> {
   return apiGet("/permission-profiles/capabilities");
 }
 
-export function createPermissionProfile(payload: {
-  name: string;
-  jobRole?: string;
-  capabilities: string[];
-}): Promise<PermissionProfileDto> {
-  return apiPost("/permission-profiles", payload);
+export function createPermissionProfile(
+  payload: {
+    name: string;
+    jobRole?: string;
+    capabilities: string[];
+  },
+  chave?: string,
+): Promise<PermissionProfileDto> {
+  return apiPost("/permission-profiles", payload, chave);
 }
 
 export function updatePermissionProfile(

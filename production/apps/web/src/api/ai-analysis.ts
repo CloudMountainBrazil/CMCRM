@@ -53,8 +53,12 @@ export interface SavedAiAnalysisDto {
   createdAt: string;
 }
 
-export function saveAiAnalysis(runId: string, name: string): Promise<SavedAiAnalysisDto> {
-  return apiPost("/ai-analysis/saved", { runId, name });
+export function saveAiAnalysis(
+  runId: string,
+  name: string,
+  chave?: string,
+): Promise<SavedAiAnalysisDto> {
+  return apiPost("/ai-analysis/saved", { runId, name }, chave);
 }
 
 export function listSavedAiAnalyses(): Promise<SavedAiAnalysisDto[]> {
@@ -162,12 +166,15 @@ export function listAnalysisSchedules(): Promise<AnalysisScheduleDto[]> {
   return apiGet("/ai-analysis/schedules");
 }
 
-export function createAnalysisSchedule(payload: {
-  name: string;
-  prompt: string;
-  cadence: string;
-}): Promise<{ id: string; name: string; cadence: string; nextRunAt: string }> {
-  return apiPost("/ai-analysis/schedules", payload);
+export function createAnalysisSchedule(
+  payload: {
+    name: string;
+    prompt: string;
+    cadence: string;
+  },
+  chave?: string,
+): Promise<{ id: string; name: string; cadence: string; nextRunAt: string }> {
+  return apiPost("/ai-analysis/schedules", payload, chave);
 }
 
 export function toggleAnalysisSchedule(

@@ -18,6 +18,7 @@ import { ProposalItemsTable } from "../proposals/ProposalItemsTable.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
 import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 interface ItemFormState {
   productId: string;
@@ -124,6 +125,7 @@ export function OpportunityProductsPanel({
   onPromoted,
   refreshKey = 0,
 }: OpportunityProductsPanelProps) {
+  const criar = useChaveDeCriacao();
   // CRM-AUD2: adicionar/editar/remover produto e promover a Proposta exigem `business.write`.
   const podeEscrever = usePodeEscrever();
   const [items, setItems] = useState<OpportunityProductDto[]>([]);
@@ -184,7 +186,7 @@ export function OpportunityProductsPanel({
     setPromoting(true);
     setPromoteError(null);
     try {
-      await promoteOpportunityProducts(opportunityId);
+      await criar((chave) => promoteOpportunityProducts(opportunityId, chave));
       await load();
       onPromoted?.();
     } catch (err) {
@@ -395,6 +397,7 @@ function ItemDialog({
   onSaved: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [form, setForm] = useState<ItemFormState>(() => (item ? itemToForm(item) : emptyForm()));
   const [submitting, setSubmitting] = useState(false);
@@ -449,12 +452,18 @@ function ItemDialog({
           notes: form.notes.trim() || undefined,
         });
       } else {
-        await createOpportunityProduct(opportunityId, {
-          productId: form.productId,
-          quantity,
-          estimatedPrice,
-          notes: form.notes.trim() || undefined,
-        });
+        await criar((chave) =>
+          createOpportunityProduct(
+            opportunityId,
+            {
+              productId: form.productId,
+              quantity,
+              estimatedPrice,
+              notes: form.notes.trim() || undefined,
+            },
+            chave,
+          ),
+        );
       }
       setOpen(false);
       onSaved();

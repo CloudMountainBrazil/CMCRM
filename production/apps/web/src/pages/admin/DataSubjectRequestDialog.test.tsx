@@ -49,10 +49,13 @@ describe("R5-03: pedido de titular que é usuário", () => {
     await abrirComUsuario();
     await escolher("Tipo de pedido", /Acesso aos dados/);
     await userEvent.click(screen.getByRole("button", { name: "Registrar pedido" }));
-    expect(criar).toHaveBeenCalledWith({
-      kind: "acesso",
-      subjectType: "usuario",
-      subjectId: "u1",
-    });
+    expect(criar).toHaveBeenCalledWith(
+      {
+        kind: "acesso",
+        subjectType: "usuario",
+        subjectId: "u1",
+      },
+      expect.any(String),
+    );
   });
 });

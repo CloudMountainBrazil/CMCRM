@@ -38,6 +38,7 @@ import { temCapacidade } from "../../shell/useSession.js";
 import { UsuarioDaAdministracao } from "./acesso.js";
 import { Acoes, Grade, InputNumero } from "../../shared/Formulario.js";
 import { avisoDoNumero, lerInteiro } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -85,6 +86,7 @@ const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode f
  * várias linhas de uma vez.
  */
 export function AdminPipelinesPage() {
+  const criar = useChaveDeCriacao();
   // RESTO da U-CRMA-18 (QA F2, 08/11/2026): `POST /pipelines` já é só-`org_admin` no
   // servidor (`OrgAdminGuard`) — até aqui o botão "+ Pipeline" ficava ativo para
   // qualquer um que abrisse a tela, que só descobria a recusa depois de preencher o
@@ -154,7 +156,9 @@ export function AdminPipelinesPage() {
 
   async function submitCreatePipeline() {
     if (!pipelineNameDraft.trim()) return;
-    const ok = await runAction(() => createPipeline({ name: pipelineNameDraft.trim() }));
+    const ok = await runAction(() =>
+      criar((chave) => createPipeline({ name: pipelineNameDraft.trim() }, chave)),
+    );
     if (ok) {
       setCreatingPipeline(false);
       setPipelineNameDraft("");
@@ -190,13 +194,19 @@ export function AdminPipelinesPage() {
       ? lerInteiro(stageDraft.suggestedProbability)
       : undefined;
     const ok = await runAction(() =>
-      createStage(creatingStageForPipeline, {
-        name: stageDraft.name.trim(),
-        type: stageDraft.type,
-        entryCriteria: stageDraft.entryCriteria.trim() || undefined,
-        exitTrigger: stageDraft.exitTrigger.trim() || undefined,
-        suggestedProbability,
-      }),
+      criar((chave) =>
+        createStage(
+          creatingStageForPipeline,
+          {
+            name: stageDraft.name.trim(),
+            type: stageDraft.type,
+            entryCriteria: stageDraft.entryCriteria.trim() || undefined,
+            exitTrigger: stageDraft.exitTrigger.trim() || undefined,
+            suggestedProbability,
+          },
+          chave,
+        ),
+      ),
     );
     if (ok) setCreatingStageForPipeline(null);
   }

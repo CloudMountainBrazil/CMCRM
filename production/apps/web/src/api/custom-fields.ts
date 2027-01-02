@@ -62,8 +62,9 @@ export function listCustomFieldDefinitions(
 
 export function createCustomFieldDefinition(
   payload: CreateCustomFieldDefinitionPayload,
+  chave?: string,
 ): Promise<CustomFieldDefinitionDto> {
-  return apiPost("/custom-field-definitions", payload);
+  return apiPost("/custom-field-definitions", payload, chave);
 }
 
 export function updateCustomFieldDefinition(

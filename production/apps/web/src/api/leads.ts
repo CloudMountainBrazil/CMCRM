@@ -112,16 +112,20 @@ export function getLead(id: string): Promise<LeadDto> {
   return apiGet(`/leads/${id}`);
 }
 
-export function createLead(payload: CreateLeadPayload): Promise<LeadDto> {
-  return apiPost("/leads", payload);
+export function createLead(payload: CreateLeadPayload, chave?: string): Promise<LeadDto> {
+  return apiPost("/leads", payload, chave);
 }
 
 export function updateLead(id: string, payload: UpdateLeadPayload): Promise<LeadDto> {
   return apiPatch(`/leads/${id}`, payload);
 }
 
-export function convertLead(id: string, payload: ConvertLeadPayload): Promise<ConvertLeadResult> {
-  return apiPost(`/leads/${id}/convert`, payload);
+export function convertLead(
+  id: string,
+  payload: ConvertLeadPayload,
+  chave?: string,
+): Promise<ConvertLeadResult> {
+  return apiPost(`/leads/${id}/convert`, payload, chave);
 }
 
 /**

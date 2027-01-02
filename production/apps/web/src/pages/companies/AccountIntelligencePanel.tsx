@@ -38,6 +38,7 @@ import { createTask } from "../../api/tasks.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * **Aba Inteligência da conta** — 13 recursos em 4 grupos (doc 14 §2 Fase 6, escopo 1; D14/D15).
@@ -870,6 +871,7 @@ function AnalysisHeader({
 }
 
 export function AccountIntelligencePanel({ company }: { company: CompanyDetailDto }) {
+  const criar = useChaveDeCriacao();
   const { panel, loading, busy, error, notice, handleGenerate, pollRun, setError, setNotice } =
     useAccountIntelligencePanelData(company.id);
   const [question, setQuestion] = useState("");
@@ -953,13 +955,18 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
     setNotice(null);
     try {
       const dueAt = dueDateFromNow(dueInDays);
-      await createTask({
-        title,
-        description: `Sugerido pela Inteligência de conta: ${why}`,
-        companyId: company.id,
-        dueAt,
-        origin: "ia",
-      });
+      await criar((chave) =>
+        createTask(
+          {
+            title,
+            description: `Sugerido pela Inteligência de conta: ${why}`,
+            companyId: company.id,
+            dueAt,
+            origin: "ia",
+          },
+          chave,
+        ),
+      );
       setNotice(`Tarefa criada: ${title}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível criar a tarefa.");

@@ -107,8 +107,8 @@ export function getTaskScope(): Promise<{ scope: TaskScope }> {
   return apiGet("/tasks/scope");
 }
 
-export function createTask(payload: CreateTaskPayload): Promise<TaskDto> {
-  return apiPost("/tasks", payload);
+export function createTask(payload: CreateTaskPayload, chave?: string): Promise<TaskDto> {
+  return apiPost("/tasks", payload, chave);
 }
 
 export function updateTask(id: string, payload: UpdateTaskPayload): Promise<TaskDto> {

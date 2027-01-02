@@ -21,6 +21,7 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 import { chaveDoNome } from "../../shared/vertical.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { Button, Dialog, Input, SkeletonStack } from "./ui.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 interface Alvo {
   verticalId: string;
@@ -403,6 +404,7 @@ async function carregar(): Promise<Dados> {
 }
 
 function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
+  const criar = useChaveDeCriacao();
   const { verticals, uso, textos } = dados;
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null);
   const selecionada = verticals.find((v) => v.id === selecionadaId) ?? verticals[0];
@@ -414,7 +416,9 @@ function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
             rotulo="Nova vertical"
             desabilitado={escrita.desabilitado}
             dica={escrita.dica}
-            onAdd={(nome, recusa) => escrita.gravar(() => createVertical(nome), recusa)}
+            onAdd={(nome, recusa) =>
+              escrita.gravar(() => criar((chave) => createVertical(nome, undefined, chave)), recusa)
+            }
           />
           {verticals.length === 0 ? (
             <p className="type-aux text-text-muted">
@@ -438,7 +442,10 @@ function Cadastro({ dados, escrita }: { dados: Dados; escrita: Escrita }) {
               desabilitado={escrita.desabilitado}
               dica={escrita.dica}
               onAdd={(nome, recusa) =>
-                escrita.gravar(() => createVertical(nome, selecionada.id), recusa)
+                escrita.gravar(
+                  () => criar((chave) => createVertical(nome, selecionada.id, chave)),
+                  recusa,
+                )
               }
             />
             {selecionada.subverticals.length === 0 ? (

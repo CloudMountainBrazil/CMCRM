@@ -4,6 +4,8 @@ import {
   formatarMoeda,
   formatarPercentual,
   formatarQuantidade,
+  situacaoDoCbsIbs,
+  valoresDeCbsIbs,
 } from "./format.js";
 
 function Th({ children, direita }: { children: string; direita?: boolean }) {
@@ -59,7 +61,9 @@ export function ProposalItemsTable({
   const mostraFabricante = tem("manufacturer");
   const mostraUnidade = tem("unit");
   const mostraDisciplina = tem("category");
-  const mostraImpostos = items.some((i) => i.taxPercent != null || !!detalheDeImpostos(i.taxes));
+  const mostraImpostos = items.some(
+    (i) => i.taxPercent != null || !!detalheDeImpostos(i.taxes) || !!i.ibsCbs,
+  );
   // Colunas antes de "Total da linha", para o rodapé "Total geral" ocupar o resto.
   const colunas =
     6 +
@@ -208,11 +212,17 @@ function unitarioArredondado(item: ProposalItemDto): boolean {
 function Impostos({ item, currency }: { item: ProposalItemDto; currency: string }) {
   const detalhe = detalheDeImpostos(item.taxes, currency);
   const total = item.taxPercent != null ? formatarPercentual(item.taxPercent) : null;
-  if (!total && !detalhe) return <span>—</span>;
+  const cbsIbs = item.ibsCbs;
+  if (!total && !detalhe && !cbsIbs) return <span>—</span>;
   return (
     <span data-testid="proposta-item-impostos">
       {total ? <span className="block">{total}</span> : null}
       {detalhe ? <span className="block min-w-28 text-text-muted">{detalhe}</span> : null}
+      {cbsIbs ? (
+        <span data-testid="proposta-item-cbs-ibs" className="block min-w-44 text-text-muted">
+          {valoresDeCbsIbs(cbsIbs, currency)}, {situacaoDoCbsIbs(cbsIbs)}
+        </span>
+      ) : null}
     </span>
   );
 }

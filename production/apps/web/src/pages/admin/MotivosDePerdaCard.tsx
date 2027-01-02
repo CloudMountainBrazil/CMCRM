@@ -12,9 +12,11 @@ import { Acoes } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { Badge, Button, Dialog, Field, Input, SectionCard } from "./ui.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /** Cadastro dos motivos de perda, na tela dos funis. A API é só do Administrador da Organização. */
 export function MotivosDePerdaCard() {
+  const criar = useChaveDeCriacao();
   const { pedir, dialogo } = useConfirmacao();
   const [motivos, setMotivos] = useState<LossReasonTermDto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function MotivosDePerdaCard() {
     if (!editando) return;
     const { id, label } = editando;
     const ok = await executar(() =>
-      id ? updateLossReason(id, { label }) : createLossReason(label),
+      id ? updateLossReason(id, { label }) : criar((chave) => createLossReason(label, chave)),
     );
     if (ok) setEditando(null);
   }

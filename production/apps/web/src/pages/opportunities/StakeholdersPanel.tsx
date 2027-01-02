@@ -20,6 +20,7 @@ import {
   type BadgeVariant,
 } from "../people/format.js";
 import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 interface SelectOption {
   value: string;
@@ -288,6 +289,7 @@ function CandidateRow({
   onConfirmed: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [form, setForm] = useState<StakeholderFormState>(() => suggestionToForm(candidate));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,10 +306,16 @@ function CandidateRow({
     setSubmitting(true);
     setError(null);
     try {
-      await confirmStakeholder(opportunityId, {
-        personId: candidate.personId,
-        ...formToPayload(form),
-      });
+      await criar((chave) =>
+        confirmStakeholder(
+          opportunityId,
+          {
+            personId: candidate.personId,
+            ...formToPayload(form),
+          },
+          chave,
+        ),
+      );
       setOpen(false);
       onConfirmed();
     } catch (err) {

@@ -169,6 +169,7 @@ async function gravarUmaVez<T>(
     rest.method,
     path,
     rest.body ?? null,
+    headers.get("Idempotency-Key"),
   ]);
   let pedido = gravacoesEmAndamento.get(chave) as Promise<T> | undefined;
   if (!pedido) {
@@ -244,8 +245,13 @@ export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path);
 }
 
-export function apiPost<T>(path: string, body?: unknown): Promise<T> {
+/**
+ * `chave` (LOTE24): nas criações, a chave do formulário (`useChaveDeCriacao`). O servidor grava uma
+ * vez só o mesmo pedido com a mesma chave, mesmo que o segundo chegue depois da resposta.
+ */
+export function apiPost<T>(path: string, body?: unknown, chave?: string): Promise<T> {
   return request<T>(path, {
+    ...(chave ? { headers: { "Idempotency-Key": chave } } : {}),
     method: "POST",
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });

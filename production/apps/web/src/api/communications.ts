@@ -139,8 +139,9 @@ export function claimCommunication(id: string): Promise<CommunicationDto> {
 export function sendCommunicationMessage(
   id: string,
   payload: SendMessagePayload,
+  chave?: string,
 ): Promise<CommunicationDto> {
-  return apiPost(`/communications/${id}/messages`, payload);
+  return apiPost(`/communications/${id}/messages`, payload, chave);
 }
 
 export function downloadCommunicationAttachment(

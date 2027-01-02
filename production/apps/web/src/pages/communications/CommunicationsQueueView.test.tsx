@@ -171,10 +171,14 @@ describe("CommunicationsQueueView", () => {
     await user.click(screen.getByRole("button", { name: "Enviar" }));
 
     await waitFor(() =>
-      expect(sendCommunicationMessageMock).toHaveBeenCalledWith("comm-1", {
-        body: "Combinado, te mando a proposta.",
-        kind: "text",
-      }),
+      expect(sendCommunicationMessageMock).toHaveBeenCalledWith(
+        "comm-1",
+        {
+          body: "Combinado, te mando a proposta.",
+          kind: "text",
+        },
+        expect.any(String),
+      ),
     );
     await waitFor(() => expect(textarea).toHaveValue(""));
     await waitFor(() => expect(screen.getByText("Mensagem enviada.")).toBeInTheDocument());
@@ -193,10 +197,14 @@ describe("CommunicationsQueueView", () => {
     await user.click(screen.getByRole("button", { name: "Adicionar nota" }));
 
     await waitFor(() =>
-      expect(sendCommunicationMessageMock).toHaveBeenCalledWith("comm-1", {
-        body: "Cliente pediu desconto.",
-        kind: "note",
-      }),
+      expect(sendCommunicationMessageMock).toHaveBeenCalledWith(
+        "comm-1",
+        {
+          body: "Cliente pediu desconto.",
+          kind: "note",
+        },
+        expect.any(String),
+      ),
     );
     await waitFor(() => expect(screen.getByText("Nota interna adicionada.")).toBeInTheDocument());
   });

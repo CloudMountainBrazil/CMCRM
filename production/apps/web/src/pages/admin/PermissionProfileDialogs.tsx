@@ -10,6 +10,7 @@ import {
   type PermissionProfileDto,
 } from "../../api/users-teams.js";
 import { Acoes, Grade } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * Fase 1 do doc 14 — a matriz de permissões deixou de ser texto descritivo e virou a lista
@@ -98,6 +99,7 @@ export function CreateProfileDialog({
   onDone: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [name, setName] = useState("");
   const [jobRole, setJobRole] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -115,11 +117,16 @@ export function CreateProfileDialog({
     setSubmitting(true);
     setError(null);
     try {
-      await createPermissionProfile({
-        name: name.trim(),
-        ...(jobRole.trim() ? { jobRole: jobRole.trim() } : {}),
-        capabilities: selected,
-      });
+      await criar((chave) =>
+        createPermissionProfile(
+          {
+            name: name.trim(),
+            ...(jobRole.trim() ? { jobRole: jobRole.trim() } : {}),
+            capabilities: selected,
+          },
+          chave,
+        ),
+      );
       setOpen(false);
       reset();
       onDone();

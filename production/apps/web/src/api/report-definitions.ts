@@ -183,8 +183,9 @@ export function listReportDefinitions(): Promise<ReportDefinitionDto[]> {
 
 export function createReportDefinition(
   input: CreateReportDefinitionInput,
+  chave?: string,
 ): Promise<ReportDefinitionDto> {
-  return apiPost("/report-definitions", input);
+  return apiPost("/report-definitions", input, chave);
 }
 
 export function previewReportDefinition(

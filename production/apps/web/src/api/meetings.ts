@@ -88,8 +88,8 @@ export function getMeetingReadaiComparison(id: string): Promise<MeetingReadaiCom
   return apiGet(`/meetings/${id}/readai-comparison`);
 }
 
-export function createMeeting(payload: CreateMeetingPayload): Promise<MeetingDto> {
-  return apiPost("/meetings", payload);
+export function createMeeting(payload: CreateMeetingPayload, chave?: string): Promise<MeetingDto> {
+  return apiPost("/meetings", payload, chave);
 }
 
 /** Upload real da gravação — dispara transcrição + briefing reais via Temporal (doc 10 §3 Fase 6). */

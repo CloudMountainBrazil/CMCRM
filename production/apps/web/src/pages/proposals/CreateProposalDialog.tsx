@@ -18,6 +18,7 @@ import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 import { lerNumero } from "../../shared/numero.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Button`/`Dialog`/`Field`/
@@ -190,6 +191,7 @@ export interface CreateProposalDialogProps {
 function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposalDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [products, setProducts] = useState<ProductDto[]>([]);
@@ -265,13 +267,18 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
 
     setSubmitting(true);
     try {
-      await createProposal({
-        opportunityId,
-        items: validItems,
-        conditions: conditions.trim() || undefined,
-        validUntil: validUntil || undefined,
-        responsibleUserId: responsibleUserId || undefined,
-      });
+      await criar((chave) =>
+        createProposal(
+          {
+            opportunityId,
+            items: validItems,
+            conditions: conditions.trim() || undefined,
+            validUntil: validUntil || undefined,
+            responsibleUserId: responsibleUserId || undefined,
+          },
+          chave,
+        ),
+      );
       onCreated();
       handleOpenChange(false);
     } catch (err) {

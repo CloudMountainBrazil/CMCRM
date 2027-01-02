@@ -226,8 +226,11 @@ export function getCompany(id: string): Promise<CompanyDetailDto> {
   return apiGet(`/companies/${id}`);
 }
 
-export function createCompany(payload: CreateCompanyPayload): Promise<CompanyDetailDto> {
-  return apiPost("/companies", payload);
+export function createCompany(
+  payload: CreateCompanyPayload,
+  chave?: string,
+): Promise<CompanyDetailDto> {
+  return apiPost("/companies", payload, chave);
 }
 
 /** Veredito de vínculo econômico, provado só com dado público (D04 — nenhum consumo pago). */
@@ -292,8 +295,9 @@ export interface CreateCompanyWithGroupResult {
 /** Cria a empresa E o grupo econômico com a holding como cabeça, numa chamada só. */
 export function createCompanyWithHoldingGroup(
   payload: CreateCompanyWithGroupPayload,
+  chave?: string,
 ): Promise<CreateCompanyWithGroupResult> {
-  return apiPost("/economic-groups/from-cnpj", payload);
+  return apiPost("/economic-groups/from-cnpj", payload, chave);
 }
 
 export function updateCompany(

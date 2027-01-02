@@ -178,13 +178,16 @@ export function listKnowledgeEntries(includeArchived = false): Promise<Knowledge
   return apiGet(`/ai-knowledge${includeArchived ? "?includeArchived=true" : ""}`);
 }
 
-export function createKnowledgeEntry(payload: {
-  title: string;
-  content: string;
-  tags?: string[];
-  source?: string;
-}): Promise<KnowledgeEntryDto> {
-  return apiPost("/ai-knowledge", payload);
+export function createKnowledgeEntry(
+  payload: {
+    title: string;
+    content: string;
+    tags?: string[];
+    source?: string;
+  },
+  chave?: string,
+): Promise<KnowledgeEntryDto> {
+  return apiPost("/ai-knowledge", payload, chave);
 }
 
 export function updateKnowledgeEntry(
@@ -215,12 +218,15 @@ export function archiveMemoryEntry(id: string): Promise<MemoryEntryDto> {
   return apiPatch(`/ai-memory/${id}/archive`, {});
 }
 
-export function createMemoryEntry(input: {
-  scopeType: "corporativa";
-  content: string;
-  source: string;
-}): Promise<unknown> {
-  return apiPost("/ai-memory", input);
+export function createMemoryEntry(
+  input: {
+    scopeType: "corporativa";
+    content: string;
+    source: string;
+  },
+  chave?: string,
+): Promise<unknown> {
+  return apiPost("/ai-memory", input, chave);
 }
 
 export interface AvisoDeCustoDto {

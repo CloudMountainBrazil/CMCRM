@@ -29,6 +29,7 @@ import {
   Textarea,
 } from "./ui.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const ENTITY_LABEL: Record<CustomFieldEntityType, string> = {
   company: "Empresa",
@@ -98,6 +99,7 @@ export function AdminCustomFieldsPage() {
   const loadError = error ? mensagemDeCarregamento(error, "os campos personalizados") : null;
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const criar = useChaveDeCriacao(dialogOpen);
   const [editing, setEditing] = useState<CustomFieldDefinitionDto | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm("company"));
   const [saving, setSaving] = useState(false);
@@ -153,18 +155,23 @@ export function AdminCustomFieldsPage() {
           options,
         });
       } else {
-        await createCustomFieldDefinition({
-          entityType: form.entityType,
-          key: form.key,
-          label: form.label,
-          fieldType: form.fieldType,
-          required: form.required,
-          showInForm: form.showInForm,
-          showInDetail: form.showInDetail,
-          showInList: form.showInList,
-          showInFilter: form.showInFilter,
-          options,
-        });
+        await criar((chave) =>
+          createCustomFieldDefinition(
+            {
+              entityType: form.entityType,
+              key: form.key,
+              label: form.label,
+              fieldType: form.fieldType,
+              required: form.required,
+              showInForm: form.showInForm,
+              showInDetail: form.showInDetail,
+              showInList: form.showInList,
+              showInFilter: form.showInFilter,
+              options,
+            },
+            chave,
+          ),
+        );
       }
       setDialogOpen(false);
       refetch();

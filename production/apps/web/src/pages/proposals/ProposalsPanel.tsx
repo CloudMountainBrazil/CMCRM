@@ -20,12 +20,19 @@ import {
   listProposalsByOpportunity,
   updateProposal,
   type ProposalDetailDto,
+  type ProposalItemDto,
   type ProposalListItemDto,
   type ProposalPresalesOriginDto,
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
-import { formatarMoeda, rotuloDoStatusDaProposta, versaoExibida } from "./format.js";
+import {
+  formatarMoeda,
+  rotuloDoStatusDaProposta,
+  somaDasLinhasDiverge,
+  valoresDeCbsIbs,
+  versaoExibida,
+} from "./format.js";
 import { handleDownloadProposalDocument } from "./downloadProposalDocument.js";
 import { ProposalItemsTable } from "./ProposalItemsTable.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -403,25 +410,59 @@ export function proposalTotalValueNumber(
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** Líquido, CBS e IBS quando o CMPCP manda; custo e margem nunca chegam. */
-function Tributos({ proposta }: { proposta: ProposalListItemDto }) {
+/**
+ * Líquido, CBS e IBS quando o CMPCP manda; custo e margem nunca chegam. LOTE24: com a marca, CBS e
+ * IBS vêm num quadro próprio que diz se já estão no preço. Nada aqui soma valor ao total.
+ */
+function Tributos({
+  proposta,
+  itens,
+}: {
+  proposta: ProposalListItemDto;
+  itens: ProposalItemDto[];
+}) {
+  const cbsIbs = proposta.ibsCbs;
   const linhas = [
     ["Líquido, sem tributos", proposta.netTotalValue],
-    ["CBS", proposta.cbsValue],
-    ["IBS", proposta.ibsValue],
+    ["CBS", cbsIbs ? null : proposta.cbsValue],
+    ["IBS", cbsIbs ? null : proposta.ibsValue],
   ].filter((l): l is [string, string] => l[1] !== null && l[1] !== undefined);
-  if (!linhas.length) return null;
+  if (!linhas.length && !cbsIbs) return null;
   return (
-    <dl className="flex flex-wrap gap-x-6 gap-y-1 type-aux">
-      {linhas.map(([rotulo, valor]) => (
-        <div key={rotulo} className="flex gap-1">
-          <dt className="text-text-muted">{rotulo}:</dt>
-          <dd className="font-semibold text-text">
-            {formatarMoeda(Number(valor), proposta.currency)}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex flex-col gap-2">
+      {linhas.length ? (
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 type-aux">
+          {linhas.map(([rotulo, valor]) => (
+            <div key={rotulo} className="flex gap-1">
+              <dt className="text-text-muted">{rotulo}:</dt>
+              <dd className="font-semibold text-text">
+                {formatarMoeda(Number(valor), proposta.currency)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {cbsIbs ? (
+        <section
+          data-testid="proposta-cbs-ibs"
+          aria-label="CBS e IBS"
+          className="rounded-lg border border-border bg-surface px-3 py-2 type-aux"
+        >
+          <p className="font-semibold text-text">{valoresDeCbsIbs(cbsIbs, proposta.currency)}</p>
+          <p className="text-text-muted">
+            {cbsIbs.marca === "soma ao preco"
+              ? "CBS e IBS já estão incluídos no valor total. Não some de novo."
+              : "CBS e IBS aparecem só como informação. Eles não estão no valor total."}
+          </p>
+          {somaDasLinhasDiverge(cbsIbs, itens) ? (
+            <p data-testid="proposta-cbs-ibs-divergente" role="alert" className="mt-1 text-text">
+              Atenção: a soma das linhas não fecha com o total de CBS e IBS informado pelo CMPCP. Os
+              números aparecem como vieram; confirme com o pré-vendas.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
   );
 }
 
@@ -722,7 +763,10 @@ export function ProposalsPanel({
                               origem={detailById[chaveDoDetalhe(proposal.id)]!.presales!}
                             />
                           ) : null}
-                          <Tributos proposta={proposal} />
+                          <Tributos
+                            proposta={proposal}
+                            itens={detailById[chaveDoDetalhe(proposal.id)]!.items}
+                          />
                           <ProposalItemsTable
                             items={detailById[chaveDoDetalhe(proposal.id)]!.items}
                             currency={proposal.currency}

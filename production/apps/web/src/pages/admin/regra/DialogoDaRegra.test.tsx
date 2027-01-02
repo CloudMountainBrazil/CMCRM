@@ -150,16 +150,19 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
     );
     salvar();
     await waitFor(() => expect(criar).toHaveBeenCalled());
-    expect(criar).toHaveBeenCalledWith({
-      name: "Negócio avançou e está provável: preparar a visita",
-      entityType: "opportunity",
-      triggerType: "mudanca_etapa",
-      triggerField: undefined,
-      condition: { field: "probability", op: "gte", value: 60 },
-      actionType: "criar_tarefa",
-      actionPayload: { title: "Preparar a visita técnica", description: null, priority: "alta" },
-      enabled: true,
-    });
+    expect(criar).toHaveBeenCalledWith(
+      {
+        name: "Negócio avançou e está provável: preparar a visita",
+        entityType: "opportunity",
+        triggerType: "mudanca_etapa",
+        triggerField: undefined,
+        condition: { field: "probability", op: "gte", value: 60 },
+        actionType: "criar_tarefa",
+        actionPayload: { title: "Preparar a visita técnica", description: null, priority: "alta" },
+        enabled: true,
+      },
+      expect.any(String),
+    );
   });
 
   it("monta pela lista de campos; bloco incompleto é marcado e impede salvar", async () => {
@@ -183,6 +186,7 @@ describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
     await waitFor(() => expect(criar).toHaveBeenCalled());
     expect(criar).toHaveBeenCalledWith(
       expect.objectContaining({ condition: { field: "value", op: "eq", value: 2500 } }),
+      expect.any(String),
     );
   });
 

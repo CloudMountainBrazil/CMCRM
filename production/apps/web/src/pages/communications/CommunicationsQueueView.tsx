@@ -21,6 +21,7 @@ import {
   STATUS_VARIANT,
   formatTimestamp,
 } from "./communications-shared.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * Fase 5 (doc 10 §3): fila real de Comunicações — evolução do `CommunicationsPage.tsx` do
@@ -300,6 +301,7 @@ export function CommunicationsQueueView({
   emptyDescription,
   channelFilter,
 }: CommunicationsQueueViewProps) {
+  const criar = useChaveDeCriacao();
   // CRM-AUD2: responder e anotar exigem `business.write` (BusinessWriteGuard).
   const podeEscrever = usePodeEscrever();
   const queue = useCommunicationsQueue();
@@ -371,10 +373,13 @@ export function CommunicationsQueueView({
     if (!selected || !draft.trim()) return;
     setSending(true);
     try {
-      await sendCommunicationMessage(selected.id, {
-        body: draft.trim(),
-        kind: composerMode === "note" ? "note" : "text",
-      });
+      await criar((chave) =>
+        sendCommunicationMessage(
+          selected.id,
+          { body: draft.trim(), kind: composerMode === "note" ? "note" : "text" },
+          chave,
+        ),
+      );
       setDraft("");
       messagesQuery.refetch();
       setFeedback(composerMode === "note" ? "Nota interna adicionada." : "Mensagem enviada.");

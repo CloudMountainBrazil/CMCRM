@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client.js";
 import { Acoes, Grade } from "../../shared/Formulario.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { Dialog, Field, Input, Textarea } from "./ui.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /** Memória corporativa escrita pelo administrador: os agentes passam a conhecê-la. */
 export function NovaMemoriaDialog({
@@ -13,6 +14,7 @@ export function NovaMemoriaDialog({
   onFechar: () => void;
   onCriada: () => void;
 }) {
+  const criar = useChaveDeCriacao();
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -22,11 +24,16 @@ export function NovaMemoriaDialog({
     setSalvando(true);
     setErro(null);
     try {
-      await createMemoryEntry({
-        scopeType: "corporativa",
-        content: content.trim(),
-        source: source.trim(),
-      });
+      await criar((chave) =>
+        createMemoryEntry(
+          {
+            scopeType: "corporativa",
+            content: content.trim(),
+            source: source.trim(),
+          },
+          chave,
+        ),
+      );
       onCriada();
       onFechar();
     } catch (err) {

@@ -7,6 +7,7 @@ import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { createDataSubjectRequest } from "../../api/privacy.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const O_QUE_FAZ = {
   esquecimento:
@@ -27,6 +28,7 @@ const O_QUE_FAZ = {
  */
 export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PersonListItemDto[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState("");
@@ -77,13 +79,18 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
     setSubmitting(true);
     setError(null);
     try {
-      await createDataSubjectRequest({
-        kind,
-        subjectType: titular,
-        subjectId,
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-        ...(responsavel ? { responsibleUserId: responsavel } : {}),
-      });
+      await criar((chave) =>
+        createDataSubjectRequest(
+          {
+            kind,
+            subjectType: titular,
+            subjectId,
+            ...(notes.trim() ? { notes: notes.trim() } : {}),
+            ...(responsavel ? { responsibleUserId: responsavel } : {}),
+          },
+          chave,
+        ),
+      );
       setOpen(false);
       setQuery("");
       setResults([]);

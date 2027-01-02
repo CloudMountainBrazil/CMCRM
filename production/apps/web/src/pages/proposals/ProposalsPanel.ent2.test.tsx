@@ -284,3 +284,46 @@ describe("valor do IPI por item", () => {
     expect(celula).not.toHaveTextContent("R$");
   });
 });
+
+describe("LOTE24: CBS e IBS na proposta", () => {
+  const linha = { marca: "soma ao preco", cbs: 3338.27, ibs: 32.1, ibs_uf: 16.05, ibs_mun: 16.05 };
+  const abrir = async (total: object | null, doItem: object | null) => {
+    const base = detalhe();
+    const comum = proposta({ ibsCbs: total, cbsValue: "3338.27", ibsValue: "32.10" } as never);
+    listMock.mockResolvedValue([comum]);
+    getMock.mockResolvedValue({
+      ...base,
+      ...comum,
+      items: [{ ...base.items[0]!, ibsCbs: doItem }],
+    });
+    render(<ProposalsPanel opportunityId="opp-1" />);
+    await screen.findByTestId("proposta-itens");
+  };
+
+  it("mostra total e linha, diz que já está no preço e não soma ao total", async () => {
+    await abrir(linha, linha);
+    const quadro = screen.getByTestId("proposta-cbs-ibs");
+    expect(quadro).toHaveTextContent("3.338,27");
+    expect(quadro).toHaveTextContent("estado");
+    expect(quadro).toHaveTextContent("já estão incluídos no valor total");
+    expect(screen.getByTestId("proposta-item-cbs-ibs")).toHaveTextContent("já incluídos no preço");
+    expect(screen.queryByTestId("proposta-cbs-ibs-divergente")).not.toBeInTheDocument();
+    expect(screen.getByTestId("proposta-itens")).toHaveTextContent("1.800,00");
+  });
+
+  it("informativo fica fora do total; soma que não fecha é avisada", async () => {
+    await abrir(
+      { marca: "informativo", cbs: 10, ibs: 1 },
+      { marca: "informativo", cbs: 9, ibs: 1 },
+    );
+    expect(screen.getByTestId("proposta-cbs-ibs")).toHaveTextContent("não estão no valor total");
+    expect(screen.getByTestId("proposta-cbs-ibs-divergente")).toHaveTextContent("não fecha");
+  });
+
+  it("proposta antiga: nenhum quadro, só os dois valores que já apareciam", async () => {
+    await abrir(null, null);
+    expect(screen.queryByTestId("proposta-cbs-ibs")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("proposta-item-cbs-ibs")).not.toBeInTheDocument();
+    expect(screen.getByText("CBS:")).toBeInTheDocument();
+  });
+});

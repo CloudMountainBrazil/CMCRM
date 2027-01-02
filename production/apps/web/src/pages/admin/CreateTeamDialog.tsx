@@ -7,11 +7,13 @@ import { Button, Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { createTeam } from "../../api/users-teams.js";
 import { Acoes } from "../../shared/Formulario.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 const teamSchema = z.object({ name: z.string().min(1, "Informe o nome da equipe.") });
 
 export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
+  const criar = useChaveDeCriacao(open);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -36,7 +38,7 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
     setSubmitting(true);
     setError(null);
     try {
-      await createTeam({ name: values.name });
+      await criar((chave) => createTeam({ name: values.name }, chave));
       onCreated();
       handleOpenChange(false);
     } catch (err) {

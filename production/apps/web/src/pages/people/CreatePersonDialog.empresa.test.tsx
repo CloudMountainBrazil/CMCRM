@@ -37,7 +37,10 @@ describe("Nova pessoa — empresa", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
     fireEvent.click(screen.getByRole("button", { name: "Criar pessoa" }));
     await waitFor(() =>
-      expect(createPerson).toHaveBeenCalledWith(expect.objectContaining({ companyId: "c1" })),
+      expect(createPerson).toHaveBeenCalledWith(
+        expect.objectContaining({ companyId: "c1" }),
+        expect.any(String),
+      ),
     );
   });
 });

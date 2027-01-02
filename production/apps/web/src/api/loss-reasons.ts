@@ -15,8 +15,8 @@ export function listAllLossReasons(): Promise<LossReasonTermDto[]> {
   return apiGet("/pipelines/loss-reasons/all");
 }
 
-export function createLossReason(label: string): Promise<LossReasonTermDto> {
-  return apiPost("/pipelines/loss-reasons", { label });
+export function createLossReason(label: string, chave?: string): Promise<LossReasonTermDto> {
+  return apiPost("/pipelines/loss-reasons", { label }, chave);
 }
 
 export function updateLossReason(

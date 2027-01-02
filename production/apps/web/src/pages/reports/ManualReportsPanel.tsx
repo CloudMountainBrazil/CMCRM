@@ -34,6 +34,7 @@ import {
 } from "../../api/report-definitions.js";
 import { ApiError } from "../../api/client.js";
 import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
+import { useChaveDeCriacao } from "../../shared/useChaveDeCriacao.js";
 
 /**
  * Fase 19 (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §3), Parte A — motor de
@@ -90,6 +91,7 @@ function renderReportData(data: ReportDataDto) {
 }
 
 export function ManualReportsPanel() {
+  const criar = useChaveDeCriacao();
   // CRM-AUD2: salvar e remover relatório exigem `business.write` (visualizar/abrir seguem em `reports.view`).
   const podeEscrever = usePodeEscrever();
   const [definitions, setDefinitions] = useState<ReportDefinitionDto[]>([]);
@@ -197,7 +199,7 @@ export function ManualReportsPanel() {
     }
     setSaving(true);
     try {
-      const saved = await createReportDefinition(buildDefinitionInput());
+      const saved = await criar((chave) => createReportDefinition(buildDefinitionInput(), chave));
       setDefinitions((prev) => [saved, ...prev]);
       setOpenedId(saved.id);
       setOpenedData(previewData);

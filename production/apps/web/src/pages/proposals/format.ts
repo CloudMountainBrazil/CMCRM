@@ -1,4 +1,4 @@
-import type { ProposalStatus } from "../../api/proposals.js";
+import type { CbsIbsDto, ProposalStatus } from "../../api/proposals.js";
 
 export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
   rascunho: "Rascunho",
@@ -137,4 +137,31 @@ export function detalheDeImpostos(
   if (taxes.iss !== undefined) partes.push(`ISS ${formatarPercentual(taxes.iss)}`);
   if (taxes.st !== undefined) partes.push(taxes.st ? "com substituição tributária" : "sem ST");
   return partes.length > 0 ? partes.join(" · ") : null;
+}
+
+/** LOTE24: "CBS R$ x · IBS R$ y (estado R$ a, município R$ b)". Nunca soma nada ao preço. */
+export function valoresDeCbsIbs(v: CbsIbsDto, currency = "BRL"): string {
+  const partes = [
+    ["estado", v.ibs_uf],
+    ["município", v.ibs_mun],
+  ]
+    .filter((p): p is [string, number] => p[1] !== undefined)
+    .map(([nome, valor]) => `${nome} ${formatarMoeda(valor, currency)}`);
+  const reparticao = partes.length ? ` (${partes.join(", ")})` : "";
+  return `CBS ${formatarMoeda(v.cbs, currency)} · IBS ${formatarMoeda(v.ibs, currency)}${reparticao}`;
+}
+
+export function situacaoDoCbsIbs(v: Pick<CbsIbsDto, "marca">): string {
+  return v.marca === "soma ao preco" ? "já incluídos no preço" : "só informação, fora do preço";
+}
+
+/** Em centavos; linha sem o campo conta como zero, porque o CMPCP não manda total parcial. */
+export function somaDasLinhasDiverge(
+  total: CbsIbsDto,
+  linhas: ReadonlyArray<{ ibsCbs?: CbsIbsDto | null }>,
+): boolean {
+  const centavos = (n: number | undefined) => Math.round((n ?? 0) * 100);
+  return (["cbs", "ibs"] as const).some(
+    (k) => linhas.reduce((s, l) => s + centavos(l.ibsCbs?.[k]), 0) !== centavos(total[k]),
+  );
 }
